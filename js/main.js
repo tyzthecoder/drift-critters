@@ -3,7 +3,7 @@ import { Sound } from './audio.js';
 import { BOTS } from './bots.js';
 import { CarView, TUNING } from './car.js';
 import { CAMERA, ChaseCamera } from './camera.js';
-import { Particles } from './effects.js';
+import { Particles, SkidMarks, SpeedLines } from './effects.js';
 import { listen } from './input.js';
 import { loadModel } from './models.js';
 import { LAPS, Race } from './race.js';
@@ -12,7 +12,6 @@ import { Sky } from './sky.js';
 import { loadTrack } from './track.js';
 import * as ui from './ui.js';
 
-const PIXEL_SCALE = 0.5; // pixel look: draw at half size and stretch it without smoothing. Lower = chunkier
 const STEP = 1 / 60;
 const RACERS = 6;
 
@@ -24,8 +23,11 @@ const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.1, 400);
 const chase = new ChaseCamera(camera);
 const sound = new Sound(ui.settings.sound);
 
+const lines = new SpeedLines(document.getElementById('lines'));
+// pixel look: draw a fixed number of pixel rows whatever the window size, then stretch it without smoothing
 const resize = () => {
-  const scale = ui.settings.pixels ? PIXEL_SCALE : Math.min(devicePixelRatio, 2);
+  const rows = ui.PIXEL_SIZES[ui.settings.pixelSize ?? 1].lines;
+  const scale = ui.settings.pixels ? Math.min(1, rows / innerHeight) : Math.min(devicePixelRatio, 2);
   canvas.classList.toggle('pixels', ui.settings.pixels);
   renderer.setSize(Math.round(innerWidth * scale), Math.round(innerHeight * scale), false);
   camera.aspect = innerWidth / innerHeight;
@@ -80,14 +82,15 @@ async function startRace(trackId, player, level) {
     if (game.track !== track) game.track.dispose();
     game.sky.dispose();
     game.particles.mesh.dispose();
+    game.skids.mesh.dispose();
   }
   const race = new Race(track, entries, level);
-  const scene = new THREE.Scene(), particles = new Particles(), sky = new Sky(track.look, track.lamps);
+  const scene = new THREE.Scene(), particles = new Particles(), skids = new SkidMarks(), sky = new Sky(track.look, track.lamps);
   race.racers.forEach((racer, i) => { racer.view = views[i]; });
   scene.fog = sky.fog;
-  scene.add(track.group, sky.group, particles.mesh, ...views.map((v) => v.root));
+  scene.add(track.group, sky.group, particles.mesh, skids.mesh, ...views.map((v) => v.root));
   const dust = [track.look.grass[0], track.look.dirt[0]].map((c) => new THREE.Color(c).lerp(new THREE.Color('#ffffff'), 0.25));
-  game = { race, track, scene, sky, particles, dust, subject: race.player ?? race.racers[2], tier: 0 };
+  game = { race, track, scene, sky, particles, skids, dust, subject: race.player ?? race.racers[2], tier: 0 };
   Object.assign(window.game, game);
   sound.setMood(track.look.night ? 0.84 : 1);
   ui.prepareHud(track);
@@ -119,9 +122,23 @@ function react() {
       } else if (type === 'hop') {
         racer.view.hop();
         if (loud) sound.play('hop', 0.35);
-      } else if (type === 'boost' && loud) {
-        sound.play('boost', 0.9, 0.85 + power * 0.03);
+      } else if (type === 'boost') {
+        if (power >= 9) racer.view.cheer();
+        if (mine) chase.shake(0.08);
+        if (loud) sound.play('boost', 0.9, 0.85 + power * 0.03);
+      } else if (type === 'trick') {
+        racer.view.trick();
+        if (loud) { sound.play('hop', 0.5, 1.6); sound.play('charge', 0.4, 1.4); }
+      } else if (type === 'trickland') {
+        racer.view.cheer();
+        if (loud) ui.message('Trick!', 0.8);
+      } else if (type === 'spin') {
+        racer.view.flinch();
+        if (loud) sound.play('thud', 0.6, 0.7);
+      } else if (type === 'draft') {
+        if (loud) { ui.message('Slipstream!', 0.8); sound.play('boost', 0.6, 1.2); }
       }
+      if ((type === 'hit' || type === 'bump') && power > 4) racer.view.flinch();
     }
   }
   for (const event of race.events.splice(0)) {
@@ -137,6 +154,10 @@ function react() {
     } else if (event.type === 'go') {
       ui.message('GO!', 1, true);
       sound.play('go');
+    } else if (event.type === 'rocket' && mine) {
+      ui.message('Rocket start!', 1.2, true);
+    } else if (event.type === 'botched' && mine) {
+      ui.message('Too early!', 1.2);
     } else if (event.type === 'respawn' && mine) {
       chase.reset();
     } else if ((event.type === 'lap' || event.type === 'finish') && mine) {
@@ -203,10 +224,14 @@ function drawStudio(dt, time) {
   const { scene, spot, camera: eye, view } = studio;
   spot.rotation.y = 0.5 + time * 0.7;
   view?.update(PARKED, 1, dt);
+  // the menu covers the left side: aim at the middle of what's left, and never let the view get so wide that it stretches
+  const menu = Math.min(430, innerWidth * 0.5) / innerWidth;
+  const free = innerWidth * (1 - menu) / innerHeight;
   eye.aspect = innerWidth / innerHeight;
-  eye.position.set(0, 2.1, 7.6);
+  eye.fov = free > 1.25 ? 30 : 30 * 1.25 / free;
+  eye.position.set(0, 3.7, 9.6);
   eye.lookAt(0, 0.55, 0);
-  eye.setViewOffset(1, 1, -0.2, 0, 1, 1); // the menu covers the left side
+  eye.setViewOffset(1, 1, -menu / 2, 0, 1, 1);
   renderer.render(scene, eye);
 }
 
@@ -214,10 +239,11 @@ function drawStudio(dt, time) {
 
 const STEPS = ['title', 'driver', 'vehicle', 'track'];
 function toggle(setting) {
-  ui.settings[setting] = !ui.settings[setting];
+  if (setting === 'pixelsize') ui.settings.pixelSize = ((ui.settings.pixelSize ?? 1) + 1) % ui.PIXEL_SIZES.length;
+  else ui.settings[setting] = !ui.settings[setting];
   ui.saveSettings();
   ui.refreshToggles();
-  if (setting === 'pixels') resize();
+  if (setting === 'pixels' || setting === 'pixelsize') resize();
   else sound.setOn(ui.settings.sound);
 }
 
@@ -272,6 +298,7 @@ function frame(now) {
   if (busy || !game) return;
   if (['driver', 'vehicle', 'track'].includes(ui.screen())) {
     ui.updateHud(null);
+    lines.draw(0, '#fff', dt);
     drawStudio(dt, now / 1000);
     return;
   }
@@ -285,6 +312,8 @@ function frame(now) {
     }
     particles.emitFrom(race.racers, game.dust, dt);
     particles.update(dt);
+    game.skids.emitFrom(race.racers);
+    game.skids.update(dt);
     track.update(race.time);
     chase.update(subject.car, subject.view.root.position, track, dt, !race.player || race.player.finished !== null);
     sky.update(camera, subject.view, race.time);
@@ -292,6 +321,9 @@ function frame(now) {
     else sound.follow(null);
   }
   ui.updateHud(race);
+  const you = race.player?.car;
+  const rush = you && !ui.screen() ? Math.max(Math.max(0, you.speed / you.topSpeed - 0.75) * 2.2, you.boostLeft > 0 ? 1 : 0, Math.min(1, you.draft / 1.5) * 0.7) : 0;
+  lines.draw(paused ? 0 : Math.min(1, rush), you?.boostLeft > 0 ? '#fff3c4' : '#ffffff', dt);
   renderer.render(scene, camera);
 }
 

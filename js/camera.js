@@ -11,7 +11,11 @@ export const CAMERA = {
   driftSwing: 0.6,    // share of the slide angle that stays visible in a drift
   fov: 62,
   fovSpeed: 14,       // extra at top speed
-  fovBoost: 14,       // extra during a boost
+  fovBoost: 16,       // extra during a boost
+  boostBack: 1.1,     // metres the camera drops back during a boost, so you feel the kick
+  speedBack: 0.8,     // and a little more at top speed
+  roll: 0.045,        // tilts the view into turns and drifts
+  maxWide: 100,       // degrees: very wide windows get less tall view instead of stretching at the edges
 };
 
 export class ChaseCamera {
@@ -55,9 +59,10 @@ export class ChaseCamera {
     this.ray.ray.direction.set(-sin, 0, -cos);
     this.ray.far = C.distance + 0.6;
     const barrier = this.ray.intersectObjects(world.barriers, false)[0];
-    const back = barrier ? Math.max(0.5, barrier.distance - 0.6) : C.distance;
+    this.kick = damp(this.kick ?? 0, (car.boostLeft > 0 ? C.boostBack : 0) + C.speedBack * pace * pace, car.boostLeft > 0 ? 6 : 2.5, dt);
+    const back = barrier ? Math.max(0.5, barrier.distance - 0.6) : C.distance + this.kick;
     this.back = damp(this.back, back, back < this.back ? 25 : 3, dt);
-    const height = C.height + (1 - this.back / C.distance) * 1.6;
+    const height = C.height + Math.max(0, 1 - this.back / C.distance) * 1.6;
     this.eye.set(this.position.x - sin * this.back, this.position.y + height, this.position.z - cos * this.back);
     const ahead = C.lookAhead * this.back / C.distance;
     this.target.set(this.position.x + sin * ahead, this.position.y + C.lookHeight, this.position.z + cos * ahead);
@@ -81,7 +86,11 @@ export class ChaseCamera {
 
     this.camera.position.copy(this.eye);
     this.camera.lookAt(this.target);
-    const fov = C.fov + C.fovSpeed * pace * pace + (car.boostLeft > 0 ? C.fovBoost : 0);
+    this.tilt = damp(this.tilt ?? 0, (car.steer * 0.6 + car.drifting * 0.8) * pace, 4, dt);
+    this.camera.rotateZ(-this.tilt * C.roll * (orbit ? 0 : 1));
+    let fov = C.fov + C.fovSpeed * pace * pace + (car.boostLeft > 0 ? C.fovBoost : 0);
+    const tallest = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(C.maxWide) / 2) / this.camera.aspect));
+    fov = Math.min(fov, Math.max(tallest, 30));
     this.camera.fov = damp(this.camera.fov, fov, car.boostLeft > 0 ? 9 : 3.5, dt);
     this.camera.updateProjectionMatrix();
   }

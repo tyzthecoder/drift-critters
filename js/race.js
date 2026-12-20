@@ -1,4 +1,4 @@
-import { bump, Car } from './car.js';
+import { bump, Car, TUNING } from './car.js';
 import { Bot } from './bots.js';
 
 export const LAPS = 3;
@@ -34,6 +34,8 @@ export class Race {
         this.events.push(this.time < 0 ? { type: 'count', number: Math.ceil(-this.time) } : { type: 'go' });
       }
     }
+    if (before < 0) this.rev(playerInput, before);
+    if (before < 0 && this.time >= 0) this.launch();
     const racing = this.time >= 0;
     for (const racer of this.racers) {
       let input = IDLE;
@@ -46,8 +48,60 @@ export class Race {
     for (let i = 0; i < this.cars.length; i++) {
       for (let j = i + 1; j < this.cars.length; j++) bump(this.cars[i], this.cars[j]);
     }
-    if (racing) for (const racer of this.racers) this.follow(racer, dt);
+    if (racing) {
+      for (const racer of this.racers) this.follow(racer, dt);
+      this.slipstream(dt);
+    }
     this.rank();
+  }
+
+  // Rocket start: press the accelerator as the 2 shows. Hold it from the 3 and you spin out.
+  rev(input, time) {
+    const you = this.player;
+    if (!you) return;
+    if (input.throttle > 0 && you.revAt === undefined) you.revAt = time;
+    if (input.throttle === 0 && time < -1) you.revAt = undefined; // let go early: try again
+  }
+
+  launch() {
+    for (const racer of this.racers) {
+      let rocket = false, spin = false;
+      if (racer.player) {
+        const at = racer.revAt;
+        rocket = at !== undefined && at >= -2.05 && at <= -1.35;
+        spin = at !== undefined && at < -2.4;
+      } else rocket = Math.random() < this.level.drift * 0.45;
+      if (rocket) {
+        racer.car.boost(TUNING.rocketSpeed, TUNING.rocketTime);
+        if (racer.player) this.events.push({ type: 'rocket', racer });
+      } else if (spin) {
+        racer.car.spinOut();
+        this.events.push({ type: 'botched', racer });
+      }
+    }
+  }
+
+  // Sitting right behind somebody charges a slipstream boost.
+  slipstream(dt) {
+    const T = TUNING;
+    for (const me of this.cars) {
+      let behind = false;
+      if (me.speed > me.topSpeed * 0.55 && me.boostLeft <= 0) {
+        const sin = Math.sin(me.heading), cos = Math.cos(me.heading);
+        for (const other of this.cars) {
+          if (other === me) continue;
+          const dx = other.position.x - me.position.x, dz = other.position.z - me.position.z;
+          const ahead = dx * sin + dz * cos, aside = Math.abs(dx * cos - dz * sin);
+          if (ahead > 1.5 && ahead < T.draftReach && aside < 1.6 + ahead * 0.08 && Math.abs(other.position.y - me.position.y) < 2) { behind = true; break; }
+        }
+      }
+      me.draft = behind ? me.draft + dt : Math.max(0, me.draft - dt * 2);
+      if (me.draft >= T.draftTime) {
+        me.draft = 0;
+        me.boost(T.draftSpeed, T.draftBoostTime);
+        me.events.push({ type: 'draft', power: T.draftSpeed });
+      }
+    }
   }
 
   // Progress is metres driven since the start line. It only moves along with the road, so skipping a piece doesn't count.

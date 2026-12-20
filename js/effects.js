@@ -109,3 +109,97 @@ export class Particles {
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
+
+// Dark tyre marks left on the ground while drifting. They shrink away after a few seconds.
+const MARKS = 700;
+const MARK_LIFE = 4;
+export class SkidMarks {
+  constructor() {
+    const shape = new THREE.PlaneGeometry(0.26, 0.7).rotateX(-Math.PI / 2);
+    this.mesh = new THREE.InstancedMesh(shape, new THREE.MeshBasicMaterial({ color: '#3a3440', transparent: true, opacity: 0.38, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), MARKS);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 1;
+    this.items = Array.from({ length: MARKS }, () => ({ position: new THREE.Vector3(), turn: 0, life: 0 }));
+    this.next = 0;
+    this.dummy = new THREE.Object3D();
+    this.point = new THREE.Vector3();
+    this.last = new Map(); // wheel -> where its last mark was
+  }
+
+  emitFrom(racers) {
+    for (const { car, view } of racers) {
+      const sliding = car.grounded && car.speed > 6 && (car.drifting || Math.abs(car.slip) > 0.3) && car.rough < 0.5;
+      for (const wheel of view.wheels) {
+        if (wheel.front) continue;
+        if (!sliding) { this.last.delete(wheel); continue; }
+        this.point.set(wheel.part.position.x, 0.02, wheel.part.position.z);
+        view.root.localToWorld(this.point);
+        this.point.y = car.position.y + 0.03;
+        const before = this.last.get(wheel);
+        if (before && before.distanceToSquared(this.point) < 0.3) continue;
+        const item = this.items[this.next];
+        item.position.copy(this.point);
+        item.turn = car.heading - car.slip * 0.5;
+        item.life = MARK_LIFE;
+        this.next = (this.next + 1) % MARKS;
+        this.last.set(wheel, this.point.clone());
+      }
+    }
+  }
+
+  update(dt) {
+    this.items.forEach((m, i) => {
+      if (m.life > 0) m.life -= dt;
+      this.dummy.position.copy(m.position);
+      this.dummy.rotation.set(0, m.turn, 0);
+      this.dummy.scale.setScalar(Math.min(1, Math.max(0, m.life) / 1.2));
+      this.dummy.updateMatrix();
+      this.mesh.setMatrixAt(i, this.dummy.matrix);
+    });
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+// Streaks rushing past the edges of the screen at speed, drawn small and stretched so they look pixelly.
+export class SpeedLines {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.pen = canvas.getContext('2d');
+    this.lines = Array.from({ length: 60 }, () => this.fresh({}, true));
+    this.power = 0;
+  }
+
+  fresh(line, anywhere) {
+    line.angle = Math.random() * Math.PI * 2;
+    line.r = anywhere ? 0.35 + Math.random() * 0.7 : 0.35 + Math.random() * 0.15;
+    line.speed = 1.2 + Math.random() * 1.6;
+    line.length = 0.06 + Math.random() * 0.12;
+    return line;
+  }
+
+  // power 0..1, color for boost tint
+  draw(power, color, dt) {
+    const { canvas, pen } = this;
+    const w = canvas.width = Math.round(innerWidth / 4), h = canvas.height = Math.round(innerHeight / 4);
+    this.power += (power - this.power) * Math.min(1, dt * 8);
+    pen.clearRect(0, 0, w, h);
+    if (this.power < 0.02) return;
+    pen.strokeStyle = color;
+    pen.lineWidth = 1;
+    const cx = w / 2, cy = h * 0.45, reach = Math.hypot(w, h) / 2;
+    for (const line of this.lines) {
+      line.r += line.speed * dt * (0.6 + this.power);
+      if (line.r > 1.3) this.fresh(line, false);
+      const a = Math.max(0, Math.min(1, (line.r - 0.45) * 3)) * this.power;
+      if (a <= 0) continue;
+      pen.globalAlpha = a * 0.8;
+      const c = Math.cos(line.angle), s = Math.sin(line.angle) * 0.75;
+      pen.beginPath();
+      pen.moveTo(cx + c * line.r * reach, cy + s * line.r * reach);
+      pen.lineTo(cx + c * (line.r + line.length * (1 + this.power)) * reach, cy + s * (line.r + line.length * (1 + this.power)) * reach);
+      pen.stroke();
+    }
+    pen.globalAlpha = 1;
+  }
+}

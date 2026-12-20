@@ -5,20 +5,20 @@ import * as THREE from 'three';
 //   game.TUNING.driftGrip = 3
 export const TUNING = {
   // engine
-  topSpeed: 26,          // flat-out speed (26 = about 94 km/h on the speedometer)
-  acceleration: 24,      // push when starting off
+  topSpeed: 30,          // flat-out speed (30 = about 108 km/h on the speedometer)
+  acceleration: 34,      // push when starting off: higher = punchier launch
   accelerationCurve: 1.6, // how the push fades near top speed: higher = stays strong for longer
   brake: 42,
-  coast: 7,              // slowing down with no pedals pressed
+  coast: 9,              // slowing down with no pedals pressed
   reverseSpeed: 8,
   reverseAcceleration: 16,
   overspeedDrag: 9,      // how fast boost speed bleeds away afterwards
 
   // steering
-  steerSlow: 2.9,        // turn rate at low speed
-  steerFast: 1.35,       // turn rate at top speed: lower = calmer at speed
+  steerSlow: 3.2,        // turn rate at low speed
+  steerFast: 1.6,        // turn rate at top speed: lower = calmer at speed
   steerFullAt: 5,        // below this speed steering fades out, so you can't spin on the spot
-  steerIn: 8,            // how quickly the wheel turns in (higher = snappier)
+  steerIn: 10,           // how quickly the wheel turns in (higher = snappier)
   steerOut: 12,          // how quickly it centres again
 
   // grip
@@ -31,17 +31,29 @@ export const TUNING = {
   driftWide: 0.45,       // grip multiplier when steering out of the drift
   driftTight: 1.2,       // grip multiplier when steering into it
   driftAngleMin: 0.44,   // slide angle steering out (0.44 = 25 degrees)
-  driftAngleMax: 0.7,    // slide angle steering in (0.70 = 40 degrees)
+  driftAngleMax: 0.78,   // slide angle steering in (0.78 = 45 degrees)
   driftSnap: 7,          // how quickly the body swings to that angle
   driftSpeedKeep: 0.92,  // share of the speed lost to sliding that you get back
   driftExit: 0.45,       // seconds after a drift where speed is still kept while straightening up
-  hop: 2.3,              // little jump when you press drift
+  hop: 2.8,              // little jump when you press drift
 
   // boost: one number per tier (blue, orange, purple)
   boostCharge: [0.7, 1.6, 2.8], // seconds of drifting needed
-  boostSpeed: [6, 9, 12],       // extra speed on top of topSpeed
-  boostTime: [0.6, 1.0, 1.6],   // seconds
-  boostAcceleration: 50,
+  boostSpeed: [7, 10, 14],       // extra speed on top of topSpeed
+  boostTime: [0.7, 1.1, 1.8],   // seconds
+  boostAcceleration: 60,
+
+  // tricks, starts and slipstream
+  trickAir: 0.3,         // seconds in the air before pressing drift does a trick
+  trickSpeed: 8,         // boost when you land a trick
+  trickTime: 0.8,
+  rocketSpeed: 11,       // boost for a perfect rocket start
+  rocketTime: 1.2,
+  spinTime: 0.9,         // seconds spinning out after a botched start
+  draftTime: 1.5,        // seconds right behind someone before the slipstream boost
+  draftSpeed: 6,
+  draftBoostTime: 1.0,
+  draftReach: 14,        // metres behind a car where the slipstream works
 
   // ground and air
   gravity: 28,
@@ -73,6 +85,7 @@ export const TUNING = {
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
+const SPINNING = { throttle: 0, brake: 0, steer: 0, drift: false };
 const CORNERS = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
 const RAY_UP = 0.8;
 
@@ -117,6 +130,10 @@ export class Car {
     this.keepTime = 0;
     this.boostLeft = 0;
     this.boostExtra = 0;
+    this.airTime = 0;
+    this.trick = 0;
+    this.spinLeft = 0;
+    this.draft = 0;
     this.updateQuaternion();
     this.previousPosition.copy(this.position);
     this.previousQuaternion.copy(this.quaternion);
@@ -132,6 +149,11 @@ export class Car {
     this.previousPosition.copy(this.position);
     this.previousQuaternion.copy(this.quaternion);
 
+    if (this.spinLeft > 0) {
+      this.spinLeft -= dt;
+      input = SPINNING;
+      this.heading = wrapAngle(this.heading + dt * 13 * Math.max(0, this.spinLeft / T.spinTime));
+    }
     const turningIn = Math.abs(input.steer) > Math.abs(this.steer) || input.steer * this.steer < 0;
     this.steer = damp(this.steer, input.steer, turningIn ? T.steerIn : T.steerOut, dt);
 
@@ -173,8 +195,15 @@ export class Car {
     const wasGrounded = this.grounded;
     this.grounded = hits > 0;
     if (!this.grounded) {
+      this.airTime += dt;
       v.y = Math.min(v.y - T.gravity * dt, T.maxRise);
       return;
+    }
+    this.airTime = 0;
+    if (this.trick) {
+      this.trick = 0;
+      this.boost(T.trickSpeed, T.trickTime);
+      this.events.push({ type: 'trickland', power: T.trickSpeed });
     }
     this.rough = grass / hits;
     this.surfaceSpeed = 1 - (1 - T.grassSpeed) * this.rough - (1 - T.dirtSpeed) * dirt / hits;
@@ -207,6 +236,10 @@ export class Car {
     const pressed = input.drift && !this.driftHeld;
     this.driftHeld = input.drift;
     this.keepTime -= dt;
+    if (pressed && !this.grounded && this.airTime > T.trickAir && !this.trick && this.hopTime <= 0) {
+      this.trick = 1;
+      this.events.push({ type: 'trick', power: 1 });
+    }
     if (pressed && this.grounded) {
       this.wantsDrift = true;
       this.velocity.y += T.hop;
@@ -238,6 +271,13 @@ export class Car {
     this.charge = 0;
     this.keepTime = TUNING.driftExit;
     if (withBoost && tier) this.boost(TUNING.boostSpeed[tier - 1], TUNING.boostTime[tier - 1]);
+  }
+
+  spinOut() {
+    if (this.drifting) this.endDrift(false);
+    this.spinLeft = TUNING.spinTime;
+    this.boostLeft = 0;
+    this.events.push({ type: 'spin', power: 1 });
   }
 
   boost(extraSpeed, seconds) {
@@ -391,7 +431,14 @@ export class CarView {
     this.squashSpeed = 0;
     this.lean = 0;
     this.time = 0;
+    this.spin = 0;      // trick spin left, in turns
+    this.cheerLeft = 0;
+    this.flinchLeft = 0;
   }
+
+  trick() { this.spin = 1; this.squashSpeed = 2.6; }
+  cheer() { this.cheerLeft = 0.6; }
+  flinch() { this.flinchLeft = 0.4; }
 
   land(power) { this.squashSpeed = -Math.min(power * 0.35, 4.5); }
   hop() { this.squashSpeed = 2.2; }
@@ -401,6 +448,11 @@ export class CarView {
     this.time += dt;
     this.root.position.lerpVectors(car.previousPosition, car.position, alpha);
     this.root.quaternion.slerpQuaternions(car.previousQuaternion, car.quaternion, alpha);
+
+    if (this.spin > 0) { // a full barrel roll for a trick
+      this.spin = Math.max(0, this.spin - dt / 0.5);
+      this.root.rotateZ((1 - this.spin) * Math.PI * 2 * (this.spinSide ?? 1));
+    } else this.spinSide = Math.random() < 0.5 ? 1 : -1;
 
     this.squashSpeed += (-this.squash * 320 - this.squashSpeed * 16) * dt;
     this.squash += this.squashSpeed * dt;
@@ -412,8 +464,15 @@ export class CarView {
     this.chassis.rotation.z = this.lean * 0.07;        // the body rolls outwards
     this.driver.rotation.z = -this.lean * 0.22;        // the driver leans into the turn
     this.driver.rotation.y = this.lean * 0.12;
-    this.driver.position.y += (Math.sin(this.time * (6 + effort * 12)) * 0.012 - (this.bob ?? 0)) * 1;
-    this.bob = Math.sin(this.time * (6 + effort * 12)) * 0.012;
+    // bob over bumps, hop up when cheering, flinch back when hit
+    this.cheerLeft = Math.max(0, this.cheerLeft - dt);
+    this.flinchLeft = Math.max(0, this.flinchLeft - dt);
+    const cheer = Math.sin(Math.min(1, this.cheerLeft / 0.6) * Math.PI) * 0.16;
+    const bob = Math.sin(this.time * (6 + effort * 12)) * (0.012 + effort * 0.01) + cheer;
+    this.driver.position.y += bob - (this.bob ?? 0);
+    this.bob = bob;
+    this.driver.rotation.x = -Math.sin(this.flinchLeft / 0.4 * Math.PI) * 0.35 + cheer * 0.6;
+    if (this.cheerLeft > 0) this.driver.rotation.y += Math.sin(this.time * 30) * 0.15;
 
     if (this.steeringWheel) this.steeringWheel.quaternion.setFromAxisAngle(WHEEL_TILT, car.steer * 1.1);
     const wheelTurn = car.drifting ? car.steer * 0.35 - car.slip * 0.6 : car.steer * 0.42;

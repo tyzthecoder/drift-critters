@@ -4,6 +4,7 @@ body { font-family: Fredoka, sans-serif; font-weight: 700; color: var(--cream); 
 [hidden] { display: none !important; }
 #game { display: block; width: 100vw; height: 100vh; }
 #game.pixels { image-rendering: pixelated; }
+#lines { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; image-rendering: pixelated; }
 
 /* ---- during the race */
 #hud, #message { text-shadow: 0 3px 0 var(--ink), 0 0 6px var(--ink); pointer-events: none; }
