@@ -1,0 +1,46 @@
+const KEYS = {
+  up: ['KeyW', 'ArrowUp'],
+  down: ['KeyS', 'ArrowDown'],
+  left: ['KeyA', 'ArrowLeft'],
+  right: ['KeyD', 'ArrowRight'],
+  drift: ['ShiftLeft', 'ShiftRight', 'Space'],
+};
+const ACTIONS = { KeyR: 'reset', Escape: 'pause', KeyP: 'pixels', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+const PAD_ACTIONS = { 0: 'accept', 1: 'back', 3: 'reset', 9: 'pause', 12: 'up', 13: 'down', 14: 'left', 15: 'right' }; // A, B, Y, Start, d-pad
+
+// onAction(name) is called once per press: the actions above.
+// inMenu() tells whether the keys belong to the menu right now, then Space presses buttons as usual.
+export function listen(onAction, inMenu) {
+  const held = new Set();
+  addEventListener('keydown', (e) => {
+    if (e.code.startsWith('Arrow') || (e.code === 'Space' && !inMenu())) e.preventDefault();
+    held.add(e.code);
+    if (!e.repeat && ACTIONS[e.code]) onAction(ACTIONS[e.code]);
+  });
+  addEventListener('keyup', (e) => held.delete(e.code));
+  addEventListener('blur', () => held.clear());
+  const wasDown = {};
+  const press = (key, down, action) => {
+    if (down && !wasDown[key]) onAction(action);
+    wasDown[key] = down;
+  };
+  return function readInput() {
+    const on = (name) => (KEYS[name].some((code) => held.has(code)) ? 1 : 0);
+    const input = { throttle: on('up'), brake: on('down'), steer: on('left') - on('right'), drift: on('drift') === 1 };
+    const pad = navigator.getGamepads?.().find((p) => p?.connected);
+    if (!pad) return input;
+    const [x, y] = pad.axes;
+    if (Math.abs(x) > 0.15) input.steer = -Math.sign(x) * (Math.abs(x) - 0.15) / 0.85;
+    input.throttle = Math.max(input.throttle, pad.buttons[7]?.value ?? 0);
+    input.brake = Math.max(input.brake, pad.buttons[6]?.value ?? 0);
+    input.drift ||= pad.buttons[0]?.pressed ?? false;
+    for (const [button, action] of Object.entries(PAD_ACTIONS)) press(button, pad.buttons[button]?.pressed ?? false, action);
+    if (inMenu()) {
+      press('stick left', x < -0.6, 'left');
+      press('stick right', x > 0.6, 'right');
+      press('stick up', y < -0.6, 'up');
+      press('stick down', y > 0.6, 'down');
+    }
+    return input;
+  };
+}

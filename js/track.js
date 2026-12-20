@@ -1,0 +1,670 @@
+import * as THREE from 'three';
+import { instancedProp } from './models.js';
+import { TRACKS } from './tracks.js';
+
+const { clamp, lerp, smoothstep } = THREE.MathUtils;
+const UP = new THREE.Vector3(0, 1, 0);
+const CELL = 12;
+const cellKey = (x, z) => (Math.floor(x / CELL) + 500) * 1000 + Math.floor(z / CELL) + 500;
+const NOTHING = [];
+
+function addToCells(cells, item, minX, minZ, maxX, maxZ) {
+  for (let x = Math.floor(minX / CELL); x <= Math.floor(maxX / CELL); x++) {
+    for (let z = Math.floor(minZ / CELL); z <= Math.floor(maxZ / CELL); z++) {
+      const key = cellKey(x * CELL, z * CELL);
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(item);
+    }
+  }
+}
+
+// What every track offers the cars and the camera:
+//   raycastDown(x, y, z, reach) -> { y, normal, surface } or null
+//   pushOut(position, radius)   -> moves position out of walls, returns the wall's normal or null
+//   pads                        -> boost pads: { x, y, z, sin, cos }
+//   solids                      -> meshes the camera must not go through
+//   barriers                    -> the solids that fence the cars in, the camera stays inside them too
+export class World {
+  constructor() {
+    this.group = new THREE.Group();
+    this.solids = [];
+    this.barriers = [];
+    this.pads = [];
+    this.walls = new Map(); // straight lines seen from above, sorted into map cells
+    this.push = new THREE.Vector3();
+  }
+
+  addWall(ax, az, bx, bz, topA = Infinity, topB = topA) {
+    addToCells(this.walls, { ax, az, bx, bz, topA, topB }, Math.min(ax, bx) - 2, Math.min(az, bz) - 2, Math.max(ax, bx) + 2, Math.max(az, bz) + 2);
+  }
+
+  addPost(x, z, radius) { this.addWall(x - radius, z, x + radius, z); }
+
+  pushOut(position, radius) {
+    this.push.set(0, 0, 0);
+    let touched = false;
+    for (const { ax, az, bx, bz, topA, topB } of this.walls.get(cellKey(position.x, position.z)) ?? NOTHING) {
+      const dx = bx - ax, dz = bz - az;
+      const t = clamp(((position.x - ax) * dx + (position.z - az) * dz) / (dx * dx + dz * dz), 0, 1);
+      if (topA !== Infinity && position.y > topA + (topB - topA) * t - 0.25) continue; // up on top of it
+      const nx = position.x - ax - dx * t, nz = position.z - az - dz * t;
+      const distance = Math.hypot(nx, nz);
+      if (distance >= radius || distance < 1e-6) continue;
+      position.x += nx / distance * (radius - distance);
+      position.z += nz / distance * (radius - distance);
+      this.push.x += nx / distance;
+      this.push.z += nz / distance;
+      touched = true;
+    }
+    return touched && this.push.lengthSq() > 1e-6 ? this.push.normalize() : null;
+  }
+}
+
+const CURB = 0.9;              // width of the red and white edge
+const SHOULDER = 5;            // grass strip that dives under the surrounding ground
+const SHOULDER_DROP = 0.22;    // metres down per metre out
+const REACH = 30;              // further than this from any road counts as off the map
+const CHECKPOINT_GAP = 30;     // metres between checkpoints
+
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const smooth = (values, reach, closed) => values.map((_, i) => {
+  let sum = 0;
+  for (let k = -reach; k <= reach; k++) {
+    sum += values[closed ? (i + k + values.length) % values.length : clamp(i + k, 0, values.length - 1)];
+  }
+  return sum / (reach * 2 + 1);
+});
+
+// A road: cross-sections every 2 m along a spline. s is metres along it, d is metres to the left of the middle.
+class Ribbon {
+  constructor(points, { closed = false, half, curb = 0, banked = false, bridges = [] }) {
+    Object.assign(this, { closed, half, edge: half + curb, curb });
+    const curve = new THREE.CatmullRomCurve3(points, closed, 'centripetal');
+    curve.arcLengthDivisions = 3000;
+    const n = this.segments = Math.round(curve.getLength() / 2);
+    const spots = curve.getSpacedPoints(n);
+    if (closed) spots.pop();
+    const at = (i) => spots[closed ? (i + n) % n : clamp(i, 0, n)];
+    this.step = curve.getLength() / n;
+    this.length = this.step * n;
+    this.samples = spots.map((p, i) => {
+      const a = at(i - 1), b = at(i + 1);
+      const flat = Math.hypot(b.x - a.x, b.z - a.z);
+      const tx = (b.x - a.x) / flat, tz = (b.z - a.z) / flat;
+      return { x: p.x, y: p.y, z: p.z, tx, tz, lx: tz, lz: -tx, slope: (b.y - a.y) / flat, heading: Math.atan2(tx, tz), bridge: false, bank: 0 };
+    });
+    const turn = this.samples.map((p, i) => {
+      const a = this.samples[closed ? (i - 1 + n) % n : Math.max(0, i - 1)], b = this.samples[closed ? (i + 1) % n : Math.min(n, i + 1)];
+      return wrap(b.heading - a.heading) / (2 * this.step);
+    });
+    smooth(turn, 2, closed).forEach((c, i) => { this.samples[i].curve = c; }); // 1 / corner radius, positive = left
+    if (banked) smooth(turn.map((c) => clamp(c * 4.5, -0.16, 0.16)), 5, closed).forEach((b, i) => { this.samples[i].bank = b; });
+    for (const [from, to] of bridges) {
+      for (let s = this.nearest(from); s < this.nearest(to); s += this.step) this.sample(s + 0.01).bridge = true;
+    }
+    this.hit = { u: 0, d: 0 };
+  }
+
+  sample(s) {
+    const i = Math.floor(s / this.step);
+    return this.samples[this.closed ? ((i % this.segments) + this.segments) % this.segments : clamp(i, 0, this.segments)];
+  }
+
+  // metres along the road at the point closest to a Vector3
+  nearest({ x, z }) {
+    let best = 0, distance = Infinity;
+    this.samples.forEach((p, i) => {
+      const d = (p.x - x) ** 2 + (p.z - z) ** 2;
+      if (d < distance) { distance = d; best = i; }
+    });
+    return best * this.step;
+  }
+
+  // a place on the road, d metres left of the middle
+  point(s, d = 0, lift = 0, out = new THREE.Vector3()) {
+    const k = s / this.step + 1e-6, i = Math.floor(k), u = k - i;
+    const a = this.sample((i + 0.5) * this.step), b = this.sample((i + 1.5) * this.step);
+    return out.set(
+      lerp(a.x + a.lx * d, b.x + b.lx * d, u),
+      lerp(this.height(a, d), this.height(b, d), u) + lift,
+      lerp(a.z + a.lz * d, b.z + b.lz * d, u),
+    );
+  }
+
+  height(p, d) {
+    const inner = clamp(d, -this.edge, this.edge), out = Math.abs(d);
+    let y = p.y - inner * p.bank;
+    if (this.curb) y += 0.07 * clamp((out - this.half) / this.curb, 0, 1);
+    return out > this.edge ? y - (out - this.edge) * SHOULDER_DROP : y;
+  }
+
+  // is (x, z) between cross-sections i and i + 1? Fills in this.hit with how far along and how far sideways
+  inside(i, x, z) {
+    const a = this.samples[i], b = this.samples[(i + 1) % this.samples.length];
+    const past = (x - a.x) * a.tx + (z - a.z) * a.tz;
+    if (past < 0) return false;
+    const left = (x - b.x) * b.tx + (z - b.z) * b.tz;
+    if (left >= 0) return false;
+    const u = past / (past - left);
+    this.hit.u = u;
+    this.hit.d = (x - lerp(a.x, b.x, u)) * lerp(a.lx, b.lx, u) + (z - lerp(a.z, b.z, u)) * lerp(a.lz, b.lz, u);
+    return true;
+  }
+}
+
+// Collects coloured triangles so that everything generated here is one draw call per material.
+class Builder {
+  constructor() { this.positions = []; this.colors = []; this.paint = new THREE.Color(); }
+
+  tri(a, b, c, color) {
+    this.paint.set(color);
+    for (const p of [a, b, c]) {
+      this.positions.push(p.x, p.y, p.z);
+      this.colors.push(this.paint.r, this.paint.g, this.paint.b);
+    }
+  }
+
+  // wound so that it faces `towards`
+  quad(a, b, c, d, color, towards = UP) {
+    const n = b.clone().sub(a).cross(d.clone().sub(a));
+    if (n.dot(towards) < 0) [b, d] = [d, b];
+    this.tri(a, b, c, color);
+    this.tri(a, c, d, color);
+  }
+
+  // eight corners: four around the bottom, four above them
+  box(bottom, top, color) {
+    const middle = [...bottom, ...top].reduce((m, p) => m.add(p), new THREE.Vector3()).divideScalar(8);
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      const face = bottom[i].clone().add(top[j]).multiplyScalar(0.5);
+      this.quad(bottom[i], bottom[j], top[j], top[i], color, face.sub(middle));
+    }
+    this.quad(...top, color);
+  }
+
+  mesh(material) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3));
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+}
+
+const COLORED = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+const TUFTS = new THREE.MeshLambertMaterial({ flatShading: true, side: THREE.DoubleSide });
+
+// map coordinates in tracks.js are [right, up] as you see them on the minimap
+const onMap = ([right, up, height = 0]) => new THREE.Vector3(-right, height, up);
+
+function seeded(seed) {
+  return () => {
+    seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+const hills = (x, z) => Math.sin(x * 0.045 + 1.3) * Math.cos(z * 0.052) + 0.5 * Math.sin(x * 0.11 + z * 0.09) + 0.25 * Math.cos(x * 0.21 - z * 0.17);
+
+export class Track extends World {
+  constructor(plan) {
+    super();
+    Object.assign(this, { plan, id: plan.id, name: plan.name, look: plan.look });
+    this.random = seeded(plan.seed ?? 1);
+    this.water = plan.water ?? -Infinity;
+    this.found = { y: 0, normal: new THREE.Vector3(), surface: 'road' };
+    this.spots = {}; // prop name -> where to put each copy
+
+    this.main = new Ribbon(plan.road.map(onMap), {
+      closed: true, half: plan.width / 2, curb: CURB, banked: true, bridges: (plan.bridges ?? []).map((b) => b.map(onMap)),
+    });
+    this.length = this.main.length;
+    this.ribbons = [this.main];
+    this.addShortcut(plan.shortcut);
+    this.checkpoints = Math.round(this.length / CHECKPOINT_GAP);
+
+    this.near = new Map(); // road pieces a wheel could be standing on
+    this.far = new Map();  // road pieces that could be the closest one
+    for (const ribbon of this.ribbons) {
+      for (let i = 0; i < ribbon.segments; i++) {
+        const { x, z } = ribbon.samples[i];
+        for (const [cells, r] of [[this.near, ribbon.edge + SHOULDER + 3], [this.far, ribbon.edge + REACH + 3]]) {
+          addToCells(cells, { ribbon, i }, x - r, z - r, x + r, z + r);
+        }
+      }
+    }
+
+    this.ramps = (plan.ramps ?? []).map(({ at, length, height }) => {
+      const from = this.main.nearest(onMap(at));
+      return { from, to: from + length, height };
+    });
+    this.buildGround();
+    this.buildRoads();
+    this.buildBarriers();
+    this.placeProps();
+  }
+
+  addShortcut(plan) {
+    if (!plan) return;
+    const points = plan.points.map(onMap);
+    const from = this.main.nearest(points[0]), to = this.main.nearest(points.at(-1));
+    const start = this.main.point(from), end = this.main.point(to), last = points.length - 1;
+    points.forEach((p, i) => { p.y += lerp(start.y, end.y, i / last); });
+    points[0] = start;
+    points[last] = end;
+    this.shortcut = new Ribbon(points, { half: plan.width / 2 });
+    // tucked just under the main road where they overlap
+    for (const p of this.shortcut.samples) {
+      for (let i = 0; i < this.main.segments; i++) {
+        if (!this.main.inside(i, p.x, p.z) || Math.abs(this.main.hit.d) > this.main.edge + plan.width / 2) continue;
+        const { d } = this.main.hit, road = this.main.samples[i];
+        const low = Math.min(...[-1, 0, 1].map((k) => this.main.height(road, clamp(d + k * plan.width / 2, -this.main.edge, this.main.edge))));
+        p.y = low - 0.08;
+        break;
+      }
+    }
+    Object.assign(this.shortcut, { from, to, dirt: true });
+    this.ribbons.push(this.shortcut);
+  }
+
+  // ------------------------------------------------------------ what cars and cameras ask
+
+  raycastDown(x, y, z, reach) {
+    const out = this.found;
+    out.y = this.groundHeight(x, z, out.normal);
+    out.surface = 'grass';
+    for (const { ribbon, i } of this.near.get(cellKey(x, z)) ?? NOTHING) {
+      if (!ribbon.inside(i, x, z)) continue;
+      const { u, d } = ribbon.hit, off = Math.abs(d);
+      const a = ribbon.samples[i], b = ribbon.samples[(i + 1) % ribbon.samples.length];
+      if (off > ribbon.edge + (a.bridge ? 0 : SHOULDER)) continue;
+      let height = lerp(ribbon.height(a, d), ribbon.height(b, d), u), slope = lerp(a.slope, b.slope, u);
+      if (ribbon === this.main && off <= ribbon.half) {
+        const s = (i + u) * ribbon.step;
+        for (const ramp of this.ramps) {
+          if (s < ramp.from || s > ramp.to) continue;
+          const lift = ramp.height * (s - ramp.from) / (ramp.to - ramp.from);
+          if (height + lift > y + 0.1) continue; // beside or under it
+          height += lift;
+          slope += ramp.height / (ramp.to - ramp.from);
+        }
+      }
+      if (height <= out.y || height > y + 0.3) continue;
+      const tx = lerp(a.tx, b.tx, u), tz = lerp(a.tz, b.tz, u);
+      const tilt = off > ribbon.edge ? -Math.sign(d) * SHOULDER_DROP : -lerp(a.bank, b.bank, u); // height gained per metre left
+      out.y = height;
+      out.normal.set(-tx * slope - tz * tilt, 1, -tz * slope + tx * tilt).normalize();
+      out.surface = off > ribbon.edge ? 'grass' : ribbon.dirt ? 'dirt' : 'road';
+    }
+    return out.y >= y - reach ? out : null;
+  }
+
+  // the height of the grass, exactly as drawn: two flat triangles per square
+  groundHeight(x, z, normal) {
+    const { x0, z0, size, nx, nz, heights } = this.ground;
+    const gx = clamp((x - x0) / size, 0, nx - 0.001), gz = clamp((z - z0) / size, 0, nz - 0.001);
+    const i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j, row = nx + 1;
+    const a = heights[j * row + i], b = heights[j * row + i + 1], c = heights[(j + 1) * row + i], d = heights[(j + 1) * row + i + 1];
+    const dx = fx >= fz ? b - a : d - c, dz = fx >= fz ? d - b : c - a;
+    if (normal) normal.set(-dx / size, 1, -dz / size).normalize();
+    return a + dx * fx + dz * fz;
+  }
+
+  // Where along the lap is (x, z)? `near` is the last known answer, so cutting across the map doesn't count.
+  // Returns { s, d, off, ok } or null when far away from every road.
+  locate(x, z, near) {
+    let best = null, honest = null;
+    for (const { ribbon, i } of this.far.get(cellKey(x, z)) ?? NOTHING) {
+      if (!ribbon.inside(i, x, z)) continue;
+      const { u, d } = ribbon.hit, off = Math.max(0, Math.abs(d) - ribbon.edge);
+      if (off > REACH) continue;
+      const along = (i + u) * ribbon.step;
+      const s = ribbon === this.main ? along : lerp(ribbon.from, ribbon.to, along / ribbon.length);
+      if (!best || off < best.off) best = { s, d, off };
+      if ((!honest || off < honest.off) && Math.abs(this.gap(near, s)) < 45) honest = { s, d, off };
+    }
+    if (!best) return null;
+    // standing on a piece of road you shouldn't have reached yet is cheating, grass is just grass
+    return honest && (honest.off === 0 || best.off > 0) ? { ...honest, ok: true } : { ...best, ok: false };
+  }
+
+  // shortest way along the lap from s1 to s2, negative = backwards
+  gap(s1, s2) {
+    const half = this.length / 2;
+    return ((s2 - s1 + half) % this.length + this.length) % this.length - half;
+  }
+
+  // ------------------------------------------------------------ building it
+
+  // distance from the edge of the closest road, and that road's height there
+  roadEdge(x, z) {
+    let off = Infinity, y = 0;
+    for (const ribbon of this.ribbons) {
+      for (const p of ribbon.samples) {
+        if (p.bridge) continue;
+        const d = Math.hypot(x - p.x, z - p.z) - ribbon.edge;
+        if (d >= off) continue;
+        off = d;
+        y = ribbon.height(p, clamp((x - p.x) * p.lx + (z - p.z) * p.lz, -ribbon.edge, ribbon.edge));
+      }
+    }
+    return { off, y };
+  }
+
+  buildGround() {
+    const size = 4, margin = 76, { plan, look } = this;
+    const xs = this.main.samples.map((p) => p.x), zs = this.main.samples.map((p) => p.z);
+    const x0 = Math.min(...xs) - margin, z0 = Math.min(...zs) - margin;
+    const nx = Math.ceil((Math.max(...xs) + margin - x0) / size), nz = Math.ceil((Math.max(...zs) + margin - z0) / size);
+    const heights = new Float32Array((nx + 1) * (nz + 1));
+    this.ground = { x0, z0, size, nx, nz, heights };
+    const shore = new Uint8Array(heights.length);
+    const lakes = (plan.lakes ?? []).map(({ at, size: [rx, rz] }) => ({ ...onMap(at), rx, rz }));
+    const solidRoad = this.ribbons.flatMap((r) => r.samples.filter((p) => !p.bridge));
+    for (let j = 0; j <= nz; j++) {
+      for (let i = 0; i <= nx; i++) {
+        const x = x0 + i * size, z = z0 + j * size;
+        const { off, y } = this.roadEdge(x, z);
+        // the land follows the height of all nearby road, closest counts most
+        let sum = 0, weight = 0;
+        for (const p of solidRoad) {
+          const w = 1 / ((x - p.x) ** 2 + (z - p.z) ** 2 + 1) ** 2;
+          sum += p.y * w;
+          weight += w;
+        }
+        let h = sum / weight + (hills(x, z) * plan.hills + plan.hills * 0.6) * smoothstep(off, 4, 26);
+        h += 16 * smoothstep(off, 30, 85) * (0.75 + 0.25 * hills(x * 0.7, z * 0.7)); // hills all around hide the edge of the world
+        let wet = 0;
+        for (const lake of lakes) {
+          const r = Math.hypot((x - lake.x) / lake.rx, (z - lake.z) / lake.rz) + 0.05 * hills(x * 1.7, z * 1.7);
+          wet = Math.max(wet, 1 - smoothstep(r, 0.82, 1.12));
+        }
+        shore[j * (nx + 1) + i] = wet > 0;
+        if (wet) h = lerp(h, this.water - 3.5, wet * smoothstep(off, 1, 7));
+        heights[j * (nx + 1) + i] = off < 0.5 ? y - 0.6 : lerp(y - 0.12, h, smoothstep(off, 0.5, 6));
+      }
+    }
+
+    const build = new Builder(), shade = new THREE.Color(), sand = new THREE.Color(look.sand ?? look.grass[0]);
+    const [light, dark] = look.grass.map((c) => new THREE.Color(c));
+    const corner = (i, j) => new THREE.Vector3(x0 + i * size, heights[j * (nx + 1) + i], z0 + j * size);
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        const a = corner(i, j), b = corner(i + 1, j), c = corner(i, j + 1), d = corner(i + 1, j + 1);
+        for (const [p, q, r] of [[a, d, b], [a, c, d]]) {
+          shade.copy(light).lerp(dark, clamp(0.5 + hills(p.x * 1.3, p.z * 1.3) * 0.4 + (this.random() - 0.5) * 0.5, 0, 1));
+          if (shore[j * (nx + 1) + i] && Math.min(p.y, q.y, r.y) < this.water + 0.7) shade.lerp(sand, 0.9);
+          build.tri(p, q, r, shade);
+        }
+      }
+    }
+    this.group.add(build.mesh(COLORED));
+
+    if (plan.water === undefined) return;
+    const w = nx * size, d = nz * size;
+    const surface = new THREE.PlaneGeometry(w, d, Math.round(w / 9), Math.round(d / 9)).rotateX(-Math.PI / 2);
+    this.waves = new THREE.Mesh(surface, new THREE.MeshLambertMaterial({ color: look.water, flatShading: true, transparent: true, opacity: 0.88 }));
+    this.waves.position.set(x0 + w / 2, this.water, z0 + d / 2);
+    this.group.add(this.waves);
+  }
+
+  buildRoads() {
+    const { look, main } = this;
+    const build = new Builder();
+    const [roadA, roadB] = look.road, grass = look.grass[1];
+    const w = main.half, e = main.edge, o = e + SHOULDER;
+    const strips = (ribbon, i, edges, paint) => {
+      const a = i * ribbon.step, b = a + ribbon.step;
+      for (let k = 0; k + 1 < edges.length; k++) {
+        build.quad(ribbon.point(a, edges[k]), ribbon.point(a, edges[k + 1]), ribbon.point(b, edges[k + 1]), ribbon.point(b, edges[k]), paint(k));
+      }
+    };
+    // a block beside or across the road: from s0 to s1 and d0 to d1, h0 to h1 above the road surface
+    const block = (s0, s1, d0, d1, h0, h1, color) => {
+      const around = [[s0, d0], [s0, d1], [s1, d1], [s1, d0]];
+      build.box(around.map(([s, d]) => main.point(s, d, h0)), around.map(([s, d]) => main.point(s, d, h1)), color);
+    };
+    for (let i = 0; i < main.segments; i++) {
+      const tone = i % 8 < 4 ? roadA : roadB, s = i * main.step;
+      if (main.samples[i].bridge) {
+        strips(main, i, [-e, 0, e], () => look.planks[i % 2]);
+        for (const side of [-1, 1]) { // the thick edge of the deck, and a post every 8 m
+          block(s, s + main.step, side * (e - 0.3), side * e, -0.6, 0.02, look.planks[1]);
+          if (i % 4 === 0) block(s, s + 0.5, side * (e - 0.6), side * (e - 0.1), -6, -0.5, look.planks[1]);
+        }
+        continue;
+      }
+      const curb = look.curbs[(i >> 1) % 2], line = i % 4 < 2 ? look.line : tone;
+      const colors = [grass, curb, tone, look.line, tone, line, tone, look.line, tone, curb, grass];
+      strips(main, i, [-o, -e, -w, -w + 0.35, -w + 0.6, -0.14, 0.14, w - 0.6, w - 0.35, w, e, o], (k) => colors[k]);
+    }
+    if (this.shortcut) {
+      const { half, segments } = this.shortcut, [light, dark] = look.dirt;
+      const colors = [grass, light, dark, light, dark, light, grass]; // two wheel tracks
+      const edges = [-half - SHOULDER, -half, -half * 0.55, -half * 0.25, half * 0.25, half * 0.55, half, half + SHOULDER];
+      for (let i = 0; i < segments; i++) strips(this.shortcut, i, edges, (k) => colors[k]);
+    }
+
+    // checkered start line and the gate above it
+    const tile = w * 2 / 14;
+    for (let row = 0; row < 2; row++) {
+      for (let k = 0; k < 14; k++) {
+        const s = row * tile - tile, d = -w + k * tile;
+        build.quad(main.point(s, d, 0.03), main.point(s, d + tile, 0.03), main.point(s + tile, d + tile, 0.03), main.point(s + tile, d, 0.03),
+          (row + k) % 2 ? '#2f2836' : '#f7efdf');
+      }
+    }
+    for (const side of [1, -1]) {
+      block(-0.3, 0.3, side * (e + 0.5), side * (e + 1.1), -1, 6.6, look.gate[0]);
+      const { x, z } = main.point(0, side * (e + 0.8));
+      this.addPost(x, z, 0.3);
+    }
+    block(-0.22, 0.22, -e - 0.5, e + 0.5, 4.9, 6.2, look.gate[1]);
+    for (let k = 0; k < 16; k++) {
+      const d = -e + k * e / 8, row = k % 2;
+      block(-0.3, 0.3, d, d + e / 8, 5.0 + row * 0.55, 5.55 + row * 0.55, '#f7efdf');
+    }
+
+    for (const { from, to, height } of this.ramps) {
+      const pieces = 8, piece = (to - from) / pieces;
+      for (let i = 0; i < pieces; i++) {
+        const s = from + i * piece, t = s + piece, low = height * i / pieces, high = height * (i + 1) / pieces;
+        build.quad(main.point(s, -w, low), main.point(s, w, low), main.point(t, w, high), main.point(t, -w, high), look.ramp[i % 2]);
+        for (const side of [-w, w]) {
+          const a = main.point(s, side), b = main.point(t, side);
+          build.quad(a, b, main.point(t, side, high), main.point(s, side, low), look.ramp[1], a.clone().sub(main.point(s)));
+          this.addWall(a.x, a.z, b.x, b.z, a.y + low, b.y + high);
+        }
+      }
+      const l = main.point(to, -w), r = main.point(to, w);
+      build.quad(l, r, main.point(to, w, height), main.point(to, -w, height), look.ramp[1], main.point(to + 1).sub(main.point(to)));
+      this.addWall(l.x, l.z, r.x, r.z, l.y + height, r.y + height);
+    }
+    this.group.add(build.mesh(COLORED));
+
+    this.pads = this.plan.pads.map(({ at, side = 0 }) => {
+      const s = main.nearest(onMap(at)), p = main.point(s, side, 0.01), here = main.sample(s + 0.01);
+      const normal = new THREE.Vector3(-here.tx * here.slope + here.tz * here.bank, 1, -here.tz * here.slope - here.tx * here.bank).normalize();
+      this.put('boost_pad', p.x, p.y, p.z, here.heading, 1, normal);
+      return { x: p.x, y: p.y, z: p.z, s, side, sin: Math.sin(here.heading), cos: Math.cos(here.heading) };
+    });
+  }
+
+  // walls on the outside of sharp turns, along bridges, and wherever the plan asks for one
+  buildBarriers() {
+    const { main, plan, look } = this;
+    const build = new Builder();
+    const index = (s) => Math.floor(s / main.step + 0.001) % main.segments;
+    for (const side of [1, -1]) {
+      const wanted = main.samples.map((p) => p.curve * side < -1 / 40);
+      for (const [from, to, rail] of plan.rails ?? []) {
+        if (rail !== side) continue;
+        for (let i = index(main.nearest(onMap(from))), end = index(main.nearest(onMap(to))); i !== end; i = (i + 1) % main.segments) wanted[i] = true;
+      }
+      const grown = wanted.map((_, i) => [-6, -3, 0, 3, 6].some((k) => wanted[(i + k + main.segments) % main.segments]));
+      const spot = (i) => main.point(i * main.step, side * (main.samples[i % main.segments].bridge ? main.half + 0.5 : main.edge + 1.6));
+      const blocked = (p) => this.ribbons.some((r) => r.samples.some((q) => {
+        const reach = r.edge + (r === main ? 1.2 : 6); // a wide mouth for shortcuts
+        return !q.bridge && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < reach * reach;
+      }));
+      for (let i = 0; i < main.segments; i++) {
+        const { bridge, lx, lz } = main.samples[i];
+        if (!bridge && !grown[i]) continue;
+        const a = spot(i), b = spot(i + 1);
+        if (!bridge && (blocked(a) || blocked(b))) continue;
+        const thick = new THREE.Vector3(lx, 0, lz).multiplyScalar(side * 0.45);
+        const corners = [a, b, b.clone().add(thick), a.clone().add(thick)];
+        const height = bridge ? 0.8 : look.barrier.height;
+        const color = bridge ? look.planks[i % 2] : look.barrier.colors[(i >> 1) % look.barrier.colors.length];
+        build.box(corners.map((p) => p.clone().setY(p.y - 1.2)), corners.map((p) => p.clone().setY(p.y + height)), color);
+        this.addWall(a.x, a.z, b.x, b.z);
+      }
+    }
+    const mesh = build.mesh(COLORED);
+    mesh.castShadow = true;
+    this.solids.push(mesh);
+    this.barriers.push(mesh);
+    this.group.add(mesh);
+  }
+
+  // ------------------------------------------------------------ scenery
+
+  put(name, x, y, z, turn = 0, size = 1, normal) { (this.spots[name] ??= []).push({ x, y, z, turn, size, normal }); }
+
+  placeProps() {
+    const { plan, main, random } = this;
+    const taken = [];
+    const free = (x, z, room) => taken.every((t) => Math.hypot(t.x - x, t.z - z) > room + t.room);
+    const take = (x, z, room) => taken.push({ x, z, room });
+    const dry = (x, z) => this.groundHeight(x, z) > this.water + 0.6;
+
+    for (const [right, up, size = 1.5] of plan.houses ?? []) {
+      const { x, z } = onMap([right, up]);
+      const face = main.point(main.nearest({ x, z }));
+      const turn = Math.atan2(face.x - x, face.z - z);
+      this.put('house', x, this.groundHeight(x, z) - 0.25, z, turn, size);
+      take(x, z, 4.2 * size);
+      const sin = Math.sin(turn), cos = Math.cos(turn);
+      const corners = [[2.5, 2], [-2.5, 2], [-2.5, -2], [2.5, -2]].map(([l, f]) => [x + (l * cos + f * sin) * size, z + (f * cos - l * sin) * size]);
+      corners.forEach(([ax, az], i) => this.addWall(ax, az, ...corners[(i + 1) % 4]));
+    }
+
+    // rows of fences and lamps beside the road: [from, to, side]
+    const along = ([from, to, side], gap, out, each) => {
+      const start = main.nearest(onMap(from)), end = start + (main.nearest(onMap(to)) - start + main.length) % main.length;
+      for (let s = start; s <= end; s += gap) each(s, side * (main.edge + out));
+    };
+    for (const row of plan.fences ?? []) {
+      along(row, 2.4, 4.6, (s, d) => {
+        const a = main.point(s, d), b = main.point(s + 2.4, d);
+        const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
+        if (this.roadEdge(x, z).off < 2 || !free(x, z, 1)) return;
+        this.put('fence', x, this.groundHeight(x, z) - 0.05, z, Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2);
+        this.addWall(a.x, a.z, b.x, b.z);
+        take(x, z, 0.1);
+      });
+    }
+    this.lamps = [];
+    for (const row of plan.lamps ?? []) {
+      along(row, 26, 2.6, (s, d) => {
+        const p = main.point(s, d);
+        if (this.roadEdge(p.x, p.z).off < 1.5 || !dry(p.x, p.z) || !free(p.x, p.z, 0.6)) return;
+        const y = this.groundHeight(p.x, p.z) - 0.05;
+        this.put('lamp_post', p.x, y, p.z, 0, 1.25);
+        this.lamps.push(new THREE.Vector3(p.x, y + 4, p.z));
+        this.addPost(p.x, p.z, 0.15);
+        take(p.x, p.z, 1);
+      });
+    }
+    for (const { at, size: [columns, rows] } of plan.graves ?? []) {
+      const middle = onMap(at);
+      for (let i = 0; i < columns * rows; i++) {
+        const x = middle.x + (i % columns - (columns - 1) / 2) * 3.4 + (random() - 0.5) * 0.7;
+        const z = middle.z + (Math.floor(i / columns) - (rows - 1) / 2) * 4 + (random() - 0.5) * 0.7;
+        if (random() < 0.12 || this.roadEdge(x, z).off < 3 || !free(x, z, 0.6)) continue;
+        this.put('gravestone', x, this.groundHeight(x, z) - 0.06, z, (random() - 0.5) * 0.5, 1.25 + random() * 0.5);
+        this.addPost(x, z, 0.4);
+        take(x, z, 0.8);
+      }
+    }
+    for (const spot of plan.cones ?? []) {
+      const { x, z } = onMap(spot);
+      this.put('cone', x, this.raycastDown(x, 60, z, 200).y, z, 0, 1.2);
+      take(x, z, 0.5);
+    }
+    // everything else grows wherever there is room
+    const { x0, z0, size, nx, nz } = this.ground;
+    const solid = { pine: 0.35, round_tree: 0.35, rock: 0.75, pumpkin: 0.4 };
+    for (const [name, count, { out = 4, within = 62, scale = [1, 1.7], room = 2 } = {}] of plan.scatter) {
+      for (let placed = 0, tries = 0; placed < count && tries < count * 40; tries++) {
+        const x = x0 + random() * nx * size, z = z0 + random() * nz * size;
+        const { off } = this.roadEdge(x, z);
+        if (off < out || off > within || random() < off / within * 0.6 || !dry(x, z) || !free(x, z, room)) continue;
+        const big = lerp(...scale, random());
+        this.put(name, x, this.groundHeight(x, z) - 0.12, z, random() * 6.28, big);
+        if (solid[name] && off < REACH) this.addPost(x, z, solid[name] * big);
+        take(x, z, room);
+        placed++;
+      }
+    }
+    this.placeTufts();
+  }
+
+  // little grass blades and flowers: they make speed visible on the grass
+  placeTufts() {
+    const { random, look } = this, { x0, z0, size, nx, nz } = this.ground;
+    const mesh = new THREE.InstancedMesh(new THREE.ConeGeometry(0.16, 0.5, 3, 1, true).translate(0, 0.2, 0), TUFTS, 1500);
+    const dummy = new THREE.Object3D(), color = new THREE.Color();
+    let i = 0;
+    for (let tries = 0; i < 1500 && tries < 30000; tries++) {
+      const x = x0 + random() * nx * size, z = z0 + random() * nz * size, { off } = this.roadEdge(x, z);
+      if (off < 1 || off > 24 || this.groundHeight(x, z) < this.water + 0.5) continue;
+      dummy.position.set(x, this.raycastDown(x, 90, z, 200).y, z);
+      dummy.rotation.y = random() * 6;
+      dummy.scale.set(1, 0.7 + random() * 1.1, 1);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      mesh.setColorAt(i++, color.set(look.tufts[Math.floor(random() * look.tufts.length)]));
+    }
+    mesh.count = i;
+    this.group.add(mesh);
+  }
+
+  async loadProps() {
+    this.group.add(...await Promise.all(Object.entries(this.spots).map(([name, spots]) => instancedProp(name, spots, this.look.paint))));
+    this.group.updateMatrixWorld(true);
+  }
+
+  // place 0 starts right behind the line
+  gridSpot(place) {
+    const s = this.length - 5 - place * 4.2, d = place % 2 ? -2.6 : 2.6;
+    return { position: this.main.point(s, d), heading: this.main.sample(s).heading, s: s - this.length };
+  }
+
+  update(time) {
+    if (!this.waves) return;
+    const spots = this.waves.geometry.attributes.position;
+    for (let i = 0; i < spots.count; i++) {
+      spots.setY(i, Math.sin(time * 1.1 + spots.getX(i) * 0.35) * 0.09 + Math.cos(time * 0.9 + spots.getZ(i) * 0.31) * 0.09);
+    }
+    spots.needsUpdate = true;
+  }
+
+  dispose() {
+    this.group.traverse((o) => {
+      if (o.isInstancedMesh) o.dispose();
+      else if (o.isMesh) o.geometry.dispose();
+    });
+  }
+}
+
+export async function loadTrack(id) {
+  const track = new Track(TRACKS.find((t) => t.id === id) ?? TRACKS[0]);
+  await track.loadProps();
+  return track;
+}

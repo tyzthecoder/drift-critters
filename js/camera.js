@@ -1,0 +1,88 @@
+import * as THREE from 'three';
+import { damp, wrapAngle } from './car.js';
+
+export const CAMERA = {
+  distance: 4.8,      // metres behind the car
+  height: 2.3,
+  lookAhead: 3,       // looks at a point this far in front of the car
+  lookHeight: 0.9,
+  followTurn: 6,      // how quickly it swings round behind you: lower = lazier
+  followMove: 14,
+  driftSwing: 0.6,    // share of the slide angle that stays visible in a drift
+  fov: 62,
+  fovSpeed: 14,       // extra at top speed
+  fovBoost: 14,       // extra during a boost
+};
+
+export class ChaseCamera {
+  constructor(camera) {
+    this.camera = camera;
+    this.position = new THREE.Vector3();
+    this.target = new THREE.Vector3();
+    this.eye = new THREE.Vector3();
+    this.away = new THREE.Vector3();
+    this.ray = new THREE.Raycaster();
+    this.shakePower = 0;
+    this.fresh = true;
+  }
+
+  // orbit: slowly circle round the car, for the title screen and after the finish
+  shake(power) { this.shakePower = Math.min(0.5, Math.max(this.shakePower, power)); }
+  reset() { this.fresh = true; }
+
+  update(car, carPosition, world, dt, orbit = false) {
+    const C = CAMERA;
+    this.orbit = orbit ? (this.orbit ?? 0) + dt * 0.35 : 0;
+    const yaw = car.heading - car.slip * C.driftSwing + this.orbit;
+    const pace = Math.min(1, car.speed / car.topSpeed);
+    if (this.fresh) {
+      this.yaw = yaw;
+      this.position.copy(carPosition);
+      this.camera.fov = C.fov;
+      this.back = C.distance;
+      this.fresh = false;
+    }
+    this.yaw += wrapAngle(yaw - this.yaw) * (1 - Math.exp(-C.followTurn * dt));
+    // left-right and forwards stay tight, up and down is softer so bumps don't rattle the view
+    this.position.x = damp(this.position.x, carPosition.x, C.followMove * 3, dt);
+    this.position.z = damp(this.position.z, carPosition.z, C.followMove * 3, dt);
+    this.position.y = damp(this.position.y, carPosition.y, C.followMove * 0.6, dt);
+
+    const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
+
+    // stay on the car's side of low barriers: come closer and look down from higher up
+    this.ray.ray.origin.set(this.position.x, this.position.y + 0.6, this.position.z);
+    this.ray.ray.direction.set(-sin, 0, -cos);
+    this.ray.far = C.distance + 0.6;
+    const barrier = this.ray.intersectObjects(world.barriers, false)[0];
+    const back = barrier ? Math.max(0.5, barrier.distance - 0.6) : C.distance;
+    this.back = damp(this.back, back, back < this.back ? 25 : 3, dt);
+    const height = C.height + (1 - this.back / C.distance) * 1.6;
+    this.eye.set(this.position.x - sin * this.back, this.position.y + height, this.position.z - cos * this.back);
+    const ahead = C.lookAhead * this.back / C.distance;
+    this.target.set(this.position.x + sin * ahead, this.position.y + C.lookHeight, this.position.z + cos * ahead);
+
+    // pull in if anything taller is between the car and the camera
+    const head = this.ray.ray.origin.set(this.position.x, this.position.y + 1.1, this.position.z);
+    this.away.subVectors(this.eye, head);
+    const reach = this.away.length();
+    this.ray.ray.direction.copy(this.away.divideScalar(reach));
+    this.ray.far = reach + 0.4;
+    const blocked = this.ray.intersectObjects(world.solids, false)[0];
+    if (blocked) this.eye.copy(head).addScaledVector(this.away, Math.max(0.6, blocked.distance - 0.4));
+
+    // never under the ground
+    const ground = world.raycastDown(this.eye.x, this.eye.y + 5, this.eye.z, 60);
+    if (ground) this.eye.y = Math.max(this.eye.y, ground.y + 0.7);
+
+    this.shakePower = damp(this.shakePower, 0, 7, dt);
+    this.eye.x += (Math.random() - 0.5) * this.shakePower;
+    this.eye.y += (Math.random() - 0.5) * this.shakePower;
+
+    this.camera.position.copy(this.eye);
+    this.camera.lookAt(this.target);
+    const fov = C.fov + C.fovSpeed * pace * pace + (car.boostLeft > 0 ? C.fovBoost : 0);
+    this.camera.fov = damp(this.camera.fov, fov, car.boostLeft > 0 ? 9 : 3.5, dt);
+    this.camera.updateProjectionMatrix();
+  }
+}

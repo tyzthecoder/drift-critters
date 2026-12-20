@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Drift Critters driving checks</title>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+<pre id="out">running...</pre>
+<script type="module">
+// Drives the real car controller on the real test map, without drawing. Open this page to run it.
+import * as THREE from 'three';
+import { Car, TUNING as T } from './js/car.js';
+import { createTestTrack } from './js/testtrack.js';
+
+const lines = [];
+const check = (name, ok, detail) => lines.push(`${ok ? 'PASS' : 'FAIL'}  ${name}  (${detail})`);
+const STEP = 1 / 60;
+const deg = (r) => Math.round(r * 180 / Math.PI);
+const world = await createTestTrack();
+const go = { throttle: 1, brake: 0, steer: 0, drift: false };
+const start = (x, z, heading, speed = 0) => {
+  const car = new Car();
+  car.placeAt(new THREE.Vector3(x, 0, z), heading);
+  car.velocity.set(Math.sin(heading) * speed, 0, Math.cos(heading) * speed);
+  return car;
+};
+const run = (car, input, seconds, each = () => {}) => {
+  for (let t = 0; t < seconds; t += STEP) { car.step(input, STEP, world); each(t); }
+};
+
+{
+  const car = start(80, -85, 0);
+  let reached = Infinity;
+  run(car, go, 5, (t) => { if (car.speed > T.topSpeed * 0.9) reached = Math.min(reached, t); });
+  check('gets to 90% of top speed in 1 to 4 s', reached > 1 && reached < 4, `${reached.toFixed(2)} s`);
+  check('never passes top speed without a boost', car.speed <= T.topSpeed + 0.01, `${car.speed.toFixed(1)} m/s`);
+  check('rides flat on the ground', Math.abs(car.position.y) < 0.05, `height ${car.position.y.toFixed(3)}`);
+}
+{
+  const car = start(0, 0, 0, 20);
+  let slip = 0;
+  run(car, { ...go, steer: 1 }, 1.5, () => { slip = Math.max(slip, Math.abs(car.slip)); });
+  check('normal turning does not feel like ice', slip < 0.21, `slides ${deg(slip)} degrees`);
+}
+for (const side of [1, -1]) {
+  for (const [name, steer] of [['tight', 1], ['neutral', 0], ['wide', -1]]) {
+    const car = start(0, -10, 0, 22);
+    run(car, { ...go, steer: side, drift: true }, 0.4);
+    run(car, { ...go, steer: steer * side, drift: true }, 0.7);
+    const before = Math.atan2(car.velocity.x, car.velocity.z);
+    run(car, { ...go, steer: steer * side, drift: true }, 0.5);
+    const turned = Math.atan2(Math.sin(Math.atan2(car.velocity.x, car.velocity.z) - before), Math.cos(Math.atan2(car.velocity.x, car.velocity.z) - before)) * side * 2;
+    const angle = car.slip * side;
+    check(`${side > 0 ? 'left' : 'right'} ${name} drift slides 22 to 42 degrees into the turn`, angle > 0.38 && angle < 0.74 && turned > 0.2,
+      `${deg(angle)} degrees, turning ${deg(turned)} degrees/s, ${car.speed.toFixed(1)} m/s`);
+  }
+}
+{
+  const tops = [];
+  T.boostCharge.forEach((seconds, i) => {
+    const car = start(0, 0, 0, 22);
+    run(car, { ...go, steer: 1, drift: true }, seconds / 1.25 + 0.35);
+    const tier = car.tier;
+    let fastest = 0;
+    run(car, go, 0.5, () => { fastest = Math.max(fastest, car.speed); });
+    tops.push(fastest);
+    check(`drift long enough for tier ${i + 1}, then boost`, tier === i + 1 && fastest > T.topSpeed + 2, `tier ${tier}, ${fastest.toFixed(1)} m/s`);
+  });
+  check('bigger tiers boost faster', tops[0] < tops[1] && tops[1] < tops[2], tops.map((t) => t.toFixed(1)).join(' < '));
+}
+for (const [name, x, z, height] of [['small', 0, 10, 1.5], ['big', 14, 5, 3]]) {
+  const car = start(x, z, 0, 24);
+  let peak = 0, air = 0, landed = 0;
+  run(car, go, 2.2, () => {
+    peak = Math.max(peak, car.position.y);
+    if (!car.grounded) air += STEP;
+    landed += car.events.splice(0).filter((e) => e.type === 'land').length;
+  });
+  check(`${name} ramp gives a jump and a landing`, peak > height && peak < height + 4 && air > 0.4 && landed > 0 && car.grounded, `peak ${peak.toFixed(1)} m, ${air.toFixed(2)} s in the air`);
+}
+{
+  const car = start(0, 70, 0, 38);
+  let deepest = 0;
+  run(car, go, 2, () => { deepest = Math.max(deepest, car.position.z); });
+  check('head-on into a wall at boost speed does not go through', deepest < 90, `stopped at ${deepest.toFixed(2)} of 90`);
+  const scrape = start(70, 0, 0.35, 24);
+  run(scrape, go, 1.6);
+  check('glancing a wall slides along it', scrape.speed > 12 && scrape.position.x < 90, `${scrape.speed.toFixed(1)} m/s after`);
+}
+{
+  // ten minutes of random button mashing: no NaN, no escaping, no flying off
+  let bad = '', highest = 0, stuck = 0, seed = 7;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let n = 0; n < 10 && !bad; n++) {
+    const car = start(random() * 100 - 50, -10, random() * 6);
+    for (let i = 0; i < 60 && !bad; i++) {
+      const input = { throttle: random() > 0.15 ? 1 : 0, brake: random() > 0.85 ? 1 : 0, steer: Math.round(random() * 2 - 1), drift: random() > 0.5 };
+      run(car, input, 1, () => {
+        const p = car.position;
+        highest = Math.max(highest, p.y);
+        if (![p.x, p.y, p.z, car.heading, car.speed].every(Number.isFinite)) bad = 'NaN';
+        else if (Math.abs(p.x) > 90 || Math.abs(p.z) > 90 || p.y < -1 || p.y > 9) bad = `escaped to ${p.toArray().map((v) => v.toFixed(1))}`;
+      });
+      if (input.throttle && !input.brake && car.speed < 1) stuck++;
+    }
+  }
+  check('survives 10 minutes of random driving', !bad, bad || `highest ${highest.toFixed(1)} m, ${stuck} s of 600 held against a wall`);
+}
+// ---- tracks, laps and bots
+{
+  const { Track } = await import('./js/track.js');
+  const { TRACKS } = await import('./js/tracks.js');
+  const { Race, LAPS } = await import('./js/race.js');
+  const { bump } = await import('./js/car.js');
+  const { DIFFICULTIES, DRIVERS, VEHICLES, combine } = await import('./js/roster.js');
+  let seed = 5;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (const plan of TRACKS) {
+    const track = new Track(plan);
+    const entries = [...Array(6)].map((_, i) => ({ name: `${i}`, stats: combine(DRIVERS[i % 4], VEHICLES[i % 3]) }));
+    const race = new Race(track, entries, DIFFICULTIES[1], random);
+    let respawns = 0;
+    while (race.racers.some((r) => r.finished === null) && race.time < 240) {
+      race.step(null, STEP);
+      respawns += race.events.splice(0).filter((e) => e.type === 'respawn').length;
+      for (const car of race.cars) car.events.length = 0;
+    }
+    const done = race.racers.filter((r) => r.laps.length === LAPS);
+    check(`${plan.id}: 6 bots finish ${LAPS} laps`, done.length === 6 && respawns <= 2,
+      `${done.length} finished, slowest ${Math.max(...race.racers.map((r) => r.finished ?? 999)).toFixed(0)} s, ${respawns} respawns`);
+
+    // jumping ahead across the grass does not count, and puts you back
+    const cheat = new Race(track, entries.slice(0, 1), DIFFICULTIES[1]);
+    const racer = cheat.racers[0];
+    cheat.time = 1;
+    racer.progress = 100;
+    racer.checkpoint = 3;
+    racer.car.placeAt(track.main.point(400, 0, 0.3), 0);
+    racer.autopilot = false;
+    for (let t = 0; t < 3; t += STEP) cheat.step({ throttle: 0, brake: 0, steer: 0, drift: false }, STEP);
+    check(`${plan.id}: cutting across the map doesn't count`, racer.progress < 130 && racer.laps.length === 0, `progress ${racer.progress.toFixed(0)} m, sent back`);
+
+    // the shortcut does count
+    const short = track.shortcut, middle = short.point(short.length / 2);
+    const spot = track.locate(middle.x, middle.z, (short.from + short.to) / 2 - 20);
+    check(`${plan.id}: the shortcut counts as progress`, spot?.ok, spot ? `${spot.s.toFixed(0)} m along a ${track.length.toFixed(0)} m lap` : 'not found');
+
+    // grass is slow, boost pads are fast
+    const drive = (car, seconds, each) => { for (let t = 0; t < seconds; t += STEP) { car.step(go, STEP, track); each(); } };
+    const pad = track.pads[0];
+    const car = start(pad.x - pad.sin * 30, pad.z - pad.cos * 30, Math.atan2(pad.sin, pad.cos), 20);
+    car.position.y = track.main.point(pad.s - 30).y + 0.3;
+    let fastest = 0;
+    drive(car, 2.2, () => { fastest = Math.max(fastest, car.speed); });
+    check(`${plan.id}: boost pad speeds you up`, fastest > T.topSpeed + 4, `${fastest.toFixed(1)} m/s`);
+    let grassy = null;
+    for (let s = 0; s < track.length && !grassy; s += 6) {
+      const p = track.main.point(s, track.main.edge + 12);
+      const hit = track.raycastDown(p.x, p.y + 10, p.z, 30);
+      if (hit?.surface === 'grass' && track.locate(p.x, p.z, s)?.off > 8) grassy = { p, s };
+    }
+    const lawn = start(grassy.p.x, grassy.p.z, track.main.sample(grassy.s).heading, 0);
+    lawn.position.y = track.raycastDown(grassy.p.x, grassy.p.y + 10, grassy.p.z, 30).y;
+    let top = 0;
+    drive(lawn, 4, () => { top = Math.max(top, lawn.speed); });
+    check(`${plan.id}: grass slows you down`, top > 5 && top < T.topSpeed * T.grassSpeed + 2, `${top.toFixed(1)} m/s on grass`);
+  }
+  const light = start(0, 0, 0), heavy = new Car({ weight: 2 });
+  heavy.placeAt(new THREE.Vector3(1, 0, 0), 0);
+  light.velocity.x = 10;
+  bump(light, heavy);
+  check('a light car loses more speed in a bump than a heavy one', 10 - light.velocity.x > heavy.velocity.x * 1.5 && heavy.velocity.x > 1,
+    `light ${light.velocity.x.toFixed(1)} m/s, heavy ${heavy.velocity.x.toFixed(1)} m/s`);
+}
+
+document.getElementById('out').textContent = lines.join('\n');
+document.title = lines.some((l) => l.startsWith('FAIL')) ? 'FAILED' : 'PASSED';
+</script>
+</html>
