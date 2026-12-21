@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Drift Critters</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
-<link rel="stylesheet" href="style.css?v=20261221-aero">
+<link rel="stylesheet" href="style.css?v=20261221-garage">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
@@ -34,8 +34,8 @@
 <div id="message" role="status"></div>
 
 <section class="screen" id="title" hidden>
-  <div class="title-mark"><h1>Drift<br>Critters</h1></div>
-  <button class="go" data-do="play">Race now <span aria-hidden="true">›</span></button>
+  <div class="title-mark"><h1>drift<span>critters</span></h1></div>
+  <button class="go" data-do="play">Race now <span aria-hidden="true">→</span></button>
   <div class="row"><button data-do="online">Online</button><button data-do="career">Career</button><button data-do="trialboard">Time Trial Records</button><button data-do="settings">Settings</button></div>
   <p class="keys" id="keyboard-hints"><b>WASD</b> or arrows to drive, hold <b>Space</b> or <b>Shift</b> while turning to drift, let go to boost<br>
     <b>V</b> change camera, <b>R</b> back on the road, <b>Esc</b> pause. A gamepad works too.</p>
@@ -49,12 +49,18 @@
   <div class="row"><button data-do="back">Back</button><button class="go" data-do="next">Next</button></div>
 </section>
 
-<section class="screen pick" id="driver" hidden>
-  <h2>Who's driving?</h2>
-  <div class="cards" id="driver-cards"></div>
-  <div id="driver-about"></div>
-  <div class="bars" id="driver-bars"></div>
-  <div class="row"><button data-do="back">Back</button><button class="go" data-do="next">Next</button></div>
+<section class="screen" id="driver" hidden>
+  <div class="garage-panel">
+    <h2>Choose your driver</h2>
+    <div class="cards" id="driver-cards"></div>
+    <div id="driver-about"></div>
+    <div class="bars" id="driver-bars"></div>
+    <div class="row garage-actions"><button data-do="back">Back</button><button class="go" data-do="next">Choose ride <span aria-hidden="true">→</span></button></div>
+  </div>
+  <div id="garage-stage" aria-label="3D driver preview">
+    <div id="garage-caption"><b id="garage-name"></b><small id="garage-ride"></small></div>
+    <div class="garage-rotate"><button data-do="viewleft" aria-label="Rotate preview left">‹</button><button data-do="viewright" aria-label="Rotate preview right">›</button></div>
+  </div>
 </section>
 
 <section class="screen pick" id="vehicle" hidden>
@@ -194,7 +200,7 @@
 
 <section class="screen" id="loading"><h2>Loading...</h2><p id="tip"></p></section>
 
-<script type="module" src="js/main.js?v=20261221-aero"></script>
+<script type="module" src="js/main.js?v=20261221-garage"></script>
 </body>
 </html>
 

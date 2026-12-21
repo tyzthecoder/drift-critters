@@ -360,7 +360,9 @@ export function buildMenus(onDo, onChoice) {
     const { driver, vehicle } = chosen();
     if (!driver || !vehicle) return; // an old saved choice that no longer exists, fixed a moment later
     const about = $('driver-about');
-    about.replaceChildren(make('b', '', `${driver.name}`), driver.about);
+    about.replaceChildren(make('b', '', driver.name), driver.about);
+    $('garage-name').textContent = driver.name;
+    $('garage-ride').textContent = vehicle.name;
     for (const id of ['driver-bars', 'vehicle-bars', 'online-bars']) {
       const bars = $(id);
       if (!bars.children.length) for (const { name } of statBars(driver, vehicle)) {
@@ -373,7 +375,13 @@ export function buildMenus(onDo, onChoice) {
     onChoice();
   };
   const next = () => onDo('next');
-  cards('driver-cards', 'driver', DRIVERS, (b, d) => { b.append(d.name); }, changed, next);
+  const portrait = (b, d) => {
+    const image = document.createElement('img');
+    image.src = `models/portraits/${d.id}.webp?v=garage`;
+    image.alt = ''; image.draggable = false; image.decoding = 'async';
+    b.append(image, make('span', 'driver-name', d.name));
+  };
+  cards('driver-cards', 'driver', DRIVERS, portrait, changed, next);
   cards('vehicle-cards', 'vehicle', VEHICLES, card, changed, next);
   // the same pickers in the online lobby (they share the saved choice with the menus above)
   cards('online-drivers', 'driver', DRIVERS, (b, d) => { b.append(d.name); }, changed, () => {});

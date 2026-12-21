@@ -349,7 +349,7 @@ def cat_texture(look):
     return c
 
 
-def critter_body(b, jumper, stripe, dark, limb, paw, sleeve=None, thin=1.0):
+def critter_body(b, jumper, stripe, dark, limb, paw, sleeve=None, thin=1.0, baggy=False, foot=None):
     """The approved body: bean jumper, stubby arms on the steering wheel, stubby legs."""
     body = [(0, .13, .12), (.04, .185, .165), (.12, .195, .175), (.19, .18, .165), (.25, .165, .15),
             (.31, .145, .135), (.42, .1, .1)]
@@ -360,9 +360,9 @@ def critter_body(b, jumper, stripe, dark, limb, paw, sleeve=None, thin=1.0):
         b.tube([(s * .1, .01, .3, .06 * thin), (s * .215, -.1, .25, .066 * thin), (s * .18, -.29, .295, .056 * thin)],
                sleeve or jumper, 6, 1)
         b.ball((s * .165, -.33, .315), (.068, .075, .068), paw, 6, 3)
-        b.tube([(s * .08, -.02, .08, .085 * thin), (s * .14, -.22, .1, .08 * thin), (s * .152, -.36, .085, .07 * thin)],
+        b.tube([(s * .08, -.02, .08, .085 * thin), (s * .14, -.22, .1, (.105 if baggy else .08) * thin), (s * .152, -.36, .085, (.085 if baggy else .07) * thin)],
                limb, 6, 1)
-        b.ball((s * .155, -.385, .1), (.08, .068, .1), paw, 6, 3)
+        b.ball((s * .155, -.385, .1), (.085, .085, .1) if foot else (.08, .068, .1), foot or paw, 6, 3)
 
 
 def tail(b, color):
@@ -576,6 +576,90 @@ def build_otter():
     b.build("body", root, c.material())
     return root
 
+
+# These three new designs retain their legacy asset IDs for saved games and leaderboard compatibility.
+def human_face(name, look, hair, beard=False):
+    c = Canvas("dc_" + name, 128)
+    c.rect(0, 64, 128, 64, "skin")
+    c.rect(0, 113, 128, 15, hair)
+    paint_face(c, 32, 98, look, "skin_shade", nose=None)
+    c.rect(30, 91, 4, 2, "skin_shade")
+    for s in (-1, 1):
+        c.rect(32+s*11-5, 105, 10, 2, hair)
+    if beard:
+        c.rect(25, 83, 14, 3, "brown")
+        c.rect(22, 86, 3, 4, "brown")
+        c.rect(39, 86, 3, 4, "brown")
+    return c
+
+def human_head(b, width=.24, height=.255, jaw=.91):
+    b.ball((0,0,.40),(.106,.10,.105),"skin",8,4)
+    head_ball(b, HEAD, (width,.22,height), 10, 7,
+              lambda v: Vector((v.x*(jaw if v.z<-.1 else 1), v.y, v.z)))
+    for s in (-1,1):
+        b.ball(head_point((s*(width-.015),0,.19)), (.048,.042,.061), "skin", 6, 3)
+    b.ball(head_point((0,-.22,.20)), (.036,.044,.044), "skin", 6, 3)
+
+def human_legs(b, pants, shoes, baggy=False):
+    for s in (-1,1):
+        r=.099 if baggy else .084
+        b.tube([(s*.08,.02,.15,r),(s*.15,-.23,.105,r),(s*.155,-.39,.08,r*.83)],
+               pants, 7, 1)
+        b.ball((s*.155,-.39,.075),(.092,.11,.067),lambda i,j: "cream" if i==2 else shoes,7,4)
+
+def human_arms(b, sleeve, thick=.064, under=None):
+    for s in (-1,1):
+        b.tube([(s*.13,.015,.32,thick),(s*.225,-.10,.255,thick),(s*.165,-.33,.315,thick*.83)],
+               sleeve if under is None else lambda i,j: sleeve if i==0 else under, 7, 2)
+        b.ball((s*.165,-.33,.315), (.066,.075,.063), "skin", 7, 3)
+
+def build_chad():
+    root = new_root("frog")
+    c=human_face("chad","smug","brown")
+    b=Solid(c)
+    body=[(.015,.145,.112),(.075,.168,.13),(.15,.14,.12),(.23,.18,.15),(.31,.224,.14),(.37,.19,.12),(.415,.10,.09)]
+    b.loft([[(x,y+.026,z) for x,y in superellipse(w,d,2.55,10)] for z,w,d in body],
+           lambda i,j:"iron" if i<2 else "skin")
+    for s in (-1,1):
+        b.ball((s*.094,-.087,.297),(.105,.085,.083),"skin",8,4)
+        b.ball((s*.22,-.019,.303),(.085,.076,.083),"skin",7,4)
+    human_arms(b,"skin",.084)
+    human_legs(b,"iron","ink")
+    human_head(b,.245,.255,1.04)
+    # Colour the crew cut with a distinct cap of low-poly hair.
+    # head_ball uses facial projection; a solid brown crown reads from all angles.
+    b.ball(head_point((0,.015,.405)),(.208,.181,.115),"brown",10,5)
+    head_tube(b,[(-.12,-.115,.42,.09),(-.04,-.135,.49,.083),(.055,-.118,.50,.065),(.145,-.09,.45,.029)],"brown",6,1,.8)
+    b.build("body",root,c.material())
+    return root
+
+def build_skate():
+    root = new_root("toucan")
+    c=human_face("skate","sleepy","yellow")
+    b=Solid(c)
+    critter_body(b,"ink","ink","metal","blue","skin",sleeve="metal",thin=1.08,baggy=True,foot="ink")
+    human_head(b,.23,.25,.90)
+    # Shaggy blond fringe, original asymmetrical shape under a backwards cap.
+    for x,y,h in [(-.15,-.155,.34),(-.065,-.195,.35),(.027,-.20,.32),(.12,-.155,.36),(.17,-.10,.31)]:
+        head_tube(b,[(x*.8,y+.05,.46,.077),(x,y,.40,.067),(x+.025,y-.015,h,.018)],"yellow",5,1,.75)
+    b.ball(head_point((0,.035,.425)),(.219,.206,.091),"ink",10,4)
+    b.ball(head_point((0,.23,.401)),(.15,.16,.032),"iron",8,3)
+    b.ball(head_point((0,-.168,.432)),(.115,.038,.038),"iron",7,3)
+    b.build("body",root,c.material())
+    return root
+
+def build_rivet():
+    root = new_root("elf")
+    c=human_face("rivet","smug","brown",True)
+    b=Solid(c)
+    critter_body(b,"cone","brown","iron","iron","skin",sleeve="cone",foot="brown")
+    b.ball((0,-.075,.25),(.075,.07,.12),"cream",7,4)
+    human_head(b,.24,.25,1.02)
+    b.ball(head_point((0,.015,.405)),(.222,.19,.13),"pine_dark",10,5)
+    b.ball(head_point((0,-.195,.403)),(.18,.125,.035),"pine_dark",9,3)
+    b.ball(head_point((0,-.174,.45)),(.065,.034,.039),"cream",6,3)
+    b.build("body",root,c.material())
+    return root
 
 # ---------------------------------------------------------------- vehicles
 
@@ -901,10 +985,10 @@ def pixel_render(name, eye, target, scale=4):
     print(f"{path}: {w}x{h} -> {w * scale}x{h * scale}")
 
 
-DRIVERS = {"cat": build_cat, "dog": build_dog, "frog": build_frog, "skeleton": build_skeleton,
-           "elf": build_elf, "toucan": build_toucan, "sloth": build_sloth, "otter": build_otter}
+DRIVERS = {"cat": build_cat, "dog": build_dog, "frog": build_chad, "skeleton": build_skeleton,
+           "elf": build_rivet, "toucan": build_skate, "sloth": build_sloth, "otter": build_otter}
 # the skeleton is all thin bones and an open ribcage, which cost more triangles than a jumper
-DRIVER_BUDGET = {"skeleton": (700, 1700)}
+DRIVER_BUDGET = {"skeleton": (700, 1700), "frog": (700, 2400), "toucan": (700, 2400), "elf": (700, 2400)}
 VEHICLES = {"kart": build_kart, "car": build_car, "truck": build_truck}
 
 SCENE = studio()

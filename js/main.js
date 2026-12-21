@@ -2,6 +2,7 @@ import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file
 import * as THREE from 'three';
 import { Sound } from './audio.js';
 import { MENU_MUSIC } from './music.js';
+import { garageViewport, turnStudio } from './garage.js';
 import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js';
 import { driftTargets } from './drift-score.js';
 import { BOTS } from './bots.js';
@@ -244,7 +245,7 @@ const PODIUM = {
 const podium = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(PODIUM.fov, 1, 0.1, 100), particles: null, views: [] };
 {
   const { scene } = podium;
-  scene.background = new THREE.Color('#a9cdd0');
+  scene.background = new THREE.Color('#87aba6');
   scene.fog = new THREE.Fog('#a9cdd0', 25, 60);
   scene.add(new THREE.AmbientLight(new THREE.Color().setRGB(0.62, 0.74, 0.82), 2.2));
   const sun = new THREE.DirectionalLight('#fff3df', 2.3);
@@ -503,10 +504,10 @@ function react() {
 
 // ---------------------------------------------------------------- the spinning preview while choosing
 
-const studio = { scene: new THREE.Scene(), spot: new THREE.Group(), camera: new THREE.PerspectiveCamera(32, 1, 0.1, 50), wanted: '' };
+const studio = { scene: new THREE.Scene(), spot: new THREE.Group(), camera: new THREE.PerspectiveCamera(32, 1, 0.1, 50), wanted: '', angle: .65, goal: .65, hold: 0, reveal: 1 };
 {
   const { scene, spot } = studio;
-  scene.background = new THREE.Color('#a9cdd0');
+  scene.background = new THREE.Color('#87aba6');
   scene.add(new THREE.AmbientLight(new THREE.Color().setRGB(0.62, 0.74, 0.82), 2.3));
   const sun = new THREE.DirectionalLight('#fff3df', 2.2);
   sun.position.set(4, 7, 5);
@@ -514,10 +515,10 @@ const studio = { scene: new THREE.Scene(), spot: new THREE.Group(), camera: new 
   Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 });
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.radius = 3;
-  const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 2.1, 0.3, 14), new THREE.MeshLambertMaterial({ color: '#e8bd66', flatShading: true }));
+  const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 2.1, 0.3, 14), new THREE.MeshLambertMaterial({ color: '#d4b17b', flatShading: true }));
   plate.position.y = -0.15;
   plate.receiveShadow = true;
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 24).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#8fbcc0' }));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 24).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#769f97' }));
   floor.position.y = -0.3;
   floor.receiveShadow = true;
   scene.add(sun, plate, floor, spot);
@@ -526,6 +527,10 @@ const studio = { scene: new THREE.Scene(), spot: new THREE.Group(), camera: new 
 async function showChoice() {
   const { driver, vehicle, paint } = ui.chosen();
   if (!driver || !vehicle) return;
+  const key = JSON.stringify([driver.id, vehicle.id, ui.screen() === 'online' ? vehicle.paint[0] : paint]);
+  if (studio.key === key && studio.view) { studio.wanted = Symbol('preview'); studio.pending = null; return; }
+  if (studio.pending === key) return;
+  studio.pending = key;
   const wanted = studio.wanted = Symbol('preview');
   const view = await makeView({ driver, vehicle, paint: ui.screen() === 'online' ? vehicle.paint[0] : paint });
   if (studio.wanted !== wanted) { view.pose.dispose(); return; } // somebody already picked something else
@@ -533,7 +538,9 @@ async function showChoice() {
   studio.spot.clear();
   studio.spot.add(view.root);
   studio.view = view;
-  view.hop();
+  studio.key = key;
+  studio.pending = null;
+  studio.reveal = ui.settings.reducedMotion ? 1 : 0;
 }
 const PARKED = { speed: 0, steer: 0, drifting: 0, slip: 0, forwardSpeed: 0, previousPosition: new THREE.Vector3(), position: new THREE.Vector3(), previousQuaternion: new THREE.Quaternion(), quaternion: new THREE.Quaternion() };
 
@@ -550,7 +557,10 @@ const studioSize = new THREE.Vector2();
 
 function drawStudio(dt, time) {
   const { scene, spot, camera: eye, view } = studio;
-  spot.rotation.y = 0.5 + time * STUDIO.spin;
+  const ease = turnStudio(studio,dt,ui.settings.reducedMotion);
+  spot.rotation.y = studio.angle;
+  spot.scale.setScalar(.93 + .07 * ease);
+  spot.position.y = -.07 * (1-ease);
   view?.update(PARKED, 1, dt);
   sideView(scene, eye, STUDIO.fov, STUDIO.distance, STUDIO.fit, () => {
     eye.position.set(0, STUDIO.height, STUDIO.distance);
@@ -564,15 +574,20 @@ function sideView(scene, eye, fov, distance, fit, aim) {
   renderer.getSize(studioSize);
   const { x: w, y: h } = studioSize;
   const menu = document.querySelector('.screen:not([hidden])')?.getBoundingClientRect().width ?? 0;
-  const left = Math.round(w * Math.min(0.6, menu / innerWidth)), free = Math.max(1, w - left);
+  const stage = ui.screen() === 'driver' ? document.getElementById('garage-stage').getBoundingClientRect() : null;
+  const viewport = stage ? garageViewport(stage,innerWidth,innerHeight,w,h) : null;
+  const left = viewport?.left ?? Math.round(w * Math.min(0.6, menu / innerWidth));
+  const bottom = viewport?.bottom ?? 0;
+  const free = viewport?.width ?? Math.max(1,w-left);
+  const height = viewport?.height ?? h;
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, w, h);
   renderer.setClearColor(scene.background);
   renderer.clear();
-  renderer.setViewport(left, 0, free, h);
-  renderer.setScissor(left, 0, free, h);
+  renderer.setViewport(left, bottom, free, height);
+  renderer.setScissor(left, bottom, free, height);
   renderer.setScissorTest(true);
-  eye.aspect = free / h;
+  eye.aspect = free / height;
   const needed = 2 * THREE.MathUtils.radToDeg(Math.atan(fit / 2 / distance / eye.aspect));
   eye.fov = Math.max(fov, needed);
   eye.clearViewOffset();
@@ -757,6 +772,7 @@ function act(what) {
   else if (what === 'nextrace' && gp) nextRace();
   else if (what === 'quit') { gp = null; leaveOnline(); startDemo(); }
   else if (['online', 'host', 'join', 'startonline', 'lobby', 'leave', 'trackprev', 'tracknext'].includes(what)) onlineAct(what);
+  else if (what === 'viewleft' || what === 'viewright') { studio.goal += (what === 'viewleft' ? -1 : 1) * Math.PI/3; studio.hold = 6; }
   else if (what === 'spectate') spectate();
   else if (what === 'spectateprev' || what === 'spectatenext') spectate(what === 'spectateprev' ? -1 : 1);
   else if (what === 'spectateresults') showResults();

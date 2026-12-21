@@ -1,16 +1,16 @@
 // Who can race and in what. Every stat multiplies a number in TUNING (car.js), 1 = unchanged.
 // drift = how fast a drift charges the boost. weight = who gets pushed in a collision.
 
-// The eight independent drivers. Stats fit the animal: 1 = average.
+// The eight independent drivers. Stats remain tied to legacy driver IDs for existing records: 1 = average.
 // Models: models/drivers/<id>.glb, built by blender/models.py.
 export const DRIVERS = [
   { id: 'cat', name: 'Biscuit', about: 'Good at everything, thinks about nothing', stats: { topSpeed: 1, acceleration: 1, grip: 1, drift: 1, weight: 1 } },
   { id: 'dog', name: 'Waffles', about: 'Half asleep, hard to push around', stats: { topSpeed: 1.01, acceleration: 0.9, grip: 1.05, drift: 0.92, weight: 1.25 } },
   { id: 'skeleton', name: 'Rattles', about: 'No muscles, all drift', stats: { topSpeed: 1.0, acceleration: 1, grip: 0.88, drift: 1.22, weight: 0.7 } },
-  { id: 'elf', name: 'Tinsel', about: 'Delivers presents at 100 km/h', stats: { topSpeed: 0.99, acceleration: 1.08, grip: 1.06, drift: 1.06, weight: 0.75 } },
-  { id: 'toucan', name: 'Mango', about: 'All beak, no brakes, first off the line', stats: { topSpeed: 0.98, acceleration: 1.24, grip: 0.97, drift: 1.03, weight: 0.65 } },
+  { id: 'elf', name: 'Rivet', about: 'Grease under his nails. Knows every corner.', stats: { topSpeed: 0.99, acceleration: 1.08, grip: 1.06, drift: 1.06, weight: 0.75 } },
+  { id: 'toucan', name: 'Skate', about: 'Quiet, scruffy and always first off the line.', stats: { topSpeed: 0.98, acceleration: 1.24, grip: 0.97, drift: 1.03, weight: 0.65 } },
   { id: 'sloth', name: 'Drowsy', about: 'Takes ages to get going, then never stops', stats: { topSpeed: 1.035, acceleration: 0.78, grip: 1.0, drift: 0.94, weight: 1.5 } },
-  { id: 'frog', name: 'Lily', about: 'Springs off the line, easily startled', stats: { topSpeed: 0.99, acceleration: 1.18, grip: 1.08, drift: 1.02, weight: 0.8 } },
+  { id: 'frog', name: 'Chad', about: 'Never doubts himself. Quick off the line, steady in the corners.', stats: { topSpeed: 0.99, acceleration: 1.18, grip: 1.08, drift: 1.02, weight: 0.8 } },
   { id: 'otter', name: 'Pebble', about: 'Slick in the river, glued to the road', stats: { topSpeed: 1.0, acceleration: 1.02, grip: 1.18, drift: 0.96, weight: 0.95 } },
 ];
 
