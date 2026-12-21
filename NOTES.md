@@ -148,3 +148,10 @@ test.html also runs in Node with a tiny fake `document`.
   walker in the pyramid is now a skeleton (`skeletonGeometry`) - same hit size as a mummy.
 - Skeleton driver (blender/models.py): open ribcage over a dark core, knobbly spine, thin bones with knees and
   elbows, bony hands, boots and a grape scarf. It has its own triangle budget (`DRIVER_BUDGET`, up to 1700).
+
+## Screen sizes
+- Camera (`CAMERA.minWide`, `maxTall`, `narrowBack` in camera.js): narrow windows (4:3, phones upright) get a taller
+  view and the camera sits further back on phones held upright, so they aren't zoomed in. 16:9 is unchanged.
+- HUD scales with the window (`HUD_SIZE` in main.js sets `--hud`, used as CSS zoom on #hud and #message).
+- The "switch to game controls" waiting screen and console hint are gone: races start straight away; controller
+  and keyboard hints still switch by themselves.

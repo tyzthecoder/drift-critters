@@ -17,8 +17,11 @@ export const CAMERA = {
   boostBack: 1.3,     // metres the camera drops back during a boost, so you feel the kick
   speedBack: 0.8,     // and a little more at top speed
   roll: 0.045,        // tilts the view into turns and drifts
-  maxWide: 100,
-  roughShake: 0.06,   // camera wobble on grass, sand and stairs       // degrees: very wide windows get less tall view instead of stretching at the edges
+  maxWide: 100,       // degrees: very wide windows get less tall view instead of stretching at the edges
+  minWide: 86,        // degrees: narrow windows (phones, tablets, small windows) get a taller view so you still see this much across
+  maxTall: 82,        // degrees: never taller than this, it bends the edges too much
+  narrowBack: 2.2,    // metres the camera sits further back on a phone held upright, where the view can't widen enough
+  roughShake: 0.06,   // camera wobble on grass, sand and stairs
 };
 
 const clampLoad = (value) => THREE.MathUtils.clamp(value ?? 0, -1, 1);
@@ -51,13 +54,16 @@ export class ChaseCamera {
     const mode = orbit || rear ? 'chase' : options.view ?? 'chase';
     const bumper = mode === 'bumper', close = mode === 'close';
     const yaw = (bumper ? (car.spinLeft > 0 ? drivingYaw : car.heading) : drivingYaw) + this.orbit + (rear ? Math.PI : 0);
-    const distance = C.distance * (close ? 0.76 : 1);
+    // narrow screens: how much of the wanted width the view still can't show, 0 on a normal widescreen
+    const toWide = (wide) => THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(wide) / 2) / this.camera.aspect));
+    const short = THREE.MathUtils.clamp((toWide(C.minWide) - C.maxTall) / 40, 0, 1);
+    const distance = C.distance * (close ? 0.76 : 1) + (bumper ? 0 : short * C.narrowBack);
     if (mode !== this.mode) { this.fresh = true; this.mode = mode; }
     const pace = Math.min(1, car.speed / car.topSpeed);
     if (this.fresh) {
       this.yaw = yaw;
       this.position.copy(carPosition);
-      this.camera.fov = this.smoothFov = C.fov;
+      this.camera.fov = this.smoothFov = Math.max(C.fov, Math.min(toWide(C.minWide), C.maxTall));
       this.punchFov = 0;
       this.back = distance;
       this.kick = 0;
@@ -117,8 +123,9 @@ export class ChaseCamera {
     this.camera.lookAt(this.target);
     this.tilt = damp(this.tilt ?? 0, (car.steer * 0.25 + car.drifting * 0.5 + (car.sideLoad ?? 0) * 0.4) * pace, 6, dt);
     this.camera.rotateZ(-this.tilt * C.roll * (orbit || calm || rear ? 0 : 1));
-    let fov = C.fov + (bumper ? 6 : 0) + (calm ? 0 : C.fovSpeed * pace * pace + (car.boostLeft > 0 ? C.fovBoost : 0));
-    const tallest = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(C.maxWide) / 2) / this.camera.aspect));
+    const base = Math.max(C.fov, Math.min(toWide(C.minWide), C.maxTall)); // taller on narrow screens, so they aren't zoomed in
+    let fov = base + (bumper ? 6 : 0) + (calm ? 0 : C.fovSpeed * pace * pace + (car.boostLeft > 0 ? C.fovBoost : 0));
+    const tallest = Math.max(toWide(C.maxWide), base);
     fov = Math.min(fov, Math.max(tallest, 30));
     this.punchFov = damp(this.punchFov ?? 0, 0, 5, dt);
     // the smooth part follows speed and boost, the punch is a quick kick on top that settles by itself

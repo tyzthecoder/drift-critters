@@ -9,6 +9,7 @@ body { font-family: Fredoka, sans-serif; font-weight: 700; color: var(--cream); 
 /* ---- during the race */
 #hud, #message { text-shadow: 0 3px 0 var(--ink), 0 0 6px var(--ink); pointer-events: none; }
 #hud > * { position: fixed; }
+#hud, #message { zoom: var(--hud, 1); } /* set from the window size in main.js */
 #place { left: 26px; top: 12px; font-size: 30px; }
 #place-number { font-size: 92px; line-height: 1; }
 #laps { right: 26px; top: 18px; text-align: right; font-size: 26px; line-height: 1.25; }
@@ -40,7 +41,7 @@ body { font-family: Fredoka, sans-serif; font-weight: 700; color: var(--cream); 
 .screen h3 { margin: 6px 0 -6px; font-size: 22px; text-shadow: 0 2px 0 var(--ink); }
 .screen p { margin: 0; font-weight: 500; }
 .keys { background: #2f2836aa; padding: 10px 20px; border-radius: 16px; line-height: 1.6; }
-#pause, #loading, #controls-ready { background: #2f2836aa; }
+#pause, #loading { background: #2f2836aa; }
 #results { background: #2f2836cc; }
 .pick { right: auto; width: min(430px, 50vw); align-items: stretch; background: #2f283699; }
 .wide { background: #2f283699; }
