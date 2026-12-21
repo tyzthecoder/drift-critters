@@ -87,6 +87,7 @@ function mummyGeometry() {
 export function buildDesert(track) {
   const { main, look, random, plan } = track;
   const build = new Builder();
+  const stone = new Builder(); // towers, the pyramid and its doorways: the camera won't go through these
   const groundAt = (x, z) => track.groundHeight(x, z);
   const clear = (x, z, room) => track.roadEdge(x, z).off > room;
 
@@ -97,8 +98,8 @@ export function buildDesert(track) {
     const tiers = Math.round(height / 3);
     for (let k = 0; k < tiers; k++) {
       const tall = 3 + random() * 0.6;
-      boxAt(build, c.x + (random() - 0.5) * 0.2, h, c.z + (random() - 0.5) * 0.2, w, tall, w, look.stone[k % 2], random() * 0.08);
-      if (k % 2 === 1) boxAt(build, c.x, h + tall - 0.4, c.z, w + 0.5, 0.4, w + 0.5, look.stone[2]); // ledge
+      boxAt(stone, c.x + (random() - 0.5) * 0.2, h, c.z + (random() - 0.5) * 0.2, w, tall, w, look.stone[k % 2], random() * 0.08);
+      if (k % 2 === 1) boxAt(stone, c.x, h + tall - 0.4, c.z, w + 0.5, 0.4, w + 0.5, look.stone[2]); // ledge
       h += tall;
       w *= 0.94;
     }
@@ -115,8 +116,8 @@ export function buildDesert(track) {
     const c = onMap(at), y = track.groundY - 1;
     for (let k = 0; k < steps; k++) {
       const shrink = k / steps;
-      boxAt(build, c.x, y + k * step, c.z, width * (1 - shrink * 0.85), step, depth * (1 - shrink * 0.85), look.stone[k % 2]);
-      boxAt(build, c.x, y + (k + 1) * step - 0.35, c.z, width * (1 - shrink * 0.85) + 0.6, 0.35, depth * (1 - shrink * 0.85) + 0.6, look.stone[2]);
+      boxAt(stone, c.x, y + k * step, c.z, width * (1 - shrink * 0.85), step, depth * (1 - shrink * 0.85), look.stone[k % 2]);
+      boxAt(stone, c.x, y + (k + 1) * step - 0.35, c.z, width * (1 - shrink * 0.85) + 0.6, 0.35, depth * (1 - shrink * 0.85) + 0.6, look.stone[2]);
     }
     boxAt(build, c.x, y + steps * step, c.z, width * 0.12, step * 0.8, depth * 0.12, look.gold[0]); // golden cap
     // solid walls round the base, except where the road goes in and out
@@ -138,11 +139,11 @@ export function buildDesert(track) {
     if (!!here.tunnel !== lastTunnel) { // a big doorway frame where the road goes in or out
       for (const side of [-1, 1]) {
         const p = main.point(s, side * (main.edge + 1.8));
-        boxAt(build, p.x, p.y - 1, p.z, 2.4, 9, 2.4, look.stone[2], here.heading);
+        boxAt(stone, p.x, p.y - 1, p.z, 2.4, 9, 2.4, look.stone[2], here.heading);
         track.addPost(p.x, p.z, 1.3, p.y + 8);
       }
       const p = main.point(s);
-      boxAt(build, p.x, p.y + 6.4, p.z, main.edge * 2 + 6, 2.4, 2.6, look.stone[2], here.heading + Math.PI / 2);
+      boxAt(stone, p.x, p.y + 6.4, p.z, main.edge * 2 + 6, 2.4, 2.6, look.stone[2], here.heading + Math.PI / 2);
       boxAt(build, p.x, p.y + 6.0, p.z, main.edge * 2 + 3, 0.5, 2.7, look.gold[1], here.heading + Math.PI / 2);
     }
     lastTunnel = !!here.tunnel;
@@ -290,4 +291,10 @@ export function buildDesert(track) {
   const mesh = build.mesh(COLORED);
   mesh.castShadow = true;
   track.group.add(mesh);
+  if (stone.positions.length) {
+    const solid = stone.mesh(COLORED);
+    solid.castShadow = true;
+    track.group.add(solid);
+    track.solids.push(solid);
+  }
 }

@@ -213,6 +213,7 @@ const OUTBACK_OASIS = {
     [135, 52.5, 0], [133.5, 79, 0], [120, 95, 0], [82.5, 97.5, 0],                                    // TURN 2 past the oasis
     [22.5, 97.5, 0], [-37.5, 97.5, 0], [-97.5, 96, 0], [-124, 86, 0],                                 // SECTION 3: the sand pit
   ],
+  shortcut: { width: 6, points: [[104, 16], [117, 30], [121, 52], [117, 74], [104, 92]] }, // a camel track through the palm grove
   ramps: [{ at: [-2, -57], length: 11, height: 1.9 }],
   pads: [{ at: [-131, 40], side: 3 }, { at: [59, -20], side: 0 }, { at: [70, 97], side: 3 }, { at: [-70, 97], side: 3 }],
   towers: [{ at: [-150, -48], height: 21 }, { at: [-138, -70], height: 15, width: 3.4 }, { at: [-104, -78], height: 24, width: 4.4 }, { at: [-100, -28], height: 12, width: 3 }],

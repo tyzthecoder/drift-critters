@@ -293,8 +293,12 @@ export class Track extends World {
         if (!this.main.inside(i, p.x, p.z) || Math.abs(this.main.hit.d) > this.main.edge + SHOULDER + plan.width / 2) continue;
         const { d } = this.main.hit, road = this.main.samples[i];
         const across = [-1, 0, 1].map((k) => d + k * plan.width / 2);
-        if (Math.abs(d) <= this.main.edge) p.y = Math.min(...across.map((x) => this.main.height(road, clamp(x, -this.main.edge, this.main.edge)))) - 0.08;
-        else p.y = Math.max(...across.map((x) => this.main.height(road, x))) + JOIN.above;
+        // any of it on the main road: tucked under it; all of it out on the grass edge: lifted onto that
+        if (across.some((x) => Math.abs(x) <= this.main.edge)) p.y = Math.min(...across.map((x) => this.main.height(road, clamp(x, -this.main.edge, this.main.edge)))) - 0.08;
+        else { // just above the main road's grass edge where it lies under it (never up to the road itself, which can be banked), only ever lifted
+          const edge = across.filter((x) => Math.abs(x) > this.main.edge).map((x) => this.main.height(road, clamp(x, -this.main.edge - SHOULDER, this.main.edge + SHOULDER)));
+          p.y = Math.max(p.y, Math.max(...edge) + JOIN.above);
+        }
         fixed[n] = true;
         break;
       }
