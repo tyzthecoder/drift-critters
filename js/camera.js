@@ -12,6 +12,8 @@ export const CAMERA = {
   fov: 62,
   fovSpeed: 14,       // extra at top speed
   fovBoost: 16,       // extra during a boost
+  fovPunch: 0.7,      // degrees of instant kick per metre/second of boost, then it settles
+
   boostBack: 1.1,     // metres the camera drops back during a boost, so you feel the kick
   speedBack: 0.8,     // and a little more at top speed
   roll: 0.045,        // tilts the view into turns and drifts
@@ -32,6 +34,7 @@ export class ChaseCamera {
 
   // orbit: slowly circle round the car, for the title screen and after the finish
   shake(power) { this.shakePower = Math.min(0.5, Math.max(this.shakePower, power)); }
+  punch(power) { this.punchFov = Math.min(14, (this.punchFov ?? 0) + power * CAMERA.fovPunch); }
   reset() { this.fresh = true; }
 
   update(car, carPosition, world, dt, orbit = false) {
@@ -42,7 +45,8 @@ export class ChaseCamera {
     if (this.fresh) {
       this.yaw = yaw;
       this.position.copy(carPosition);
-      this.camera.fov = C.fov;
+      this.camera.fov = this.smoothFov = C.fov;
+      this.punchFov = 0;
       this.back = C.distance;
       this.fresh = false;
     }
@@ -91,7 +95,10 @@ export class ChaseCamera {
     let fov = C.fov + C.fovSpeed * pace * pace + (car.boostLeft > 0 ? C.fovBoost : 0);
     const tallest = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(C.maxWide) / 2) / this.camera.aspect));
     fov = Math.min(fov, Math.max(tallest, 30));
-    this.camera.fov = damp(this.camera.fov, fov, car.boostLeft > 0 ? 9 : 3.5, dt);
+    this.punchFov = damp(this.punchFov ?? 0, 0, 5, dt);
+    // the smooth part follows speed and boost, the punch is a quick kick on top that settles by itself
+    this.smoothFov = damp(this.smoothFov ?? this.camera.fov, fov, car.boostLeft > 0 ? 9 : 3.5, dt);
+    this.camera.fov = Math.min(this.smoothFov + this.punchFov, Math.max(tallest, 30) + 8);
     this.camera.updateProjectionMatrix();
   }
 }

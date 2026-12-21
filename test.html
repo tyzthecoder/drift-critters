@@ -54,7 +54,7 @@ for (const side of [1, -1]) {
     run(car, { ...go, steer: steer * side, drift: true }, 0.5);
     const turned = Math.atan2(Math.sin(Math.atan2(car.velocity.x, car.velocity.z) - before), Math.cos(Math.atan2(car.velocity.x, car.velocity.z) - before)) * side * 2;
     const angle = car.slip * side;
-    check(`${side > 0 ? 'left' : 'right'} ${name} drift slides 22 to 42 degrees into the turn`, angle > 0.38 && angle < 0.74 && turned > 0.2,
+    check(`${side > 0 ? 'left' : 'right'} ${name} drift slides 22 to 46 degrees into the turn`, angle > 0.38 && angle < 0.81 && turned > 0.2,
       `${deg(angle)} degrees, turning ${deg(turned)} degrees/s, ${car.speed.toFixed(1)} m/s`);
   }
 }

@@ -1,4 +1,8 @@
 // All sound goes through here. Files live in /sounds, see sounds/make_sounds.mjs.
+// Anything without a file is made in code instead (synth.js).
+import { synthesize } from './synth.js';
+
+const MADE = ['ting', 'whoosh', 'land', 'wall', 'trick']; // always made in code
 const FILES = ['engine', 'screech', 'boost', 'thud', 'splash', 'hop', 'click', 'charge', 'beep', 'go', 'lap', 'finish', 'music'];
 export const VOLUME = { engine: 0.16, screech: 0.2, music: 0.34, effects: 0.6 };
 
@@ -25,9 +29,11 @@ export class Sound {
         if (!response.ok) throw new Error(`${response.status}`);
         this.buffers[name] = await ctx.decodeAudioData(await response.arrayBuffer());
       } catch (error) {
-        console.error(`Missing sound file: sounds/${name}.wav`, error);
+        console.warn(`Missing sound file: sounds/${name}.wav, using a made-up one`, error);
+        this.buffers[name] = synthesize(ctx, name);
       }
     }));
+    for (const name of MADE) this.buffers[name] = synthesize(ctx, name);
     this.engine = this.loop('engine', 0);
     this.screech = this.loop('screech', 0);
     this.music = this.loop('music', VOLUME.music);

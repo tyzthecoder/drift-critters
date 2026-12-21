@@ -44,7 +44,10 @@ export class Particles {
       for (const { car, view } of racers) {
         const { x: vx, z: vz } = car.velocity;
         const dusty = car.rough > 0.4 && car.speed > 5;
-        if (car.grounded && (car.drifting || dusty)) {
+        const ground = dust[car.surface] ?? SMOKE;
+        // a light trail of dust off unpaved ground even when driving straight
+        const trail = car.grounded && car.speed > 8 && car.surface !== 'road' && Math.random() < 0.25;
+        if (car.grounded && (car.drifting || dusty || trail)) {
           const tier = car.tier;
           for (const { part, front } of view.wheels) {
             if (front) continue;
@@ -54,15 +57,19 @@ export class Particles {
               this.spawn(this.point, vx * 0.35 + r() * 5, 1.5 + Math.random() * (2 + tier), vz * 0.35 + r() * 5,
                 SPARKS[tier], tier ? 0.07 + tier * 0.018 : 0.05, 0.28 + tier * 0.05, 14);
             }
-            if (Math.random() < 0.3) {
-              this.spawn(this.point, vx * 0.15 + r() * 2, 0.7 + Math.random(), vz * 0.15 + r() * 2, any(dusty ? dust : SMOKE), 0.22, 0.45, -1, 1);
+            if (Math.random() < (car.drifting ? 0.45 : 0.3)) {
+              const big = car.drifting ? 0.26 + car.tier * 0.03 : 0.22;
+              this.spawn(this.point, vx * 0.15 + r() * 2, 0.7 + Math.random(), vz * 0.15 + r() * 2, any(car.surface === 'road' ? SMOKE : ground), big, 0.5, -1, 1);
             }
           }
         }
-        if (car.boostLeft > 0) {
-          this.point.set(r() * 0.5, 0.4, -1.1);
-          view.root.localToWorld(this.point);
-          this.spawn(this.point, vx * 0.45 + r() * 2, 0.5 + Math.random(), vz * 0.45 + r() * 2, any(FLAMES), 0.2, 0.3, 0);
+        if (car.boostLeft > 0) { // twin flames, bigger for bigger boosts
+          const power = Math.min(1.6, (car.boostExtra ?? 8) / 9);
+          for (const side of [-0.22, 0.22]) {
+            this.point.set(side + r() * 0.15, 0.42 + r() * 0.1, -1.05);
+            view.root.localToWorld(this.point);
+            this.spawn(this.point, vx * 0.55 + r() * 2, 0.4 + Math.random(), vz * 0.55 + r() * 2, any(FLAMES), 0.16 + power * 0.1, 0.22 + power * 0.08, 0);
+          }
         }
       }
     }

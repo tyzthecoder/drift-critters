@@ -89,7 +89,16 @@ async function startRace(trackId, player, level) {
   race.racers.forEach((racer, i) => { racer.view = views[i]; });
   scene.fog = sky.fog;
   scene.add(track.group, sky.group, particles.mesh, skids.mesh, ...views.map((v) => v.root));
-  const dust = [track.look.grass[0], track.look.dirt[0]].map((c) => new THREE.Color(c).lerp(new THREE.Color('#ffffff'), 0.25));
+  // dust kicked up from each kind of ground, in that ground's colours
+  const pale = (c, k = 0.25) => new THREE.Color(c).lerp(new THREE.Color('#ffffff'), k);
+  const look = track.look;
+  const dust = {
+    road: [pale(look.road[0], 0.75), pale(look.road[1], 0.6)],
+    grass: look.grass.map((c) => pale(c)),
+    dirt: look.dirt.map((c) => pale(c)),
+    sand: [pale(look.sand ?? '#e6c98f', 0.15), pale(look.sand ?? '#e6c98f', 0.35)],
+    snow: [pale('#ffffff', 0), pale('#dfe8f2', 0)],
+  };
   game = { race, track, scene, sky, particles, skids, dust, subject: race.player ?? race.racers[2], tier: 0 };
   Object.assign(window.game, game);
   sound.setMood(track.look.night ? 0.84 : 1);
@@ -114,24 +123,26 @@ function react() {
         racer.view.land(power);
         if (power > 5) particles.land(position);
         if (mine) chase.shake(power * 0.02);
-        if (loud && power > 4) sound.play('thud', Math.min(0.7, power * 0.05), 1.5);
+        if (loud && power > 4) sound.play('land', Math.min(0.9, power * 0.07), 0.9 + Math.random() * 0.2);
       } else if (type === 'hit' || type === 'bump') {
         if (power > 5) particles.hit(position);
         if (mine) chase.shake(power * 0.03);
-        if (loud) sound.play('thud', Math.min(1, 0.25 + power * 0.06), type === 'bump' ? 1.25 : 1);
+        if (loud) sound.play(type === 'bump' ? 'thud' : 'wall', Math.min(1, 0.25 + power * 0.06), type === 'bump' ? 1.25 : 0.9 + Math.random() * 0.2);
       } else if (type === 'hop') {
         racer.view.hop();
         if (loud) sound.play('hop', 0.35);
       } else if (type === 'boost') {
+        racer.view.kick(power);
         if (power >= 9) racer.view.cheer();
-        if (mine) chase.shake(0.08);
+        if (mine) { chase.shake(0.06 + power * 0.008); chase.punch(power); }
         if (loud) sound.play('boost', 0.9, 0.85 + power * 0.03);
+        if (loud && power >= 9) sound.play('whoosh', 0.5, 0.8 + power * 0.02);
       } else if (type === 'trick') {
         racer.view.trick();
-        if (loud) { sound.play('hop', 0.5, 1.6); sound.play('charge', 0.4, 1.4); }
+        if (loud) { sound.play('trick', 0.7); sound.play('whoosh', 0.4, 1.5); }
       } else if (type === 'trickland') {
         racer.view.cheer();
-        if (loud) ui.message('Trick!', 0.8);
+        if (loud) { ui.message('Trick!', 0.8); sound.play('ting', 0.6, 1.5); }
       } else if (type === 'spin') {
         racer.view.flinch();
         if (loud) sound.play('thud', 0.6, 0.7);
@@ -176,7 +187,7 @@ function react() {
     }
   }
   if (!you) return;
-  if (you.car.tier > game.tier) sound.play('charge', 0.6, 0.8 + you.car.tier * 0.2);
+  if (you.car.tier > game.tier) sound.play('ting', 0.55, [1, 1, 1.26, 1.5][you.car.tier]); // a rising ting per tier
   game.tier = you.car.tier;
   if (you.wrongFor > 1 && you.finished === null) ui.message('Wrong way!', 0.3);
   else if (you.lostFor > 0.6) ui.message('Back to the road!', 0.3);
@@ -220,19 +231,43 @@ async function showChoice() {
 }
 const PARKED = { speed: 0, steer: 0, drifting: 0, slip: 0, forwardSpeed: 0, previousPosition: new THREE.Vector3(), position: new THREE.Vector3(), previousQuaternion: new THREE.Quaternion(), quaternion: new THREE.Quaternion() };
 
+// Where the preview sits: the space right of the menu, kart on a turntable, seen at 3/4 from slightly above.
+const STUDIO = {
+  distance: 8.6,   // metres from the middle of the turntable
+  height: 3.6,     // camera height: higher = looking down more
+  lookAt: 0.6,     // height of the point it aims at
+  fov: 24,         // vertical view angle when there is plenty of room
+  fit: 4.8,        // metres across that must always be visible, so narrow spaces zoom out instead of cutting off
+  spin: 0.7,       // turntable speed, radians per second
+};
+const studioSize = new THREE.Vector2();
+
 function drawStudio(dt, time) {
   const { scene, spot, camera: eye, view } = studio;
-  spot.rotation.y = 0.5 + time * 0.7;
+  spot.rotation.y = 0.5 + time * STUDIO.spin;
   view?.update(PARKED, 1, dt);
-  // the menu covers the left side: aim at the middle of what's left, and never let the view get so wide that it stretches
-  const menu = Math.min(430, innerWidth * 0.5) / innerWidth;
-  const free = innerWidth * (1 - menu) / innerHeight;
-  eye.aspect = innerWidth / innerHeight;
-  eye.fov = free > 1.25 ? 30 : 30 * 1.25 / free;
-  eye.position.set(0, 3.7, 9.6);
-  eye.lookAt(0, 0.55, 0);
-  eye.setViewOffset(1, 1, -menu / 2, 0, 1, 1);
+  // draw only into the part of the canvas that the menu doesn't cover, with that part's own shape, so nothing stretches
+  renderer.getSize(studioSize);
+  const { x: w, y: h } = studioSize;
+  const menu = document.querySelector('.screen:not([hidden])')?.getBoundingClientRect().width ?? 0;
+  const left = Math.round(w * Math.min(0.6, menu / innerWidth)), free = Math.max(1, w - left);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, w, h);
+  renderer.setClearColor(scene.background);
+  renderer.clear();
+  renderer.setViewport(left, 0, free, h);
+  renderer.setScissor(left, 0, free, h);
+  renderer.setScissorTest(true);
+  eye.aspect = free / h;
+  const needed = 2 * THREE.MathUtils.radToDeg(Math.atan(STUDIO.fit / 2 / STUDIO.distance / eye.aspect));
+  eye.fov = Math.max(STUDIO.fov, needed);
+  eye.clearViewOffset();
+  eye.position.set(0, STUDIO.height, STUDIO.distance);
+  eye.lookAt(0, STUDIO.lookAt, 0);
+  eye.updateProjectionMatrix();
   renderer.render(scene, eye);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, w, h);
 }
 
 // ---------------------------------------------------------------- buttons and keys
@@ -291,15 +326,15 @@ document.addEventListener('visibilitychange', () => {
 
 let last = performance.now();
 let owed = 0;
-function frame(now) {
+function frame(now, draw = true) {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
-  const input = readInput(); // also in menus, so a gamepad can use them
+  const input = window.game.forceInput ?? readInput(); // also in menus, so a gamepad can use them (tests can force one)
   if (busy || !game) return;
   if (['driver', 'vehicle', 'track'].includes(ui.screen())) {
     ui.updateHud(null);
     lines.draw(0, '#fff', dt);
-    drawStudio(dt, now / 1000);
+    if (draw) drawStudio(dt, now / 1000);
     return;
   }
   const { race, track, sky, scene, particles, subject } = game;
@@ -324,11 +359,17 @@ function frame(now) {
   const you = race.player?.car;
   const rush = you && !ui.screen() ? Math.max(Math.max(0, you.speed / you.topSpeed - 0.75) * 2.2, you.boostLeft > 0 ? 1 : 0, Math.min(1, you.draft / 1.5) * 0.7) : 0;
   lines.draw(paused ? 0 : Math.min(1, rush), you?.boostLeft > 0 ? '#fff3c4' : '#ffffff', dt);
-  renderer.render(scene, camera);
+  if (draw) renderer.render(scene, camera);
 }
 
 // for tweaking in the browser console, for example game.TUNING.driftGrip = 3
 window.game = { TUNING, CAMERA, BOTS, renderer, camera, sound, settings: ui.settings };
+// ?test stops the clock so automatic tests can step the game frame by frame: game.advance(seconds, drawLast)
+let fakeNow = 0;
+window.game.advance = (seconds, drawLast = true) => {
+  const frames = Math.round(seconds * 60);
+  for (let i = 0; i < frames; i++) { fakeNow += 1000 / 60; frame(fakeNow, drawLast && i === frames - 1); }
+};
 
 // ?quick=autumn&driver=frog&vehicle=truck&level=hard skips the menus
 const wish = new URLSearchParams(location.search);
@@ -336,6 +377,7 @@ for (const key of ['driver', 'vehicle', 'level']) if (wish.has(key)) ui.settings
 if (wish.has('quick')) ui.settings.track = wish.get('quick');
 ui.buildMenus(act, showChoice);
 resize();
-renderer.setAnimationLoop(frame);
+if (!wish.has('test')) renderer.setAnimationLoop(frame);
+else { last = fakeNow = performance.now(); }
 if (wish.has('quick')) startChosen();
 else startDemo();

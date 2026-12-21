@@ -35,7 +35,9 @@ export const TUNING = {
   driftSnap: 7,          // how quickly the body swings to that angle
   driftSpeedKeep: 0.92,  // share of the speed lost to sliding that you get back
   driftExit: 0.45,       // seconds after a drift where speed is still kept while straightening up
-  hop: 2.8,              // little jump when you press drift
+  hop: 3.2,              // little jump when you press drift
+  driftChargeOut: 0.6,   // charge speed when steering out of the drift...
+  driftChargeIn: 1.5,    // ...and when steering hard into it, so tight lines are rewarded
 
   // boost: one number per tier (blue, orange, purple)
   boostCharge: [0.7, 1.6, 2.8], // seconds of drifting needed
@@ -67,6 +69,8 @@ export const TUNING = {
   // off the road and boost pads
   grassSpeed: 0.5,       // share of top speed left on the grass (boosting ignores this)
   dirtSpeed: 0.84,       // and on dirt shortcuts
+  sandSpeed: 0.55,       // deep sand off the desert roads
+  snowSpeed: 0.6,
   grassDrag: 30,         // how hard the grass slows you down to that
   padSpeed: 10,          // extra speed from a boost pad
   padTime: 0.9,
@@ -82,6 +86,16 @@ export const TUNING = {
 
   wheelX: 0.5,           // where the four ground rays are
   wheelZ: 0.6,
+};
+
+// What each kind of ground does: share of top speed left, and how rough it is (rough ground bumps the camera
+// and stops bots drifting). Tracks report one of these names from raycastDown.
+export const SURFACES = {
+  road: { speed: () => 1, rough: 0 },
+  grass: { speed: () => TUNING.grassSpeed, rough: 1 },
+  dirt: { speed: () => TUNING.dirtSpeed, rough: 0 },
+  sand: { speed: () => TUNING.sandSpeed, rough: 1 },
+  snow: { speed: () => TUNING.snowSpeed, rough: 1 },
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -121,6 +135,8 @@ export class Car {
     this.grounded = true;
     this.rough = 0;         // 0 on the road, 1 with all wheels on grass
     this.surfaceSpeed = 1;
+    this.surface = 'road';  // what most wheels stand on, for dust and sounds
+    this.surfaces ??= {};
     this.hopTime = 0;
     this.driftHeld = false;
     this.wantsDrift = false;
@@ -176,7 +192,9 @@ export class Car {
     const { position: p, velocity: v } = this;
     const sin = Math.sin(this.heading), cos = Math.cos(this.heading);
     const reach = RAY_UP + (this.grounded ? T.groundReach : 0.05);
-    let hits = 0, height = 0, grass = 0, dirt = 0;
+    let hits = 0, height = 0, rough = 0, speed = 0;
+    const counts = this.surfaces;
+    for (const key in counts) counts[key] = 0;
     this.hopTime -= dt;
     this.normal.set(0, 0, 0);
     if (this.hopTime <= 0) {
@@ -186,8 +204,10 @@ export class Car {
         const hit = world.raycastDown(p.x + x, p.y + RAY_UP, p.z + z, reach);
         if (!hit) continue;
         hits++;
-        if (hit.surface === 'grass') grass++;
-        else if (hit.surface === 'dirt') dirt++;
+        const kind = SURFACES[hit.surface] ?? SURFACES.road;
+        rough += kind.rough;
+        speed += kind.speed();
+        counts[hit.surface] = (counts[hit.surface] ?? 0) + 1;
         this.normal.add(hit.normal);
         height += hit.y + (hit.normal.x * x + hit.normal.z * z) / hit.normal.y; // ground height under the middle
       }
@@ -205,8 +225,9 @@ export class Car {
       this.boost(T.trickSpeed, T.trickTime);
       this.events.push({ type: 'trickland', power: T.trickSpeed });
     }
-    this.rough = grass / hits;
-    this.surfaceSpeed = 1 - (1 - T.grassSpeed) * this.rough - (1 - T.dirtSpeed) * dirt / hits;
+    this.rough = rough / hits;
+    this.surfaceSpeed = speed / hits;
+    this.surface = Object.keys(counts).reduce((a, b) => (counts[a] >= counts[b] ? a : b));
     this.normal.normalize();
     const gap = height / hits - p.y;
     const slopeRise = -(this.normal.x * v.x + this.normal.z * v.z) / this.normal.y;
@@ -258,7 +279,7 @@ export class Car {
     if (!this.drifting) return;
     if (!input.drift) this.endDrift(true);
     else if (this.speed < T.driftMinSpeed * 0.6) this.endDrift(false);
-    else if (this.grounded) this.charge += dt * this.stats.drift * lerp(0.75, 1.25, this.driftTightness);
+    else if (this.grounded) this.charge += dt * this.stats.drift * lerp(T.driftChargeOut, T.driftChargeIn, this.driftTightness);
   }
 
   // 0 = steering out of the drift, 1 = steering into it
@@ -441,6 +462,7 @@ export class CarView {
   flinch() { this.flinchLeft = 0.4; }
 
   land(power) { this.squashSpeed = -Math.min(power * 0.35, 4.5); }
+  kick(power) { this.squashSpeed = Math.min(1 + power * 0.12, 2.6); } // a boost starting stretches the kart
   hop() { this.squashSpeed = 2.2; }
 
   // alpha blends between the last two physics steps so it is smooth at any refresh rate
