@@ -7,6 +7,7 @@ const SPARKS = colors(...TIER_COLORS);
 const FLAMES = colors('#fff1b0', '#ffb347', '#ff6b4a');
 const SMOKE = colors('#f4eee2', '#ddd6cc');
 const WATER = colors('#dff2f5', '#9fd2dc');
+const DEBRIS = colors('#c9975f', '#9c6a3c', '#f3e6cc', '#e8bd66', '#d66a60', '#86ad78');
 const CONFETTI = colors('#d66a60', '#e8bd66', '#58aea6', '#7fb2cc', '#e5959e', '#8573a8');
 const r = () => Math.random() - 0.5;
 const any = (list) => list[Math.floor(Math.random() * list.length)];
@@ -87,6 +88,13 @@ export class Particles {
   hit(position) {
     this.point.copy(position).setY(position.y + 0.5);
     for (let i = 0; i < 8; i++) this.spawn(this.point, r() * 8, 1 + Math.random() * 4, r() * 8, any(FLAMES), 0.09, 0.3, 14);
+  }
+
+  // chunky bits when something gets smashed
+  smash(position) {
+    this.point.set(position.x, position.y, position.z);
+    for (let i = 0; i < 14; i++) this.spawn(this.point, r() * 9, 2 + Math.random() * 6, r() * 9, any(DEBRIS), 0.12 + Math.random() * 0.08, 0.7, 18);
+    for (let i = 0; i < 5; i++) this.spawn(this.point, r() * 3, 1 + Math.random(), r() * 3, any(SMOKE), 0.3, 0.6, -1, 1);
   }
 
   splash(position) {

@@ -2,7 +2,7 @@
 // Anything without a file is made in code instead (synth.js).
 import { synthesize } from './synth.js';
 
-const MADE = ['ting', 'whoosh', 'land', 'wall', 'trick', 'thunder']; // always made in code
+const MADE = ['ting', 'whoosh', 'land', 'wall', 'trick', 'thunder', 'smash']; // always made in code
 const FILES = ['engine', 'screech', 'boost', 'thud', 'splash', 'hop', 'click', 'charge', 'beep', 'go', 'lap', 'finish', 'music'];
 export const VOLUME = { engine: 0.16, screech: 0.2, music: 0.34, effects: 0.6 };
 

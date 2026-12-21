@@ -105,7 +105,7 @@ export function buildDesert(track) {
     for (let k = 0; k < 4; k++) if (random() < 0.7) boxAt(build, c.x + (k % 2 - 0.5) * w * 0.6, h, c.z + (Math.floor(k / 2) - 0.5) * w * 0.6, w * 0.35, 0.8 + random() * 1.4, w * 0.35, look.stone[1]); // broken top
     for (let k = 0; k < 5; k++) { // fallen blocks
       const a = random() * 6.3, r = width + random() * 4, x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r;
-      if (clear(x, z, 2)) boxAt(build, x, groundAt(x, z) - 0.2, z, 1.2, 0.9, 1.6, look.stone[k % 2], random() * 3);
+      if (clear(x, z, 2)) { boxAt(build, x, groundAt(x, z) - 0.2, z, 1.2, 0.9, 1.6, look.stone[k % 2], random() * 3); track.addPost(x, z, 0.8, groundAt(x, z) + 0.7); }
     }
     track.addPost(c.x, c.z, width * 0.6);
   }
@@ -119,6 +119,16 @@ export function buildDesert(track) {
       boxAt(build, c.x, y + (k + 1) * step - 0.35, c.z, width * (1 - shrink * 0.85) + 0.6, 0.35, depth * (1 - shrink * 0.85) + 0.6, look.stone[2]);
     }
     boxAt(build, c.x, y + steps * step, c.z, width * 0.12, step * 0.8, depth * 0.12, look.gold[0]); // golden cap
+    // solid walls round the base, except where the road goes in and out
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [c.x + a * width / 2, c.z + b * depth / 2]);
+    const roadNear = (x, z) => main.samples.some((p) => p.tunnel && (p.x - x) ** 2 + (p.z - z) ** 2 < (main.edge + 1.5) ** 2);
+    corners.forEach(([ax, az], k) => {
+      const [bx, bz] = corners[(k + 1) % 4], pieces = Math.ceil(Math.hypot(bx - ax, bz - az) / 2);
+      for (let i = 0; i < pieces; i++) {
+        const x0 = ax + (bx - ax) * i / pieces, z0 = az + (bz - az) * i / pieces, x1 = ax + (bx - ax) * (i + 1) / pieces, z1 = az + (bz - az) * (i + 1) / pieces;
+        if (!roadNear((x0 + x1) / 2, (z0 + z1) / 2)) track.addWall(x0, z0, x1, z1, y + steps * step, y + steps * step);
+      }
+    });
   }
   // doorways, treasure and torches wherever the road is a tunnel
   const torches = [];
@@ -129,6 +139,7 @@ export function buildDesert(track) {
       for (const side of [-1, 1]) {
         const p = main.point(s, side * (main.edge + 1.8));
         boxAt(build, p.x, p.y - 1, p.z, 2.4, 9, 2.4, look.stone[2], here.heading);
+        track.addPost(p.x, p.z, 1.3, p.y + 8);
       }
       const p = main.point(s);
       boxAt(build, p.x, p.y + 6.4, p.z, main.edge * 2 + 6, 2.4, 2.6, look.stone[2], here.heading + Math.PI / 2);

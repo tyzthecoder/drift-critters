@@ -195,6 +195,7 @@ export function buildCity(track) {
     for (const leg of [-2.2, 2.2]) {
       const [b, t] = corners(p.x + Math.cos(turn) * leg, y, p.z - Math.sin(turn) * leg, 0.3, 0.3, 4.2, turn);
       build.box(b, t, look.pillar[1]);
+      track.addPost(p.x + Math.cos(turn) * leg, p.z - Math.sin(turn) * leg, 0.3, y + 7);
     }
     const [, , at] = corners(p.x, y, p.z, 1, 1, 1, turn);
     const facing = at(0, 1, y).sub(at(0, 0, y)), colors = look.ads[Math.floor(random() * look.ads.length)];

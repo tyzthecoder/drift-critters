@@ -118,7 +118,8 @@ function react() {
   const { race, particles, subject } = game, you = race.player;
   for (const racer of race.racers) {
     const mine = racer === subject, loud = racer === you;
-    for (const { type, power } of racer.car.events.splice(0)) {
+    for (const event of racer.car.events.splice(0)) {
+      const { type, power } = event;
       const { position } = racer.car;
       if (type === 'land') {
         racer.view.land(power);
@@ -129,6 +130,10 @@ function react() {
         if (power > 5) particles.hit(position);
         if (mine) chase.shake(power * 0.03);
         if (loud) sound.play(type === 'bump' ? 'thud' : 'wall', Math.min(1, 0.25 + power * 0.06), type === 'bump' ? 1.25 : 0.9 + Math.random() * 0.2);
+      } else if (type === 'smash') {
+        particles.smash(event);
+        if (mine) chase.shake(0.06);
+        if (loud) sound.play('smash', 0.7, 0.85 + Math.random() * 0.3);
       } else if (type === 'hop') {
         racer.view.hop();
         if (loud) sound.play('hop', 0.35);
@@ -337,7 +342,7 @@ function frame(now, draw = true) {
   last = now;
   const input = window.game.forceInput ?? readInput(); // also in menus, so a gamepad can use them (tests can force one)
   if (busy || !game) return;
-  if (['driver', 'vehicle', 'track'].includes(ui.screen())) {
+  if (['driver', 'vehicle'].includes(ui.screen())) {
     ui.updateHud(null);
     lines.draw(0, '#fff', dt);
     if (draw) drawStudio(dt, now / 1000);

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { COLORED } from './builder.js';
+import { PROPS } from './props.js';
 
 const loader = new GLTFLoader();
 const files = new Map();     // path -> promise, so every file is fetched once
@@ -76,12 +78,34 @@ export async function loadModel(name, paint) {
   }
 }
 
+const dummy = new THREE.Object3D(), yaw = new THREE.Quaternion();
+// puts copy i of an instanced prop at its spot, and remembers which mesh and copy it is so it can be smashed later
+function place(mesh, spot, i) {
+  const { x, y = 0, z, turn = 0, size = 1, normal } = spot;
+  dummy.position.set(x, y, z);
+  yaw.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, turn);
+  dummy.quaternion.identity();
+  if (normal) dummy.quaternion.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, normal);
+  dummy.quaternion.multiply(yaw);
+  dummy.scale.setScalar(size);
+  dummy.updateMatrix();
+  mesh.setMatrixAt(i, dummy.matrix);
+  Object.assign(spot, { mesh, index: i, quaternion: dummy.quaternion.clone() });
+}
+
 // Many copies of one prop, one draw call per colour scheme. spots: [{ x, y, z, turn, size, normal }]
 // paint: { swatch name: [colours] }, the first colours go together, then the second ones...
 export async function instancedProp(name, spots, paint = {}) {
   const schemes = name === 'round_tree' || name === 'bush' || name === 'pine' ? Math.max(1, ...Object.values(paint).map((c) => c.length)) : 1;
   const group = new THREE.Group();
-  const dummy = new THREE.Object3D(), yaw = new THREE.Quaternion();
+  if (PROPS[name]) { // made in code, see props.js
+    const mesh = new THREE.InstancedMesh(PROPS[name](), COLORED, spots.length);
+    spots.forEach((spot, i) => place(mesh, spot, i));
+    mesh.castShadow = true;
+    mesh.frustumCulled = !spots.some((s) => s.breakable);
+    group.add(mesh);
+    return group;
+  }
   for (let k = 0; k < schemes; k++) {
     const mine = spots.filter((_, i) => i % schemes === k);
     if (!mine.length) continue;
@@ -92,16 +116,8 @@ export async function instancedProp(name, spots, paint = {}) {
       return model;
     }
     const mesh = new THREE.InstancedMesh(source.geometry, source.material, mine.length);
-    mine.forEach(({ x, y = 0, z, turn = 0, size = 1, normal }, i) => {
-      dummy.position.set(x, y, z);
-      yaw.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, turn);
-      dummy.quaternion.identity();
-      if (normal) dummy.quaternion.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, normal);
-      dummy.quaternion.multiply(yaw);
-      dummy.scale.setScalar(size);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-    });
+    mine.forEach((spot, i) => place(mesh, spot, i));
+    if (mine.some((s) => s.breakable)) mesh.frustumCulled = false; // smashed bits fly off
     mesh.castShadow = name !== 'boost_pad';
     mesh.receiveShadow = name === 'boost_pad';
     group.add(mesh);

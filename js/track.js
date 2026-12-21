@@ -64,6 +64,21 @@ export class World {
   }
 }
 
+// Things you can smash: radius in metres, slow = share of your speed it costs, back = seconds before it's put back.
+export const BREAKABLE = {
+  cone: { radius: 0.45, slow: 0.02, back: 12 },
+  bush: { radius: 0.8, slow: 0.06, back: 15 },
+  pumpkin: { radius: 0.55, slow: 0.07, back: 15 },
+  fence: { radius: 1.25, slow: 0.08, back: 15 },
+  gravestone: { radius: 0.5, slow: 0.14, back: 18 },
+  crate: { radius: 0.6, slow: 0.08, back: 14 },
+  barrel: { radius: 0.5, slow: 0.08, back: 14 },
+  bin: { radius: 0.4, slow: 0.05, back: 14 },
+  pot: { radius: 0.45, slow: 0.05, back: 14 },
+  hay: { radius: 0.7, slow: 0.1, back: 15 },
+};
+const SMASH = { launch: 0.85, up: [4, 8], spin: 12, gravity: 22, fade: 2.2 }; // how smashed things fly
+
 const CURB = 0.9;              // width of the red and white edge
 const SHOULDER = 5;            // grass strip that dives under the surrounding ground
 const SHOULDER_DROP = 0.22;    // metres down per metre out
@@ -209,6 +224,8 @@ export class Track extends World {
     });
     this.animations = []; // (time, dt, cars) => {} every frame
     this.forces = [];     // (car, dt) => {} every physics step
+    this.breakables = []; // smashable props, see BREAKABLE
+    this.breakCells = new Map();
     this.buildGround();
     this.buildRoads();
     this.buildBarriers();
@@ -219,6 +236,7 @@ export class Track extends World {
   // forces from the track on a car, every physics step: sand pits pull you in and slow you down,
   // push panels shove you sideways. Themes add more to this.forces.
   affect(car, dt) {
+    this.smash(car);
     for (const force of this.forces) force(car, dt);
   }
 
@@ -604,7 +622,62 @@ export class Track extends World {
 
   // ------------------------------------------------------------ scenery
 
-  put(name, x, y, z, turn = 0, size = 1, normal) { (this.spots[name] ??= []).push({ x, y, z, turn, size, normal }); }
+  put(name, x, y, z, turn = 0, size = 1, normal) {
+    const spot = { x, y, z, turn, size, normal, breakable: BREAKABLE[name] };
+    (this.spots[name] ??= []).push(spot);
+    if (spot.breakable) {
+      const r = spot.breakable.radius * size;
+      addToCells(this.breakCells, spot, x - r, z - r, x + r, z + r);
+      this.breakables.push(spot);
+    }
+  }
+
+  // a car touching something breakable sends it flying (once loadProps has made its mesh)
+  smash(car) {
+    if (car.speed < 3) return;
+    for (const spot of this.breakCells.get(cellKey(car.position.x, car.position.z)) ?? NOTHING) {
+      if (spot.flying || !spot.mesh) continue;
+      const reach = spot.breakable.radius * spot.size + 0.75, dx = spot.x - car.position.x, dz = spot.z - car.position.z;
+      if (dx * dx + dz * dz > reach * reach || Math.abs(car.position.y - spot.y) > 2.2) continue;
+      const { velocity: v } = car, side = (Math.random() - 0.5) * 6;
+      spot.flying = { time: 0, at: new THREE.Vector3(spot.x, spot.y, spot.z), turn: spot.quaternion.clone(),
+        velocity: new THREE.Vector3(v.x * SMASH.launch + dz * side * 0.3, lerp(...SMASH.up, Math.random()) + car.speed * 0.08, v.z * SMASH.launch - dx * side * 0.3),
+        spin: new THREE.Vector3((Math.random() - 0.5) * SMASH.spin, (Math.random() - 0.5) * SMASH.spin, (Math.random() - 0.5) * SMASH.spin) };
+      v.x *= 1 - spot.breakable.slow;
+      v.z *= 1 - spot.breakable.slow;
+      car.events.push({ type: 'smash', power: car.speed, x: spot.x, y: spot.y + 0.5, z: spot.z });
+    }
+  }
+
+  // flying bits tumble, bounce, shrink away, and are put back a while later
+  updateBreakables(time, dt) {
+    const matrix = this.matrix ??= new THREE.Matrix4(), q = this.spinQ ??= new THREE.Quaternion(), e = this.spinE ??= new THREE.Euler();
+    const scale = this.scaleV ??= new THREE.Vector3();
+    for (const spot of this.breakables) {
+      const f = spot.flying;
+      if (!f || !spot.mesh) continue;
+      f.time += dt;
+      let size = spot.size;
+      if (f.time < SMASH.fade + 1) {
+        f.velocity.y -= SMASH.gravity * dt;
+        f.at.addScaledVector(f.velocity, dt);
+        const floor = this.raycastDown(f.at.x, f.at.y + 1, f.at.z, 30)?.y ?? -Infinity;
+        if (f.at.y < floor) { f.at.y = floor; f.velocity.y = Math.abs(f.velocity.y) * 0.35; f.velocity.x *= 0.6; f.velocity.z *= 0.6; f.spin.multiplyScalar(0.6); }
+        f.turn.multiply(q.setFromEuler(e.set(f.spin.x * dt, f.spin.y * dt, f.spin.z * dt)));
+        size *= Math.max(0, 1 - Math.max(0, f.time - SMASH.fade)); // shrinks away
+      } else if (f.time < spot.breakable.back) {
+        size = 0;
+      } else { // pops back where it was
+        const grow = Math.min(1, (f.time - spot.breakable.back) * 3);
+        size *= grow * (1 + Math.sin(grow * Math.PI) * 0.25);
+        f.at.set(spot.x, spot.y, spot.z);
+        f.turn.copy(spot.quaternion);
+        if (grow >= 1) spot.flying = null;
+      }
+      spot.mesh.setMatrixAt(spot.index, matrix.compose(f.at, f.turn, scale.setScalar(Math.max(size, 1e-4))));
+      spot.mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
 
   placeProps() {
     const { plan, main, random } = this;
@@ -637,7 +710,7 @@ export class Track extends World {
         if (this.roadEdge(x, z).off < 2 || !free(x, z, 1)) return;
         const y = this.groundHeight(x, z);
         this.put('fence', x, y - 0.05, z, Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2);
-        this.addWall(a.x, a.z, b.x, b.z, y + 1.5, y + 1.5);
+        // fences are smashable now, so no wall
         take(x, z, 0.1);
       });
     }
@@ -660,9 +733,14 @@ export class Track extends World {
         const z = middle.z + (Math.floor(i / columns) - (rows - 1) / 2) * 4 + (random() - 0.5) * 0.7;
         if (random() < 0.12 || this.roadEdge(x, z).off < 3 || !free(x, z, 0.6)) continue;
         this.put('gravestone', x, this.groundHeight(x, z) - 0.06, z, (random() - 0.5) * 0.5, 1.25 + random() * 0.5);
-        this.addPost(x, z, 0.4);
         take(x, z, 0.8);
       }
+    }
+    // single props at exact places: [name, right, up, size]
+    for (const [name, right, up, size = 1] of plan.props ?? []) {
+      const { x, z } = onMap([right, up]);
+      this.put(name, x, this.raycastDown(x, 60, z, 200).y, z, random() * 6.3, size);
+      take(x, z, 0.6);
     }
     for (const spot of plan.cones ?? []) {
       const { x, z } = onMap(spot);
@@ -671,7 +749,7 @@ export class Track extends World {
     }
     // everything else grows wherever there is room
     const { x0, z0, size, nx, nz } = this.ground;
-    const solid = { pine: 0.35, round_tree: 0.35, rock: 0.75, pumpkin: 0.4 };
+    const solid = { pine: 0.35, round_tree: 0.35, rock: 0.75 }; // trunks and rocks stop you, bushes and pumpkins get smashed
     for (const [name, count, { out = 4, within = 62, scale = [1, 1.7], room = 2 } = {}] of plan.scatter) {
       for (let placed = 0, tries = 0; placed < count && tries < count * 40; tries++) {
         const x = x0 + random() * nx * size, z = z0 + random() * nz * size;
@@ -720,6 +798,7 @@ export class Track extends World {
   }
 
   update(time, dt = 1 / 60, cars = []) {
+    this.updateBreakables(time, dt);
     for (const animate of this.animations) animate(time, dt, cars);
     if (!this.waves) return;
     const spots = this.waves.geometry.attributes.position;

@@ -139,8 +139,9 @@ export function buildMenus(onDo, onChoice) {
   const next = () => onDo('next');
   cards('driver-cards', 'driver', DRIVERS, (b, d) => { b.append(teamChip(teamOf(d)), d.name, make('small', '', teamOf(d).name)); }, changed, next);
   cards('vehicle-cards', 'vehicle', VEHICLES, card, changed, next);
+  const CUPS = { city: 'City Cup', desert: 'Sand Desert Cup', grass: 'Grasslands Cup' };
   cards('track-cards', 'track', TRACKS, (b, plan) => {
-    b.append(plan.name);
+    b.append(make('small', 'cup', CUPS[plan.cup] ?? 'Classic'), plan.name);
     b.insertAdjacentHTML('beforeend', trackPicture(plan));
     b.append(make('small', '', plan.blurb), make('small', 'record'));
   }, saveSettings, next);

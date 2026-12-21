@@ -23,6 +23,8 @@ export const RECIPES = {
   wall: () => lowPass(make(0.35, (t, u) => (noise() * (1 - u) ** 4 + Math.sin(TAU * 70 * t) * (1 - u) ** 2) * env(u, 0.002, 1)), 0.35),
   // a springy rising "boing" for a trick
   trick: () => make(0.45, (t, u) => Math.sin(TAU * (330 + 500 * u * u) * t + 2 * Math.sin(TAU * 9 * t)) * env(u, 0.01, 1.5)),
+  // a crunchy clatter for smashing a cone, crate or fence
+  smash: () => lowPass(make(0.4, (t, u) => (noise() * (1 - u) ** 3 + Math.sign(Math.sin(TAU * (180 - 120 * u) * t)) * 0.4 * (1 - u) ** 5) * Math.min(1, u / 0.003)), 0.55),
   // a long rolling rumble after the lightning
   thunder: () => lowPass(make(2.6, (t, u) => noise() * (Math.min(1, u / 0.03) * (1 - u) ** 1.5) * (0.6 + 0.4 * Math.sin(TAU * 3 * t) ** 2)), 0.05),
   // fallbacks for the files in /sounds

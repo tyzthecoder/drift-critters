@@ -23,6 +23,8 @@ const LAKESIDE = {
   lamps: [[[-105, -60], [-96, 80], 1], [[-105, -48], [-98, 72], -1], [[-30, 116], [50, 93], 1], [[106, -20], [100, -60], -1]],
   cones: [[-40, -27], [-47, -44], [95, 5], [111, 5], [95, 9], [111, 9]],
   scatter: [
+    ['hay', 14, { out: 1.5, within: 7, scale: [0.9, 1.2], room: 2 }], ['crate', 12, { out: 1, within: 5, scale: [0.8, 1.1], room: 1.5 }], ['barrel', 8, { out: 1, within: 5, room: 1.5 }],
+    
     ['round_tree', 120, { scale: [1, 1.7], room: 3 }], ['pine', 70, { out: 10, scale: [1.1, 1.9], room: 2.5 }],
     ['bush', 110, { out: 2.5, scale: [0.8, 1.5], room: 1.2 }], ['rock', 45, { scale: [0.7, 1.7], room: 1.6 }],
   ],
@@ -55,6 +57,8 @@ const AUTUMN = {
   lamps: [[[-72, -102], [60, -96], -1], [[70, 122], [30, 119], -1]],
   cones: [[0, 105], [-3, 119], [78, 41], [88, 46]],
   scatter: [
+    ['hay', 18, { out: 1.5, within: 7, scale: [0.9, 1.2], room: 2 }], ['crate', 8, { out: 1, within: 5, room: 1.5 }],
+    
     ['round_tree', 210, { scale: [1, 1.9], room: 2.6 }], ['pine', 130, { scale: [1, 2], room: 2.2 }],
     ['bush', 110, { out: 2.5, scale: [0.8, 1.5], room: 1.1 }], ['rock', 60, { scale: [0.8, 2], room: 1.6 }], ['pumpkin', 26, { out: 2.5, within: 20, scale: [1, 1.8], room: 1 }],
   ],
@@ -89,6 +93,8 @@ const GRAVEYARD = {
   graves: [{ at: [-30, -62], size: [9, 5] }, { at: [34, -66], size: [8, 4] }, { at: [-44, -8], size: [8, 9] }, { at: [4, 8], size: [8, 8] }, { at: [-40, 64], size: [8, 7] }, { at: [88, -16], size: [8, 5] }, { at: [96, 76], size: [4, 3] }, { at: [-120, -20], size: [5, 8] }],
   cones: [[58, 45], [54, 56]],
   scatter: [
+    ['barrel', 10, { out: 1, within: 5, room: 1.5 }], ['crate', 8, { out: 1, within: 5, room: 1.5 }],
+    
     ['pine', 190, { scale: [1.1, 2.1], room: 2.4 }], ['rock', 70, { scale: [0.8, 1.8], room: 1.6 }],
     ['pumpkin', 70, { out: 2, within: 26, scale: [1, 2], room: 1 }], ['bush', 60, { out: 2.5, scale: [0.8, 1.4], room: 1.2 }],
   ],
@@ -145,7 +151,11 @@ const CITY_SCRAMBLE = {
   billboards: [{ at: [-30, -42], side: 1 }, { at: [-85, 0], side: -1 }, { point: 37, offset: 2, side: -1 }, { at: [-4, 58], side: -1 }],
   lamps: [[[-85, 38], [-85, -10], 1], [[-85, 38], [-85, -10], -1], [[-50, -42], [0, -42], 1], [[-50, -42], [0, -42], -1], [[12, 94], [-58, 90], -1]],
   cones: [[-12, 80], [-20, 85], [-26, 79], [1, 86], [6, 89]],
-  scatter: [['round_tree', 16, { out: 2.5, within: 12, scale: [0.7, 1.1], room: 7 }], ['bush', 20, { out: 2, within: 8, scale: [0.6, 1], room: 4 }]],
+  props: [['crate', -6, 84.5], ['crate', -6.8, 85.6, 0.8], ['barrel', -9, 80], ['crate', -17, 79.5], ['barrel', -18.5, 79.8], ['crate', -23, 85.5, 1.1],
+    ['crate', -23.6, 85.2, 0.7], ['barrel', -31, 76], ['bin', 3, 79], ['bin', -33, 79]],
+  scatter: [
+    ['bin', 30, { out: 0.8, within: 4, room: 3 }], ['crate', 16, { out: 0.8, within: 5, room: 1.4 }], ['barrel', 10, { out: 0.8, within: 5, room: 1.4 }],
+    ['round_tree', 16, { out: 2.5, within: 12, scale: [0.7, 1.1], room: 7 }], ['bush', 20, { out: 2, within: 8, scale: [0.6, 1], room: 4 }]],
   look: {
     skyTop: '#86b9dd', horizon: '#f6e1c6', fog: [90, 300], clouds: '#fff4e6',
     sun: '#fff0d6', sunPower: 2.4, ambient: [0.66, 0.72, 0.82], ambientPower: 2.2,
@@ -204,7 +214,9 @@ const OUTBACK_OASIS = {
   mummies: 6,
   cacti: 70,
   rails: [[[133, 70], [120, 95], 1]],
-  scatter: [['rock', 70, { scale: [0.8, 2.2], room: 2 }], ['bush', 30, { out: 3, scale: [0.6, 1.1], room: 1.5 }]],
+  scatter: [
+    ['pot', 30, { out: 0.8, within: 6, scale: [0.9, 1.4], room: 1.5 }], ['crate', 10, { out: 1, within: 6, room: 1.5 }], ['barrel', 8, { out: 1, within: 6, room: 1.5 }],
+    ['rock', 70, { scale: [0.8, 2.2], room: 2 }], ['bush', 30, { out: 3, scale: [0.6, 1.1], room: 1.5 }]],
   look: SAND_LOOK,
 };
 
