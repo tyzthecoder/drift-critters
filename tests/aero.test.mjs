@@ -63,3 +63,26 @@ test('all eight real driver meshes flex their forearms independently of the orig
   assert.ok(a.every((x,i)=>Math.abs(x-points[i])<1e-6),id);pose.dispose();
  }
 });
+
+test('all eight meshes keep feet planted and firm grips on extreme turns',()=>{
+ const axis=new THREE.Vector3(0,.669,.743).normalize(), roll=new THREE.Quaternion().setFromEuler(new THREE.Euler(.18,.22,-.48));
+ const p=new THREE.Vector3(), actual=new THREE.Vector3(), expected=new THREE.Vector3();
+ for(const {id} of DRIVERS){
+  const {model,mesh}=bodyFromGLB(id), seat=new THREE.Vector3(0,.29,-.16);
+  const wheel=new THREE.Group();wheel.position.set(0,.59,.26);wheel.quaternion.setFromAxisAngle(axis,1.3);
+  const pose=new DriverPose(model,wheel,seat);pose.update(roll);
+  const v=mesh.geometry.attributes.position;
+  let grips=0, feet=0;
+  for(const {i,x,y,z,grip,planted} of pose.armMeshes[0].vertices){
+   p.set(x,y,z);actual.set(v.getX(i),v.getY(i),v.getZ(i)).applyQuaternion(roll);
+   assert.ok(Number.isFinite(actual.length()),id);
+   if(grip>.995){
+    expected.copy(p).add(seat).sub(wheel.position).applyQuaternion(wheel.quaternion).add(wheel.position).sub(seat);
+    assert.ok(actual.distanceTo(expected)<.005,id);grips++;
+   } else if(planted>.995&&grip<.001){
+    assert.ok(actual.distanceTo(p)<.005,id);feet++;
+   }
+  }
+  assert.ok(grips>0&&feet>0,id);pose.dispose();
+ }
+});

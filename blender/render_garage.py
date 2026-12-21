@@ -44,7 +44,9 @@ def render(path,angle,scale,target,height=1.5,size=360):
     scene.render.resolution_x=size;scene.render.resolution_y=size
     scene.render.filepath=str(path);bpy.ops.render.render(write_still=True)
 new={"frog":"kart","toucan":"car","elf":"truck"}
+only=set(os.environ.get("DRIFT_RENDER_ONLY","").split(","))-{""}
 for id in ("cat","dog","skeleton","elf","toucan","sloth","frog","otter"):
+    if only and id not in only: continue
     root,objs=load("drivers",id)
     render(OUT/(id+"-portrait.png"),20,1.1,.46,1.05,240)
     if id in new:

@@ -583,6 +583,8 @@ export class CarView {
     this.bodyRoll = 0;
     this.driverPitch = 0;
     this.driverRoll = 0;
+    this.driverYaw = 0;
+    this.handTurn = 0;
     this.wheelTurn = 0;
     this.recoil = 0;
     this.recoilSpeed = 0;
@@ -657,8 +659,11 @@ export class CarView {
     const mean = (travel[0] + travel[1] + travel[2] + travel[3]) * 0.25;
     this.heave = damp(this.heave, grounded ? clamp(mean * 0.38 + this.squash, -0.075, 0.045) : 0, 15, dt);
     this.chassis.position.y = this.heave;
-    this.lean = damp(this.lean, (car.steer + car.drifting * 0.45) * effort, 9, dt);
-    const roll = clamp((car.sideLoad ?? 0) * 0.075 + (travel[0] + travel[2] - travel[1] - travel[3]) * 0.18, -0.12, 0.12);
+    // Exaggerated, speed-sensitive arcade poses: commit to the corner,
+    // push weight into the drift, then ease back to neutral.
+    const turn = clamp((car.steer + car.drifting * 0.6) * Math.max(.18, effort), -1.4, 1.4);
+    this.lean = damp(this.lean, turn, 6.5, dt);
+    const roll = clamp((car.sideLoad ?? 0) * 0.095 + (travel[0] + travel[2] - travel[1] - travel[3]) * 0.18, -0.15, 0.15);
     this.bodyRoll = damp(this.bodyRoll, grounded ? roll : 0, 12, dt);
     this.chassis.rotation.z = this.bodyRoll;
     this.pitch = damp(this.pitch, clamp((car.longLoad ?? 0) * -0.07 + (travel[2] + travel[3] - travel[0] - travel[1]) * 0.18, -0.12, 0.12), 12, dt);
@@ -669,12 +674,14 @@ export class CarView {
     const cheer = Math.sin(this.cheerLeft / 0.6 * Math.PI);
     const flinch = Math.sin(this.flinchLeft / 0.4 * Math.PI);
     this.driver.position.copy(this.driverSeat);
-    this.driverRoll = damp(this.driverRoll, clamp(-this.lean * 0.22 - this.bodyRoll * 0.4, -0.28, 0.28), 7, dt);
-    this.driverPitch = damp(this.driverPitch, clamp((car.longLoad ?? 0) * 0.045 - flinch * 0.16 + cheer * 0.09 - this.squash * 0.7, -0.18, 0.18), 11, dt);
-    this.driver.rotation.set(this.driverPitch, this.lean * 0.10, this.driverRoll);
+    this.driverRoll = damp(this.driverRoll, clamp(-this.lean * 0.34 - this.bodyRoll * 0.55, -0.48, 0.48), 7, dt);
+    this.driverPitch = damp(this.driverPitch, clamp((car.longLoad ?? 0) * 0.075 - flinch * 0.23 + cheer * 0.13 - this.squash * 0.9, -0.24, 0.24), 10, dt);
+    this.driverYaw = damp(this.driverYaw, clamp(this.lean * 0.17, -.22, .22), 7, dt);
+    this.driver.rotation.set(this.driverPitch, this.driverYaw, this.driverRoll);
 
     this.wheelTurn = damp(this.wheelTurn, clamp(car.drifting ? car.steer * 0.35 - car.slip * 0.6 : car.steer * 0.42, -0.65, 0.65), 14, dt);
-    if (this.steeringWheel) this.steeringWheel.quaternion.setFromAxisAngle(WHEEL_TILT, this.wheelTurn * 2.2);
+    this.handTurn = damp(this.handTurn, clamp(this.wheelTurn * 2.8, -1.38, 1.38), 11, dt);
+    if (this.steeringWheel) this.steeringWheel.quaternion.setFromAxisAngle(WHEEL_TILT, this.handTurn);
     this.pose.update(this.driver.quaternion);
     for (const wheel of this.wheels) {
       const { part, front, radius, baseY, corner } = wheel;

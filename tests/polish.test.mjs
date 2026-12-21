@@ -35,3 +35,17 @@ test('expired particles stay hidden and wind samples are finite',()=>{
  p.update(.02);p.mesh.getMatrixAt(0,m);assert.equal(m.elements[0],0);p.update(.02);
  assert(RECIPES.wind().every(x=>Number.isFinite(x)&&Math.abs(x)<=1));
 });
+
+test('driver commits more dramatically to both steering directions and smoothly settles',()=>{
+ const v=view(),c=new Car();c.velocity.z=25;c.forwardSpeed=25;c.steer=1;c.drifting=1;c.sideLoad=1;c.slip=-.45;
+ for(let i=0;i<90;i++)v.update(c,1,1/60);
+ assert.ok(v.driverRoll<-.39);assert.ok(v.driverYaw>.15);assert.ok(v.handTurn>1);
+ c.steer=-1;c.drifting=-1;c.sideLoad=-1;c.slip=.45;
+ let previous=v.driverRoll;
+ for(let i=0;i<90;i++){v.update(c,1,1/60);assert.ok(Math.abs(v.driverRoll-previous)<.12);previous=v.driverRoll;}
+ assert.ok(v.driverRoll>.39);assert.ok(v.driverYaw<-.15);assert.ok(v.handTurn<-1);
+ c.steer=c.drifting=c.sideLoad=c.slip=0;
+ for(let i=0;i<120;i++)v.update(c,1,1/60);
+ assert.ok(Math.abs(v.driverRoll)<.001);assert.ok(Math.abs(v.handTurn)<.001);
+ assert.equal(v.driver.position.y,.3);
+});
