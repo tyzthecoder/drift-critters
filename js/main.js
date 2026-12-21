@@ -5,7 +5,7 @@ import { BOTS } from './bots.js';
 import { CarView, TUNING } from './car.js';
 import { CAMERA, ChaseCamera } from './camera.js';
 import { Haze, Particles, SkidMarks, SpeedLines } from './effects.js';
-import { listen } from './input.js';
+import { listen } from './input.js?v=20261221-controls';
 import { loadModel } from './models.js';
 import { LAPS, POINTS, Race } from './race.js';
 import { combine, DIFFICULTIES, DRIVERS, TEAMS, VEHICLES } from './roster.js';
@@ -117,6 +117,7 @@ async function makeView({ driver, vehicle, paint }) {
 // entries: a fixed line-up (a Grand Prix keeps the same racers), otherwise a new one is drawn
 async function startRace(trackId, player, level, entries = lineUp(player, ['trial', 'drift', 'practice'].includes(ui.settings.mode) && !!player)) {
   if (busy) return;
+  if (player && !online?.racing && !controlsReady(() => startRace(trackId, player, level, entries))) return;
   busy = true;
   ui.show('loading');
   sound.follow(null);
@@ -700,8 +701,40 @@ function toggle(setting) {
   else sound.setOn(ui.settings.sound);
 }
 
+let pendingControls = null;
+let displayedMode = '', displayedReady;
+function controlsReady(next) {
+  if (readInput.controls.ready) return true;
+  pendingControls = { next, previous: ui.screen() };
+  ui.show('controls-ready');
+  ui.updateHud(null);
+  ui.message('', 0);
+  return false;
+}
+function refreshControlHints() {
+  const { mode, ready } = readInput.controls;
+  if (mode !== displayedMode) {
+    $('keyboard-hints').hidden = mode !== 'keyboard';
+    $('gamepad-hints').hidden = mode !== 'gamepad';
+    displayedMode = mode;
+  }
+  if (ready !== displayedReady) {
+    const hint = $('console-hint');
+    hint.hidden = !readInput.consoleDevice || ready;
+    if (!hint.hidden) hint.textContent = 'Console detected. Switch your browser to game controls, then press any controller button before racing.';
+    displayedReady = ready;
+  }
+}
 function act(what) {
   if (busy) return;
+  if (what === 'controlsback') {
+    const previous = pendingControls?.previous;
+    pendingControls = null;
+    if (previous && previous !== 'loading') ui.show(previous);
+    else startDemo();
+    return;
+  }
+  if (['play', 'online', 'host', 'join', 'startonline', 'boardrace'].includes(what) && !controlsReady(() => act(what))) return;
   const at = steps().indexOf(ui.screen());
   sound.play('click', 0.6);
   if (what === 'play') ui.show('mode');
@@ -734,6 +767,7 @@ function setPaused(on) {
 const readInput = listen((action) => {
   if (busy) return;
   const menu = ui.screen();
+  if (menu === 'controls-ready') return; // first controller press is readiness, not a menu action
   if (action === 'pixels') {
     toggle('pixels');
     ui.message(`Pixel look ${ui.settings.pixels ? 'on' : 'off'}`, 1.2);
@@ -769,7 +803,16 @@ function frame(now, draw = true) {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
   const input = window.game.forceInput ?? readInput(); // also in menus, so a gamepad can use them (tests can force one)
+  refreshControlHints();
+  if (pendingControls && readInput.controls.ready) {
+    const { next, previous } = pendingControls;
+    pendingControls = null;
+    // Restore the previous menu before replaying its action; no race time elapsed while waiting.
+    ui.show(previous ?? 'title');
+    next();
+  }
   if (busy || !game) return;
+  if (ui.screen() === 'controls-ready') return;
   if (ui.screen() === 'podium') {
     ui.updateHud(null);
     lines.draw(0, '#fff', dt);
@@ -843,6 +886,7 @@ for (const [id, key] of [['volume', 'volume'], ['music-volume', 'musicVolume']])
 sound.setOn(ui.settings.sound, (ui.settings.volume ?? 80) / 100);
 sound.setMusicOn(ui.settings.music !== false, (ui.settings.musicVolume ?? 80) / 100);
 resize();
+refreshControlHints();
 if (!wish.has('test')) renderer.setAnimationLoop(frame);
 else { last = fakeNow = performance.now(); }
 if (wish.has('quick')) startChosen();

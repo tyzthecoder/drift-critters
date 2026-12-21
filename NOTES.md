@@ -131,3 +131,10 @@ test.html also runs in Node with a tiny fake `document`.
 - V / right stick click cycles chase, close chase and bumper views. C / left stick click still looks back. Reduced motion suppresses dynamic camera shake/FOV.
 - Time Trial Records: personal top 10 per track, previous handling's best times and ghosts archived, worldwide top 50 from a separate persistent D1 API. Racing nickname is opt-in; don't enter real names or contact details. Stop publishing or delete the browser's worldwide entries from the records menu. Best time per browser/track; a lost browser secret cannot recover or delete the old worldwide entry.
 - Worldwide times use one-use server-issued tickets, elapsed-time checks, allowed tracks/vehicles/drivers and plausible lap bounds. This is basic anti-abuse, not authoritative replay verification; records from modified clients are not guaranteed legitimate. No account or private information is required. API: https://drift-critters-leaderboard.framedbluebird32.chatgpt.site
+
+## Automatic controls and console readiness
+
+- Automatically detect console browsers (Xbox, PlayStation, Nintendo), then switch hints based on actual keyboard or gamepad input. PC controllers work without a device-selection dialog.
+- Console players must send one real controller or driving-key input before entering Play, joining a lobby or starting a race. The game resumes automatically: no race countdown or worldwide trial ticket starts during the wait. Browser-managed game controls still need to be enabled in the browser if prompted.
+- Gamepad polling handles unavailable/denied APIs without breaking keyboard input; disconnection resets the controller state and reconnection restores it. No change to race physics or online countdown synchronization.
+- Run `node --test tests/input.test.mjs` for automated controller/input regression checks.

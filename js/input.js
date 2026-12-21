@@ -7,15 +7,37 @@ const KEYS = {
   lookBack: ['KeyC'],
 };
 const ACTIONS = { KeyR: 'reset', Escape: 'pause', KeyP: 'pixels', KeyV: 'camera', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+// Consoles may send pointer clicks until their browser hands the controller to the game.
+// Prefer actual input over device guesses; a desktop with a controller works the same way.
+export const isConsole = (ua = '') => /Xbox|PlayStation|Nintendo/i.test(ua);
+export function controlState(consoleDevice) {
+  let mode = consoleDevice ? 'gamepad' : 'keyboard';
+  let ready = !consoleDevice;
+  return {
+    get mode() { return mode; },
+    get ready() { return ready; },
+    use(device) { mode = device; ready = true; },
+    disconnect() { if (mode === 'gamepad') { ready = !consoleDevice; mode = consoleDevice ? 'gamepad' : 'keyboard'; } },
+  };
+}
 const PAD_ACTIONS = { 0: 'accept', 1: 'back', 3: 'reset', 9: 'pause', 11: 'camera', 12: 'up', 13: 'down', 14: 'left', 15: 'right' }; // A, B, Y, Start, d-pad
 
 // onAction(name) is called once per press: the actions above.
 // inMenu() tells whether the keys belong to the menu right now, then Space presses buttons as usual.
 export function listen(onAction, inMenu) {
   const held = new Set();
+  const consoleDevice = isConsole(navigator.userAgent);
+  const controls = controlState(consoleDevice);
+  let padBlocked = false, padIndex = null;
+  addEventListener('gamepadconnected', () => { padBlocked = false; });
+  addEventListener('focus', () => { padBlocked = false; });
   addEventListener('keydown', (e) => {
     if (e.target?.matches?.('input, textarea, select')) return;
     if (e.code.startsWith('Arrow') || (e.code === 'Space' && !inMenu())) e.preventDefault();
+    // Pointer-generated clicks on a console don't establish that driving input works.
+    const keyboardInput = Object.values(KEYS).some((keys) => keys.includes(e.code)) || ACTIONS[e.code] || e.code === 'Enter';
+    // Console browser navigation may synthesize arrows/Enter; a letter key proves a keyboard is present.
+    if (keyboardInput && (!consoleDevice || /^Key[A-Z]$/.test(e.code))) controls.use('keyboard');
     held.add(e.code);
     if (!e.repeat && ACTIONS[e.code]) onAction(ACTIONS[e.code]);
   });
@@ -26,12 +48,25 @@ export function listen(onAction, inMenu) {
     if (down && !wasDown[key]) onAction(action);
     wasDown[key] = down;
   };
-  return function readInput() {
+  function readInput() {
     const on = (name) => (KEYS[name].some((code) => held.has(code)) ? 1 : 0);
     const input = { throttle: on('up'), brake: on('down'), steer: on('left') - on('right'), drift: on('drift') === 1, lookBack: on('lookBack') === 1 };
-    const pad = Array.from(navigator.getGamepads?.() ?? []).find((p) => p?.connected);
+    let pad;
+    if (!padBlocked) {
+      try {
+        const connected = Array.from(navigator.getGamepads?.() ?? []).filter((p) => p?.connected);
+        const active = (p) => p.buttons.some((b) => b.value > 0.2 || b.pressed) || p.axes.some((a) => Math.abs(a) > 0.25);
+        pad = connected.find((p) => p.index === padIndex && active(p)) ?? connected.find(active) ?? connected.find((p) => p.index === padIndex) ?? connected[0];
+        if (pad && active(pad)) controls.use('gamepad');
+      } catch { padBlocked = true; } // Browser denied/unavailable: keyboard must keep working.
+    }
+    if (padIndex !== (pad?.index ?? null)) {
+      if (!pad) controls.disconnect();
+      for (const key of Object.keys(wasDown)) delete wasDown[key];
+      padIndex = pad?.index ?? null;
+    }
     if (!pad) return input;
-    const [x, y] = pad.axes;
+    const [x = 0, y = 0] = pad.axes;
     if (Math.abs(x) > 0.15) input.steer = -Math.sign(x) * (Math.abs(x) - 0.15) / 0.85;
     const b = (i) => pad.buttons[i]?.value ?? 0;
     input.throttle = Math.max(input.throttle, b(7), b(0));        // RT or A
@@ -44,8 +79,13 @@ export function listen(onAction, inMenu) {
       press('stick right', x > 0.6, 'right');
       press('stick up', y < -0.6, 'up');
       press('stick down', y > 0.6, 'down');
+    } else {
+      for (const key of ['stick left', 'stick right', 'stick up', 'stick down']) wasDown[key] = false;
     }
     return input;
-  };
+  }
+  readInput.controls = controls;
+  readInput.consoleDevice = consoleDevice;
+  return readInput;
 }
 

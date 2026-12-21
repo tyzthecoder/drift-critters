@@ -40,7 +40,7 @@ body { font-family: Fredoka, sans-serif; font-weight: 700; color: var(--cream); 
 .screen h3 { margin: 6px 0 -6px; font-size: 22px; text-shadow: 0 2px 0 var(--ink); }
 .screen p { margin: 0; font-weight: 500; }
 .keys { background: #2f2836aa; padding: 10px 20px; border-radius: 16px; line-height: 1.6; }
-#pause, #loading { background: #2f2836aa; }
+#pause, #loading, #controls-ready { background: #2f2836aa; }
 #results { background: #2f2836cc; }
 .pick { right: auto; width: min(430px, 50vw); align-items: stretch; background: #2f283699; }
 .wide { background: #2f283699; }

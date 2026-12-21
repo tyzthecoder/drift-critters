@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261221-controls">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
@@ -39,8 +39,11 @@
   <h1>Drift<br>Critters</h1>
   <button class="go" data-do="play">Play!</button>
   <div class="row"><button data-do="online">Online</button><button data-do="career">Career</button><button data-do="trialboard">Time Trial Records</button><button data-do="settings">Settings</button></div>
-  <p class="keys"><b>WASD</b> or arrows to drive, hold <b>Space</b> or <b>Shift</b> while turning to drift, let go to boost<br>
+  <p class="keys" id="keyboard-hints"><b>WASD</b> or arrows to drive, hold <b>Space</b> or <b>Shift</b> while turning to drift, let go to boost<br>
     <b>V</b> change camera, <b>R</b> back on the road, <b>Esc</b> pause. A gamepad works too.</p>
+  <p class="keys" id="gamepad-hints" hidden><b>Left stick</b> steer, <b>RT / A</b> accelerate, <b>LT / B</b> brake, <b>RB / LB / X</b> drift<br>
+    <b>Y</b> back on the road, <b>Right stick click</b> camera, <b>Start</b> pause.</p>
+  <p class="keys" id="console-hint" hidden role="status"></p>
 </section>
 
 <section class="screen pick" id="mode" hidden>
@@ -184,9 +187,17 @@
   <button class="go" data-do="done">Done</button>
 </section>
 
+<section class="screen" id="controls-ready" hidden>
+  <h2>Ready to drive</h2>
+  <p class="keys">Press a controller button or W, A, S or D to continue automatically.<br>
+    If your console browser is using browsing controls, switch to game controls first.</p>
+  <p>Your race has not started yet.</p>
+  <button data-do="controlsback">Back</button>
+</section>
+
 <section class="screen" id="loading"><h2>Loading...</h2><p id="tip"></p></section>
 
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=20261221-controls"></script>
 </body>
 </html>
 
