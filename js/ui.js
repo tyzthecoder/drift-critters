@@ -5,6 +5,7 @@ import { LAPS, POINTS } from './race.js';
 import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js';
 import { DIFFICULTIES, DRIVERS, statBars, teamOf, VEHICLES } from './roster.js';
 import { CUPS, TRACKS } from './tracks.js';
+import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -26,6 +27,59 @@ export const settings = read('settings', { pixels: true, pixelSize: 1, sound: tr
 // how many rows of pixels the game is drawn with when the pixel look is on
 export const PIXEL_SIZES = [{ name: 'chunky', lines: 240 }, { name: 'medium', lines: 320 }, { name: 'fine', lines: 440 }];
 export const saveSettings = () => write('settings', settings);
+let career = loadCareer();
+export function awardEvent(event) {
+  const next = recordEvent(career, event), earned = newUnlocks(career, next);
+  career = next; saveCareer(career); refreshCareer(); return earned;
+}
+export function awardCup(id, place) {
+  const next = recordCup(career, id, place), earned = newUnlocks(career, next);
+  career = next; saveCareer(career); refreshCareer();
+  $('podium-unlocks').textContent = earned.length ? `Paint unlocked: ${earned.map(m => m.paint).join(', ')}` : '';
+}
+export function refreshCareer() {
+  const tracks = Object.values(career.tracks);
+  const total = MILESTONES.filter(m => unlocked(career, m.id)).length;
+  $('career-subtitle').textContent = `${total}/${MILESTONES.length} paint jobs unlocked · ${tracks.filter(t => t.finishes > 0).length}/${TRACKS.length} tracks explored`;
+  const stats = [['Events', career.finishes], ['Wins', career.wins], ['Podiums', career.podiums], ['Clean finishes', career.clean],
+    ['Drift boosts', career.driftBoosts], ['Tricks landed', career.tricks], ['Distance', `${(career.distance / 1000).toFixed(1)} km`], ['Drift medals', tracks.filter(t => t.medal > 0).length]];
+  $('career-stats').replaceChildren(...stats.map(([label, value]) => {
+    const tile = make('div', 'career-stat'); tile.append(make('b', '', value.toLocaleString()), make('small', '', label)); return tile;
+  }));
+  $('career-goals').replaceChildren(...MILESTONES.map(m => {
+    const value = Math.min(m.target, m.value(career)), complete = value >= m.target, item = make('article', `career-goal${complete ? ' complete' : ''}`);
+    const swatch = make('span', 'paint-swatch'); swatch.style.background = `linear-gradient(135deg,${m.colors[0]} 50%,${m.colors[1]} 50%)`;
+    const info = make('div', 'career-goal-info'); info.append(make('b', '', m.name), make('small', '', m.goal), make('small', 'reward', `Paint: ${m.paint}`));
+    const bar = make('div', 'goal-bar'); const fill = make('i'); fill.style.width = `${value / m.target * 100}%`; bar.append(fill);
+    info.append(bar); item.append(swatch, info, make('span', 'goal-count', complete ? 'Unlocked' : `${value}/${m.target}`)); return item;
+  }));
+  $('career-tracks').replaceChildren(...TRACKS.map(plan => {
+    const t = career.tracks[plan.id], item = make('article', 'mastery-track');
+    item.append(make('b', '', plan.name), make('small', '', t?.finishes ? `${t.finishes} finish${t.finishes === 1 ? '' : 'es'} · ${t.wins || 0} wins` : 'Not explored yet'));
+    item.append(make('span', `mastery-medal medal-${t?.medal ?? 0}`, ['No medal', 'Bronze', 'Silver', 'Gold'][Math.min(3, t?.medal ?? 0)]));
+    return item;
+  }));
+  refreshPaints();
+}
+let paintChanged = () => {};
+function refreshPaints() {
+  const box = $('paint-cards');
+  if (!box) return;
+  const previous = settings.paint ?? 'original';
+  if (!unlocked(career, previous)) settings.paint = 'original';
+  const choices = [{ id: 'original', paint: 'Original', colors: ['#e8bd66', '#d66a60'] }, ...MILESTONES.filter(m => unlocked(career, m.id))];
+  box.replaceChildren(...choices.map(m => {
+    const b = make('button', 'paint-choice', m.paint);
+    const swatch = make('span', 'paint-swatch'); swatch.style.background = `linear-gradient(135deg,${m.colors[0]} 50%,${m.colors[1]} 50%)`; b.prepend(swatch);
+    b.dataset.paint = m.id; b.setAttribute('aria-pressed', m.id === (settings.paint ?? 'original'));
+    b.onclick = () => {
+      settings.paint = m.id; saveSettings();
+      for (const other of box.children) other.setAttribute('aria-pressed', other.dataset.paint === m.id);
+      paintChanged();
+    };
+    return b;
+  }));
+}
 const records = read('best-laps', {});
 export const bestLap = (track) => records[track];
 export function submitLap(track, seconds) {
@@ -35,6 +89,14 @@ export function submitLap(track, seconds) {
   return true;
 }
 // best whole race (all laps) per track, from any mode
+const sprintRecords = read('best-sprints', {});
+export const bestSprint = (track) => sprintRecords[track];
+export function submitSprint(track, seconds) {
+  if (sprintRecords[track] <= seconds) return false;
+  sprintRecords[track] = seconds;
+  write('best-sprints', sprintRecords);
+  return true;
+}
 const raceRecords = read('best-races', {});
 export const bestRace = (track) => raceRecords[track];
 export function submitRace(track, seconds) {
@@ -75,9 +137,11 @@ export function submitTrophy(cup, level, place) {
 export const TROPHY = ['🏆 Gold', '🥈 Silver', '🥉 Bronze'];
 export const MODES = [
   { id: 'gp', name: 'Grand Prix', about: 'Four races in a row. Points for every finish, a trophy at the end.' },
-  { id: 'single', name: 'Single Race', about: 'One race on any track against seven others.' },
+  { id: 'single', name: 'Single Race', about: 'Three laps on any track against seven others.' },
+  { id: 'sprint', name: 'Sprint', about: 'One fast lap against the pack. Every corner matters.' },
   { id: 'trial', name: 'Time Trial', about: 'Just you and the clock. Race your best run\'s ghost.' },
   { id: 'drift', name: 'Drift Challenge', about: 'Chain clean slides for score. Earn medals on every track.' },
+  { id: 'practice', name: 'Free Practice', about: 'Unlimited solo laps with driving tips. No timer pressure.' },
 ];
 
 // ---------------------------------------------------------------- menus
@@ -110,11 +174,12 @@ export function show(name) {
     for (const card of box.children) card.setAttribute('aria-pressed', card.dataset.value === settings[box.dataset.key]);
   }
   if (name === 'track') {
-    const trial = settings.mode === 'trial', drift = settings.mode === 'drift';
-    section.classList.toggle('trial', trial || drift);
-    section.querySelector('.go').textContent = drift ? 'Start drift challenge' : trial ? 'Start time trial' : 'Start race';
+    const trial = settings.mode === 'trial', drift = settings.mode === 'drift', practice = settings.mode === 'practice';
+    section.classList.toggle('trial', trial || drift || practice);
+    section.querySelector('.go').textContent = practice ? 'Start practice' : drift ? 'Start drift challenge' : trial ? 'Start time trial' : settings.mode === 'sprint' ? 'Start sprint' : 'Start race';
     refreshRecords();
   }
+  if (name === 'vehicle') refreshPaints();
   (section.querySelector('[aria-pressed=true]') ?? section.querySelector('.go'))?.focus({ focusVisible: true });
 }
 
@@ -171,6 +236,7 @@ export const chosen = () => ({
   driver: DRIVERS.find((d) => d.id === settings.driver),
   vehicle: VEHICLES.find((v) => v.id === settings.vehicle),
   level: DIFFICULTIES.find((l) => l.id === settings.level),
+  paint: paintFor(VEHICLES.find(v => v.id === settings.vehicle) ?? VEHICLES[0], settings.paint, career),
 });
 
 export function refreshToggles() {
@@ -185,9 +251,10 @@ export function refreshToggles() {
 export function refreshRecords() {
   for (const card of $('track-cards').children) {
     const lap = bestLap(card.dataset.value), race = bestRace(card.dataset.value);
-    const points = bestDrift(card.dataset.value), trial = bestTrial(card.dataset.value);
+    const points = bestDrift(card.dataset.value), trial = bestTrial(card.dataset.value), sprint = bestSprint(card.dataset.value);
     card.querySelector('.record').textContent = settings.mode === 'drift' ? (points ? `Best ${points.toLocaleString()} pts` : 'No drift score yet')
       : settings.mode === 'trial' ? (trial ? `Best trial ${clock(trial)}` : 'No trial time yet')
+      : settings.mode === 'sprint' ? (sprint ? `Best sprint ${clock(sprint)}` : 'No sprint time yet')
       : lap ? `Best lap ${clock(lap)}${race ? ` · race ${clock(race)}` : ''}` : 'No lap time yet';
   }
   for (const card of $('cup-cards').children) {
@@ -198,6 +265,7 @@ export function refreshRecords() {
 
 // onDo gets what a button says in data-do, onChoice runs when a driver or vehicle is picked
 export function buildMenus(onDo, onChoice) {
+  paintChanged = onChoice;
   const card = (b, { name, about }) => b.append(name, make('small', '', about));
   const changed = () => {
     saveSettings();
@@ -237,6 +305,7 @@ export function buildMenus(onDo, onChoice) {
   for (const b of document.querySelectorAll('[data-do]')) b.onclick = () => onDo(b.dataset.do);
   refreshToggles();
   refreshRecords();
+  refreshCareer();
 }
 
 // ---------------------------------------------------------------- during the race
@@ -294,14 +363,33 @@ export function updateHud(race) {
   $('place').hidden = alone;
   $('place-number').textContent = racer.place;
   $('place-rest').textContent = `${ordinal(racer.place)} / ${race.racers.length}`;
-  $('lap').textContent = `${race.lapOf(racer)}/${LAPS}`;
+  const ahead = race.order?.[racer.place - 2];
+  $('rival-gap').textContent = ahead && !alone && racer.finished === null ? `${ahead.name}: ${Math.max(0, Math.round(ahead.progress - racer.progress))} m ahead` : !alone && racer.finished === null ? 'Race leader' : '';
+  const length = race.track.length;
+  const progress = race.practice ? (Math.max(0, racer.progress) % length) / length : Math.max(0, Math.min(1, racer.progress / (length * race.lapLimit)));
+  $('race-progress-fill').style.width = `${Math.round(progress * 100)}%`;
+  $('lap').textContent = race.practice ? String(racer.laps.length + 1) : `${race.lapOf(racer)}/${race.lapLimit}`;
   $('timer').textContent = clock(Math.max(0, racer.finished ?? race.time), 1);
+  $('practice-coach').hidden = !race.practice;
+  if (race.practice) {
+    const stats = race.stats;
+    const tip = car.carryLeft > 0 ? 'Returning to the track…'
+      : car.speed < TUNING.driftMinSpeed && !stats.driftBoosts ? 'Accelerate to build speed'
+      : !stats.driftBoosts && !car.drifting ? 'Hold Space or Shift while turning'
+      : !stats.driftBoosts && !car.tier ? 'Steer into the slide to charge sparks'
+      : !stats.driftBoosts ? 'Release drift to unleash a boost!'
+      : !stats.purpleBoosts ? 'Nice! Hold a longer drift for purple sparks'
+      : !stats.tricks ? 'Press drift while airborne off a ramp for a trick'
+      : 'Great work — try a clean lap or explore a shortcut';
+    $('practice-tip').textContent = tip;
+    $('practice-stats').textContent = `${stats.driftBoosts} drift boosts · ${stats.tricks} tricks · ${stats.rescues} resets`;
+  }
   const drift = race.driftScore;
-  const best = alone ? bestTrial(race.track.id) : bestLap(race.track.id);
-  $('best').textContent = drift ? `Best ${bestDrift(race.track.id).toLocaleString()} pts` : best ? `${alone ? 'Record' : 'Best lap'} ${clock(best)}` : '';
+  const best = race.sprint ? bestSprint(race.track.id) : alone ? bestTrial(race.track.id) : bestLap(race.track.id);
+  $('best').textContent = race.practice ? 'Free practice' : drift ? `Best ${bestDrift(race.track.id).toLocaleString()} pts` : best ? `${alone || race.sprint ? 'Record' : 'Best lap'} ${clock(best)}` : '';
   const split = $('lap-split');
   const delta = race.lastLapDelta;
-  split.textContent = !drift && racer.laps.length ? (delta == null ? 'First lap recorded' : `${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${Math.abs(delta).toFixed(2)}s vs best`) : '';
+  split.textContent = !drift && !race.practice && !race.sprint && racer.laps.length ? (delta == null ? 'First lap recorded' : `${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${Math.abs(delta).toFixed(2)}s vs best`) : '';
   split.className = delta < 0 ? 'faster' : delta > 0 ? 'slower' : '';
   $('drift-score').hidden = !drift;
   if (drift) {
@@ -314,9 +402,10 @@ export function updateHud(race) {
   }
   $('speed').textContent = Math.round(car.speed * (settings.mph ? 2.237 : 3.6)); // metres a second to mph or km/h
   $('speed-unit').textContent = settings.mph ? 'mph' : 'km/h';
-  $('charge').style.width = `${Math.min(1, car.charge / TUNING.boostCharge.at(-1)) * 100}%`;
-  $('charge').style.background = TIER_COLORS[car.tier];
-  $('boost-label').textContent = car.spinLeft > 0 ? 'Recovering' : car.boostLeft > 0 ? 'BOOST!' : car.drifting ? ['Charging', 'Blue · release to boost', 'Orange · release to boost', 'Purple · max charge'][car.tier] : 'Hold drift while turning';
+  const drafting = !car.drifting && car.draft > 0.1 && car.boostLeft <= 0 && car.spinLeft <= 0;
+  $('charge').style.width = drafting ? `${Math.min(1, car.draft / TUNING.draftTime) * 100}%` : `${Math.min(1, car.charge / TUNING.boostCharge.at(-1)) * 100}%`;
+  $('charge').style.background = drafting ? '#9bdedb' : TIER_COLORS[car.tier];
+  $('boost-label').textContent = car.spinLeft > 0 ? 'Recovering' : car.boostLeft > 0 ? 'BOOST!' : car.drifting ? ['Charging', 'Blue · release to boost', 'Orange · release to boost', 'Purple · max charge'][car.tier] : drafting ? 'Slipstream · stay behind' : 'Hold drift while turning';
   $('boost-label').style.color = car.tier ? TIER_COLORS[car.tier] : '';
 
   const { pen, picture, place } = map;
@@ -333,9 +422,12 @@ export function updateHud(race) {
 }
 
 // gp: { number, of, totals: Map(driver id -> points before this race) } during a Grand Prix
-export function fillResults(race, newRecord, { mode = 'single', gp = null, newRace = false } = {}) {
+export function fillResults(race, newRecord, { mode = 'single', gp = null, newRace = false, unlocks = [] } = {}) {
   const you = race.player;
   const section = $('results');
+  const stats = race.stats;
+  $('results-stats').textContent = stats ? `${stats.driftBoosts} drift boosts · ${stats.tricks} tricks · ${stats.rescues} rescues · ${Math.round(stats.topSpeed * (settings.mph ? 2.237 : 3.6))} ${settings.mph ? 'mph' : 'km/h'} top speed` : '';
+  $('results-unlocks').textContent = unlocks.length ? `Paint unlocked: ${unlocks.map(m => m.paint).join(', ')} · Equip on the ride screen` : '';
   section.dataset.mode = mode;
   const head = $('results-head');
   if (mode === 'drift') {
@@ -365,7 +457,7 @@ export function fillResults(race, newRecord, { mode = 'single', gp = null, newRa
     $('results-again').textContent = 'Try again';
     return;
   }
-  $('results-title').textContent = (gp ? `Race ${gp.number} of ${gp.of}: ` : '') +
+  $('results-title').textContent = (gp ? `Race ${gp.number} of ${gp.of}: ` : mode === 'sprint' ? 'Sprint · ' : '') +
     (you.place === 1 ? 'You won!' : you.place <= 3 ? `${you.place}${ordinal(you.place)} place, nice!` : `${you.place}${ordinal(you.place)} place`);
   head.replaceChildren(...(gp ? ['', 'Racer', 'Time', '+', 'Total'] : ['', 'Racer', 'Time', 'Best lap']).map((t) => make('th', '', t)));
   $('results-rows').replaceChildren(...race.order.map((r) => {
@@ -380,7 +472,7 @@ export function fillResults(race, newRecord, { mode = 'single', gp = null, newRa
     } else row.append(make('td', '', r.laps.length ? clock(Math.min(...r.laps)) : ''));
     return row;
   }));
-  $('results-note').textContent = [newRecord ? `New best lap: ${clock(bestLap(race.track.id))}!` : '', newRace ? `New best race: ${clock(bestRace(race.track.id))}!` : ''].filter(Boolean).join('  ');
+  $('results-note').textContent = mode === 'sprint' ? (newRace ? `New sprint record: ${clock(bestSprint(race.track.id))}!` : `Best sprint: ${clock(bestSprint(race.track.id) ?? you.finished)}`) : [newRecord ? `New best lap: ${clock(bestLap(race.track.id))}!` : '', newRace ? `New best race: ${clock(bestRace(race.track.id))}!` : ''].filter(Boolean).join('  ');
   // team score: both teammates' points added up (over the whole cup in a Grand Prix)
   const teams = new Map();
   for (const r of race.order) if (r.team) teams.set(r.team, (teams.get(r.team) ?? 0) + (POINTS[r.place - 1] ?? 0) + (gp?.totals.get(r.driver.id) ?? 0));

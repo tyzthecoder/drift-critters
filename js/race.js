@@ -18,6 +18,7 @@ export class Race {
   constructor(track, entries, level, random = Math.random) {
     Object.assign(this, { track, level });
     this.time = -COUNTDOWN;
+    this.lapLimit = LAPS;
     this.events = []; // { type: 'count' | 'go' | 'lap' | 'finish' | 'respawn' | 'splash', racer, ... }
     this.racers = entries.map((entry, i) => {
       const grid = track.gridSpot(i);
@@ -29,7 +30,16 @@ export class Race {
       return racer;
     });
     this.player = this.racers.find((r) => r.player);
+    this.stats = { driftBoosts: 0, purpleBoosts: 0, tricks: 0, rocketStarts: 0, hardHits: 0, rescues: 0, distance: 0, topSpeed: 0 };
+
     this.cars = this.racers.map((r) => r.car);
+  }
+
+  enableSprint() { this.sprint = true; this.lapLimit = 1; }
+
+  enablePractice() {
+    this.practice = true;
+    this.time = 0; // no artificial countdown, warm-up as long as you like
   }
 
   enableDriftChallenge() {
@@ -63,7 +73,18 @@ export class Race {
     }
     if (racing) {
       for (const racer of this.racers) if (!racer.remote) {
-        const scoring = this.driftScore && racer === this.player && racer.finished === null;
+        const activePlayer = racer === this.player && racer.finished === null;
+        const scoring = this.driftScore && activePlayer;
+        if (activePlayer) {
+          const car = racer.car;
+          this.stats.topSpeed = Math.max(this.stats.topSpeed, car.speed);
+          if (!car.carryLeft) this.stats.distance += car.speed * dt;
+          for (const event of car.events.slice(racer.eventStart)) {
+            if (event.type === 'driftboost') { this.stats.driftBoosts++; if (event.tier === 3) this.stats.purpleBoosts++; }
+            if (event.type === 'trickland') this.stats.tricks++;
+            if (event.type === 'spin' || ((event.type === 'hit' || event.type === 'bump') && event.power >= 7)) this.stats.hardHits++;
+          }
+        }
         const laps = racer.laps.length;
         if (scoring && racer.car.events.slice(racer.eventStart).some((e) => (e.type === 'hit' || e.type === 'bump') && e.power >= 7)) this.driftScore.breakChain();
         this.follow(racer, dt);
@@ -96,9 +117,10 @@ export class Race {
       } else rocket = Math.random() < this.level.drift * 0.45;
       if (rocket) {
         racer.car.boost(TUNING.rocketSpeed, TUNING.rocketTime);
-        if (racer.player) this.events.push({ type: 'rocket', racer });
+        if (racer.player) { this.stats.rocketStarts++; this.events.push({ type: 'rocket', racer }); }
       } else if (spin) {
         racer.car.spinOut();
+        if (racer.player) this.stats.hardHits++;
         this.events.push({ type: 'botched', racer });
       }
     }
@@ -173,7 +195,7 @@ export class Race {
     if (racer.finished !== null) return;
     racer.laps.push(time);
     racer.bot.plan(false);
-    if (racer.laps.length === LAPS) {
+    if (!this.practice && racer.laps.length === this.lapLimit) {
       racer.finished = this.time;
       racer.autopilot = true; // the player's car drives a lap of honour by itself
     }
@@ -182,7 +204,7 @@ export class Race {
 
   // back to the last checkpoint
   respawn(racer) {
-    if (racer === this.player) this.driftScore?.breakChain();
+    if (racer === this.player && racer.finished === null) { this.driftScore?.breakChain(); this.stats.rescues++; }
     const { track } = this, step = track.length / track.checkpoints;
     const back = Math.min(racer.progress, racer.checkpoint * step);
     let s = Math.max(back, racer.checkpoint * step - step);
@@ -205,7 +227,7 @@ export class Race {
     this.order.forEach((racer, i) => { racer.place = i + 1; });
   }
 
-  lapOf(racer) { return Math.min(LAPS, racer.laps.length + 1); }
+  lapOf(racer) { return Math.min(this.lapLimit, racer.laps.length + 1); }
 }
 
 

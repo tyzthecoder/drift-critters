@@ -270,6 +270,43 @@ for (const [name, x, z, height] of [['small', 0, 10, 1.5], ['big', 14, 5, 3]]) {
   }
 }
 
+// ---- Career, cosmetic selection, sprint and open-ended practice
+{
+  const { freshCareer, loadCareer, saveCareer, recordEvent, recordCup, unlocked, newUnlocks, paintFor, MILESTONES } = await import('./js/career.js');
+  const { Track } = await import('./js/track.js');
+  const { TRACKS } = await import('./js/tracks.js');
+  const { Race } = await import('./js/race.js');
+  const { DIFFICULTIES, VEHICLES } = await import('./js/roster.js');
+  const original = freshCareer();
+  const event = { track: 'lakeside', competitive: true, place: 1, clean: true, driftBoosts: 15, purpleBoosts: 5, tricks: 8, rocketStarts: 1, distance: 2000, medal: 3 };
+  const earned = recordEvent(original, event);
+  check('career: completed events grant deterministic cosmetic unlocks', original.finishes === 0 && earned.finishes === 1 && earned.wins === 1 && earned.podiums === 1 && newUnlocks(original, earned).length === 7,
+    `${newUnlocks(original, earned).length} milestones earned`);
+  const solo = recordEvent(earned, { ...event, competitive: false, place: 1, clean: false, medal: 1 });
+  check('career: solo events cannot count as race wins or downgrade medals', solo.wins === earned.wins && solo.podiums === earned.podiums && solo.tracks.lakeside.medal === 3 && solo.clean === earned.clean, 'solo finish only');
+  const storage = { data: '', setItem(k, v) { this.data = v; }, getItem() { return this.data; } };
+  saveCareer(solo, storage);
+  const loaded = loadCareer(storage);
+  check('career: save round trip preserves stats and unlocks', JSON.stringify(solo) === JSON.stringify(loaded) && unlocked(loaded, 'sunset'), 'saved profile restored');
+  storage.data = '{"finishes":-12,"tracks":{"lakeside":{"medal":999}}}';
+  const sanitized = recordEvent(loadCareer(storage), event);
+  check('career: damaged save cannot corrupt new event counters', sanitized.finishes === 1 && sanitized.tracks.lakeside.finishes === 1 && sanitized.tracks.lakeside.medal === 3, 'partial profile normalized');
+  check('career: locked paints use the original model colours', paintFor(VEHICLES[0], 'gold', original) === VEHICLES[0].paint[0] && paintFor(VEHICLES[0], 'sunset', earned).red === '#efad63', 'locked fallback and unlocked palette');
+  check('career: cup victory unlocks Aurora', !unlocked(recordCup(original, 'city', 2), 'aurora') && unlocked(recordCup(original, 'city', 1), 'aurora'), 'only first place');
+  const track = new Track(TRACKS[0]), entries = [{player: true}];
+  const sprint = new Race(track, entries, DIFFICULTIES[1]); sprint.enableSprint(); sprint.time = 30;
+  sprint.finishLap(sprint.player);
+  check('sprint: exactly one lap finishes the event', sprint.lapLimit === 1 && sprint.player.finished === 30 && sprint.player.laps.length === 1, 'one lap');
+  const practice = new Race(track, entries, DIFFICULTIES[1]); practice.enablePractice();
+  for (let i = 0; i < 5; i++) { practice.time += 30; practice.finishLap(practice.player); }
+  check('practice: more than three laps never ends the session', practice.player.finished === null && practice.player.laps.length === 5 && !practice.player.autopilot, 'five practice laps');
+  practice.respawn(practice.player);
+  check('practice: manual recoveries are tracked', practice.stats.rescues === 1, `${practice.stats.rescues} recovery`);
+  const c = new Car();
+  c.drifting = 1; c.charge = T.boostCharge[2];
+  c.endDrift(true);
+  check('telemetry: max tier boost carries the actual drift tier', c.events.some(e => e.type === 'driftboost' && e.tier === 3), 'purple drift boost event');
+}
 document.getElementById('out').textContent = lines.join('\n');
 document.title = lines.some((l) => l.startsWith('FAIL')) ? 'FAILED' : 'PASSED';
 </script>

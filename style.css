@@ -180,3 +180,42 @@ table.controls td { padding: 4px 12px; }
 .drift-grace-track { height: 4px; margin: 6px 0; background: #fff8e830; border-radius: 4px; overflow: hidden; }
 #drift-grace { display:block; height: 100%; background: #e8bd66; }
 @media (max-width: 600px) { #drift-score { top: 95px; padding: 5px 12px; min-width: 156px; } }
+
+/* Career, paint picker and the solo practice coach */
+#career { background: #2f2836ed; justify-content: safe flex-start; }
+#career-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; width: min(900px,100%); }
+.career-stat, .career-goal { background: #fff8e818; border: 1px solid #fff8e830; border-radius: 12px; padding: 10px 12px; }
+.career-stat b { display: block; font-size: 26px; color: var(--yellow); }
+.career-stat small, .career-goal small { display: block; font-weight: 500; }
+#career-goals { display: grid; width: min(900px,100%); grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.career-goal { text-align: left; display: flex; align-items: center; gap: 10px; }
+.career-goal.complete { border-color: #8ec5a0; background: #8ec5a01a; }
+.career-goal-info { flex: 1; min-width: 0; }
+.career-goal-info b { display:block; font-size: 17px; }
+.career-goal-info small { font-size: 12px; }
+.goal-count { white-space: nowrap; font-size: 12px; color: var(--yellow); }
+.career-goal.complete .goal-count { color: #aaf1b3; }
+.goal-bar { height: 5px; margin-top: 5px; background: #fff8e82a; overflow: hidden; border-radius: 5px; }
+.goal-bar i { height: 100%; display: block; background: var(--teal); }
+.paint-swatch { width: 25px; height: 25px; border: 2px solid var(--cream); border-radius: 8px; display:inline-block; flex-shrink: 0; }
+#paint-cards { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+#paint-cards button { font-size: 13px; display:flex; gap: 5px; align-items: center; padding: 5px 7px; }
+#paint-cards button[aria-pressed=true] { background: var(--yellow); color: var(--ink); }
+#paint-cards .paint-swatch { width: 19px; height: 19px; border-color: var(--ink); }
+#results-unlocks, #podium-unlocks { color: var(--yellow); }
+#results-unlocks:empty, #podium-unlocks:empty { display: none; }
+#results-stats { color: #d9e6dc; font-size: 14px; }
+#practice-coach { left: 50%; top: 20px; transform: translateX(-50%); text-align:center; max-width: min(50vw,450px); padding: 10px 15px; background:#2f2836d9; border:1px solid #fff8e855; border-radius:12px; }
+#practice-coach b { display:block; color: var(--yellow); font-size: 17px; }
+#practice-coach small { font-size: 12px; color: var(--cream); font-weight:500; }
+@media(max-width:650px) { #career-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } #career-goals { grid-template-columns:1fr; } #practice-coach { top:96px; max-width:80vw; } }
+
+#rival-gap { font-size: 15px; font-weight:500; color: var(--cream); }
+#race-progress { margin-top: 6px; height: 6px; width: 120px; margin-left:auto; background:#2f2836bd; border:2px solid #2f2836; border-radius:5px; overflow:hidden; }
+#race-progress-fill { display:block; height:100%; background:var(--teal); }
+#career-tracks { display:grid; width:min(900px,100%); grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.mastery-track { border:1px solid #fff8e830; padding:10px; border-radius:12px; background:#fff8e812; text-align:left; }
+.mastery-track b,.mastery-track small { display:block; }
+.mastery-track small { font-weight:500; font-size:12px; margin:4px 0; }
+.mastery-medal { font-size:12px;color:#b5abae; }.medal-1{color:#e5a375}.medal-2{color:#d8e1ee}.medal-3{color:var(--yellow)}
+@media(max-width:650px) {#career-tracks{grid-template-columns:repeat(2,minmax(0,1fr));}}

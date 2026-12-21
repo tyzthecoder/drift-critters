@@ -114,3 +114,11 @@ test.html also runs in Node with a tiny fake `document`.
 - Hold **C** (gamepad left stick click) for a rear view. Reduced motion is available in Settings. Drift meter now labels the current boost tier and the lap timer shows the last lap delta against your previous best.
 - Solo time-trial records are independent of normal races; existing ghosts retain their recorded times. Waiting for online players no longer advances the race countdown.
 - Regression checks in test.html exercise mummy/cow collisions, pyramid corridor clearance, car park rescue, jump landing at four approach speeds and drift score behavior.
+
+## Career & practice update
+
+- **Critter Career** on the title screen: lifetime completed event stats, podiums/wins, clean finishes, drift boosts and tricks, distance, per-track mastery and 13 milestones. Completing milestones unlocks cosmetic-only palettes for all three rides.
+- Pick unlocked paint on the ride screen before Single Race, Grand Prix, Sprint, Time Trial, Drift Challenge or Practice. Online races keep their existing coordinated colours and do not award offline career milestones. Career starts tracking from this update; prior time-trial and race records are preserved.
+- **Sprint:** one lap against the pack, with its own saved records. **Free Practice:** endless solo laps with no countdown or result submission, a driving coach and live technique stats.
+- HUD displays the next rival's distance and a race progress bar. Results show drift boosts, tricks landed, rescues, maximum speed and new paint unlocks.
+- WebGL startup now displays a useful error rather than hanging on Loading when the browser cannot create a context.

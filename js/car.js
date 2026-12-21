@@ -316,7 +316,10 @@ export class Car {
     this.wantsDrift = false;
     this.charge = 0;
     this.keepTime = TUNING.driftExit;
-    if (withBoost && tier) this.boost(TUNING.boostSpeed[tier - 1], TUNING.boostTime[tier - 1]);
+    if (withBoost && tier) {
+      this.boost(TUNING.boostSpeed[tier - 1], TUNING.boostTime[tier - 1]);
+      this.events.push({ type: 'driftboost', tier, power: TUNING.boostSpeed[tier - 1] });
+    }
   }
 
   // Separate contact resolution from damage so overlapping hazards cannot stun-lock a kart.

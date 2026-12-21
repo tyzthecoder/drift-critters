@@ -15,7 +15,7 @@ const SWATCHES = ['red', 'red_dark', 'cream', 'yellow', 'tyre', 'metal', 'metal_
 
 // paint: { swatch name: new colour } gives the same model another colour scheme
 function retroMaterial(source, paint = {}) {
-  const key = source.name + JSON.stringify(paint);
+  const key = source.uuid + JSON.stringify(paint);
   if (!materials.has(key)) {
     let { map } = source;
     if (Object.keys(paint).length) {
@@ -25,6 +25,7 @@ function retroMaterial(source, paint = {}) {
       pen.drawImage(map.image, 0, 0);
       for (const [name, color] of Object.entries(paint)) {
         const i = SWATCHES.indexOf(name), columns = size / 8;
+        if (i < 0) continue;
         pen.fillStyle = color;
         pen.fillRect(i % columns * 8, size - 8 - Math.floor(i / columns) * 8, 8, 8);
       }
@@ -124,3 +125,4 @@ export async function instancedProp(name, spots, paint = {}) {
   }
   return group;
 }
+

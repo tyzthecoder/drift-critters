@@ -20,12 +20,13 @@
 <canvas id="lines"></canvas>
 
 <div id="hud" hidden>
-  <div id="place"><b id="place-number">1</b><span id="place-rest">st / 6</span></div>
-  <div id="laps"><div>Lap <b id="lap">1/3</b></div><div id="timer">0:00.0</div><div id="best"></div><div id="lap-split"></div></div>
+  <div id="place"><b id="place-number">1</b><span id="place-rest">st / 6</span><div id="rival-gap"></div></div>
+  <div id="laps"><div>Lap <b id="lap">1/3</b></div><div id="timer">0:00.0</div><div id="best"></div><div id="lap-split"></div><div id="race-progress"><i id="race-progress-fill"></i></div></div>
   <canvas id="minimap" width="200" height="200"></canvas>
   <div id="speedo"><span id="speed">0</span> <span id="speed-unit">km/h</span></div>
   <div id="boost-label"></div>
   <div id="meter"><div id="charge"></div></div>
+  <div id="practice-coach" hidden><b id="practice-tip"></b><small id="practice-stats"></small></div>
   <div id="drift-score" hidden>
     <div class="drift-label">DRIFT SCORE</div><b id="drift-total">0</b>
     <div id="drift-chain"></div><div class="drift-grace-track"><i id="drift-grace"></i></div>
@@ -37,7 +38,7 @@
 <section class="screen" id="title" hidden>
   <h1>Drift<br>Critters</h1>
   <button class="go" data-do="play">Play!</button>
-  <div class="row"><button data-do="online">Online</button><button data-do="settings">Settings</button></div>
+  <div class="row"><button data-do="online">Online</button><button data-do="career">Career</button><button data-do="settings">Settings</button></div>
   <p class="keys"><b>WASD</b> or arrows to drive, hold <b>Space</b> or <b>Shift</b> while turning to drift, let go to boost<br>
     <b>R</b> back on the road, <b>Esc</b> pause. A gamepad works too.</p>
 </section>
@@ -60,7 +61,18 @@
   <h2>Pick your ride</h2>
   <div class="cards" id="vehicle-cards"></div>
   <div class="bars" id="vehicle-bars"></div>
+  <h3>Paint job</h3><div id="paint-cards"></div><small>Unlock new colours in Career.</small>
   <div class="row"><button data-do="back">Back</button><button class="go" data-do="next">Next</button></div>
+</section>
+
+<section class="screen wide" id="career" hidden>
+  <h2>Critter Career</h2>
+  <p id="career-subtitle"></p>
+  <div id="career-stats"></div>
+  <h3>Milestones &amp; paint jobs</h3>
+  <div id="career-goals"></div>
+  <h3>Track mastery</h3><div id="career-tracks"></div>
+  <button class="go" data-do="careerback">Back to menu</button>
 </section>
 
 <section class="screen wide" id="track" hidden>
@@ -91,6 +103,7 @@
   <h2 id="results-title"></h2>
   <table><thead><tr id="results-head"></tr></thead><tbody id="results-rows"></tbody></table>
   <p id="results-note"></p>
+  <p id="results-stats"></p><p id="results-unlocks" role="status"></p>
   <h3 id="results-teams-title">Team score</h3>
   <div id="results-teams"></div>
   <div class="row"><button class="go" id="results-next" data-do="nextrace">Next race</button><button class="go" id="results-again" data-do="restart">Race again</button><button data-do="quit">Menu</button><button class="go" id="results-lobby" data-do="lobby">Back to lobby</button></div>
@@ -98,7 +111,7 @@
 
 <section class="screen pick" id="podium" hidden>
   <h2 id="podium-title"></h2>
-  <p id="podium-cup"></p>
+  <p id="podium-cup"></p><p id="podium-unlocks" role="status"></p>
   <table><tbody id="podium-rows"></tbody></table>
   <div class="row"><button class="go" data-do="quit">Menu</button></div>
 </section>
