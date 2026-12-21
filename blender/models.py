@@ -670,7 +670,41 @@ def build_skate():
     b.hull([(.148,.162,.733,.777),(.215,.166,.730,.773),(.292,.140,.724,.755),(.346,.086,.727,.750)],
            "iron",8,2.6)
     # b.hull is in world coordinates; the bill starts inside the crown.
-    b.build("body",root,c.material())
+    material=c.material()
+    b.build("body",root,material)
+    # Hair is a separate skinned-to-head accessory. It overlaps the scalp
+    # and moves with the same driver transform, so delicate strand booleans
+    # cannot destroy the body mesh.
+    hair=Solid(c)
+    # Full blond scalp underneath the rear-facing cap. The underlayer
+    # follows the skull into the nape and wraps forward behind both ears.
+    hair.ball(head_point((0,.115,.287)),(.165,.119,.155),"tan",12,6)
+    for side in (-1,1):
+        hair.ball(head_point((side*.154,.082,.304)),(.071,.104,.116),"tan",8,5)
+    rear_locks = [
+      [(-.155,.103,.423,.039,.039),(-.181,.151,.344,.039,.025),(-.191,.163,.247,.026,.016),(-.176,.177,.160,.002,.002)],
+      [(-.107,.155,.422,.044,.037),(-.128,.218,.343,.043,.027),(-.135,.247,.220,.026,.018),(-.118,.230,.111,.002,.002)],
+      [(-.055,.185,.422,.041,.039),(-.065,.233,.331,.046,.030),(-.073,.254,.218,.027,.018),(-.091,.222,.102,.002,.002)],
+      [(0,.195,.423,.039,.038),(.008,.244,.341,.043,.027),(-.009,.258,.218,.029,.017),(.017,.215,.077,.002,.002)],
+      [(.058,.173,.416,.043,.040),(.074,.232,.335,.042,.027),(.064,.254,.217,.026,.019),(.083,.224,.106,.002,.002)],
+      [(.114,.142,.419,.043,.038),(.138,.208,.335,.041,.027),(.145,.230,.229,.026,.018),(.130,.223,.125,.002,.002)],
+      [(.167,.085,.402,.034,.032),(.190,.139,.344,.039,.025),(.199,.161,.237,.022,.016),(.184,.177,.163,.002,.002)],
+    ]
+    for i,lock in enumerate(rear_locks):
+        fringe_lock(hair,lock,"yellow" if i in (0,2,4,6) else "tan")
+    # Joining closed overlapping hair strands (rather than boolean-fusing
+    # their pointed ends) avoids tiny broken triangles at the scalp.
+    parts=[]
+    for bm in hair.shapes:
+        mesh=bpy.data.meshes.new("hair_layer")
+        bm.to_mesh(mesh); bm.free(); mesh.materials.append(material); mesh.shade_flat()
+        obj=bpy.data.objects.new("hair_layer",mesh)
+        root.users_collection[0].objects.link(obj); obj.parent=root; parts.append(obj)
+    bpy.context.view_layer.update()
+    for obj in bpy.context.view_layer.objects: obj.select_set(obj in parts)
+    bpy.context.view_layer.objects.active=parts[0]
+    bpy.ops.object.join()
+    parts[0].name="hair_back"
     return root
 
 def build_rivet():
