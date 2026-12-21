@@ -178,6 +178,7 @@ export class Car {
 
     this.touchGround(dt, world);
     this.touchPads(world);
+    world.affect?.(this, dt); // track gimmicks: sand pits pulling, side panels pushing...
     this.updateDriftState(input, dt);
     this.turn(dt);
     this.drive(input, dt);

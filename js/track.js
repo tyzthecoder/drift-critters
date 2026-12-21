@@ -208,11 +208,18 @@ export class Track extends World {
       return { from, to: from + ramp.length, height: ramp.height };
     });
     this.animations = []; // (time, dt, cars) => {} every frame
+    this.forces = [];     // (car, dt) => {} every physics step
     this.buildGround();
     this.buildRoads();
     this.buildBarriers();
     this.placeProps();
     THEMES[plan.theme]?.(this);
+  }
+
+  // forces from the track on a car, every physics step: sand pits pull you in and slow you down,
+  // push panels shove you sideways. Themes add more to this.forces.
+  affect(car, dt) {
+    for (const force of this.forces) force(car, dt);
   }
 
   // metres along the main road for something placed by the plan: { at: [right, up] } snaps to the closest road,

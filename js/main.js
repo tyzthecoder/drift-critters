@@ -3,7 +3,7 @@ import { Sound } from './audio.js';
 import { BOTS } from './bots.js';
 import { CarView, TUNING } from './car.js';
 import { CAMERA, ChaseCamera } from './camera.js';
-import { Particles, SkidMarks, SpeedLines } from './effects.js';
+import { Haze, Particles, SkidMarks, SpeedLines } from './effects.js';
 import { listen } from './input.js';
 import { loadModel } from './models.js';
 import { LAPS, Race } from './race.js';
@@ -24,6 +24,7 @@ const chase = new ChaseCamera(camera);
 const sound = new Sound(ui.settings.sound);
 
 const lines = new SpeedLines(document.getElementById('lines'));
+const haze = new Haze();
 // pixel look: draw a fixed number of pixel rows whatever the window size, then stretch it without smoothing
 const resize = () => {
   const rows = ui.PIXEL_SIZES[ui.settings.pixelSize ?? 1].lines;
@@ -359,7 +360,9 @@ function frame(now, draw = true) {
   const you = race.player?.car;
   const rush = you && !ui.screen() ? Math.max(Math.max(0, you.speed / you.topSpeed - 0.75) * 2.2, you.boostLeft > 0 ? 1 : 0, Math.min(1, you.draft / 1.5) * 0.7) : 0;
   lines.draw(paused ? 0 : Math.min(1, rush), you?.boostLeft > 0 ? '#fff3c4' : '#ffffff', dt);
-  if (draw) renderer.render(scene, camera);
+  if (!draw) return;
+  if (track.look.haze) haze.render(renderer, scene, camera, race.time, track.look.haze);
+  else renderer.render(scene, camera);
 }
 
 // for tweaking in the browser console, for example game.TUNING.driftGrip = 3

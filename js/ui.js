@@ -70,7 +70,11 @@ export function moveFocus(direction) {
 function trackPicture(plan) {
   const line = (points, closed) => new CatmullRomCurve3(points.map(([x, y]) => new Vector3(x, -y, 0)), closed, 'centripetal')
     .getSpacedPoints(90).map((p) => `${p.x.toFixed(0)} ${p.y.toFixed(0)}`).join('L');
-  return `<svg viewBox="-145 -145 290 290" aria-hidden="true"><path class="dirt" d="M${line(plan.shortcut.points, false)}"/><path d="M${line(plan.road, true)}Z"/></svg>`;
+  const xs = plan.road.map((p) => p[0]), ys = plan.road.map((p) => p[1]);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const half = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2 + 25;
+  const dirt = plan.shortcut ? `<path class="dirt" d="M${line(plan.shortcut.points, false)}"/>` : '';
+  return `<svg viewBox="${(cx - half).toFixed(0)} ${(-cy - half).toFixed(0)} ${(half * 2).toFixed(0)} ${(half * 2).toFixed(0)}" aria-hidden="true">${dirt}<path d="M${line(plan.road, true)}Z"/></svg>`;
 }
 
 // A row of cards where one is chosen. Focusing a card chooses it, Enter on it goes on.

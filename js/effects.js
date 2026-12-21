@@ -210,3 +210,40 @@ export class SpeedLines {
     pen.globalAlpha = 1;
   }
 }
+
+// Heat haze for hot tracks: the picture is drawn into a texture first, then shown with a gentle
+// shimmer that is strongest just above the horizon. Pixels stay crisp because it samples without smoothing.
+export const HAZE = { strength: 0.0035, waves: 70, speed: 5 };
+export class Haze {
+  constructor() {
+    this.target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    this.material = new THREE.ShaderMaterial({
+      uniforms: { picture: { value: this.target.texture }, time: { value: 0 }, strength: { value: 0 }, waves: { value: HAZE.waves } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `
+        uniform sampler2D picture; uniform float time, strength, waves; varying vec2 vUv;
+        void main() {
+          float band = smoothstep(0.35, 0.55, vUv.y) * (1.0 - smoothstep(0.55, 0.75, vUv.y));
+          vec2 at = vUv + vec2(sin(vUv.y * waves + time) * strength * band, 0.0);
+          gl_FragColor = texture2D(picture, at);
+          #include <colorspace_fragment>
+        }`,
+      depthTest: false, depthWrite: false,
+    });
+    this.scene = new THREE.Scene();
+    this.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material));
+    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this.size = new THREE.Vector2();
+  }
+
+  render(renderer, scene, camera, time, power = 1) {
+    renderer.getDrawingBufferSize(this.size);
+    if (this.target.width !== this.size.x || this.target.height !== this.size.y) this.target.setSize(this.size.x, this.size.y);
+    renderer.setRenderTarget(this.target);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    this.material.uniforms.time.value = time * HAZE.speed;
+    this.material.uniforms.strength.value = HAZE.strength * power;
+    renderer.render(this.scene, this.camera);
+  }
+}

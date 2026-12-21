@@ -163,3 +163,49 @@ const CITY_SCRAMBLE = {
 };
 
 TRACKS.push(CITY_SCRAMBLE);
+
+// ---------------------------------------------------------------- Sand Desert Cup
+
+const SAND_LOOK = {
+  skyTop: '#a98bb8', horizon: '#ffc58c', fog: [90, 300], clouds: '#ffe0c0',
+  sun: '#ffcf9a', sunPower: 2.6, ambient: [0.86, 0.72, 0.66], ambientPower: 2.0,
+  grass: ['#ecc98c', '#ddb677'], sand: '#f3dcaa', water: '#56b6bd',
+  road: ['#dca85e', '#d39e54'], line: '#fff1d4', curbs: ['#c9654a', '#f6e6c6'], dirt: ['#c99a62', '#b58654'],
+  planks: ['#b98a5a', '#a07448'], pillar: ['#d8b27a', '#c49a63'], ramp: ['#c9654a', '#b25640'], gate: ['#f6e6c6', '#c9654a'],
+  barrier: { height: 0.95, colors: ['#d8b27a', '#c49a63'] }, rail: { height: 1.0, colors: ['#d8b27a', '#c49a63'] },
+  tunnel: ['#b8935c', '#a6834f', '#ffcf70'],
+  stone: ['#e2be82', '#d3ad72', '#c49a63'], gold: ['#ffd65a', '#f0b93a'], jewels: ['#e2435a', '#4fb3e8', '#5fd17a', '#b56bff'],
+  chest: ['#9c6a3c', '#7d5230'], trunk: ['#a7804f', '#8f6b40'], frond: ['#6aa84f', '#558f3e'], cactus: ['#6f9a58', '#5d8549'],
+  pit: ['#c99a5c', '#e5c084', '#a77a45'],
+  tufts: ['#c9b06a', '#b59a55', '#d9c27f'], haze: 1,
+  paint: { leaf: ['#9a9a55'], leaf_dark: ['#7f8248'] },
+};
+
+const OUTBACK_OASIS = {
+  id: 'oasis', name: 'Outback Oasis', blurb: 'Through the pyramid, round the oasis, past the sand pit', seed: 71, cup: 'desert',
+  theme: 'desert', offroad: 'sand',
+  width: 13,
+  hills: 1.6,
+  water: -1.4,
+  road: [
+    [-131, 64, 0], [-131, 22, 0], [-130, -15, 0], [-116, -41, 0], [-86, -56, 0],                     // START, TURN 1 past the towers
+    [-30, -58, 0], [30, -56, 0, 'tunnel'], [45, -66, 0, 'tunnel'], [46.5, -90, 0, 'tunnel'],          // SECTION 2: into the pyramid
+    [75, -97.5, 0, 'tunnel'], [116, -96, 0, 'tunnel'], [126, -75, 0, 'tunnel'], [121.5, -51, 0],
+    [90, -45, 0], [64, -41, 0], [58.5, -15, 0], [64, 9, 0], [97.5, 15, 0], [127.5, 22.5, 0],
+    [135, 52.5, 0], [133.5, 79, 0], [120, 95, 0], [82.5, 97.5, 0],                                    // TURN 2 past the oasis
+    [22.5, 97.5, 0], [-37.5, 97.5, 0], [-97.5, 96, 0], [-124, 86, 0],                                 // SECTION 3: the sand pit
+  ],
+  ramps: [{ at: [-2, -57], length: 11, height: 1.9 }],
+  pads: [{ at: [-131, 40], side: 3 }, { at: [59, -20], side: 0 }, { at: [70, 97], side: 3 }, { at: [-70, 97], side: 3 }],
+  towers: [{ at: [-150, -48], height: 21 }, { at: [-138, -70], height: 15, width: 3.4 }, { at: [-104, -78], height: 24, width: 4.4 }, { at: [-100, -28], height: 12, width: 3 }],
+  pyramids: [{ at: [86.5, -82], size: [104, 56], steps: 6, step: 4.6 }],
+  lakes: [{ at: [168, 48], size: [24, 32] }],
+  pits: [{ at: [-12, 91], radius: 19, core: 5 }],
+  mummies: 6,
+  cacti: 70,
+  rails: [[[133, 70], [120, 95], 1]],
+  scatter: [['rock', 70, { scale: [0.8, 2.2], room: 2 }], ['bush', 30, { out: 3, scale: [0.6, 1.1], room: 1.5 }]],
+  look: SAND_LOOK,
+};
+
+TRACKS.push(OUTBACK_OASIS);

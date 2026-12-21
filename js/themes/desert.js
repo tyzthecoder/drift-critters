@@ -1,0 +1,278 @@
+import * as THREE from 'three';
+import { Builder, COLORED, onMap } from '../builder.js';
+
+// Outback Oasis and the other desert tracks: a step pyramid full of treasure (and mummies),
+// ancient towers, palms round the oasis, cacti, and sand pits that suck you in.
+export const DESERT = {
+  pitPull: 30,       // m/s² pulling towards the middle of a sand pit, at its edge it fades to nothing
+  pitSwirl: 9,       // m/s² sideways, so it feels like a whirlpool
+  pitDrag: 0.7,      // speed lost per second inside the pit (more towards the middle)
+  pitCoreDrag: 3.2,  // and right in the middle
+  mummyRadius: 1.1,  // metres: touching a mummy bumps you
+  mummyKnock: 0.45,  // share of speed lost when you hit one
+  mummySpeed: 0.55,  // how fast they shuffle across the road
+};
+
+const v = (x, y, z) => new THREE.Vector3(x, y, z);
+const { lerp } = THREE.MathUtils;
+
+function boxAt(build, x, y, z, w, h, d, color, turn = 0) {
+  const sin = Math.sin(turn), cos = Math.cos(turn);
+  const at = (a, b, yy) => v(x + a * cos + b * sin, yy, z - a * sin + b * cos);
+  const ring = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
+  build.box(ring.map(([a, b]) => at(a, b, y)), ring.map(([a, b]) => at(a, b, y + h)), color);
+}
+
+// a little round-ish shape: n sided prism from y0 to y1, radius r0 at the bottom and r1 at the top
+function prism(build, x, y0, z, r0, y1, r1, sides, color, top = color) {
+  for (let k = 0; k < sides; k++) {
+    const a0 = k / sides * Math.PI * 2, a1 = (k + 1) / sides * Math.PI * 2;
+    const p = (r, a, y) => v(x + Math.sin(a) * r, y, z + Math.cos(a) * r);
+    build.quad(p(r0, a0, y0), p(r0, a1, y0), p(r1, a1, y1), p(r1, a0, y1), color, v(Math.sin((a0 + a1) / 2), 0, Math.cos((a0 + a1) / 2)));
+    if (r1 > 0.01) build.tri(v(x, y1, z), p(r1, a0, y1), p(r1, a1, y1), top);
+  }
+}
+
+function palm(build, x, y, z, height, lean, random, look) {
+  let px = x, pz = z, py = y;
+  const dir = random() * Math.PI * 2, pieces = 6;
+  for (let k = 0; k < pieces; k++) { // a curved trunk of rings
+    const nx = px + Math.sin(dir) * lean / pieces * (k + 1) * 0.4, nz = pz + Math.cos(dir) * lean / pieces * (k + 1) * 0.4, ny = py + height / pieces;
+    for (let s = 0; s < 5; s++) {
+      const a0 = s / 5 * Math.PI * 2, a1 = (s + 1) / 5 * Math.PI * 2, r0 = 0.32 - k * 0.025, r1 = r0 - 0.03;
+      build.quad(v(px + Math.sin(a0) * r0, py, pz + Math.cos(a0) * r0), v(px + Math.sin(a1) * r0, py, pz + Math.cos(a1) * r0),
+        v(nx + Math.sin(a1) * r1, ny, nz + Math.cos(a1) * r1), v(nx + Math.sin(a0) * r1, ny, nz + Math.cos(a0) * r1), look.trunk[k % 2], v(Math.sin(a0), 0, Math.cos(a0)));
+    }
+    [px, py, pz] = [nx, ny, nz];
+  }
+  for (let f = 0; f < 7; f++) { // drooping fronds
+    const a = f / 7 * Math.PI * 2 + random() * 0.4, len = 2.6 + random() * 0.8;
+    const side = v(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(0.45);
+    const mid = v(px + Math.sin(a) * len * 0.55, py + 0.5, pz + Math.cos(a) * len * 0.55);
+    const tip = v(px + Math.sin(a) * len, py - 1.1, pz + Math.cos(a) * len);
+    const base = v(px, py + 0.1, pz);
+    build.tri(base, mid.clone().add(side), mid.clone().sub(side), look.frond[f % 2], v(0, 1, 0));
+    build.tri(mid.clone().add(side), tip, mid.clone().sub(side), look.frond[(f + 1) % 2], v(0, 1, 0));
+  }
+  boxAt(build, px, py - 0.5, pz, 0.5, 0.5, 0.5, look.trunk[0]); // coconuts
+}
+
+function cactus(build, x, y, z, size, random, look) {
+  const c = look.cactus;
+  prism(build, x, y - 0.2, z, 0.38 * size, y + 3.2 * size, 0.32 * size, 6, c[0], c[1]);
+  for (const side of [-1, 1]) {
+    if (random() < 0.3) continue;
+    const h = (1.2 + random() * 0.9) * size, out = side * 0.95 * size;
+    boxAt(build, x + out / 2, y + h, z, Math.abs(out), 0.42 * size, 0.42 * size, c[1]);
+    prism(build, x + out, y + h, z, 0.24 * size, y + h + (0.9 + random() * 0.6) * size, 0.2 * size, 5, c[0], c[1]);
+  }
+}
+
+// a cute mummy, about 1.7 m tall, facing +Z
+function mummyGeometry() {
+  const b = new Builder();
+  const box = (x0, x1, y0, y1, z0, z1, color) => b.box(
+    [v(x0, y0, z0), v(x1, y0, z0), v(x1, y0, z1), v(x0, y0, z1)], [v(x0, y1, z0), v(x1, y1, z0), v(x1, y1, z1), v(x0, y1, z1)], color);
+  const wraps = ['#efe4c8', '#ddd0b0'];
+  for (let k = 0; k < 6; k++) box(-0.36, 0.36, k * 0.18, k * 0.18 + 0.18, -0.26, 0.26, wraps[k % 2]); // wrapped body
+  box(-0.32, 0.32, 1.08, 1.62, -0.3, 0.3, wraps[0]);                                                  // big round-ish head
+  box(-0.2, -0.06, 1.3, 1.44, 0.3, 0.33, '#2f2836');                                                  // sleepy eyes
+  box(0.06, 0.2, 1.3, 1.44, 0.3, 0.33, '#2f2836');
+  box(-0.52, -0.36, 0.72, 0.9, -0.05, 0.55, wraps[1]);                                                // arms out in front
+  box(0.36, 0.52, 0.72, 0.9, -0.05, 0.55, wraps[1]);
+  box(0.12, 0.3, 1.5, 1.56, -0.31, 0.31, '#cbbd99');                                                  // loose bandage
+  return b.mesh(COLORED).geometry;
+}
+
+export function buildDesert(track) {
+  const { main, look, random, plan } = track;
+  const build = new Builder();
+  const groundAt = (x, z) => track.groundHeight(x, z);
+  const clear = (x, z, room) => track.roadEdge(x, z).off > room;
+
+  // ---- ancient towers: tall, crumbling, slightly leaning
+  for (const { at, height = 18, width = 4 } of plan.towers ?? []) {
+    const c = onMap(at), y = groundAt(c.x, c.z) - 0.5;
+    let h = y, w = width;
+    const tiers = Math.round(height / 3);
+    for (let k = 0; k < tiers; k++) {
+      const tall = 3 + random() * 0.6;
+      boxAt(build, c.x + (random() - 0.5) * 0.2, h, c.z + (random() - 0.5) * 0.2, w, tall, w, look.stone[k % 2], random() * 0.08);
+      if (k % 2 === 1) boxAt(build, c.x, h + tall - 0.4, c.z, w + 0.5, 0.4, w + 0.5, look.stone[2]); // ledge
+      h += tall;
+      w *= 0.94;
+    }
+    for (let k = 0; k < 4; k++) if (random() < 0.7) boxAt(build, c.x + (k % 2 - 0.5) * w * 0.6, h, c.z + (Math.floor(k / 2) - 0.5) * w * 0.6, w * 0.35, 0.8 + random() * 1.4, w * 0.35, look.stone[1]); // broken top
+    for (let k = 0; k < 5; k++) { // fallen blocks
+      const a = random() * 6.3, r = width + random() * 4, x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r;
+      if (clear(x, z, 2)) boxAt(build, x, groundAt(x, z) - 0.2, z, 1.2, 0.9, 1.6, look.stone[k % 2], random() * 3);
+    }
+    track.addPost(c.x, c.z, width * 0.6);
+  }
+
+  // ---- the step pyramid: solid terraces outside, the road runs through a torch-lit hall inside
+  for (const { at, size: [width, depth], steps = 6, step = 4.5 } of plan.pyramids ?? []) {
+    const c = onMap(at), y = track.groundY - 1;
+    for (let k = 0; k < steps; k++) {
+      const shrink = k / steps;
+      boxAt(build, c.x, y + k * step, c.z, width * (1 - shrink * 0.85), step, depth * (1 - shrink * 0.85), look.stone[k % 2]);
+      boxAt(build, c.x, y + (k + 1) * step - 0.35, c.z, width * (1 - shrink * 0.85) + 0.6, 0.35, depth * (1 - shrink * 0.85) + 0.6, look.stone[2]);
+    }
+    boxAt(build, c.x, y + steps * step, c.z, width * 0.12, step * 0.8, depth * 0.12, look.gold[0]); // golden cap
+  }
+  // doorways, treasure and torches wherever the road is a tunnel
+  const torches = [];
+  let lastTunnel = false;
+  for (let i = 0; i <= main.segments; i++) {
+    const here = main.samples[i % main.segments], s = i * main.step;
+    if (!!here.tunnel !== lastTunnel) { // a big doorway frame where the road goes in or out
+      for (const side of [-1, 1]) {
+        const p = main.point(s, side * (main.edge + 1.8));
+        boxAt(build, p.x, p.y - 1, p.z, 2.4, 9, 2.4, look.stone[2], here.heading);
+      }
+      const p = main.point(s);
+      boxAt(build, p.x, p.y + 6.4, p.z, main.edge * 2 + 6, 2.4, 2.6, look.stone[2], here.heading + Math.PI / 2);
+      boxAt(build, p.x, p.y + 6.0, p.z, main.edge * 2 + 3, 0.5, 2.7, look.gold[1], here.heading + Math.PI / 2);
+    }
+    lastTunnel = !!here.tunnel;
+    if (!here.tunnel || i % 3) continue;
+    for (const side of [-1, 1]) {
+      const p = main.point(s, side * (main.edge + 0.4));
+      if (random() < 0.55) { // a pile of gold coins with a jewel on top
+        const big = 0.6 + random() * 0.6;
+        prism(build, p.x, p.y - 0.1, p.z, 1.1 * big, p.y + 0.7 * big, 0.25 * big, 7, look.gold[i % 2], look.gold[0]);
+        const jewel = look.jewels[Math.floor(random() * look.jewels.length)];
+        prism(build, p.x, p.y + 0.6 * big, p.z, 0.0, p.y + 0.95 * big, 0.28, 4, jewel, jewel);
+        prism(build, p.x, p.y + 1.3 * big, p.z, 0.0, p.y + 0.95 * big, 0.28, 4, jewel, jewel);
+      } else if (random() < 0.5) { // a treasure chest
+        boxAt(build, p.x, p.y, p.z, 1.3, 0.7, 0.9, look.chest[0], here.heading);
+        boxAt(build, p.x, p.y + 0.7, p.z, 1.35, 0.35, 0.95, look.chest[1], here.heading);
+        boxAt(build, p.x, p.y + 0.95, p.z, 1.0, 0.25, 0.6, look.gold[0], here.heading);
+      }
+      if (i % 6 === 0) {
+        const t = main.point(s, side * (main.edge - 0.05), 3.4);
+        boxAt(build, t.x, t.y - 0.5, t.z, 0.25, 0.6, 0.25, look.chest[1]);
+        torches.push(t.add(v(0, 0.3, 0)));
+      }
+    }
+  }
+  if (torches.length) { // painted glow, not real lights
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 32;
+    const pen = canvas.getContext('2d'), g = pen.createRadialGradient(16, 16, 1, 16, 16, 16);
+    g.addColorStop(0, '#fff'); g.addColorStop(0.35, '#ffffff66'); g.addColorStop(1, '#ffffff00');
+    pen.fillStyle = g; pen.fillRect(0, 0, 32, 32);
+    const flames = new THREE.Points(new THREE.BufferGeometry().setFromPoints(torches),
+      new THREE.PointsMaterial({ map: new THREE.CanvasTexture(canvas), color: '#ffb455', size: 3.2, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    track.group.add(flames);
+    track.animations.push((time) => { flames.material.size = 3 + Math.sin(time * 17) * 0.3 + Math.sin(time * 7.3) * 0.25; });
+  }
+
+  // ---- the oasis: palms round the lakes
+  for (const { at, size: [rx, rz] } of plan.lakes ?? []) {
+    const c = onMap(at);
+    for (let k = 0; k < 16; k++) {
+      const a = k / 16 * Math.PI * 2 + random() * 0.3, r = 1.05 + random() * 0.25;
+      const x = c.x + Math.sin(a) * rx * r, z = c.z + Math.cos(a) * rz * r;
+      if (!clear(x, z, 3)) continue;
+      palm(build, x, groundAt(x, z) - 0.2, z, 6 + random() * 3, 1.5 + random() * 2, random, look);
+      track.addPost(x, z, 0.4, groundAt(x, z) + 6);
+    }
+  }
+  // ---- cacti everywhere there's room
+  const { x0, z0, size, nx, nz } = track.ground;
+  for (let placed = 0, tries = 0; placed < (plan.cacti ?? 60) && tries < 6000; tries++) {
+    const x = x0 + random() * nx * size, z = z0 + random() * nz * size, { off } = track.roadEdge(x, z);
+    if (off < 4 || off > 60 || groundAt(x, z) < track.water + 0.8) continue;
+    const big = 0.8 + random() * 0.8;
+    cactus(build, x, groundAt(x, z), z, big, random, look);
+    if (off < 30) track.addPost(x, z, 0.4 * big, groundAt(x, z) + 3 * big);
+    placed++;
+  }
+
+  // ---- sand pits: a slow whirlpool drawn as spiral arms, and the pull on every car
+  const pits = (plan.pits ?? []).map(({ at, radius, core = 5 }) => {
+    const c = onMap(at);
+    const swirl = new Builder();
+    for (let arm = 0; arm < 4; arm++) {
+      for (let k = 0; k < 18; k++) {
+        const a0 = arm / 4 * Math.PI * 2 + k * 0.28, a1 = a0 + 0.28, r0 = lerp(core * 0.6, radius, k / 18), r1 = lerp(core * 0.6, radius, (k + 1) / 18);
+        const w0 = 0.6 + k * 0.08, w1 = 0.6 + (k + 1) * 0.08;
+        const p = (r, a) => v(Math.sin(a) * r, 0, Math.cos(a) * r);
+        swirl.quad(p(r0 - w0, a0), p(r1 - w1, a1), p(r1 + w1, a1), p(r0 + w0, a0), look.pit[arm % 2]);
+      }
+    }
+    for (let k = 0; k < 12; k++) swirl.tri(v(0, 0.01, 0), v(Math.sin(k / 12 * 6.283) * core, 0.01, Math.cos(k / 12 * 6.283) * core), v(Math.sin((k + 1) / 12 * 6.283) * core, 0.01, Math.cos((k + 1) / 12 * 6.283) * core), look.pit[2]);
+    const mesh = swirl.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+    const road = track.raycastDown(c.x, 50, c.z, 100);
+    mesh.position.set(c.x, (road?.y ?? 0) + 0.06, c.z);
+    mesh.renderOrder = 1;
+    track.group.add(mesh);
+    track.animations.push((time) => { mesh.rotation.y = -time * 0.9; });
+    return { x: c.x, z: c.z, radius, core };
+  });
+  if (pits.length) {
+    track.forces.push((car, dt) => {
+      if (!car.grounded) return;
+      for (const pit of pits) {
+        const dx = pit.x - car.position.x, dz = pit.z - car.position.z, distance = Math.hypot(dx, dz);
+        if (distance > pit.radius || distance < 0.01) continue;
+        const k = 1 - distance / pit.radius, nx = dx / distance, nz = dz / distance;
+        car.velocity.x += (nx * DESERT.pitPull * k - nz * DESERT.pitSwirl * k) * dt;
+        car.velocity.z += (nz * DESERT.pitPull * k + nx * DESERT.pitSwirl * k) * dt;
+        const drag = Math.exp(-(DESERT.pitDrag * k + (distance < pit.core ? DESERT.pitCoreDrag : 0)) * dt);
+        car.velocity.x *= drag;
+        car.velocity.z *= drag;
+        car.inPit = 0.3;
+      }
+    });
+  }
+
+  // ---- mummies shuffling to and fro inside the pyramid
+  const spots = [];
+  for (let i = 0; i < main.segments; i++) if (main.samples[i].tunnel && i % 9 === 4) spots.push(i * main.step);
+  const mummies = spots.slice(0, plan.mummies ?? 6).map((s, k) => ({ s, phase: k * 1.7 + random() * 2, at: new THREE.Vector3(), turn: 0 }));
+  if (mummies.length) {
+    const geometry = mummyGeometry();
+    const crowd = new THREE.InstancedMesh(geometry, COLORED, mummies.length);
+    crowd.castShadow = true;
+    crowd.frustumCulled = false;
+    track.group.add(crowd);
+    const dummy = new THREE.Object3D();
+    let clock = 0;
+    const place = (time) => {
+      mummies.forEach((m, i) => {
+        const swing = Math.sin(time * DESERT.mummySpeed + m.phase); // shuffle from side to side
+        main.point(m.s, swing * (main.half - 1.5), 0, m.at);
+        const here = main.sample(m.s);
+        m.turn = here.heading + Math.PI / 2 * Math.sign(Math.cos(time * DESERT.mummySpeed + m.phase));
+        dummy.position.copy(m.at);
+        dummy.rotation.set(0, m.turn, Math.sin(time * 6 + m.phase) * 0.12); // waddle
+        dummy.position.y += Math.abs(Math.sin(time * 6 + m.phase)) * 0.08;
+        dummy.scale.setScalar(1.25);
+        dummy.updateMatrix();
+        crowd.setMatrixAt(i, dummy.matrix);
+      });
+      crowd.instanceMatrix.needsUpdate = true;
+    };
+    track.animations.push((time) => { clock = time; place(time); });
+    place(0);
+    track.forces.push((car) => {
+      for (const m of mummies) {
+        const dx = car.position.x - m.at.x, dz = car.position.z - m.at.z, d = Math.hypot(dx, dz);
+        if (d > DESERT.mummyRadius + 0.7 || Math.abs(car.position.y - m.at.y) > 2) continue;
+        const push = (DESERT.mummyRadius + 0.7 - d) / Math.max(d, 0.01);
+        car.position.x += dx * push;
+        car.position.z += dz * push;
+        if (car.bonked > clock) continue;
+        car.bonked = clock + 0.6;
+        car.velocity.multiplyScalar(1 - DESERT.mummyKnock);
+        car.events.push({ type: 'hit', power: 6 });
+      }
+    });
+  }
+
+  const mesh = build.mesh(COLORED);
+  mesh.castShadow = true;
+  track.group.add(mesh);
+}
