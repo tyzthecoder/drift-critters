@@ -2,7 +2,7 @@
 // drift = how fast a drift charges the boost. weight = who gets pushed in a collision.
 
 // The eight drivers, in teams of two. Stats fit the animal: 1 = average.
-// Models: models/drivers/<id>.glb. Elf, toucan, sloth and otter use stand-ins from standins.js until theirs exist.
+// Models: models/drivers/<id>.glb, built by blender/models.py.
 export const TEAMS = [
   { id: 'pets', name: 'Pets', color: '#d66a60', badge: '🐾' },
   { id: 'holiday', name: 'Holiday', color: '#8573a8', badge: '🎃' },
@@ -21,7 +21,6 @@ export const DRIVERS = [
   { id: 'otter', team: 'riverside', name: 'Pebble', about: 'Slick in the river, glued to the road', stats: { topSpeed: 1.0, acceleration: 1.02, grip: 1.18, drift: 0.96, weight: 0.95 } },
 ];
 export const teamOf = (driver) => TEAMS.find((t) => t.id === driver.team);
-export const NEEDS_MODEL = ['elf', 'toucan', 'sloth', 'otter']; // stand-ins for now, see NOTES.md
 
 // paint: other colours for the same model, so two karts in one race don't look alike
 export const VEHICLES = [

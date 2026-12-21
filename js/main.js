@@ -87,11 +87,7 @@ async function startRace(trackId, player, level) {
   }
   const race = new Race(track, entries, level);
   const scene = new THREE.Scene(), particles = new Particles(), skids = new SkidMarks(), sky = new Sky(track.look, track.lamps);
-  race.racers.forEach((racer, i) => {
-    racer.view = views[i];
-    const sign = views[i].root.getObjectByName('placeholder-label'); // only shown on the select screen
-    if (sign) sign.visible = false;
-  });
+  race.racers.forEach((racer, i) => { racer.view = views[i]; });
   scene.fog = sky.fog;
   scene.add(track.group, sky.group, particles.mesh, skids.mesh, ...views.map((v) => v.root));
   // dust kicked up from each kind of ground, in that ground's colours

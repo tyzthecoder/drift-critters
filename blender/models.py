@@ -23,6 +23,8 @@ PALETTE = {
     "glow": "FFE29A", "bark": "8A6450", "pine": "5F9070", "pine_dark": "4C7A62", "leaf": "8FB765",
     "leaf_dark": "719B55", "stone": "A6A5A8", "stone_dark": "817F88", "wood": "8F6B52", "wood_light": "B58D68",
     "cone": "E88B4E", "iron": "4F5063",
+    "skin": "F1C9A5", "skin_shade": "D9A988", "feather": "38323F", "beak": "F59A3C", "blue": "5F9BD3",
+    "sloth": "8E7D69", "sloth_dark": "5E5143", "otter": "7E5539", "otter_dark": "5A3A26", "otter_light": "9E7150",
 }
 
 
@@ -415,7 +417,7 @@ def build_dog():
                   "brown", 6, 1, 1.8)
     tail(b, "brown")
     head_ball(b, HEAD, (.3, .27, .27), 10, 7, skull)
-    head_ball(b, (0, -.275, .125), (.13, .135, .09), 7, 4)
+    head_ball(b, (0, -.275, .165), (.13, .135, .09), 7, 4)   # high enough to clear the steering wheel rim
     b.build("body", root, c.material())
     return root
 
@@ -456,6 +458,98 @@ def build_skeleton():
     critter_body(b, "grape", "bone", "grape", "bone", "bone", sleeve="bone", thin=.62)
     head_ball(b, HEAD, (.3, .27, .27), 10, 7, skull)
     head_ball(b, (0, -.12, .05), (.185, .175, .11), 8, 4)     # jaw
+    b.build("body", root, c.material())
+    return root
+
+
+def build_elf():
+    root = new_root("elf")
+    c = Canvas("dc_elf_smug", 128)
+    c.rect(0, 64, 128, 64, "skin")
+    c.rect(0, 106, 128, 4, "cream")                           # hat band, front and back
+    c.rect(0, 110, 128, 18, "red")
+    for s in (1, -1):
+        c.ellipse(32 + s * 16, 89, 3.5, 2.5, "pink")          # rosy cheeks
+    paint_face(c, 32, 98, "smug", "skin_shade")
+    b = Solid(c)
+    critter_body(b, "pine", "red", "pine_dark", "red", "skin")
+    for s in (1, -1):     # pointy ears sticking out sideways
+        head_tube(b, [(s * .26, 0, .24, .075), (s * .37, .01, .3, .045), (s * .47, .03, .39, .012)], "skin", 5, 1, .5)
+    # floppy hat rooted in the top of the head, flopping backwards onto a gold bell
+    head_tube(b, [(0, 0, .4, .23), (0, .05, .55, .17), (0, .16, .66, .1), (0, .3, .66, .055), (0, .39, .58, .035)],
+              "red", 8, 1, 1)
+    b.ball(head_point((0, .41, .53)), Vector((.06, .06, .06)) * HEAD_SCALE, "yellow", 6, 3)
+    head_ball(b, HEAD, (.3, .27, .27), 10, 7, skull)
+    head_ball(b, (0, -.255, .14), (.07, .06, .055), 6, 3)     # button nose
+    b.build("body", root, c.material())
+    return root
+
+
+def build_toucan():
+    root = new_root("toucan")
+    c = Canvas("dc_toucan_shocked", 128)
+    c.rect(0, 64, 128, 64, "feather")
+    c.ellipse(32, 84, 18, 11, "white")                        # bib under the beak
+    for s in (1, -1):
+        c.ellipse(32 + s * 11, 108, 8, 8.5, "blue")           # eye rings
+    paint_face(c, 32, 108, "shocked", "feather", nose=None, mouth_drop=14)
+    b = Solid(c)
+    critter_body(b, "feather", "feather", "ink", "feather", "beak")
+    b.ball((0, -.1, .27), (.13, .09, .12), "white", 7, 4)     # white chest
+    # giant beak at eye height, so it passes over the steering wheel rim
+    b.tube([(*head_point(p[:3]), p[3] * HEAD_SCALE) for p in
+            [(0, -.18, .2, .08), (0, -.34, .21, .085), (0, -.5, .18, .07), (0, -.62, .12, .045), (0, -.68, .06, .02)]],
+           lambda i, j: "red" if i >= 3 else "beak", 8, 1, 1.35)
+    head_ball(b, HEAD, (.3, .27, .27), 10, 7, skull)
+    b.build("body", root, c.material())
+    return root
+
+
+def build_sloth():
+    root = new_root("sloth")
+    c = Canvas("dc_sloth_sleepy", 128)
+    c.rect(0, 64, 128, 64, "sloth")
+    for x, y in ((70, 100), (80, 110), (90, 96), (100, 106), (110, 98), (118, 112), (76, 88), (106, 86), (12, 110), (52, 108)):
+        c.rect(x, y, 3, 1, "sloth_dark")                      # shaggy fur dashes
+    c.ellipse(32, 95, 20, 14, "cream")                        # face mask
+    for s in (1, -1):     # dark stripes running from the eyes down to the cheeks
+        c.ellipse(32 + s * 12, 97, 7.5, 5, "sloth_dark")
+        c.ellipse(32 + s * 17, 92, 5, 4, "sloth_dark")
+    paint_face(c, 32, 98, "sleepy", "sloth_dark", nose=None)
+    c.ellipse(32, 92, 3.5, 2.5, "ink")
+    b = Solid(c)
+    critter_body(b, "leaf_dark", "cream", "pine_dark", "sloth", "sloth_dark")
+
+    def shaggy(v):
+        return skull(v) * (1 + .05 * math.sin(v.x * 9 + v.z * 5) + .04 * math.sin(v.y * 11 + 2))
+    for x, lean in ((0, 0), (.08, .06), (-.08, -.06)):      # bed-head tufts
+        head_tube(b, [(x, .02, .42, .07), (x + lean, .05, .52, .035), (x + lean * 2, .1, .58, .008)], "sloth", 5, 1, .6)
+    head_ball(b, HEAD, (.31, .27, .27), 10, 7, shaggy)
+    head_ball(b, (0, -.255, .13), (.1, .08, .065), 7, 4)
+    b.build("body", root, c.material())
+    return root
+
+
+def build_otter():
+    root = new_root("otter")
+    c = Canvas("dc_otter_derpy", 128)
+    c.rect(0, 64, 128, 64, "otter")
+    c.ellipse(32, 88, 15, 10, "cream")                        # muzzle and cheeks
+    c.rect(28, 109, 8, 1, "otter_light")                      # glossy shine
+    c.rect(30, 110, 4, 1, "otter_light")
+    paint_face(c, 32, 98, "derpy", "otter_dark", nose=None)
+    c.ellipse(32, 93, 3, 2, "ink")
+    for s in (1, -1):     # whiskers
+        for y, dy in ((90, 1), (88, 0), (86, -1)):
+            for k in range(6):
+                c.rect(32 + s * (11 + k), y + (dy * k) // 3, 1, 1, "ink")
+    b = Solid(c)
+    critter_body(b, "teal", "cream", "teal_dark", "otter", "otter_dark")
+    tail(b, "otter")
+    for s in (1, -1):     # tiny round ears
+        b.ball(head_point((s * .21, 0, .42)), Vector((.065, .045, .055)) * HEAD_SCALE, "otter_dark", 6, 3)
+    head_ball(b, HEAD, (.3, .27, .27), 10, 7, skull)
+    head_ball(b, (0, -.26, .13), (.12, .1, .075), 7, 4)
     b.build("body", root, c.material())
     return root
 
@@ -756,7 +850,8 @@ def studio():
     r = scene.render
     r.resolution_x, r.resolution_y, r.resolution_percentage = 320, 180, 100
     r.filter_size = .01    # no anti-aliasing: hard pixel edges, like the game
-    bpy.context.window.scene = scene
+    if bpy.context.window:    # none when run headless with blender -b
+        bpy.context.window.scene = scene
     return scene
 
 
@@ -782,7 +877,8 @@ def pixel_render(name, eye, target, scale=4):
     print(f"{path}: {w}x{h} -> {w * scale}x{h * scale}")
 
 
-DRIVERS = {"cat": build_cat, "dog": build_dog, "frog": build_frog, "skeleton": build_skeleton}
+DRIVERS = {"cat": build_cat, "dog": build_dog, "frog": build_frog, "skeleton": build_skeleton,
+           "elf": build_elf, "toucan": build_toucan, "sloth": build_sloth, "otter": build_otter}
 VEHICLES = {"kart": build_kart, "car": build_car, "truck": build_truck}
 
 SCENE = studio()
@@ -819,6 +915,7 @@ for part in [p for p in bpy.data.objects["kart"].children if p.type == "MESH"]:
     o.location = Vector((-4, 0, 0)) + part.location
     line_up.users_collection[0].objects.link(o)
 pixel_render("drivers", (1.2, 2.2, 1.1), (1.2, 8, .5))
+pixel_render("drivers_2", (5.2, 2.2, 1.1), (5.2, 8, .5))
 pixel_render("vehicles", (5.2, -9.4, 3.2), (2.4, 0, .6))
 pixel_render("vehicles_back", (-1.5, 7.4, 3.6), (2.3, 0, .6))
 pixel_render("props", (11, 9, 12), (11, 43, 1.2))

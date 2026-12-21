@@ -2,7 +2,7 @@ import { CatmullRomCurve3, Vector3 } from 'three';
 import { TUNING } from './car.js';
 import { TIER_COLORS } from './effects.js';
 import { LAPS, POINTS } from './race.js';
-import { DIFFICULTIES, DRIVERS, NEEDS_MODEL, statBars, teamOf, VEHICLES } from './roster.js';
+import { DIFFICULTIES, DRIVERS, statBars, teamOf, VEHICLES } from './roster.js';
 import { TRACKS } from './tracks.js';
 
 const $ = (id) => document.getElementById(id);
@@ -125,7 +125,6 @@ export function buildMenus(onDo, onChoice) {
     if (!driver || !vehicle) return; // an old saved choice that no longer exists, fixed a moment later
     const about = $('driver-about');
     about.replaceChildren(make('b', '', `${driver.name} · ${teamOf(driver).name}`), driver.about);
-    if (NEEDS_MODEL.includes(driver.id)) about.append(make('div', 'temp', 'Placeholder model for now'));
     for (const id of ['driver-bars', 'vehicle-bars']) {
       const bars = $(id);
       if (!bars.children.length) for (const { name } of statBars(driver, vehicle)) {

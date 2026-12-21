@@ -17,7 +17,8 @@ import { loadModel } from './js/models.js';
 import { DRIVERS, VEHICLES } from './js/roster.js';
 
 const CELL = 220, VIEWS = [[1, 0.25, 0], [0.7, 0.45, 0.7], [0, 0.35, -1], [0.05, 1, -0.3]];
-const combos = DRIVERS.flatMap((d) => VEHICLES.map((v) => [d, v]));
+const only = new URLSearchParams(location.search).get('drivers')?.split(','); // e.g. ?drivers=elf,otter
+const combos = DRIVERS.filter((d) => !only || only.includes(d.id)).flatMap((d) => VEHICLES.map((v) => [d, v]));
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
 renderer.setSize(CELL * VIEWS.length, CELL * combos.length);
 renderer.setScissorTest(true);
