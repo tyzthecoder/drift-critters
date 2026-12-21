@@ -109,6 +109,7 @@ export function buildCity(track) {
     const ring = radius + main.edge + 2.2, core = radius - main.edge - 2.2, sides = 14;
     for (let k = 0; k < sides; k++) { // columns round the outside, the core in the middle
       const a = k / sides * Math.PI * 2, x = c.x + Math.sin(a) * ring, z = c.z + Math.cos(a) * ring;
+      if (track.nearAnyRoad(x, z, 1.2)) continue; // never a column on the roads in and out
       const [b0, t0] = corners(x, ground, z, 1.4, 1.4, top + 1.5, a);
       build.box(b0, t0, look.pillar[k % 2]);
       track.addPost(x, z, 0.9);

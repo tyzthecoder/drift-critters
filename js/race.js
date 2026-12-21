@@ -8,6 +8,7 @@ const LOST_TIME = 2;        // seconds off the map (or on the wrong piece of roa
 const FALL_DEPTH = 5;       // metres under the road that count as falling off it
 const FALL_TIME = 0.7;      // seconds of falling before you are carried back
 const RESCUE_TIME = 1.4;    // seconds hanging under the rescue balloon
+const STUCK_TIME = 3.5;     // seconds a bot can sit still (after trying to back out) before it is put back
 const IDLE = { throttle: 0, brake: 0, steer: 0, drift: false };
 
 // One race: cars, bots, laps, checkpoints and positions. Draws nothing, so it can also run in a test.
@@ -142,11 +143,11 @@ export class Race {
       if (racer.checkpoint % track.checkpoints === 0) this.finishLap(racer);
     }
 
-    const road = track.main.sample(racer.progress);
+    const road = spot?.ok ? spot : track.main.sample(racer.progress); // on a shortcut, its own direction counts
     const along = car.velocity.x * road.tx + car.velocity.z * road.tz;
     racer.wrongFor = along < -3 ? racer.wrongFor + dt : 0;
     racer.stuckFor = racer.autopilot && car.speed < 2 && !(car.carryLeft > 0) ? racer.stuckFor + dt : 0;
-    if (racer.stuckFor > 1.5) this.respawn(racer);
+    if (racer.stuckFor > STUCK_TIME) this.respawn(racer);
   }
 
   finishLap(racer) {
@@ -167,7 +168,11 @@ export class Race {
     const { track } = this, step = track.length / track.checkpoints;
     const back = Math.min(racer.progress, racer.checkpoint * step);
     let s = Math.max(back, racer.checkpoint * step - step);
-    for (let k = 0; k < 40 && (track.main.sample(s + 0.01).gap || track.main.sample(s + 6).gap); k++) s -= track.main.step; // not into a hole
+    // put back twice in a row at the same place: one checkpoint further back
+    if (racer.lastRespawn && this.time - racer.lastRespawn.time < 6 && Math.abs(track.gap(racer.lastRespawn.s, s)) < 5) s -= step;
+    const unsafe = (at) => track.main.sample(at + 0.01).gap || track.main.sample(at + 6).gap || track.hazard?.(track.main.point(at));
+    for (let k = 0; k < 60 && unsafe(s); k++) s -= track.main.step; // not into a hole or a sand pit
+    racer.lastRespawn = { time: this.time, s };
     // next to the middle when somebody is already standing there
     const spots = [0, 2.2, -2.2, 4.4, -4.4].map((d) => track.main.point(s, d, 0.4));
     const free = spots.find((p) => this.cars.every((c) => c === racer.car || Math.hypot(c.position.x - p.x, c.position.z - p.z) > 2)) ?? spots[0];

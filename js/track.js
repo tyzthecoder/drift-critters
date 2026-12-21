@@ -85,6 +85,12 @@ const SHOULDER = 5;            // grass strip that dives under the surrounding g
 const SHOULDER_DROP = 0.22;    // metres down per metre out
 const REACH = 30;              // further than this from any road counts as off the map
 const CHECKPOINT_GAP = 30;     // metres between checkpoints
+const SOLID_CLEAR = 4.5;       // trees and rocks with trunks stay this far from the road edge (barriers stand at 1.6)
+const MOUTH = { reach: 2.5, grow: 2 }; // barrier gap where a shortcut meets the road: metres past its edge, and extra pieces each side
+const RAMP_FENCE = 0.35;       // flat tracks: road this high above the ground gets rails on both sides
+const RAIL_REACH = 1.6;        // metres of invisible wall above every barrier and rail
+const JOIN = { above: 0.04, slope: 0.12, merge: 10 }; // shortcut mouths: metres above the main road's grass shoulder, the steepest ease down after it,
+                                                      // and metres before the end where it already runs alongside the main road
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const smooth = (values, reach, closed) => values.map((_, i) => {
@@ -257,20 +263,51 @@ export class Track extends World {
     points.forEach((p, i) => { p.y += lerp(start.y, end.y, i / last); });
     points[0] = start;
     points[last] = end;
+    // where it joins the main road again it swings in alongside it first, so you merge instead of crossing at an angle
+    if (!this.plan.split) {
+      const back = this.main.sample(to), prev = points[last - 1];
+      const side = Math.sign((prev.x - back.x) * back.lx + (prev.z - back.z) * back.lz) || 1;
+      const merge = this.main.point(to - JOIN.merge, side * (this.main.half - plan.width / 2));
+      if (Math.hypot(merge.x - prev.x, merge.z - prev.z) > JOIN.merge * 0.6) points.splice(last, 0, merge.setY(end.y));
+    }
     this.shortcut = new Ribbon(points, { half: plan.width / 2 });
-    // tucked just under the main road where they overlap
-    for (const p of this.shortcut.samples) {
+    // Where it leaves and joins the main road: tucked just under the main road's surface (so the main road is drawn on top),
+    // then laid just above the main road's grass shoulder (so you never drive across a strip of grass to get on it),
+    // then eased down to its own height no steeper than JOIN.slope.
+    const fixed = new Array(this.shortcut.samples.length).fill(false);
+    for (const [n, p] of this.shortcut.samples.entries()) {
       for (let i = 0; i < this.main.segments; i++) {
-        if (!this.main.inside(i, p.x, p.z) || Math.abs(this.main.hit.d) > this.main.edge + plan.width / 2) continue;
+        if (!this.main.inside(i, p.x, p.z) || Math.abs(this.main.hit.d) > this.main.edge + SHOULDER + plan.width / 2) continue;
         const { d } = this.main.hit, road = this.main.samples[i];
-        const low = Math.min(...[-1, 0, 1].map((k) => this.main.height(road, clamp(d + k * plan.width / 2, -this.main.edge, this.main.edge))));
-        p.y = low - 0.08;
+        const across = [-1, 0, 1].map((k) => d + k * plan.width / 2);
+        if (Math.abs(d) <= this.main.edge) p.y = Math.min(...across.map((x) => this.main.height(road, clamp(x, -this.main.edge, this.main.edge)))) - 0.08;
+        else p.y = Math.max(...across.map((x) => this.main.height(road, x))) + JOIN.above;
+        fixed[n] = true;
         break;
       }
     }
+    const list = this.shortcut.samples, step = this.shortcut.step;
+    for (let n = 1; n < list.length; n++) if (!fixed[n]) list[n].y = Math.max(list[n].y, list[n - 1].y - JOIN.slope * step);
+    for (let n = list.length - 2; n >= 0; n--) if (!fixed[n]) list[n].y = Math.max(list[n].y, list[n + 1].y - JOIN.slope * step);
+    for (let n = 0; n < list.length; n++) { // and the slope the car feels, from the new heights
+      const a = list[Math.max(0, n - 1)], b = list[Math.min(list.length - 1, n + 1)];
+      list[n].slope = (b.y - a.y) / Math.max(0.1, Math.hypot(b.x - a.x, b.z - a.z));
+    }
+    // how far along the lap each of its points counts as: stretched evenly in the middle, but where it runs
+    // alongside the main road it counts the same as the main road there, so joining it never sets you back
+    const span = (to - from + this.length) % this.length;
+    let most = 0;
+    this.shortcut.laps = list.map((p, n) => {
+      const even = span * n / (list.length - 1);
+      const near = clamp(this.gap(from, this.main.nearest(p)), 0, span);
+      const q = this.main.sample(this.main.nearest(p)), apart = Math.hypot(q.x - p.x, q.z - p.z) - this.main.edge;
+      const end = smoothstep(n / (list.length - 1), 0.6, 0.85); // only towards its far end, where it comes back alongside
+      return (most = Math.max(most, even, lerp(even, near, (1 - smoothstep(apart, 3, 16)) * end))); // and only ever ahead of the even stretch
+    });
+    this.shortcut.laps[list.length - 1] = span;
     // paved: a proper second road (a split path), drawn like the main one; floating ones have hard edges
-    Object.assign(this.shortcut, { from, to, dirt: !plan.paved });
-    if (plan.paved && this.plan.floating) for (const p of this.shortcut.samples) p.deck = true;
+    Object.assign(this.shortcut, { from, to, span, dirt: !plan.paved });
+    if (plan.paved && this.plan.floating) for (const p of this.shortcut.samples) p.deck = p.open = true; // no barriers up there: bots take care
     this.ribbons.push(this.shortcut);
   }
 
@@ -327,15 +364,30 @@ export class Track extends World {
       const { u, d } = ribbon.hit, off = Math.max(0, Math.abs(d) - ribbon.edge);
       if (off > REACH) continue;
       const along = (i + u) * ribbon.step;
-      const s = ribbon === this.main ? along : lerp(ribbon.from, ribbon.to, along / ribbon.length);
+      const s = ribbon === this.main ? along : this.cutLap(along);
       const a = ribbon.samples[i];
       const y = lerp(a.y, ribbon.samples[(i + 1) % ribbon.samples.length].y, u); // over a hole too, so falling in is noticed
-      if (!best || off < best.off) best = { s, d, off, y };
-      if ((!honest || off < honest.off) && Math.abs(this.gap(near, s)) < 45) honest = { s, d, off, y };
+      const main = ribbon === this.main; // standing on both: the main road's own s is exact, a shortcut's is only stretched to fit
+      const better = (than) => !than || off < than.off || (off === than.off && main && !than.main);
+      const tx = a.tx, tz = a.tz; // which way this road runs here
+      if (better(best)) best = { s, d, off, y, main, tx, tz };
+      if (better(honest) && Math.abs(this.gap(near, s)) < 45) honest = { s, d, off, y, main, tx, tz };
     }
     if (!best) return null;
     // standing on a piece of road you shouldn't have reached yet is cheating, grass is just grass
     return honest && (honest.off === 0 || best.off > 0) ? { ...honest, ok: true } : { ...best, ok: false };
+  }
+
+  // metres along the lap for a place `at` metres along the shortcut, and back again
+  cutLap(at) {
+    const { laps, step, from } = this.shortcut, k = clamp(at / step, 0, laps.length - 1.001), i = Math.floor(k);
+    return (from + lerp(laps[i], laps[i + 1], k - i)) % this.length;
+  }
+  cutAt(lap) { // lap: metres past the shortcut's start
+    const { laps, step } = this.shortcut;
+    let i = 0;
+    while (i < laps.length - 2 && laps[i + 1] < lap) i++;
+    return (i + clamp((lap - laps[i]) / Math.max(1e-6, laps[i + 1] - laps[i]), 0, 1)) * step;
   }
 
   // shortest way along the lap from s1 to s2, negative = backwards
@@ -553,6 +605,11 @@ export class Track extends World {
     });
   }
 
+  // is (x, z) closer than `room` metres to the edge of any road at all, raised ones and bridges included?
+  nearAnyRoad(x, z, room) {
+    return this.ribbons.some((r) => r.samples.some((p) => !p.gap && (p.x - x) ** 2 + (p.z - z) ** 2 < (r.edge + room) ** 2));
+  }
+
   // is there any road under (x, z) lower than y? Pillars must not stand on it
   roadBelow(x, z, y) {
     return this.ribbons.some((r) => r.samples.some((q) => !q.gap && q.y < y && (q.x - x) ** 2 + (q.z - z) ** 2 < (r.edge + 1.5) ** 2));
@@ -591,32 +648,51 @@ export class Track extends World {
         if (rail !== side) continue;
         for (let i = index(main.nearest(onMap(from))), end = index(main.nearest(onMap(to))); i !== end; i = (i + 1) % main.segments) wanted[i] = true;
       }
+      // where the barrier stands across the road: beside a bridge, at the hard edge of a raised road, or out past the curb
+      const offset = (i) => { const p = main.samples[(i + main.segments) % main.segments]; return p.bridge ? main.half + 0.5 : p.deck || p.tunnel ? main.edge : main.edge + 1.6; };
+      const spot = (i, like = i) => main.point(i * main.step, side * offset(like));
+      // beside water: always a barrier, so a wide line doesn't end in the lake
+      if (plan.water !== undefined && !plan.floating) {
+        main.samples.forEach((p, i) => {
+          const wet = [3, 6, 10].some((m) => { const out = main.point(i * main.step, side * (main.edge + m)); return this.groundHeight(out.x, out.z) < this.water + 0.2; });
+          if (!p.bridge && !p.deck && wet) wanted[i] = true;
+        });
+      }
       const grown = wanted.map((_, i) => [-6, -3, 0, 3, 6].some((k) => wanted[(i + k + main.segments) % main.segments]));
-      const spot = (i) => {
-        const p = main.samples[i % main.segments];
-        return main.point(i * main.step, side * (p.bridge ? main.half + 0.5 : p.deck || p.tunnel ? main.edge : main.edge + 1.6));
-      };
-      const blocked = (p) => this.ribbons.some((r) => r.samples.some((q) => {
-        const reach = r.edge + (r === main ? 1.2 : 6); // a wide mouth for shortcuts
-        return !q.bridge && !q.deck && Math.abs(q.y - p.y) < 3 && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < reach * reach;
-      }));
+      // the main road coming back past itself: no barrier across it
+      const blocked = (p) => main.samples.some((q) => !q.bridge && !q.deck && Math.abs(q.y - p.y) < 3 && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < (main.edge + 1.2) ** 2);
+      // shortcut mouths: open just where the shortcut's own road meets the barrier line, plus a little either side
+      const touches = main.samples.map((_, i) => {
+        const p = spot(i);
+        return this.ribbons.some((r) => r !== main && r.samples.some((q) => !q.bridge && Math.abs(q.y - p.y) < 3 && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < (r.edge + MOUTH.reach) ** 2));
+      });
+      const mouthOpen = touches.map((_, i) => Array.from({ length: MOUTH.grow * 2 + 1 }, (__, k) => touches[(i + k - MOUTH.grow + main.segments) % main.segments]).some(Boolean));
       // where a split path or shortcut leaves or joins a raised road at the same height, the rail must open up
       const mouth = (p) => this.ribbons.some((r) => r !== main && r.samples.some((q) =>
         Math.abs(q.y - p.y) < 3 && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < (r.edge - 0.5) ** 2)); // only where its road surface really reaches the rail
       for (let i = 0; i < main.segments; i++) {
         const { bridge, deck, tunnel, gap, stairs, open, lx, lz } = main.samples[i];
         if (gap || tunnel || open || main.samples[(i + 1) % main.segments].gap) continue;
-        const fenced = bridge || deck;
+        // on flat (city) tracks, the ramps up to raised roads are fenced too, so nobody drops off their side
+        const climbing = this.plan.flat && !this.plan.floating && [-3, 0, 3].some((k) => main.samples[(i + k + main.segments) % main.segments].y > this.groundY + RAMP_FENCE);
+        const fenced = bridge || deck || climbing;
         if (!fenced && !grown[i]) continue;
-        const a = spot(i), b = spot(i + 1);
-        if (!fenced && (blocked(a) || blocked(b))) continue;
+        const a = spot(i), b = spot(i + 1, i); // both ends the same distance out; a short piece joins it to the next one
+        if ((!fenced || (climbing && !deck && !bridge)) && (blocked(a) || blocked(b) || mouthOpen[i])) continue;
+        if (offset(i + 1) !== offset(i)) {
+          const c = spot(i + 1), m = c.clone().sub(b), join = [b, c, c.clone().addScaledVector(m.clone().set(-m.z, 0, m.x).normalize(), 0.45), b.clone().addScaledVector(m.clone().set(-m.z, 0, m.x).normalize(), 0.45)];
+          const h = look.rail?.height ?? 1.0;
+          build.box(join.map((p) => p.clone().setY(p.y - 1.2)), join.map((p) => p.clone().setY(p.y + h)), (look.rail?.colors ?? look.barrier.colors)[0]);
+          this.addWall(b.x, b.z, c.x, c.z, Math.max(b.y, c.y) + h + RAIL_REACH, Math.max(b.y, c.y) + h + RAIL_REACH, Math.min(b.y, c.y) - 1.5);
+        }
         if (deck && !bridge && (mouth(a) || mouth(b))) continue;
         const thick = new THREE.Vector3(lx, 0, lz).multiplyScalar(side * 0.45);
         const corners = [a, b, b.clone().add(thick), a.clone().add(thick)];
         const height = bridge ? 0.8 : deck ? (look.rail?.height ?? 1.0) + (stairs ? 0.5 : 0) : look.barrier.height;
         const color = bridge ? look.planks[i % 2] : deck ? (look.rail?.colors ?? look.barrier.colors)[(i >> 1) % 2] : look.barrier.colors[(i >> 1) % look.barrier.colors.length];
         build.box(corners.map((p) => p.clone().setY(p.y - (deck ? 0.3 : 1.2))), corners.map((p) => p.clone().setY(p.y + height)), color);
-        this.addWall(a.x, a.z, b.x, b.z, a.y + height, b.y + height, Math.min(a.y, b.y) - 1.5);
+        // the wall the cars feel is taller than the rail you see, so a kart bouncing off a bump can't hop over it
+        this.addWall(a.x, a.z, b.x, b.z, a.y + height + RAIL_REACH, b.y + height + RAIL_REACH, Math.min(a.y, b.y) - 1.5);
       }
     }
     const mesh = build.mesh(COLORED);
@@ -724,7 +800,7 @@ export class Track extends World {
     for (const row of plan.lamps ?? []) {
       along(row, 26, 2.6, (s, d) => {
         const p = main.point(s, d);
-        if (this.roadEdge(p.x, p.z).off < 1.5 || !dry(p.x, p.z) || !free(p.x, p.z, 0.6)) return;
+        if (this.roadEdge(p.x, p.z).off < 1.5 || this.nearAnyRoad(p.x, p.z, 1.5) || !dry(p.x, p.z) || !free(p.x, p.z, 0.6)) return;
         const y = this.groundHeight(p.x, p.z) - 0.05;
         this.put('lamp_post', p.x, y, p.z, 0, 1.25);
         this.lamps.push(new THREE.Vector3(p.x, y + 4, p.z));
@@ -761,6 +837,8 @@ export class Track extends World {
         const x = x0 + random() * nx * size, z = z0 + random() * nz * size;
         const { off } = this.roadEdge(x, z);
         if (off < out || off > within || random() < off / within * 0.6 || !dry(x, z) || !free(x, z, room)) continue;
+        if (this.nearAnyRoad(x, z, Math.max(out, 1.5))) continue; // not on (or under) a raised road or bridge either
+        if (solid[name] && off < SOLID_CLEAR) continue;           // trunks and rocks leave room to drive round them, behind barriers too
         const big = lerp(...scale, random());
         this.put(name, x, this.groundHeight(x, z) - 0.12, z, random() * 6.28, big);
         if (solid[name] && off < REACH) this.addPost(x, z, solid[name] * big, this.groundHeight(x, z) + 4 * big);

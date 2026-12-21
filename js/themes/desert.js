@@ -223,6 +223,9 @@ export function buildDesert(track) {
     return { x: c.x, z: c.z, radius, core };
   });
   if (pits.length) {
+    track.pits = pits; // bots steer round them
+    const hazard = track.hazard;
+    track.hazard = (p) => hazard?.(p) || pits.some((pit) => Math.hypot(pit.x - p.x, pit.z - p.z) < pit.radius + 2); // never put back in one
     track.forces.push((car, dt) => {
       if (!car.grounded) return;
       for (const pit of pits) {

@@ -15,6 +15,10 @@ export const BOTS = {
   catchUpDistance: 120,  // metres of gap for the full effect
   openCare: 0.5,         // on roads with no barriers: brake for corners this much earlier, and keep to the middle
   openSpeed: 21,         // and never go faster than this into a bend there (m/s)
+  missedBy: 5,           // metres off the side of a shortcut before a bot gives up on it and goes back to the main road
+  stuckAfter: 0.6,       // seconds pushing at a standstill before backing out...
+  reverseFor: 0.9,       // ...for this long, steering the other way
+  pitRoom: 3,            // metres of clearance bots keep from the middle of a sand pit
 };
 
 export class Bot {
@@ -40,10 +44,21 @@ export class Bot {
   road(s) {
     const { shortcut, main, length } = this.track;
     const lap = ((s % length) + length) % length;
-    if (this.useShortcut && shortcut && lap > shortcut.from && lap < shortcut.to) {
-      return { ribbon: shortcut, at: (lap - shortcut.from) / (shortcut.to - shortcut.from) * shortcut.length, room: shortcut.half - 1.2 };
+    const past = shortcut ? (lap - shortcut.from + length) % length : 0;
+    // only from its mouth: halfway along it (after a put-back, or a lap that started on it) the main road it is
+    if (this.useShortcut && shortcut && past > 0 && past < shortcut.span && this.mayCut) {
+      return { ribbon: shortcut, at: this.track.cutAt(past), room: shortcut.half - 1.2 };
     }
     return { ribbon: main, at: lap, room: main.half - 1.6 };
+  }
+
+  // is the car on (or just beside) this road, somewhere within 20 m of `at`?
+  onRibbon(ribbon, at, { x, z }) {
+    const start = ribbon.samples[0]; // just at its mouth you can still be beside its first piece
+    if (at < 12 && Math.hypot(start.x - x, start.z - z) < ribbon.half + BOTS.missedBy + 12) return true;
+    const first = Math.max(0, Math.floor((at - 20) / ribbon.step)), last = Math.min(ribbon.segments - 1, Math.ceil((at + 20) / ribbon.step));
+    for (let i = first; i <= last; i++) if (ribbon.inside(i, x, z) && Math.abs(ribbon.hit.d) < ribbon.half + BOTS.missedBy) return true;
+    return false;
   }
 
   curve(s) {
@@ -54,14 +69,24 @@ export class Bot {
   think(s, dt, others, gapToPlayer = 0) {
     const { car, input, level } = this, B = BOTS, T = TUNING;
     this.time += dt;
+    // stuck against something: back out of it, steering the other way, then try again
+    this.pushing = car.speed < 1.5 && car.grounded && !(car.carryLeft > 0) && !(this.reverseLeft > 0) ? (this.pushing ?? 0) + dt : 0;
+    if (this.pushing > B.stuckAfter) { this.reverseLeft = B.reverseFor; this.pushing = 0; this.reverseSteer = -Math.sign(input.steer || 1); }
+    if (this.reverseLeft > 0) {
+      this.reverseLeft -= dt;
+      Object.assign(input, { throttle: 0, brake: 1, steer: this.reverseSteer, drift: false });
+      this.driftSide = 0;
+      return input;
+    }
     car.pace = level.pace * this.skill * (1 + B.catchUp * clamp(gapToPlayer / B.catchUpDistance, -1, 1));
 
+    // a shortcut can only be joined at its mouth (not halfway along it, after a put-back or at the start of a lap)
+    const { shortcut, length } = this.track;
+    if (shortcut) { const past = ((s % length) + length - shortcut.from) % length; this.mayCut = this.inCut || past < 20 || past > length - 80; } // coming up to it, or just in
     // missed the way into the shortcut: forget about it
     const here = this.road(s);
-    if (here.ribbon === this.track.shortcut) {
-      const p = here.ribbon.point(here.at);
-      if (Math.hypot(p.x - car.position.x, p.z - car.position.z) > 7) this.useShortcut = false;
-    }
+    if (here.ribbon === this.track.shortcut && !this.onRibbon(here.ribbon, here.at, car.position)) this.useShortcut = false;
+    this.inCut = this.useShortcut && here.ribbon === this.track.shortcut;
 
     // where to aim: own lane, moved to the inside of the corner, drifting about a little
     const ahead = s + B.lookAhead + car.speed * B.lookSpeed;
@@ -75,6 +100,10 @@ export class Bot {
     if (open) lane *= 0.25;
     if (ribbon === this.track.shortcut) { // keep to the far side of push panels
       for (const p of this.track.pushers ?? []) if (at > p.s0 - 25 && at < p.s1) lane = -p.side * 0.65;
+    }
+    for (const pit of this.track.pits ?? []) { // steer round sand pits: aim for the side of the road away from the middle
+      const p = ribbon.point(at), off = (pit.x - p.x) * ribbon.sample(at).lx + (pit.z - p.z) * ribbon.sample(at).lz;
+      if (Math.hypot(pit.x - p.x, pit.z - p.z) < pit.radius + 4) lane = clamp(Math.abs(off) < room ? -Math.sign(off || 1) : lane, -1, 1) * Math.min(1, (pit.core + B.pitRoom) / Math.max(1, room));
     }
     for (const pad of this.track.pads) {
       const left = this.track.gap(s, pad.s);
@@ -137,7 +166,11 @@ export class Bot {
     for (let k = 1; k <= 6; k++) {
       const way = k * 5, radius = 1 / Math.max(1e-4, Math.abs(this.curve(s + way)));
       const limit = Math.max(11, radius * 1.75 * B.brakeMargin * (this.driftSide ? 1.1 : 1) * (open ? B.openCare : 1));
-      if (car.speed > Math.sqrt(limit * limit + 2 * 18 * way)) { input.brake = 0.8; input.throttle = 0; break; }
+      if (car.speed > Math.sqrt(limit * limit + 2 * 18 * way)) {
+        input.brake = 0.8; input.throttle = 0;
+        if (ribbon === this.track.shortcut) car.boostLeft = 0; // a narrow shortcut: lift off a boost rather than fly off it
+        break;
+      }
       if (way < 12 && car.speed > limit + 1) input.throttle = 0;
     }
     return input;

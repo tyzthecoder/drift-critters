@@ -355,7 +355,9 @@ export class Car {
     const speed = Math.hypot(forward, sideways);
     this.boostLeft = Math.max(0, this.boostLeft - dt);
     if (this.boostLeft > 0) {
-      forward = approach(forward, Math.max(forward, this.topSpeed + this.boostExtra), T.boostAcceleration * dt);
+      // the boost tops up the whole speed, not just the forward part: drifting sideways through the air must not add to it
+      const most = Math.sqrt(Math.max(0, (this.topSpeed + this.boostExtra) ** 2 - sideways * sideways));
+      forward = approach(forward, Math.max(forward, most), T.boostAcceleration * dt);
     } else if (this.grounded) {
       if (input.brake > 0) {
         if (forward > 0.3) forward = Math.max(0, forward - T.brake * input.brake * dt);
