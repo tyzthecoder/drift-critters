@@ -568,7 +568,14 @@ async function onlineAct(what) {
   $('online-error').textContent = '';
   try {
     if (what === 'online' || what === 'lobby') {
-      if (what === 'lobby') online?.finished();
+      if (what === 'lobby') {
+        online?.finished();
+        // stop the finished race behind the menu: no more results popping back up, no more sending, less work for the computer
+        resultsAt = Infinity;
+        paused = true;
+        if (game) game.online = false;
+        sound.follow(null);
+      }
       ui.show('online');
       showLobby();
       if (what === 'lobby' && !online) startDemo();
@@ -714,7 +721,7 @@ function frame(now, draw = true) {
 }
 
 // for tweaking in the browser console, for example game.TUNING.driftGrip = 3
-window.game = { TUNING, CAMERA, BOTS, renderer, camera, sound, settings: ui.settings, nameTag };
+window.game = { TUNING, CAMERA, BOTS, renderer, camera, sound, settings: ui.settings, nameTag, lobby: () => online };
 // ?test stops the clock so automatic tests can step the game frame by frame: game.advance(seconds, drawLast)
 let fakeNow = 0;
 window.game.advance = (seconds, drawLast = true) => {
