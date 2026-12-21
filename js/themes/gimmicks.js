@@ -15,7 +15,7 @@ export const GIMMICKS = {
 
 // what can cross the road: how big it is to bump into, how fast it walks (metres a second) and how to draw it
 const KINDS = {
-  cow: { radius: 1.3, speed: 1.6, draw: cow },
+  cow: { radius: 1.3, speed: 1.6, draw: cow, spins: true },
   sheep: { radius: 0.9, speed: 2.2, draw: sheep },
   bus: { radius: 2.4, speed: 5, draw: bus, long: true },
   tumbleweed: { radius: 0.9, speed: 6, draw: tumbleweed, rolls: true },
@@ -87,8 +87,6 @@ function crab(b) {
 
 export function buildGimmicks(track) {
   const { plan, main } = track;
-  let clock = 0;
-  track.animations.push((time) => { clock = time; });
 
   // ---- things crossing the road
   const crossers = [];
@@ -113,13 +111,12 @@ export function buildGimmicks(track) {
       list.forEach((c, i) => {
         const here = main.sample(c.s), reach = main.half + 5; // out past the edge, so they leave the road for a bit
         // walk across, wait a moment at the side, walk back
-        const t = (time * c.speed / reach / 2 + c.phase) % 2, across = THREE.MathUtils.clamp(t < 1 ? t * 1.6 - 0.3 : (2 - t) * 1.6 - 0.3, 0, 1);
+        const t = ((time * c.speed / reach / 2 + c.phase) % 2 + 2) % 2, across = THREE.MathUtils.clamp(t < 1 ? t * 1.6 - 0.3 : (2 - t) * 1.6 - 0.3, 0, 1);
         const d = (across * 2 - 1) * reach;
         main.point(c.s, d, 0, c.at);
-        c.at.y = track.groundY === undefined ? c.at.y : c.at.y;
         const walking = across > 0 && across < 1;
         c.turn = kind.long ? here.heading + Math.PI / 2 : here.heading + (t < 1 ? Math.PI / 2 : -Math.PI / 2);
-        if (kind.rolls && walking) c.roll += 0.12 * (t < 1 ? 1 : -1);
+        if (kind.rolls) c.roll = d / Math.max(0.3, kind.radius);
         dummy.position.copy(c.at);
         dummy.rotation.set(kind.rolls ? c.roll : 0, c.turn, walking && !kind.rolls ? Math.sin(time * 8 + c.phase) * 0.06 : 0, 'YXZ');
         if (kind.rolls) dummy.position.y += Math.abs(Math.sin(c.roll * 2)) * 0.25;
@@ -128,7 +125,7 @@ export function buildGimmicks(track) {
       });
       crowd.instanceMatrix.needsUpdate = true;
     };
-    track.animations.push((time) => place(time));
+    track.physicsAnimations.push(place);
     place(0);
   }
   if (crossers.length) {
@@ -149,13 +146,7 @@ export function buildGimmicks(track) {
         }
         const d = Math.hypot(dx, dz);
         if (d > r) continue;
-        const push = (r - d) / Math.max(d, 0.01);
-        car.position.x += dx * push;
-        car.position.z += dz * push;
-        if (car.bonked > clock) continue;
-        car.bonked = clock + 0.6;
-        car.velocity.multiplyScalar(1 - GIMMICKS.crossKnock);
-        car.events.push({ type: 'hit', power: 6 });
+        car.hitHazard(dx, dz, r, GIMMICKS.crossKnock, !!c.kind.spins);
       }
     });
   }
@@ -241,3 +232,4 @@ export function buildGimmicks(track) {
     });
   }
 }
+

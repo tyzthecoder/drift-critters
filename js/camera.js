@@ -38,10 +38,15 @@ export class ChaseCamera {
   punch(power) { this.punchFov = Math.min(14, (this.punchFov ?? 0) + power * CAMERA.fovPunch); }
   reset() { this.fresh = true; }
 
-  update(car, carPosition, world, dt, orbit = false) {
+  update(car, carPosition, world, dt, orbit = false, options = {}) {
     const C = CAMERA;
     this.orbit = orbit ? (this.orbit ?? 0) + dt * 0.35 : 0;
-    const yaw = car.heading - car.slip * C.driftSwing + this.orbit;
+    // Do not whip the camera around with a spinning kart.
+    const drivingYaw = car.spinLeft > 0 && !this.fresh ? (this.drivingYaw ?? car.heading) : car.heading - car.slip * C.driftSwing;
+    this.drivingYaw = drivingYaw;
+    const rear = !orbit && !!options.lookBack;
+    const calm = !!options.reducedMotion;
+    const yaw = drivingYaw + this.orbit + (rear ? Math.PI : 0);
     const pace = Math.min(1, car.speed / car.topSpeed);
     if (this.fresh) {
       this.yaw = yaw;
@@ -51,7 +56,9 @@ export class ChaseCamera {
       this.back = C.distance;
       this.fresh = false;
     }
-    this.yaw += wrapAngle(yaw - this.yaw) * (1 - Math.exp(-C.followTurn * dt));
+    if (rear !== this.rear) this.yaw = yaw;
+    else this.yaw += wrapAngle(yaw - this.yaw) * (1 - Math.exp(-C.followTurn * dt));
+    this.rear = rear;
     // left-right and forwards stay tight, up and down is softer so bumps don't rattle the view
     this.position.x = damp(this.position.x, carPosition.x, C.followMove * 3, dt);
     this.position.z = damp(this.position.z, carPosition.z, C.followMove * 3, dt);
@@ -89,20 +96,21 @@ export class ChaseCamera {
     // rough ground rattles the view a little
     if (car.grounded && car.rough > 0) this.shake(car.rough * C.roughShake * Math.min(1, car.speed / 20));
     this.shakePower = damp(this.shakePower, 0, 7, dt);
-    this.eye.x += (Math.random() - 0.5) * this.shakePower;
-    this.eye.y += (Math.random() - 0.5) * this.shakePower;
+    this.eye.x += (Math.random() - 0.5) * this.shakePower * (calm ? 0 : 1);
+    this.eye.y += (Math.random() - 0.5) * this.shakePower * (calm ? 0 : 1);
 
     this.camera.position.copy(this.eye);
     this.camera.lookAt(this.target);
     this.tilt = damp(this.tilt ?? 0, (car.steer * 0.6 + car.drifting * 0.8) * pace, 4, dt);
-    this.camera.rotateZ(-this.tilt * C.roll * (orbit ? 0 : 1));
-    let fov = C.fov + C.fovSpeed * pace * pace + (car.boostLeft > 0 ? C.fovBoost : 0);
+    this.camera.rotateZ(-this.tilt * C.roll * (orbit || calm || rear ? 0 : 1));
+    let fov = C.fov + (calm ? 0 : C.fovSpeed * pace * pace + (car.boostLeft > 0 ? C.fovBoost : 0));
     const tallest = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(C.maxWide) / 2) / this.camera.aspect));
     fov = Math.min(fov, Math.max(tallest, 30));
     this.punchFov = damp(this.punchFov ?? 0, 0, 5, dt);
     // the smooth part follows speed and boost, the punch is a quick kick on top that settles by itself
     this.smoothFov = damp(this.smoothFov ?? this.camera.fov, fov, car.boostLeft > 0 ? 9 : 3.5, dt);
-    this.camera.fov = Math.min(this.smoothFov + this.punchFov, Math.max(tallest, 30) + 8);
+    this.camera.fov = Math.min(this.smoothFov + (calm ? 0 : this.punchFov), Math.max(tallest, 30) + 8);
     this.camera.updateProjectionMatrix();
   }
 }
+

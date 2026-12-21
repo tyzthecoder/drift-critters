@@ -2,6 +2,7 @@ import { CatmullRomCurve3, Vector3 } from 'three';
 import { TUNING } from './car.js';
 import { TIER_COLORS } from './effects.js';
 import { LAPS, POINTS } from './race.js';
+import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js';
 import { DIFFICULTIES, DRIVERS, statBars, teamOf, VEHICLES } from './roster.js';
 import { CUPS, TRACKS } from './tracks.js';
 
@@ -42,6 +43,23 @@ export function submitRace(track, seconds) {
   write('best-races', raceRecords);
   return true;
 }
+// Solo time trials are a separate record from races with boosts from other racers.
+const trials = read('best-trials', {});
+export const bestTrial = (track) => trials[track] ?? loadGhost(track)?.time;
+export function submitTrial(track, seconds) {
+  if (bestTrial(track) <= seconds) return false;
+  trials[track] = seconds;
+  write('best-trials', trials);
+  return true;
+}
+const driftRecords = read('best-drifts', {});
+export const bestDrift = (track) => driftRecords[track] ?? 0;
+export function submitDrift(track, points) {
+  if (bestDrift(track) >= points) return false;
+  driftRecords[track] = points;
+  write('best-drifts', driftRecords);
+  return true;
+}
 // the time trial ghost: one recorded drive per track, saved only when it beats the last one
 export const loadGhost = (track) => read(`ghost-${track}`, null);
 export const saveGhost = (track, ghost) => write(`ghost-${track}`, ghost);
@@ -59,6 +77,7 @@ export const MODES = [
   { id: 'gp', name: 'Grand Prix', about: 'Four races in a row. Points for every finish, a trophy at the end.' },
   { id: 'single', name: 'Single Race', about: 'One race on any track against seven others.' },
   { id: 'trial', name: 'Time Trial', about: 'Just you and the clock. Race your best run\'s ghost.' },
+  { id: 'drift', name: 'Drift Challenge', about: 'Chain clean slides for score. Earn medals on every track.' },
 ];
 
 // ---------------------------------------------------------------- menus
@@ -91,9 +110,10 @@ export function show(name) {
     for (const card of box.children) card.setAttribute('aria-pressed', card.dataset.value === settings[box.dataset.key]);
   }
   if (name === 'track') {
-    const trial = settings.mode === 'trial';
-    section.classList.toggle('trial', trial);
-    section.querySelector('.go').textContent = trial ? 'Start time trial' : 'Start race';
+    const trial = settings.mode === 'trial', drift = settings.mode === 'drift';
+    section.classList.toggle('trial', trial || drift);
+    section.querySelector('.go').textContent = drift ? 'Start drift challenge' : trial ? 'Start time trial' : 'Start race';
+    refreshRecords();
   }
   (section.querySelector('[aria-pressed=true]') ?? section.querySelector('.go'))?.focus({ focusVisible: true });
 }
@@ -158,13 +178,17 @@ export function refreshToggles() {
   for (const b of document.querySelectorAll('[data-do=pixelsize]')) b.textContent = `Pixels: ${PIXEL_SIZES[settings.pixelSize ?? 1].name}`;
   for (const b of document.querySelectorAll('[data-do=sound]')) b.textContent = `Sound: ${settings.sound ? 'on' : 'off'}`;
   for (const b of document.querySelectorAll('[data-do=mph]')) b.textContent = `Speed in: ${settings.mph ? 'mph' : 'km/h'}`;
+  for (const b of document.querySelectorAll('[data-do=reducedMotion]')) b.textContent = `Reduced motion: ${settings.reducedMotion ? 'on' : 'off'}`;
   for (const b of document.querySelectorAll('[data-do=music]')) b.textContent = `Music: ${settings.music !== false ? 'on' : 'off'}`;
 }
 
 export function refreshRecords() {
   for (const card of $('track-cards').children) {
     const lap = bestLap(card.dataset.value), race = bestRace(card.dataset.value);
-    card.querySelector('.record').textContent = lap ? `Best lap ${clock(lap)}${race ? ` · race ${clock(race)}` : ''}` : 'No lap time yet';
+    const points = bestDrift(card.dataset.value), trial = bestTrial(card.dataset.value);
+    card.querySelector('.record').textContent = settings.mode === 'drift' ? (points ? `Best ${points.toLocaleString()} pts` : 'No drift score yet')
+      : settings.mode === 'trial' ? (trial ? `Best trial ${clock(trial)}` : 'No trial time yet')
+      : lap ? `Best lap ${clock(lap)}${race ? ` · race ${clock(race)}` : ''}` : 'No lap time yet';
   }
   for (const card of $('cup-cards').children) {
     const place = trophyFor(card.dataset.value, settings.level);
@@ -272,12 +296,28 @@ export function updateHud(race) {
   $('place-rest').textContent = `${ordinal(racer.place)} / ${race.racers.length}`;
   $('lap').textContent = `${race.lapOf(racer)}/${LAPS}`;
   $('timer').textContent = clock(Math.max(0, racer.finished ?? race.time), 1);
-  const best = alone ? bestRace(race.track.id) : bestLap(race.track.id);
-  $('best').textContent = best ? `${alone ? 'Record' : 'Best lap'} ${clock(best)}` : '';
+  const drift = race.driftScore;
+  const best = alone ? bestTrial(race.track.id) : bestLap(race.track.id);
+  $('best').textContent = drift ? `Best ${bestDrift(race.track.id).toLocaleString()} pts` : best ? `${alone ? 'Record' : 'Best lap'} ${clock(best)}` : '';
+  const split = $('lap-split');
+  const delta = race.lastLapDelta;
+  split.textContent = !drift && racer.laps.length ? (delta == null ? 'First lap recorded' : `${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${Math.abs(delta).toFixed(2)}s vs best`) : '';
+  split.className = delta < 0 ? 'faster' : delta > 0 ? 'slower' : '';
+  $('drift-score').hidden = !drift;
+  if (drift) {
+    const targets = driftTargets(race.track.length, LAPS);
+    $('drift-total').textContent = drift.score.toLocaleString();
+    $('drift-chain').textContent = drift.pending > 0 ? `+${drift.chainPoints.toLocaleString()} · ×${drift.multiplier}` : 'Start a slide to build a chain';
+    const next = targets.find((t) => t > drift.score);
+    $('drift-target').textContent = next ? `${['Bronze', 'Silver', 'Gold'][targets.indexOf(next)]} at ${next.toLocaleString()}` : 'Gold target reached!';
+    $('drift-grace').style.width = `${drift.pending > 0 ? 100 * (1 - drift.idle / DRIFT_RULES.grace) : 0}%`;
+  }
   $('speed').textContent = Math.round(car.speed * (settings.mph ? 2.237 : 3.6)); // metres a second to mph or km/h
   $('speed-unit').textContent = settings.mph ? 'mph' : 'km/h';
   $('charge').style.width = `${Math.min(1, car.charge / TUNING.boostCharge.at(-1)) * 100}%`;
   $('charge').style.background = TIER_COLORS[car.tier];
+  $('boost-label').textContent = car.spinLeft > 0 ? 'Recovering' : car.boostLeft > 0 ? 'BOOST!' : car.drifting ? ['Charging', 'Blue · release to boost', 'Orange · release to boost', 'Purple · max charge'][car.tier] : 'Hold drift while turning';
+  $('boost-label').style.color = car.tier ? TIER_COLORS[car.tier] : '';
 
   const { pen, picture, place } = map;
   pen.clearRect(0, 0, 200, 200);
@@ -298,6 +338,17 @@ export function fillResults(race, newRecord, { mode = 'single', gp = null, newRa
   const section = $('results');
   section.dataset.mode = mode;
   const head = $('results-head');
+  if (mode === 'drift') {
+    const drift = race.driftScore, targets = driftTargets(race.track.length, LAPS);
+    $('results-title').textContent = `${driftMedal(drift.score, targets)} · ${drift.score.toLocaleString()} pts`;
+    head.replaceChildren(...['', 'Drift Challenge', 'Points'].map((t) => make('th', '', t)));
+    const row = (label, amount) => { const tr = make('tr'); tr.append(make('td'), make('td', '', label), make('td', '', amount.toLocaleString())); return tr; };
+    $('results-rows').replaceChildren(...drift.laps.map((points, i) => row(`Lap ${i + 1}`, points)),
+      row('Best chain', drift.bestChain), row('Chains banked', drift.banked), row('Chains lost', drift.lost), row('Total', drift.score));
+    $('results-note').textContent = `${newRace ? 'New personal best! · ' : ''}Bronze ${targets[0].toLocaleString()} · Silver ${targets[1].toLocaleString()} · Gold ${targets[2].toLocaleString()}`;
+    $('results-again').textContent = 'Try again';
+    return;
+  }
   if (mode === 'trial') {
     // just you: every lap, then the whole run
     const total = you.finished ?? race.time;
@@ -309,7 +360,7 @@ export function fillResults(race, newRecord, { mode = 'single', gp = null, newRa
       row.append(make('td', '', i + 1), make('td', '', t === best ? 'Lap (best)' : 'Lap'), make('td', '', clock(t)));
       return row;
     }), (() => { const row = make('tr'); row.append(make('td', '', ''), make('td', '', 'Total'), make('td', '', clock(total))); return row; })());
-    const record = bestRace(race.track.id);
+    const record = bestTrial(race.track.id);
     $('results-note').textContent = newRace ? `Your ghost will race this run next time.` : record ? `Record: ${clock(record)} (${total > record ? '+' : ''}${(total - record).toFixed(2)}s)` : '';
     $('results-again').textContent = 'Try again';
     return;
@@ -376,3 +427,4 @@ export function teamChip(team) {
   chip.title = team.name;
   return chip;
 }
+

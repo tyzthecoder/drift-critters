@@ -240,6 +240,7 @@ export class Track extends World {
       const from = this.along(ramp);
       return { from, to: from + ramp.length, height: ramp.height };
     });
+    this.physicsAnimations = []; // collision-bearing scenery, advanced by Race
     this.animations = []; // (time, dt, cars) => {} every frame
     this.forces = [];     // (car, dt) => {} every physics step
     this.breakables = []; // smashable props, see BREAKABLE
@@ -259,6 +260,10 @@ export class Track extends World {
   affect(car, dt) {
     this.smash(car);
     for (const force of this.forces) force(car, dt);
+  }
+
+  advanceHazards(time, dt) {
+    for (const animate of this.physicsAnimations) animate(time, dt);
   }
 
   // metres along the main road for something placed by the plan: { at: [right, up] } snaps to the closest road,
@@ -334,6 +339,7 @@ export class Track extends World {
     const out = this.found;
     out.y = this.groundHeight(x, z, out.normal);
     out.surface = this.offroad;
+    if (out.y > y + 0.3) out.y = -Infinity;
     for (const { ribbon, i } of this.near.get(cellKey(x, z)) ?? NOTHING) {
       if (!ribbon.inside(i, x, z)) continue;
       const { u, d } = ribbon.hit, off = Math.abs(d);
@@ -385,10 +391,11 @@ export class Track extends World {
       const a = ribbon.samples[i];
       const y = lerp(a.y, ribbon.samples[(i + 1) % ribbon.samples.length].y, u); // over a hole too, so falling in is noticed
       const main = ribbon === this.main; // standing on both: the main road's own s is exact, a shortcut's is only stretched to fit
-      const better = (than) => !than || off < than.off || (off === than.off && main && !than.main);
+      const better = (than) => !than || off < than.off ||
+        (off === than.off && (main !== than.main ? main : Math.abs(this.gap(near, s)) < Math.abs(this.gap(near, than.s))));
       const tx = a.tx, tz = a.tz; // which way this road runs here
-      if (better(best)) best = { s, d, off, y, main, tx, tz };
-      if (better(honest) && Math.abs(this.gap(near, s)) < 45) honest = { s, d, off, y, main, tx, tz };
+      if (better(best)) best = { s, d, off, y, main, tx, tz, raised: !!(a.deck || a.bridge) };
+      if (better(honest) && Math.abs(this.gap(near, s)) < 45) honest = { s, d, off, y, main, tx, tz, raised: !!(a.deck || a.bridge) };
     }
     if (!best) return null;
     // standing on a piece of road you shouldn't have reached yet is cheating, grass is just grass
@@ -604,12 +611,12 @@ export class Track extends World {
         for (const side of [-w, w]) {
           const a = main.point(s, side), b = main.point(t, side);
           build.quad(a, b, main.point(t, side, high), main.point(s, side, low), look.ramp[1], a.clone().sub(main.point(s)));
-          this.addWall(a.x, a.z, b.x, b.z, a.y + low, b.y + high);
+          this.addWall(a.x, a.z, b.x, b.z, a.y + low, b.y + high, Math.min(a.y, b.y) - 0.5);
         }
       }
       const l = main.point(to, -w), r = main.point(to, w);
       build.quad(l, r, main.point(to, w, height), main.point(to, -w, height), look.ramp[1], main.point(to + 1).sub(main.point(to)));
-      this.addWall(l.x, l.z, r.x, r.z, l.y + height, r.y + height);
+      this.addWall(l.x, l.z, r.x, r.z, l.y + height, r.y + height, Math.min(l.y, r.y) - 0.5);
     }
     this.group.add(build.mesh(COLORED));
     const tunnels = new Builder();
@@ -737,7 +744,8 @@ export class Track extends World {
         const fenced = bridge || deck || climbing;
         if (!fenced && !grown[i]) continue;
         const a = spot(i), b = spot(i + 1, i); // both ends the same distance out; a short piece joins it to the next one
-        if ((!fenced || (climbing && !deck && !bridge)) && (blocked(a) || blocked(b) || mouthOpen[i])) continue;
+        if (!fenced && (blocked(a) || blocked(b) || mouthOpen[i])) continue;
+        if (fenced && mouthOpen[i] && !deck && !bridge) continue;
         if (offset(i + 1) !== offset(i)) {
           const c = spot(i + 1), m = c.clone().sub(b), join = [b, c, c.clone().addScaledVector(m.clone().set(-m.z, 0, m.x).normalize(), 0.45), b.clone().addScaledVector(m.clone().set(-m.z, 0, m.x).normalize(), 0.45)];
           const h = look.rail?.height ?? 1.0;
@@ -964,3 +972,4 @@ export async function loadTrack(id) {
   await track.loadProps();
   return track;
 }
+

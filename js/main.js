@@ -108,7 +108,7 @@ async function makeView({ driver, vehicle, paint }) {
 
 // player = null: only bots, as a moving picture behind the title
 // entries: a fixed line-up (a Grand Prix keeps the same racers), otherwise a new one is drawn
-async function startRace(trackId, player, level, entries = lineUp(player, ui.settings.mode === 'trial' && !!player)) {
+async function startRace(trackId, player, level, entries = lineUp(player, ['trial', 'drift'].includes(ui.settings.mode) && !!player)) {
   if (busy) return;
   busy = true;
   ui.show('loading');
@@ -122,6 +122,8 @@ async function startRace(trackId, player, level, entries = lineUp(player, ui.set
     game.skids.mesh.dispose();
   }
   const race = new Race(track, entries, level);
+  const challenge = player && !online?.racing && ui.settings.mode === 'drift';
+  if (challenge) race.enableDriftChallenge();
   const scene = new THREE.Scene(), particles = new Particles(), skids = new SkidMarks(), sky = new Sky(track.look, track.lamps);
   race.racers.forEach((racer, i) => {
     racer.view = views[i];
@@ -142,7 +144,7 @@ async function startRace(trackId, player, level, entries = lineUp(player, ui.set
   game = { race, track, scene, sky, particles, skids, dust, subject: race.player ?? race.racers[2], tier: 0, entries, newRace: false };
   if (online?.racing && player) { online.attach(race); game.online = true; game.waiting = !online.going; }
   // time trial: record this run, and race the saved best one as a see-through ghost
-  game.recording = player && race.racers.length === 1 ? { driver: player.driver.id, vehicle: player.vehicle.id, frames: [] } : null;
+  game.recording = player && race.racers.length === 1 && !challenge ? { driver: player.driver.id, vehicle: player.vehicle.id, frames: [] } : null;
   game.ghost = game.recording ? await makeGhost(trackId) : null;
   if (game.ghost) scene.add(game.ghost.view.root);
   Object.assign(window.game, game);
@@ -363,6 +365,7 @@ function react() {
         if (loud) { ui.message('Trick!', 0.8); sound.play('ting', 0.6, 1.5); }
       } else if (type === 'spin') {
         racer.view.flinch();
+        if (loud && race.time > 0.15) ui.message('Spin-out!', 0.8);
         if (loud) sound.play('thud', 0.6, 0.7);
       } else if (type === 'draft') {
         if (loud) { ui.message('Slipstream!', 0.8); sound.play('boost', 0.6, 1.2); }
@@ -393,7 +396,9 @@ function react() {
     } else if (event.type === 'respawn' && mine) {
       chase.reset();
     } else if ((event.type === 'lap' || event.type === 'finish') && mine) {
-      const record = ui.submitLap(race.track.id, event.time);
+      const previous = ui.bestLap(race.track.id);
+      if (!race.driftScore) race.lastLapDelta = previous ? event.time - previous : null;
+      const record = !race.driftScore && ui.submitLap(race.track.id, event.time);
       newRecord ||= record;
       if (event.type === 'lap') {
         sound.play('lap');
@@ -403,8 +408,11 @@ function react() {
         ui.message('Finish!', 2.5, true);
         particles.confetti(you.car.position);
         resultsAt = race.time + 2.6;
-        game.newRace = ui.submitRace(race.track.id, you.finished);
-        if (game.newRace && game.recording) ui.saveGhost(race.track.id, { ...game.recording, time: you.finished });
+        if (race.driftScore) game.newRace = ui.submitDrift(race.track.id, race.driftScore.score);
+        else if (game.recording) {
+          game.newRace = ui.submitTrial(race.track.id, you.finished);
+          if (game.newRace) ui.saveGhost(race.track.id, { ...game.recording, time: you.finished });
+        } else game.newRace = ui.submitRace(race.track.id, you.finished);
         ui.refreshRecords();
       }
     }
@@ -418,7 +426,7 @@ function react() {
   if (ui.screen() === 'results') { // the others may still be crossing the line
     const table = race.order.map((r) => r.name + r.ride + r.finished).join();
     if (table !== game.table) {
-      ui.fillResults(race, newRecord, { mode: game.online ? 'online' : game.recording ? 'trial' : gp ? 'gp' : 'single', newRace: game.newRace,
+      ui.fillResults(race, newRecord, { mode: game.online ? 'online' : race.driftScore ? 'drift' : game.recording ? 'trial' : gp ? 'gp' : 'single', newRace: game.newRace,
         gp: gp && { number: gp.index + 1, of: gp.cup.tracks.length, totals: gp.totals } });
     }
     game.table = table;
@@ -639,7 +647,7 @@ function toggle(setting) {
   ui.refreshToggles();
   if (setting === 'pixels' || setting === 'pixelsize') resize();
   else if (setting === 'music') sound.setMusicOn(ui.settings.music);
-  else if (setting === 'mph') return;
+  else if (setting === 'mph' || setting === 'reducedMotion') return;
   else sound.setOn(ui.settings.sound);
 }
 
@@ -713,7 +721,7 @@ function frame(now, draw = true) {
   const { race, track, sky, scene, particles, subject } = game;
   if (!paused) {
     if (game.waiting) owed = 0; // online: everybody starts the countdown together
-    for (owed += dt; owed >= STEP; owed -= STEP) { race.step(input, STEP); record(race); }
+    for (owed += game.waiting ? 0 : dt; owed >= STEP; owed -= STEP) { race.step(input, STEP); record(race); }
     if (game.online) online?.tick(dt);
     react();
     moveGhost(race, dt);
@@ -726,7 +734,7 @@ function frame(now, draw = true) {
     game.skids.emitFrom(race.racers);
     game.skids.update(dt);
     track.update(race.time, dt, race.cars);
-    chase.update(subject.car, subject.view.root.position, track, dt, !race.player || race.player.finished !== null);
+    chase.update(subject.car, subject.view.root.position, track, dt, !race.player || race.player.finished !== null, { lookBack: !ui.screen() && input.lookBack, reducedMotion: ui.settings.reducedMotion });
     sky.update(camera, subject.view, race.time);
     track.weather?.(camera, sky, race.time, dt);
     if (track.thunder) { if (race.player) sound.play('thunder', track.thunder); track.thunder = 0; }
@@ -736,7 +744,7 @@ function frame(now, draw = true) {
   ui.updateHud(race);
   const you = race.player?.car;
   const rush = you && !ui.screen() ? Math.max(Math.max(0, you.speed / you.topSpeed - 0.75) * 2.2, you.boostLeft > 0 ? 1 : 0, Math.min(1, you.draft / 1.5) * 0.7) : 0;
-  lines.draw(paused ? 0 : Math.min(1, rush), you?.boostLeft > 0 ? '#fff3c4' : '#ffffff', dt);
+  lines.draw(paused || ui.settings.reducedMotion ? 0 : Math.min(1, rush), you?.boostLeft > 0 ? '#fff3c4' : '#ffffff', dt);
   if (!draw) return;
   if (track.look.haze) haze.render(renderer, scene, camera, race.time, track.look.haze);
   else renderer.render(scene, camera);
@@ -753,8 +761,8 @@ window.game.advance = (seconds, drawLast = true) => {
 
 // ?quick=autumn&driver=frog&vehicle=truck&level=hard skips the menus
 const wish = new URLSearchParams(location.search);
-for (const key of ['driver', 'vehicle', 'level']) if (wish.has(key)) ui.settings[key] = wish.get(key);
-if (wish.has('quick')) ui.settings.track = wish.get('quick');
+for (const key of ['driver', 'vehicle', 'level', 'mode']) if (wish.has(key)) ui.settings[key] = wish.get(key);
+if (wish.has('quick')) { ui.settings.track = wish.get('quick'); ui.settings.mode = wish.get('mode') ?? 'single'; }
 ui.buildMenus(act, () => { showChoice(); if (online) { online.update(myself()); showLobby(); } });
 // volume sliders: saved with the other settings, 0..100
 for (const [id, key] of [['volume', 'volume'], ['music-volume', 'musicVolume']]) {
@@ -775,3 +783,4 @@ if (!wish.has('test')) renderer.setAnimationLoop(frame);
 else { last = fakeNow = performance.now(); }
 if (wish.has('quick')) startChosen();
 else startDemo();
+

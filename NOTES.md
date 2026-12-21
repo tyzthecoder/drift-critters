@@ -102,3 +102,15 @@ Now 0 put-backs in almost every race (1 in about 30: a bot too slow for Aviator'
 A Node harness (outside the repo) builds tracks and runs whole bot races in a second or two per track, logging every put-back with where and why,
 draws top-down maps of roads, walls and props, and drives Chrome with puppeteer (SwiftShader) using `?test` and `game.advance()` for screenshots.
 test.html also runs in Node with a tiny fake `document`.
+
+
+## Playtest update: safety rails, impacts and Drift Challenge
+
+- Outback Oasis / Tomb Rush: pyramid masonry is carved around the actual road corridor; the lower tiers no longer cover the route, and doorway lintels run across rather than along the road.
+- Cow and mummy impacts cause a brief spin-out, with a contact cooldown. Moving hazards follow the fixed physics clock, including in headless tests.
+- City Scramble: continuous climbing rails and explicit recovery when a kart falls to a lower level. Progress cannot advance while falling.
+- Aviator Danger: removed the pad right on the open sharp bend, lowered the jump ramp slightly, and stopped boosts adding forward acceleration in midair. Existing momentum is retained with modest airborne steering.
+- **Drift Challenge:** Play → Drift Challenge. Three solo laps, forward clean drifts earn chain points, multiplier builds while drifting, bank automatically after a short break. Hard impacts and rescues lose pending points. Each track has bronze/silver/gold targets and its own saved best score.
+- Hold **C** (gamepad left stick click) for a rear view. Reduced motion is available in Settings. Drift meter now labels the current boost tier and the lap timer shows the last lap delta against your previous best.
+- Solo time-trial records are independent of normal races; existing ghosts retain their recorded times. Waiting for online players no longer advances the race countdown.
+- Regression checks in test.html exercise mummy/cow collisions, pyramid corridor clearance, car park rescue, jump landing at four approach speeds and drift score behavior.

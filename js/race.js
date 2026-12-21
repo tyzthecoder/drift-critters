@@ -1,5 +1,6 @@
 import { bump, Car, TUNING } from './car.js';
 import { Bot } from './bots.js';
+import { DriftScore } from './drift-score.js';
 
 export const LAPS = 3;
 export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1]; // per finishing place, in a Grand Prix and for team scores
@@ -31,6 +32,10 @@ export class Race {
     this.cars = this.racers.map((r) => r.car);
   }
 
+  enableDriftChallenge() {
+    if (this.player) this.driftScore = new DriftScore(this.player.progress);
+  }
+
   step(playerInput, dt) {
     const before = this.time;
     this.time += dt;
@@ -42,7 +47,9 @@ export class Race {
     if (before < 0) this.rev(playerInput, before);
     if (before < 0 && this.time >= 0) this.launch();
     const racing = this.time >= 0;
+    this.track.advanceHazards?.(Math.max(0, this.time), dt);
     for (const racer of this.racers) {
+      racer.eventStart = racer.car.events.length;
       let input = IDLE;
       if (racing) {
         const gap = this.player && racer !== this.player ? this.player.progress - racer.progress : 0;
@@ -55,7 +62,16 @@ export class Race {
       for (let j = i + 1; j < this.cars.length; j++) bump(this.cars[i], this.cars[j]);
     }
     if (racing) {
-      for (const racer of this.racers) if (!racer.remote) this.follow(racer, dt);
+      for (const racer of this.racers) if (!racer.remote) {
+        const scoring = this.driftScore && racer === this.player && racer.finished === null;
+        const laps = racer.laps.length;
+        if (scoring && racer.car.events.slice(racer.eventStart).some((e) => (e.type === 'hit' || e.type === 'bump') && e.power >= 7)) this.driftScore.breakChain();
+        this.follow(racer, dt);
+        if (scoring) {
+          this.driftScore.step(racer.car, racer.progress, dt, racer.lostFor === 0 && !racer.fallFor);
+          if (racer.laps.length > laps) this.driftScore.finishLap();
+        }
+      }
       this.slipstream(dt);
     }
     this.rank();
@@ -93,7 +109,7 @@ export class Race {
     const T = TUNING;
     for (const me of this.cars) {
       let behind = false;
-      if (me.speed > me.topSpeed * 0.55 && me.boostLeft <= 0) {
+      if (me.speed > me.topSpeed * 0.55 && me.boostLeft <= 0 && me.spinLeft <= 0 && me.carryLeft <= 0) {
         const sin = Math.sin(me.heading), cos = Math.cos(me.heading);
         for (const other of this.cars) {
           if (other === me) continue;
@@ -120,7 +136,7 @@ export class Race {
       return;
     }
     const spot = track.locate(x, z, racer.progress);
-    if (spot?.ok && spot.y - y > FALL_DEPTH && spot.off < 30) { // fell off a raised road
+    if (spot?.ok && spot.y - y > (spot.raised ? 2.8 : FALL_DEPTH) && spot.off < 30) { // fell off a raised road
       racer.fallFor = (racer.fallFor ?? 0) + dt;
       if (racer.fallFor > FALL_TIME) {
         this.events.push({ type: 'fall', racer });
@@ -128,6 +144,7 @@ export class Race {
         racer.car.carry(RESCUE_TIME, 7); // a balloon lowers you back onto the road
         return;
       }
+      return; // never advance checkpoints while driving on a lower level or falling
     } else racer.fallFor = 0;
     if (spot?.ok) {
       racer.progress += track.gap(racer.progress, spot.s);
@@ -165,6 +182,7 @@ export class Race {
 
   // back to the last checkpoint
   respawn(racer) {
+    if (racer === this.player) this.driftScore?.breakChain();
     const { track } = this, step = track.length / track.checkpoints;
     const back = Math.min(racer.progress, racer.checkpoint * step);
     let s = Math.max(back, racer.checkpoint * step - step);
@@ -189,4 +207,5 @@ export class Race {
 
   lapOf(racer) { return Math.min(LAPS, racer.laps.length + 1); }
 }
+
 

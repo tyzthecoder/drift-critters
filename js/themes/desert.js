@@ -114,20 +114,43 @@ export function buildDesert(track) {
   // ---- the step pyramid: solid terraces outside, the road runs through a torch-lit hall inside
   for (const { at, size: [width, depth], steps = 6, step = 4.5 } of plan.pyramids ?? []) {
     const c = onMap(at), y = track.groundY - 1;
+    // The lower terraces need real openings, not a solid box intersecting the tunnel.
+    // Cut the entire road corridor, including the approach before the tunnel tag.
+    const roadNear = (x, z, padding = 0) => main.samples.some((p) =>
+      (p.x - x) ** 2 + (p.z - z) ** 2 < (main.edge + 2 + padding) ** 2);
+    const terrace = (w, d, base, h, color) => {
+      if (base >= 6.5) { boxAt(stone, c.x, base, c.z, w, h, d, color); return; }
+      const nx = Math.ceil(w / 2), nz = Math.ceil(d / 2), dx = w / nx, dz = d / nz;
+      const padding = Math.hypot(dx, dz) / 2;
+      // Merge each row of solid cells into one masonry block to keep the geometry cheap.
+      for (let iz = 0; iz < nz; iz++) {
+        const z = c.z - d / 2 + (iz + 0.5) * dz;
+        let first = -1;
+        for (let ix = 0; ix <= nx; ix++) {
+          const x = c.x - w / 2 + (ix + 0.5) * dx;
+          const solid = ix < nx && !roadNear(x, z, padding);
+          if (solid && first < 0) first = ix;
+          if (!solid && first >= 0) {
+            boxAt(stone, c.x - w / 2 + (first + ix) * dx / 2, base, z, (ix - first) * dx, h, dz, color);
+            first = -1;
+          }
+        }
+      }
+    };
     for (let k = 0; k < steps; k++) {
-      const shrink = k / steps;
-      boxAt(stone, c.x, y + k * step, c.z, width * (1 - shrink * 0.85), step, depth * (1 - shrink * 0.85), look.stone[k % 2]);
-      boxAt(stone, c.x, y + (k + 1) * step - 0.35, c.z, width * (1 - shrink * 0.85) + 0.6, 0.35, depth * (1 - shrink * 0.85) + 0.6, look.stone[2]);
+      const shrink = k / steps, w = width * (1 - shrink * 0.85), d = depth * (1 - shrink * 0.85);
+      const base = y + k * step;
+      terrace(w, d, base, step, look.stone[k % 2]);
+      terrace(w + 0.6, d + 0.6, base + step - 0.35, 0.35, look.stone[2]);
     }
-    boxAt(build, c.x, y + steps * step, c.z, width * 0.12, step * 0.8, depth * 0.12, look.gold[0]); // golden cap
-    // solid walls round the base, except where the road goes in and out
+    boxAt(build, c.x, y + steps * step, c.z, width * 0.12, step * 0.8, depth * 0.12, look.gold[0]);
+    // Keep collision walls out of the road even where a tunnel tag starts a little late.
     const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [c.x + a * width / 2, c.z + b * depth / 2]);
-    const roadNear = (x, z) => main.samples.some((p) => p.tunnel && (p.x - x) ** 2 + (p.z - z) ** 2 < (main.edge + 1.5) ** 2);
     corners.forEach(([ax, az], k) => {
       const [bx, bz] = corners[(k + 1) % 4], pieces = Math.ceil(Math.hypot(bx - ax, bz - az) / 2);
       for (let i = 0; i < pieces; i++) {
         const x0 = ax + (bx - ax) * i / pieces, z0 = az + (bz - az) * i / pieces, x1 = ax + (bx - ax) * (i + 1) / pieces, z1 = az + (bz - az) * (i + 1) / pieces;
-        if (!roadNear((x0 + x1) / 2, (z0 + z1) / 2)) track.addWall(x0, z0, x1, z1, y + steps * step, y + steps * step);
+        if (!roadNear((x0 + x1) / 2, (z0 + z1) / 2, 1)) track.addWall(x0, z0, x1, z1, y + steps * step, y + steps * step);
       }
     });
   }
@@ -143,8 +166,8 @@ export function buildDesert(track) {
         track.addPost(p.x, p.z, 1.3, p.y + 8);
       }
       const p = main.point(s);
-      boxAt(stone, p.x, p.y + 6.4, p.z, main.edge * 2 + 6, 2.4, 2.6, look.stone[2], here.heading + Math.PI / 2);
-      boxAt(build, p.x, p.y + 6.0, p.z, main.edge * 2 + 3, 0.5, 2.7, look.gold[1], here.heading + Math.PI / 2);
+      boxAt(stone, p.x, p.y + 6.4, p.z, main.edge * 2 + 6, 2.4, 2.6, look.stone[2], here.heading);
+      boxAt(build, p.x, p.y + 6.0, p.z, main.edge * 2 + 3, 0.5, 2.7, look.gold[1], here.heading);
     }
     lastTunnel = !!here.tunnel;
     if (!here.tunnel || i % 3) continue;
@@ -254,7 +277,6 @@ export function buildDesert(track) {
     crowd.frustumCulled = false;
     track.group.add(crowd);
     const dummy = new THREE.Object3D();
-    let clock = 0;
     const place = (time) => {
       mummies.forEach((m, i) => {
         const swing = Math.sin(time * DESERT.mummySpeed + m.phase); // shuffle from side to side
@@ -270,20 +292,15 @@ export function buildDesert(track) {
       });
       crowd.instanceMatrix.needsUpdate = true;
     };
-    track.animations.push((time) => { clock = time; place(time); });
+    track.physicsAnimations.push(place);
     place(0);
+    track.mummies = mummies;
     (track.walkers ??= []).push(...mummies.map((m) => ({ s: m.s, at: m.at, radius: DESERT.mummyRadius }))); // bots steer round these
     track.forces.push((car) => {
       for (const m of mummies) {
         const dx = car.position.x - m.at.x, dz = car.position.z - m.at.z, d = Math.hypot(dx, dz);
         if (d > DESERT.mummyRadius + 0.7 || Math.abs(car.position.y - m.at.y) > 2) continue;
-        const push = (DESERT.mummyRadius + 0.7 - d) / Math.max(d, 0.01);
-        car.position.x += dx * push;
-        car.position.z += dz * push;
-        if (car.bonked > clock) continue;
-        car.bonked = clock + 0.6;
-        car.velocity.multiplyScalar(1 - DESERT.mummyKnock);
-        car.events.push({ type: 'hit', power: 6 });
+        car.hitHazard(dx, dz, DESERT.mummyRadius + 0.7, DESERT.mummyKnock, true);
       }
     });
   }
@@ -298,3 +315,4 @@ export function buildDesert(track) {
     track.solids.push(solid);
   }
 }
+

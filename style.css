@@ -15,12 +15,16 @@ body { font-family: Fredoka, sans-serif; font-weight: 700; color: var(--cream); 
 #laps b { font-size: 40px; }
 #timer, #speed { font-variant-numeric: tabular-nums; }
 #best { font-size: 17px; font-weight: 500; }
+#lap-split { font-size: 15px; font-weight: 500; }
+#lap-split.faster { color: #aaf1b3; }
+#lap-split.slower { color: #ffb6a8; }
 #minimap { left: 20px; bottom: 18px; width: 180px; height: 180px; }
 #speedo { right: 26px; bottom: 18px; font-size: 28px; }
 #speed { font-size: 72px; line-height: 1; }
 #meter { left: 50%; bottom: 32px; width: 280px; height: 20px; margin-left: -144px; overflow: hidden;
   background: #2f2836bb; border: 4px solid var(--ink); border-radius: 14px; }
 #charge { height: 100%; width: 0; }
+#boost-label { bottom: 65px; left: 50%; transform: translateX(-50%); font-size: 15px; text-align: center; white-space: nowrap; }
 #meter i { position: absolute; top: 0; width: 3px; height: 100%; background: var(--ink); }
 #message { position: fixed; left: 0; right: 0; top: 24%; text-align: center; font-size: 54px; }
 #message.big { font-size: 170px; line-height: 1; }
@@ -105,7 +109,7 @@ i.team { display: inline-block; font-style: normal; font-size: .75em; width: 1.5
 /* ---- game modes */
 #track.trial .level { display: none; }
 #results[data-mode=gp] #results-again, #results:not([data-mode=gp]) #results-next { display: none; }
-#results[data-mode=trial] #results-teams, #results[data-mode=trial] #results-teams-title { display: none; }
+#results:is([data-mode=trial],[data-mode=drift]) #results-teams, #results:is([data-mode=trial],[data-mode=drift]) #results-teams-title { display: none; }
 #mode-cards { display: flex; flex-direction: column; gap: 8px; }
 #cup-cards { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
 #cup-cards .card { width: 240px; }
@@ -163,3 +167,16 @@ table.controls td { padding: 4px 12px; }
 #results-lobby, #results[data-mode=online] [data-do=restart], #results[data-mode=online] [data-do=quit] { display: none; }
 #results[data-mode=online] #results-lobby { display: inline-block; }
 #online-name { width: 12em; text-align: center; }
+
+
+
+/* Challenge feedback uses the same cream, plum and gold as the race UI. */
+#drift-score { left: 50%; top: 24px; transform: translateX(-50%); text-align: center;
+  background: #2f2836c9; border: 2px solid #fff8e855; border-radius: 14px; padding: 9px 22px; min-width: 196px; }
+#drift-score .drift-label { font-size: 12px; letter-spacing: 1.6px; color: #e8bd66; }
+#drift-total { font-size: clamp(25px, 4vw, 42px); line-height: 1.1; font-variant-numeric: tabular-nums; }
+#drift-chain { color: #e8bd66; font-size: 15px; }
+#drift-target { font-size: 12px; color: #fff8e8; }
+.drift-grace-track { height: 4px; margin: 6px 0; background: #fff8e830; border-radius: 4px; overflow: hidden; }
+#drift-grace { display:block; height: 100%; background: #e8bd66; }
+@media (max-width: 600px) { #drift-score { top: 95px; padding: 5px 12px; min-width: 156px; } }

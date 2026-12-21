@@ -152,6 +152,8 @@ export class Car {
     this.airTime = 0;
     this.trick = 0;
     this.spinLeft = 0;
+    this.hazardCooldown = 0;
+    this.padCooldown = 0;
     this.draft = 0;
     this.carryLeft = 0;
     this.updateQuaternion();
@@ -182,10 +184,12 @@ export class Car {
       return;
     }
 
+    this.hazardCooldown = Math.max(0, this.hazardCooldown - dt);
+    this.padCooldown = Math.max(0, this.padCooldown - dt);
     if (this.spinLeft > 0) {
-      this.spinLeft -= dt;
+      this.spinLeft = Math.max(0, this.spinLeft - dt);
       input = SPINNING;
-      this.heading = wrapAngle(this.heading + dt * 13 * Math.max(0, this.spinLeft / T.spinTime));
+      this.heading = wrapAngle(this.heading + (this.spinDirection ?? 1) * dt * 13 * Math.max(0, this.spinLeft / T.spinTime));
     }
     const turningIn = Math.abs(input.steer) > Math.abs(this.steer) || input.steer * this.steer < 0;
     this.steer = damp(this.steer, input.steer, turningIn ? T.steerIn : T.steerOut, dt);
@@ -193,6 +197,7 @@ export class Car {
     this.touchGround(dt, world);
     this.touchPads(world);
     world.affect?.(this, dt); // track gimmicks: sand pits pulling, side panels pushing...
+    if (this.spinLeft > 0) input = SPINNING;
     this.updateDriftState(input, dt);
     this.turn(dt);
     this.drive(input, dt);
@@ -209,7 +214,7 @@ export class Car {
     const T = TUNING;
     const { position: p, velocity: v } = this;
     const sin = Math.sin(this.heading), cos = Math.cos(this.heading);
-    const reach = RAY_UP + (this.grounded ? T.groundReach : 0.05);
+    const reach = RAY_UP + (this.grounded ? T.groundReach : Math.max(0.05, -v.y * dt + 0.05));
     let hits = 0, height = 0, rough = 0, speed = 0;
     const counts = this.surfaces;
     for (const key in counts) counts[key] = 0;
@@ -261,11 +266,13 @@ export class Car {
   }
 
   touchPads(world) {
-    if (!this.grounded || this.boostLeft > TUNING.padTime * 0.7) return;
+    if (!this.grounded || this.spinLeft > 0 || this.padCooldown > 0 || this.boostLeft > TUNING.padTime * 0.7) return;
     for (const { x, y, z, sin, cos } of world.pads) {
       const dx = this.position.x - x, dz = this.position.z - z;
       if (Math.abs(dx * cos - dz * sin) < 1.9 && Math.abs(dx * sin + dz * cos) < 1.7 && Math.abs(this.position.y - y) < 1) {
         this.boost(TUNING.padSpeed, TUNING.padTime);
+        this.padCooldown = TUNING.padTime;
+        break;
       }
     }
   }
@@ -312,9 +319,31 @@ export class Car {
     if (withBoost && tier) this.boost(TUNING.boostSpeed[tier - 1], TUNING.boostTime[tier - 1]);
   }
 
-  spinOut() {
+  // Separate contact resolution from damage so overlapping hazards cannot stun-lock a kart.
+  hitHazard(dx, dz, radius, slow, spin = false) {
+    const d = Math.hypot(dx, dz);
+    if (d > radius) return;
+    const nx = d > 1e-5 ? dx / d : -Math.sin(this.heading);
+    const nz = d > 1e-5 ? dz / d : -Math.cos(this.heading);
+    this.position.x += nx * (radius - d + 0.01);
+    this.position.z += nz * (radius - d + 0.01);
+    if (this.hazardCooldown > 0) return;
+    const impact = Math.max(0, -(this.velocity.x * nx + this.velocity.z * nz));
+    if (this.speed < 3) return;
+    this.hazardCooldown = 1.1;
+    this.velocity.x *= 1 - slow;
+    this.velocity.z *= 1 - slow;
+    if (spin && impact > 2) this.spinOut(Math.sign(Math.sin(this.heading) * nz - Math.cos(this.heading) * nx) || 1);
+    this.events.push({ type: 'hit', power: Math.max(4, impact) });
+  }
+
+  spinOut(direction = 1) {
     if (this.drifting) this.endDrift(false);
     this.spinLeft = TUNING.spinTime;
+    this.spinDirection = direction;
+    this.wantsDrift = false;
+    this.keepTime = 0;
+    this.draft = 0;
     this.boostLeft = 0;
     this.events.push({ type: 'spin', power: 1 });
   }
@@ -340,6 +369,12 @@ export class Car {
       const bite = clamp(forward / T.steerFullAt, -1, 1);
       this.heading += this.steer * (this.grounded ? rate * bite : T.airSteer * bite) * dt;
     }
+    if (!this.grounded && this.spinLeft <= 0 && this.speed > 3 && !this.drifting) {
+      const steer = this.steer * T.airSteer * dt * 0.65;
+      const x = v.x, z = v.z;
+      v.x = x * Math.cos(steer) + z * Math.sin(steer);
+      v.z = z * Math.cos(steer) - x * Math.sin(steer);
+    }
     this.heading = wrapAngle(this.heading);
   }
 
@@ -357,7 +392,7 @@ export class Car {
     if (this.boostLeft > 0) {
       // the boost tops up the whole speed, not just the forward part: drifting sideways through the air must not add to it
       const most = Math.sqrt(Math.max(0, (this.topSpeed + this.boostExtra) ** 2 - sideways * sideways));
-      forward = approach(forward, Math.max(forward, most), T.boostAcceleration * dt);
+      if (this.grounded) forward = approach(forward, Math.max(forward, most), T.boostAcceleration * dt);
     } else if (this.grounded) {
       if (input.brake > 0) {
         if (forward > 0.3) forward = Math.max(0, forward - T.brake * input.brake * dt);
@@ -375,7 +410,7 @@ export class Car {
 
     let grip = T.airGrip;
     if (this.grounded) {
-      grip = this.drifting
+      grip = this.spinLeft > 0 ? 0.8 : this.drifting
         ? T.driftGrip * lerp(T.driftWide, T.driftTight, this.driftTightness)
         : T.grip * stats.grip;
     }
@@ -419,6 +454,7 @@ const yaw = new THREE.Quaternion();
 
 // Two cars touching: push them apart and swap some speed, the lighter one moves most.
 export function bump(a, b) {
+  if (a.carryLeft > 0 || b.carryLeft > 0) return;
   const T = TUNING;
   let dx = b.position.x - a.position.x, dz = b.position.z - a.position.z;
   const distance = Math.hypot(dx, dz), overlap = T.bumpRadius * 2 - distance;
@@ -552,3 +588,4 @@ export class CarView {
     }
   }
 }
+

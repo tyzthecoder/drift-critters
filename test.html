@@ -186,7 +186,92 @@ for (const [name, x, z, height] of [['small', 0, 10, 1.5], ['big', 14, 5, 3]]) {
     `light ${light.velocity.x.toFixed(1)} m/s, heavy ${heavy.velocity.x.toFixed(1)} m/s`);
 }
 
+// ---- regression checks for playtester reports and Drift Challenge
+{
+  const { Track } = await import('./js/track.js');
+  const { TRACKS } = await import('./js/tracks.js');
+  const { Race } = await import('./js/race.js');
+  const { DIFFICULTIES } = await import('./js/roster.js');
+  const { DriftScore, driftTargets, driftMedal } = await import('./js/drift-score.js');
+  const makeTrack = (id) => new Track(TRACKS.find((t) => t.id === id));
+  const idle = { throttle: 0, brake: 0, steer: 0, drift: false };
+  for (const id of ['oasis', 'tomb']) {
+    const track = makeTrack(id), main = track.main;
+    let obstructed = 0, checked = 0;
+    for (let i = 0; i < main.segments; i++) {
+      if (!main.samples[i].tunnel) continue;
+      const { tx, tz } = main.samples[i];
+      const ray = new THREE.Raycaster(main.point(i * main.step + 0.1, 0, 1.2),
+        new THREE.Vector3(tx, 0, tz), 0, 1.2);
+      if (ray.intersectObjects(track.solids, false).length) obstructed++;
+      checked++;
+    }
+    check(`${id}: pyramid corridor is unobstructed at kart height`, checked > 0 && obstructed === 0, `${checked - obstructed}/${checked} sections clear`);
+    const mummy = track.mummies[0], car = new Car();
+    track.advanceHazards(2, STEP);
+    car.placeAt(mummy.at.clone().add(new THREE.Vector3(0, 0, -1)), 0);
+    car.velocity.z = 20; track.affect(car, STEP);
+    check(`${id}: mummy impact knocks the kart into a spin`, car.spinLeft > 0 && car.speed < 20, `${car.spinLeft.toFixed(2)} s spin`);
+  }
+  {
+    const track = makeTrack('windmill'), cow = track.crossers.find((c) => c.kind.spins), car = new Car();
+    track.advanceHazards(4, STEP);
+    car.placeAt(cow.at.clone().add(new THREE.Vector3(0, 0, -1)), 0);
+    car.velocity.z = 20;
+    track.affect(car, STEP);
+    const speed = car.speed;
+    car.position.copy(cow.at);
+    track.affect(car, STEP);
+    check('cow impact spins out once, without stun-locking', car.spinLeft > 0 && speed < 20 && car.speed === speed && car.events.filter((e) => e.type === 'spin').length === 1,
+      `${speed.toFixed(1)} m/s after impact, one spin`);
+    const before = cow.at.clone();
+    track.advanceHazards(7, STEP);
+    check('moving hazards follow simulation time, not rendering', before.distanceTo(cow.at) > 0.1, 'cow moved');
+  }
+  {
+    const track = makeTrack('city'), race = new Race(track, [{ player: true }], DIFFICULTIES[1]), r = race.player;
+    const s = track.main.at[20], p = track.main.point(s);
+    r.progress = s;
+    r.checkpoint = Math.floor(s / (track.length / track.checkpoints));
+    r.car.placeAt(p.clone().setY(p.y - 3.5), track.main.sample(s).heading);
+    race.time = 10;
+    for (let i = 0; i < 60; i++) race.follow(r, STEP);
+    check('city: being under the car park triggers recovery', r.car.carryLeft > 0 && r.lastRespawn, 'rescue balloon');
+  }
+  {
+    const track = makeTrack('aviator'), main = track.main;
+    const gap = main.samples.findIndex((p) => p.gap) * main.step;
+    for (const speed of [22, 30, 40, 44]) {
+      const race = new Race(track, [{ player: true }], DIFFICULTIES[1]), r = race.player;
+      const s = gap - 24, a = main.sample(s);
+      r.car.placeAt(main.point(s, 0, 0.1), a.heading);
+      r.car.velocity.set(a.tx * speed, 0, a.tz * speed);
+      r.progress = s; r.checkpoint = Math.floor(s / (track.length / track.checkpoints)); race.time = 10;
+      for (let i = 0; i < 90; i++) race.step(go, STEP);
+      check(`aviator: ${speed} m/s approach lands on road`, r.car.grounded && r.progress > gap + 12 && !r.lastRespawn, `${Math.round(r.progress - gap)} m past gap`);
+    }
+  }
+  {
+    const score = new DriftScore(0);
+    const drifting = { grounded: true, speed: 23, slip: 0.65, drifting: 1, rough: 0, spinLeft: 0, carryLeft: 0 };
+    for (let i = 1; i <= 180; i++) score.step(drifting, i * 23 * STEP, STEP);
+    const pending = score.chainPoints;
+    check('drift challenge builds a multiplier on clean forward slides', pending > 0 && score.multiplier > 1 && score.score === 0, `${pending} pending`);
+    score.step(drifting, score.frontier - 20, STEP);
+    check('drift challenge cannot farm reverse progress', score.chainPoints === pending, 'no new points');
+    for (let i = 0; i < 90; i++) score.step({ ...drifting, drifting: 0 }, score.frontier, STEP);
+    check('drift challenge banks a clean chain', score.score === pending && score.chainPoints === 0, `${score.score} points`);
+    const next = score.frontier + 0.4;
+    score.step(drifting, next, STEP);
+    score.breakChain();
+    check('drift challenge collision drops pending but preserves earned points', score.score === pending && score.pending === 0 && score.lost === 1, 'chain lost');
+    const targets = driftTargets(800, 3);
+    check('medal targets strictly increase and gold is attainable', targets[0] < targets[1] && targets[1] < targets[2] && driftMedal(targets[2], targets) === 'Gold', targets.join(' / '));
+  }
+}
+
 document.getElementById('out').textContent = lines.join('\n');
 document.title = lines.some((l) => l.startsWith('FAIL')) ? 'FAILED' : 'PASSED';
 </script>
 </html>
+

@@ -254,8 +254,9 @@ const AVIATOR_DANGER = {
   // PATH 2: the wide, safe way round, with push panels on the outside
   shortcut: { width: 17, paved: true, points: sky([[50, 71], [40, 63], [33, 51], [24, 38], [8, 31], [-6, 24], [-17, 12], [-30, 1], [-41, -13]]) }, // branches off gently
   pushers: [{ from: 0.12, to: 0.5, side: -1 }, { from: 0.55, to: 0.85, side: 1 }],
-  ramps: [{ point: GAP_POINT, offset: -9, length: 9, height: 1.2 }],
-  pads: [{ at: [-26 * SKY_SCALE, 64 * SKY_SCALE], side: 3 }, { at: [95 * SKY_SCALE, 10 * SKY_SCALE], side: 0 }, { point: GAP_POINT, offset: -20 }],
+  ramps: [{ point: GAP_POINT, offset: -9, length: 9, height: 0.85 }],
+  padsAsDrawn: true,
+  pads: [{ at: [95 * SKY_SCALE, 10 * SKY_SCALE], side: 0 }, { point: GAP_POINT, offset: -20 }],
   balloons: [{ at: [80 * SKY_SCALE, 64 * SKY_SCALE] }],
   scatter: [],
   look: {
@@ -550,3 +551,4 @@ export const CUPS = [
 // the track list shows the classics first, then each cup's tracks in race order
 const ORDER = ['lakeside', 'autumn', 'graveyard', ...CUPS.flatMap((c) => c.tracks)];
 TRACKS.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+
