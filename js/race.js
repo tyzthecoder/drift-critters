@@ -4,6 +4,8 @@ import { Bot } from './bots.js';
 export const LAPS = 3;
 const COUNTDOWN = 3;        // seconds of 3, 2, 1
 const LOST_TIME = 2;        // seconds off the map (or on the wrong piece of road) before you are put back
+const FALL_DEPTH = 5;       // metres under the road that count as falling off it
+const FALL_TIME = 0.7;      // seconds of falling before you are carried back
 const IDLE = { throttle: 0, brake: 0, steer: 0, drift: false };
 
 // One race: cars, bots, laps, checkpoints and positions. Draws nothing, so it can also run in a test.
@@ -113,6 +115,10 @@ export class Race {
       return;
     }
     const spot = track.locate(x, z, racer.progress);
+    if (spot?.ok && spot.y - y > FALL_DEPTH && spot.off < 30) { // fell off a raised road
+      racer.fallFor = (racer.fallFor ?? 0) + dt;
+      if (racer.fallFor > FALL_TIME) { this.events.push({ type: 'fall', racer }); this.respawn(racer); return; }
+    } else racer.fallFor = 0;
     if (spot?.ok) {
       racer.progress += track.gap(racer.progress, spot.s);
       racer.lostFor = 0;
@@ -151,12 +157,13 @@ export class Race {
   respawn(racer) {
     const { track } = this, step = track.length / track.checkpoints;
     const back = Math.min(racer.progress, racer.checkpoint * step);
-    const s = Math.max(back, racer.checkpoint * step - step);
+    let s = Math.max(back, racer.checkpoint * step - step);
+    for (let k = 0; k < 40 && (track.main.sample(s + 0.01).gap || track.main.sample(s + 6).gap); k++) s -= track.main.step; // not into a hole
     // next to the middle when somebody is already standing there
     const spots = [0, 2.2, -2.2, 4.4, -4.4].map((d) => track.main.point(s, d, 0.4));
     const free = spots.find((p) => this.cars.every((c) => c === racer.car || Math.hypot(c.position.x - p.x, c.position.z - p.z) > 2)) ?? spots[0];
     racer.car.placeAt(free, track.main.sample(s + 0.01).heading);
-    Object.assign(racer, { progress: s, lostFor: 0, stuckFor: 0, wrongFor: 0 });
+    Object.assign(racer, { progress: s, lostFor: 0, stuckFor: 0, wrongFor: 0, fallFor: 0 });
     racer.bot.driftSide = 0;
     this.events.push({ type: 'respawn', racer });
   }

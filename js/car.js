@@ -71,6 +71,7 @@ export const TUNING = {
   dirtSpeed: 0.84,       // and on dirt shortcuts
   sandSpeed: 0.55,       // deep sand off the desert roads
   snowSpeed: 0.6,
+  pavementSpeed: 0.72,
   grassDrag: 30,         // how hard the grass slows you down to that
   padSpeed: 10,          // extra speed from a boost pad
   padTime: 0.9,
@@ -96,6 +97,8 @@ export const SURFACES = {
   dirt: { speed: () => TUNING.dirtSpeed, rough: 0 },
   sand: { speed: () => TUNING.sandSpeed, rough: 1 },
   snow: { speed: () => TUNING.snowSpeed, rough: 1 },
+  pavement: { speed: () => TUNING.pavementSpeed, rough: 0.4 }, // city footpaths: slower than the road, faster than grass
+  stairs: { speed: () => 1, rough: 0.6 },                         // bumpy but not slow
 };
 
 const UP = new THREE.Vector3(0, 1, 0);

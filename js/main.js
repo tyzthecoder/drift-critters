@@ -349,7 +349,7 @@ function frame(now, draw = true) {
     particles.update(dt);
     game.skids.emitFrom(race.racers);
     game.skids.update(dt);
-    track.update(race.time);
+    track.update(race.time, dt, race.cars);
     chase.update(subject.car, subject.view.root.position, track, dt, !race.player || race.player.finished !== null);
     sky.update(camera, subject.view, race.time);
     if (race.player) sound.follow(race.player.car, race.player.autopilot ? 0.6 : race.time < 0 ? input.throttle * 0.8 : input.throttle);

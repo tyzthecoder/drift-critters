@@ -105,3 +105,61 @@ const GRAVEYARD = {
 };
 
 export const TRACKS = [LAKESIDE, AUTUMN, GRAVEYARD];
+
+// ---------------------------------------------------------------- City Cup
+
+// a spiral: from angle a0 to a1 (degrees, 0 = top of the circle on the map, clockwise), climbing from h0 to h1
+const spiral = ([right, up], radius, a0, a1, h0, h1, step, tag) => {
+  const points = [];
+  for (let a = a0; a <= a1 + 0.01; a += step) {
+    const t = (a - a0) / (a1 - a0), r = a * Math.PI / 180;
+    points.push([right + Math.sin(r) * radius, up + Math.cos(r) * radius, h0 + (h1 - h0) * t, tag]);
+  }
+  return points;
+};
+
+// Road point tags (4th value) describe the stretch up to the next point:
+//   deck = raised on pillars, roof = across the tops of buildings, gap = a hole to jump, stairs = big steps down,
+//   tunnel = walls and a roof, open = no barriers. On flat tracks anything higher than 2 m becomes a deck by itself.
+const PARK = [90, -82], PARK_TOP = 12.6;
+const CITY_SCRAMBLE = {
+  id: 'city', name: 'City Scramble', blurb: 'Car park spiral, rooftops and a big staircase', seed: 5, cup: 'city',
+  theme: 'city', flat: true, ring: 0, hills: 0, offroad: 'pavement',
+  width: 14,
+  road: [
+    [-85, 40, 0], [-85, 10, 0], [-85, -15, 0], [-81.4, -28.5, 0], [-71.5, -38.4, 0], [-58, -42, 0],        // START, BEND 1 round the roundabout
+    [-30, -42, 0], [0, -42, 0], [12, -42, 0, 'tunnel'], [34, -42, 0, 'tunnel'], [55, -42, 0], [72, -48, 0.2], // TUNNEL into the car park
+    ...spiral(PARK, 30, 0, 630, 0.6, PARK_TOP, 30),                                                          // HILL TURN: spiral to the top floor
+    [60, -62, PARK_TOP], [60, -40, PARK_TOP], [60, -22, PARK_TOP, 'roof'], [60, -1, PARK_TOP, 'roof'],         // OVER BUILDINGS
+    [60, 8, PARK_TOP, 'gap'], [60, 14, PARK_TOP - 0.6, 'roof'], [60, 30, PARK_TOP - 0.6, 'roof'], [60, 45, PARK_TOP - 0.6],
+    [64, 57, PARK_TOP - 0.6], [76, 63, PARK_TOP - 0.6], [94, 63, PARK_TOP - 0.6], [103, 74, PARK_TOP - 0.6], [101, 91, PARK_TOP - 0.6],
+    [87, 100, PARK_TOP - 0.6, 'stairs'], [56, 101, 6, 'stairs'], [28, 100, 0.2],                                // HILL TURN 2: down a huge staircase
+    [12, 94, 0], [1, 76, 0], [-4, 52, 0], [-20, 34, 0], [-36, 50, 0], [-38, 76, 0], [-58, 90, 0], [-80, 72, 0], // BACK IN THE CITY
+  ],
+  shortcut: { width: 6, points: [[1, 80], [-14, 83], [-28, 82], [-37, 72]] }, // an alley through the market
+  ramps: [{ point: 38, offset: -9, length: 9, height: 1.3 }],                        // up and over the gap between two roofs
+  pads: [{ at: [-85, 25], side: 3 }, { at: [-12, -42], side: -3 }, { point: 36, offset: 4 }, { at: [40, 100], side: 0 }],
+  carparks: [{ at: PARK, radius: 30, top: PARK_TOP }],
+  roundabouts: [{ at: [-58, -15], radius: 13 }],
+  parks: [[-14, 66, 14]],
+  billboards: [{ at: [-30, -42], side: 1 }, { at: [-85, 0], side: -1 }, { point: 37, offset: 2, side: -1 }, { at: [-4, 58], side: -1 }],
+  lamps: [[[-85, 38], [-85, -10], 1], [[-85, 38], [-85, -10], -1], [[-50, -42], [0, -42], 1], [[-50, -42], [0, -42], -1], [[12, 94], [-58, 90], -1]],
+  cones: [[-12, 80], [-20, 85], [-26, 79], [1, 86], [6, 89]],
+  scatter: [['round_tree', 16, { out: 2.5, within: 12, scale: [0.7, 1.1], room: 7 }], ['bush', 20, { out: 2, within: 8, scale: [0.6, 1], room: 4 }]],
+  look: {
+    skyTop: '#86b9dd', horizon: '#f6e1c6', fog: [90, 300], clouds: '#fff4e6',
+    sun: '#fff0d6', sunPower: 2.4, ambient: [0.66, 0.72, 0.82], ambientPower: 2.2,
+    grass: ['#cfc8bc', '#c3bcaf'], water: '#7fc3cf',
+    road: ['#76727c', '#706c76'], line: '#f2e2b8', curbs: ['#ece6da', '#a59f96'], dirt: ['#b3a593', '#9e917f'],
+    planks: ['#b9ab98', '#a39582'], pillar: ['#c9c1b4', '#aaa295'], ramp: ['#e8bd66', '#d9a951'], gate: ['#f3e6cc', '#d66a60'],
+    barrier: { height: 0.95, colors: ['#ece6da', '#d66a60'] }, rail: { height: 1.05, colors: ['#e8bd66', '#4f5f7d'] },
+    tunnel: ['#b7aea2', '#a2998d', '#ffe2a0'],
+    buildings: ['#f0d9b5', '#e9b9a0', '#c9dcc4', '#d6c7e3', '#f3e6cc', '#e5a88f', '#b9d3da', '#efc77f'],
+    trim: ['#8f6748', '#5e6f8d', '#d66a60', '#7a8a6c'], window: '#56667f', windowLit: '#ffe3a1', shopWindow: '#7fb2cc',
+    awnings: [['#d66a60', '#f7efdf'], ['#58aea6', '#f7efdf'], ['#e8bd66', '#f7efdf'], ['#8573a8', '#f7efdf']],
+    ads: [['#f7efdf', '#d66a60', '#e8bd66'], ['#2f2836', '#58aea6', '#f7efdf'], ['#f7efdf', '#7fb2cc', '#e5959e']],
+    lawn: ['#9cc088', '#8db37a'], tufts: [],
+  },
+};
+
+TRACKS.push(CITY_SCRAMBLE);

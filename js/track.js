@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { Builder, COLORED, onMap, seeded, TUFTS } from './builder.js';
 import { instancedProp } from './models.js';
+import { THEMES } from './themes.js';
 import { TRACKS } from './tracks.js';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
@@ -34,16 +36,18 @@ export class World {
     this.push = new THREE.Vector3();
   }
 
-  addWall(ax, az, bx, bz, topA = Infinity, topB = topA) {
-    addToCells(this.walls, { ax, az, bx, bz, topA, topB }, Math.min(ax, bx) - 2, Math.min(az, bz) - 2, Math.max(ax, bx) + 2, Math.max(az, bz) + 2);
+  // a wall seen from above, from (ax, az) to (bx, bz). Cars higher than its top drive over it, cars lower than its bottom under it.
+  addWall(ax, az, bx, bz, topA = Infinity, topB = topA, bottom = -Infinity) {
+    addToCells(this.walls, { ax, az, bx, bz, topA, topB, bottom }, Math.min(ax, bx) - 2, Math.min(az, bz) - 2, Math.max(ax, bx) + 2, Math.max(az, bz) + 2);
   }
 
-  addPost(x, z, radius) { this.addWall(x - radius, z, x + radius, z); }
+  addPost(x, z, radius, top = Infinity, bottom = -Infinity) { this.addWall(x - radius, z, x + radius, z, top, top, bottom); }
 
   pushOut(position, radius) {
     this.push.set(0, 0, 0);
     let touched = false;
-    for (const { ax, az, bx, bz, topA, topB } of this.walls.get(cellKey(position.x, position.z)) ?? NOTHING) {
+    for (const { ax, az, bx, bz, topA, topB, bottom } of this.walls.get(cellKey(position.x, position.z)) ?? NOTHING) {
+      if (position.y < bottom) continue; // driving underneath it
       const dx = bx - ax, dz = bz - az;
       const t = clamp(((position.x - ax) * dx + (position.z - az) * dz) / (dx * dx + dz * dz), 0, 1);
       if (topA !== Infinity && position.y > topA + (topB - topA) * t - 0.25) continue; // up on top of it
@@ -77,7 +81,8 @@ const smooth = (values, reach, closed) => values.map((_, i) => {
 
 // A road: cross-sections every 2 m along a spline. s is metres along it, d is metres to the left of the middle.
 class Ribbon {
-  constructor(points, { closed = false, half, curb = 0, banked = false, bridges = [] }) {
+  // tags: for each point, a list of words for the stretch from that point to the next one (see tracks.js)
+  constructor(points, { closed = false, half, curb = 0, banked = false, bridges = [], tags = [], raised = Infinity }) {
     Object.assign(this, { closed, half, edge: half + curb, curb });
     const curve = new THREE.CatmullRomCurve3(points, closed, 'centripetal');
     curve.arcLengthDivisions = 3000;
@@ -91,7 +96,8 @@ class Ribbon {
       const a = at(i - 1), b = at(i + 1);
       const flat = Math.hypot(b.x - a.x, b.z - a.z);
       const tx = (b.x - a.x) / flat, tz = (b.z - a.z) / flat;
-      return { x: p.x, y: p.y, z: p.z, tx, tz, lx: tz, lz: -tx, slope: (b.y - a.y) / flat, heading: Math.atan2(tx, tz), bridge: false, bank: 0 };
+      return { x: p.x, y: p.y, z: p.z, tx, tz, lx: tz, lz: -tx, slope: (b.y - a.y) / flat, heading: Math.atan2(tx, tz), bridge: false, bank: 0,
+        deck: p.y > raised }; // high enough above flat ground to stand on pillars
     });
     const turn = this.samples.map((p, i) => {
       const a = this.samples[closed ? (i - 1 + n) % n : Math.max(0, i - 1)], b = this.samples[closed ? (i + 1) % n : Math.min(n, i + 1)];
@@ -102,6 +108,18 @@ class Ribbon {
     for (const [from, to] of bridges) {
       for (let s = this.nearest(from); s < this.nearest(to); s += this.step) this.sample(s + 0.01).bridge = true;
     }
+    // where each road point is, in metres along the road
+    const lengths = curve.getLengths(curve.arcLengthDivisions), count = points.length;
+    this.at = points.map((_, i) => lengths[Math.round(i / (closed ? count : count - 1) * curve.arcLengthDivisions)]);
+    tags.forEach((words, i) => {
+      if (!words?.length) return;
+      const from = this.at[i], to = i + 1 < count ? this.at[i + 1] : this.length;
+      for (let k = Math.ceil(from / this.step); k * this.step < to; k++) {
+        const p = this.samples[k % this.segments];
+        for (const word of words) p[word] = true;
+        if (words.includes('roof') || words.includes('stairs') || words.includes('gap')) p.deck = true;
+      }
+    });
     this.hit = { u: 0, d: 0 };
   }
 
@@ -152,63 +170,6 @@ class Ribbon {
   }
 }
 
-// Collects coloured triangles so that everything generated here is one draw call per material.
-class Builder {
-  constructor() { this.positions = []; this.colors = []; this.paint = new THREE.Color(); }
-
-  tri(a, b, c, color) {
-    this.paint.set(color);
-    for (const p of [a, b, c]) {
-      this.positions.push(p.x, p.y, p.z);
-      this.colors.push(this.paint.r, this.paint.g, this.paint.b);
-    }
-  }
-
-  // wound so that it faces `towards`
-  quad(a, b, c, d, color, towards = UP) {
-    const n = b.clone().sub(a).cross(d.clone().sub(a));
-    if (n.dot(towards) < 0) [b, d] = [d, b];
-    this.tri(a, b, c, color);
-    this.tri(a, c, d, color);
-  }
-
-  // eight corners: four around the bottom, four above them
-  box(bottom, top, color) {
-    const middle = [...bottom, ...top].reduce((m, p) => m.add(p), new THREE.Vector3()).divideScalar(8);
-    for (let i = 0; i < 4; i++) {
-      const j = (i + 1) % 4;
-      const face = bottom[i].clone().add(top[j]).multiplyScalar(0.5);
-      this.quad(bottom[i], bottom[j], top[j], top[i], color, face.sub(middle));
-    }
-    this.quad(...top, color);
-  }
-
-  mesh(material) {
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3));
-    geometry.computeVertexNormals();
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.receiveShadow = true;
-    return mesh;
-  }
-}
-
-const COLORED = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-const TUFTS = new THREE.MeshLambertMaterial({ flatShading: true, side: THREE.DoubleSide });
-
-// map coordinates in tracks.js are [right, up] as you see them on the minimap
-const onMap = ([right, up, height = 0]) => new THREE.Vector3(-right, height, up);
-
-function seeded(seed) {
-  return () => {
-    seed = seed + 0x6D2B79F5 | 0;
-    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-}
-
 const hills = (x, z) => Math.sin(x * 0.045 + 1.3) * Math.cos(z * 0.052) + 0.5 * Math.sin(x * 0.11 + z * 0.09) + 0.25 * Math.cos(x * 0.21 - z * 0.17);
 
 export class Track extends World {
@@ -220,8 +181,11 @@ export class Track extends World {
     this.found = { y: 0, normal: new THREE.Vector3(), surface: 'road' };
     this.spots = {}; // prop name -> where to put each copy
 
-    this.main = new Ribbon(plan.road.map(onMap), {
-      closed: true, half: plan.width / 2, curb: CURB, banked: true, bridges: (plan.bridges ?? []).map((b) => b.map(onMap)),
+    this.groundY = plan.groundY ?? 0;
+    this.offroad = plan.offroad ?? 'grass'; // what the ground off the road counts as
+    this.main = new Ribbon(plan.road.map(([r, u, h]) => onMap([r, u, h])), {
+      closed: true, half: plan.width / 2, curb: CURB, banked: plan.banked ?? true, bridges: (plan.bridges ?? []).map((b) => b.map(onMap)),
+      tags: plan.road.map((p) => (typeof p[3] === 'string' ? p[3].split(' ') : [])), raised: plan.flat ? this.groundY + 2.2 : Infinity,
     });
     this.length = this.main.length;
     this.ribbons = [this.main];
@@ -239,14 +203,23 @@ export class Track extends World {
       }
     }
 
-    this.ramps = (plan.ramps ?? []).map(({ at, length, height }) => {
-      const from = this.main.nearest(onMap(at));
-      return { from, to: from + length, height };
+    this.ramps = (plan.ramps ?? []).map((ramp) => {
+      const from = this.along(ramp);
+      return { from, to: from + ramp.length, height: ramp.height };
     });
+    this.animations = []; // (time, dt, cars) => {} every frame
     this.buildGround();
     this.buildRoads();
     this.buildBarriers();
     this.placeProps();
+    THEMES[plan.theme]?.(this);
+  }
+
+  // metres along the main road for something placed by the plan: { at: [right, up] } snaps to the closest road,
+  // { point: i, offset } counts from road point i, which is needed where the road passes over itself
+  along({ at, point, offset = 0 }) {
+    if (point !== undefined) return (this.main.at[point] + offset + this.length) % this.length;
+    return this.main.nearest(onMap(at));
   }
 
   addShortcut(plan) {
@@ -277,13 +250,14 @@ export class Track extends World {
   raycastDown(x, y, z, reach) {
     const out = this.found;
     out.y = this.groundHeight(x, z, out.normal);
-    out.surface = 'grass';
+    out.surface = this.offroad;
     for (const { ribbon, i } of this.near.get(cellKey(x, z)) ?? NOTHING) {
       if (!ribbon.inside(i, x, z)) continue;
       const { u, d } = ribbon.hit, off = Math.abs(d);
       const a = ribbon.samples[i], b = ribbon.samples[(i + 1) % ribbon.samples.length];
-      if (off > ribbon.edge + (a.bridge ? 0 : SHOULDER)) continue;
+      if (a.gap || off > ribbon.edge + (a.bridge || a.deck || a.tunnel ? 0 : SHOULDER)) continue;
       let height = lerp(ribbon.height(a, d), ribbon.height(b, d), u), slope = lerp(a.slope, b.slope, u);
+      if (a.stairs) { height = ribbon.height(a, d); slope = 0; } // flat steps: you bounce down them
       if (ribbon === this.main && off <= ribbon.half) {
         const s = (i + u) * ribbon.step;
         for (const ramp of this.ramps) {
@@ -299,7 +273,7 @@ export class Track extends World {
       const tilt = off > ribbon.edge ? -Math.sign(d) * SHOULDER_DROP : -lerp(a.bank, b.bank, u); // height gained per metre left
       out.y = height;
       out.normal.set(-tx * slope - tz * tilt, 1, -tz * slope + tx * tilt).normalize();
-      out.surface = off > ribbon.edge ? 'grass' : ribbon.dirt ? 'dirt' : 'road';
+      out.surface = off > ribbon.edge ? this.offroad : ribbon.dirt ? 'dirt' : a.stairs ? 'stairs' : 'road';
     }
     return out.y >= y - reach ? out : null;
   }
@@ -325,8 +299,10 @@ export class Track extends World {
       if (off > REACH) continue;
       const along = (i + u) * ribbon.step;
       const s = ribbon === this.main ? along : lerp(ribbon.from, ribbon.to, along / ribbon.length);
-      if (!best || off < best.off) best = { s, d, off };
-      if ((!honest || off < honest.off) && Math.abs(this.gap(near, s)) < 45) honest = { s, d, off };
+      const a = ribbon.samples[i];
+      const y = lerp(a.y, ribbon.samples[(i + 1) % ribbon.samples.length].y, u); // over a hole too, so falling in is noticed
+      if (!best || off < best.off) best = { s, d, off, y };
+      if ((!honest || off < honest.off) && Math.abs(this.gap(near, s)) < 45) honest = { s, d, off, y };
     }
     if (!best) return null;
     // standing on a piece of road you shouldn't have reached yet is cheating, grass is just grass
@@ -346,7 +322,7 @@ export class Track extends World {
     let off = Infinity, y = 0;
     for (const ribbon of this.ribbons) {
       for (const p of ribbon.samples) {
-        if (p.bridge) continue;
+        if (p.bridge || p.deck) continue;
         const d = Math.hypot(x - p.x, z - p.z) - ribbon.edge;
         if (d >= off) continue;
         off = d;
@@ -365,7 +341,7 @@ export class Track extends World {
     this.ground = { x0, z0, size, nx, nz, heights };
     const shore = new Uint8Array(heights.length);
     const lakes = (plan.lakes ?? []).map(({ at, size: [rx, rz] }) => ({ ...onMap(at), rx, rz }));
-    const solidRoad = this.ribbons.flatMap((r) => r.samples.filter((p) => !p.bridge));
+    const solidRoad = this.ribbons.flatMap((r) => r.samples.filter((p) => !p.bridge && !p.deck));
     for (let j = 0; j <= nz; j++) {
       for (let i = 0; i <= nx; i++) {
         const x = x0 + i * size, z = z0 + j * size;
@@ -377,8 +353,9 @@ export class Track extends World {
           sum += p.y * w;
           weight += w;
         }
-        let h = sum / weight + (hills(x, z) * plan.hills + plan.hills * 0.6) * smoothstep(off, 4, 26);
-        h += 16 * smoothstep(off, 30, 85) * (0.75 + 0.25 * hills(x * 0.7, z * 0.7)); // hills all around hide the edge of the world
+        const base = plan.flat ? this.groundY : sum / weight;
+        let h = base + (hills(x, z) * plan.hills + plan.hills * 0.6) * smoothstep(off, 4, 26);
+        h += (plan.ring ?? 16) * smoothstep(off, 30, 85) * (0.75 + 0.25 * hills(x * 0.7, z * 0.7)); // hills all around hide the edge of the world
         let wet = 0;
         for (const lake of lakes) {
           const r = Math.hypot((x - lake.x) / lake.rx, (z - lake.z) / lake.rz) + 0.05 * hills(x * 1.7, z * 1.7);
@@ -429,9 +406,46 @@ export class Track extends World {
       const around = [[s0, d0], [s0, d1], [s1, d1], [s1, d0]];
       build.box(around.map(([s, d]) => main.point(s, d, h0)), around.map(([s, d]) => main.point(s, d, h1)), color);
     };
+    const pillar = look.pillar ?? look.planks;
     for (let i = 0; i < main.segments; i++) {
-      const tone = i % 8 < 4 ? roadA : roadB, s = i * main.step;
-      if (main.samples[i].bridge) {
+      const tone = i % 8 < 4 ? roadA : roadB, s = i * main.step, here = main.samples[i];
+      if (here.gap) continue;
+      if (here.stairs) { // flat steps with a riser at the far end of each, both drawn where the cars feel them
+        const next = main.samples[(i + 1) % main.segments], top = (k) => main.height(here, k), low = (k) => main.height(next, k);
+        const at = (along, d, y) => { const q = main.point(along, d); q.y = y; return q; };
+        const edges = [-e, -w, w, e], paint = [look.curbs[i % 2], i % 2 ? roadA : look.line, look.curbs[i % 2]];
+        for (let k = 0; k < 3; k++) {
+          const [d0, d1] = [edges[k], edges[k + 1]];
+          build.quad(at(s, d0, top(d0)), at(s, d1, top(d1)), at(s + main.step, d1, top(d1)), at(s + main.step, d0, top(d0)), paint[k]);
+          if (!next.stairs && !next.deck) continue;
+          build.quad(at(s + main.step, d0, top(d0)), at(s + main.step, d1, top(d1)), at(s + main.step, d1, low(d1)), at(s + main.step, d0, low(d0)),
+            look.planks[1], new THREE.Vector3(here.tx, 0, here.tz));
+        }
+        const drop = Math.min(-1, this.groundY - here.y - 0.5); // the staircase stands on the ground
+        for (const side of [-1, 1]) block(s, s + main.step, side * (e - 0.01), side * (e + 0.6), drop, 1.0, pillar[i % 2]); // thick side walls
+        if (i % 2 === 0) block(s, s + main.step, -e, e, drop, -0.9, pillar[1]); // and is solid underneath
+        continue;
+      }
+      if (here.deck || here.tunnel) { // raised road or tunnel: curbs straight to a hard edge, no grass
+        const curb = look.curbs[(i >> 1) % 2], line = i % 4 < 2 ? look.line : tone;
+        const colors = [curb, tone, look.line, tone, line, tone, look.line, tone, curb];
+        strips(main, i, [-e, -w, -w + 0.35, -w + 0.6, -0.14, 0.14, w - 0.6, w - 0.35, w, e], (k) => colors[k]);
+        if (here.deck) {
+          for (const side of [-1, 1]) block(s, s + main.step, side * (e - 0.3), side * (e + 0.05), -0.9, 0.02, pillar[1]);
+          block(s, s + main.step, -e, e, -0.9, -0.7, pillar[0]); // underside
+          const ground = this.groundY;
+          if (i % 6 === 0 && !here.roof && main.point(s).y > ground + 3) {
+            for (const side of [-1, 1]) {
+              const foot = main.point(s, side * (w - 1.2));
+              if (this.roadBelow(foot.x, foot.z, foot.y - 2)) continue; // never stand a pillar on another road
+              block(s, s + 1.1, side * (w - 1.8), side * (w - 0.6), ground - foot.y - 0.5, -0.8, pillar[0]);
+              this.addPost(foot.x, foot.z, 0.7, foot.y - 1.5);
+            }
+          }
+        }
+        continue;
+      }
+      if (here.bridge) {
         strips(main, i, [-e, 0, e], () => look.planks[i % 2]);
         for (const side of [-1, 1]) { // the thick edge of the deck, and a post every 8 m
           block(s, s + main.step, side * (e - 0.3), side * e, -0.6, 0.02, look.planks[1]);
@@ -485,14 +499,42 @@ export class Track extends World {
       build.quad(l, r, main.point(to, w, height), main.point(to, -w, height), look.ramp[1], main.point(to + 1).sub(main.point(to)));
       this.addWall(l.x, l.z, r.x, r.z, l.y + height, r.y + height);
     }
+    this.buildTunnels(build);
     this.group.add(build.mesh(COLORED));
 
-    this.pads = this.plan.pads.map(({ at, side = 0 }) => {
-      const s = main.nearest(onMap(at)), p = main.point(s, side, 0.01), here = main.sample(s + 0.01);
+    this.pads = this.plan.pads.map((pad) => {
+      const side = pad.side ?? 0, s = this.along(pad), p = main.point(s, side, 0.01), here = main.sample(s + 0.01);
       const normal = new THREE.Vector3(-here.tx * here.slope + here.tz * here.bank, 1, -here.tz * here.slope - here.tx * here.bank).normalize();
       this.put('boost_pad', p.x, p.y, p.z, here.heading, 1, normal);
       return { x: p.x, y: p.y, z: p.z, s, side, sin: Math.sin(here.heading), cos: Math.cos(here.heading) };
     });
+  }
+
+  // is there any road under (x, z) lower than y? Pillars must not stand on it
+  roadBelow(x, z, y) {
+    return this.ribbons.some((r) => r.samples.some((q) => !q.gap && q.y < y && (q.x - x) ** 2 + (q.z - z) ** 2 < (r.edge + 1.5) ** 2));
+  }
+
+  // tunnels: walls both sides and a roof, for every stretch tagged 'tunnel'
+  buildTunnels(build) {
+    const { main, look } = this, e = main.edge, height = 5.2;
+    const wall = look.tunnel ?? ['#8f8a86', '#7c7773', '#f0c76a'];
+    for (let i = 0; i < main.segments; i++) {
+      if (!main.samples[i].tunnel) continue;
+      const s = i * main.step, t = s + main.step;
+      const around = (d0, d1) => [[s, d0], [s, d1], [t, d1], [t, d0]];
+      const box = (d0, d1, h0, h1, color) => {
+        const c = around(d0, d1);
+        build.box(c.map(([a, d]) => main.point(a, d, h0)), c.map(([a, d]) => main.point(a, d, h1)), color);
+      };
+      for (const side of [-1, 1]) {
+        box(side * e, side * (e + 1.2), -0.5, height, wall[i % 2]);
+        box(side * (e - 0.05), side * (e + 0.02), 2.2, 2.6, wall[2]); // a stripe of lights along the walls
+        const a = main.point(s, side * e), b = main.point(t, side * e);
+        this.addWall(a.x, a.z, b.x, b.z, a.y + height, b.y + height, Math.min(a.y, b.y) - 1);
+      }
+      box(-e - 1.2, e + 1.2, height, height + 1.2, wall[1]);
+    }
   }
 
   // walls on the outside of sharp turns, along bridges, and wherever the plan asks for one
@@ -507,22 +549,27 @@ export class Track extends World {
         for (let i = index(main.nearest(onMap(from))), end = index(main.nearest(onMap(to))); i !== end; i = (i + 1) % main.segments) wanted[i] = true;
       }
       const grown = wanted.map((_, i) => [-6, -3, 0, 3, 6].some((k) => wanted[(i + k + main.segments) % main.segments]));
-      const spot = (i) => main.point(i * main.step, side * (main.samples[i % main.segments].bridge ? main.half + 0.5 : main.edge + 1.6));
+      const spot = (i) => {
+        const p = main.samples[i % main.segments];
+        return main.point(i * main.step, side * (p.bridge ? main.half + 0.5 : p.deck || p.tunnel ? main.edge : main.edge + 1.6));
+      };
       const blocked = (p) => this.ribbons.some((r) => r.samples.some((q) => {
         const reach = r.edge + (r === main ? 1.2 : 6); // a wide mouth for shortcuts
-        return !q.bridge && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < reach * reach;
+        return !q.bridge && !q.deck && Math.abs(q.y - p.y) < 3 && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < reach * reach;
       }));
       for (let i = 0; i < main.segments; i++) {
-        const { bridge, lx, lz } = main.samples[i];
-        if (!bridge && !grown[i]) continue;
+        const { bridge, deck, tunnel, gap, stairs, open, lx, lz } = main.samples[i];
+        if (gap || tunnel || open || main.samples[(i + 1) % main.segments].gap) continue;
+        const fenced = bridge || deck;
+        if (!fenced && !grown[i]) continue;
         const a = spot(i), b = spot(i + 1);
-        if (!bridge && (blocked(a) || blocked(b))) continue;
+        if (!fenced && (blocked(a) || blocked(b))) continue;
         const thick = new THREE.Vector3(lx, 0, lz).multiplyScalar(side * 0.45);
         const corners = [a, b, b.clone().add(thick), a.clone().add(thick)];
-        const height = bridge ? 0.8 : look.barrier.height;
-        const color = bridge ? look.planks[i % 2] : look.barrier.colors[(i >> 1) % look.barrier.colors.length];
-        build.box(corners.map((p) => p.clone().setY(p.y - 1.2)), corners.map((p) => p.clone().setY(p.y + height)), color);
-        this.addWall(a.x, a.z, b.x, b.z);
+        const height = bridge ? 0.8 : deck ? (look.rail?.height ?? 1.0) + (stairs ? 0.5 : 0) : look.barrier.height;
+        const color = bridge ? look.planks[i % 2] : deck ? (look.rail?.colors ?? look.barrier.colors)[(i >> 1) % 2] : look.barrier.colors[(i >> 1) % look.barrier.colors.length];
+        build.box(corners.map((p) => p.clone().setY(p.y - (deck ? 0.3 : 1.2))), corners.map((p) => p.clone().setY(p.y + height)), color);
+        this.addWall(a.x, a.z, b.x, b.z, a.y + height, b.y + height, Math.min(a.y, b.y) - 1.5);
       }
     }
     const mesh = build.mesh(COLORED);
@@ -551,7 +598,8 @@ export class Track extends World {
       take(x, z, 4.2 * size);
       const sin = Math.sin(turn), cos = Math.cos(turn);
       const corners = [[2.5, 2], [-2.5, 2], [-2.5, -2], [2.5, -2]].map(([l, f]) => [x + (l * cos + f * sin) * size, z + (f * cos - l * sin) * size]);
-      corners.forEach(([ax, az], i) => this.addWall(ax, az, ...corners[(i + 1) % 4]));
+      const roof = this.groundHeight(x, z) + 7 * size;
+      corners.forEach(([ax, az], i) => this.addWall(ax, az, ...corners[(i + 1) % 4], roof, roof));
     }
 
     // rows of fences and lamps beside the road: [from, to, side]
@@ -564,8 +612,9 @@ export class Track extends World {
         const a = main.point(s, d), b = main.point(s + 2.4, d);
         const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
         if (this.roadEdge(x, z).off < 2 || !free(x, z, 1)) return;
-        this.put('fence', x, this.groundHeight(x, z) - 0.05, z, Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2);
-        this.addWall(a.x, a.z, b.x, b.z);
+        const y = this.groundHeight(x, z);
+        this.put('fence', x, y - 0.05, z, Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2);
+        this.addWall(a.x, a.z, b.x, b.z, y + 1.5, y + 1.5);
         take(x, z, 0.1);
       });
     }
@@ -577,7 +626,7 @@ export class Track extends World {
         const y = this.groundHeight(p.x, p.z) - 0.05;
         this.put('lamp_post', p.x, y, p.z, 0, 1.25);
         this.lamps.push(new THREE.Vector3(p.x, y + 4, p.z));
-        this.addPost(p.x, p.z, 0.15);
+        this.addPost(p.x, p.z, 0.15, y + 5);
         take(p.x, p.z, 1);
       });
     }
@@ -607,7 +656,7 @@ export class Track extends World {
         if (off < out || off > within || random() < off / within * 0.6 || !dry(x, z) || !free(x, z, room)) continue;
         const big = lerp(...scale, random());
         this.put(name, x, this.groundHeight(x, z) - 0.12, z, random() * 6.28, big);
-        if (solid[name] && off < REACH) this.addPost(x, z, solid[name] * big);
+        if (solid[name] && off < REACH) this.addPost(x, z, solid[name] * big, this.groundHeight(x, z) + 4 * big);
         take(x, z, room);
         placed++;
       }
@@ -618,6 +667,7 @@ export class Track extends World {
   // little grass blades and flowers: they make speed visible on the grass
   placeTufts() {
     const { random, look } = this, { x0, z0, size, nx, nz } = this.ground;
+    if (!look.tufts?.length) return;
     const mesh = new THREE.InstancedMesh(new THREE.ConeGeometry(0.16, 0.5, 3, 1, true).translate(0, 0.2, 0), TUFTS, 1500);
     const dummy = new THREE.Object3D(), color = new THREE.Color();
     let i = 0;
@@ -646,7 +696,8 @@ export class Track extends World {
     return { position: this.main.point(s, d), heading: this.main.sample(s).heading, s: s - this.length };
   }
 
-  update(time) {
+  update(time, dt = 1 / 60, cars = []) {
+    for (const animate of this.animations) animate(time, dt, cars);
     if (!this.waves) return;
     const spots = this.waves.geometry.attributes.position;
     for (let i = 0; i < spots.count; i++) {

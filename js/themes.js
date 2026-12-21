@@ -1,0 +1,6 @@
+// Extra scenery and moving things for tracks that need more than the shared props: plan.theme picks one.
+// Each gets the finished Track and adds meshes to track.group, walls with track.addWall and
+// per-frame movement to track.animations.
+import { buildCity } from './themes/city.js';
+
+export const THEMES = { city: buildCity };

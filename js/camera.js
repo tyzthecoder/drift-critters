@@ -17,7 +17,8 @@ export const CAMERA = {
   boostBack: 1.1,     // metres the camera drops back during a boost, so you feel the kick
   speedBack: 0.8,     // and a little more at top speed
   roll: 0.045,        // tilts the view into turns and drifts
-  maxWide: 100,       // degrees: very wide windows get less tall view instead of stretching at the edges
+  maxWide: 100,
+  roughShake: 0.06,   // camera wobble on grass, sand and stairs       // degrees: very wide windows get less tall view instead of stretching at the edges
 };
 
 export class ChaseCamera {
@@ -81,9 +82,12 @@ export class ChaseCamera {
     if (blocked) this.eye.copy(head).addScaledVector(this.away, Math.max(0.6, blocked.distance - 0.4));
 
     // never under the ground
-    const ground = world.raycastDown(this.eye.x, this.eye.y + 5, this.eye.z, 60);
+    // (looked for from just above the camera, so a road passing overhead doesn't count as ground)
+    const ground = world.raycastDown(this.eye.x, Math.max(this.eye.y, carPosition.y + 1) + 1.2, this.eye.z, 60);
     if (ground) this.eye.y = Math.max(this.eye.y, ground.y + 0.7);
 
+    // rough ground rattles the view a little
+    if (car.grounded && car.rough > 0) this.shake(car.rough * C.roughShake * Math.min(1, car.speed / 20));
     this.shakePower = damp(this.shakePower, 0, 7, dt);
     this.eye.x += (Math.random() - 0.5) * this.shakePower;
     this.eye.y += (Math.random() - 0.5) * this.shakePower;

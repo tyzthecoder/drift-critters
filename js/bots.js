@@ -83,7 +83,7 @@ export class Bot {
     for (let k = 0; k < 5; k++) sharp += this.curve(s + 4 + k * 5) / 5;
     const side = Math.sign(sharp);
     if (!this.driftSide && this.time > this.restUntil && car.grounded && car.speed > T.driftMinSpeed + 5 && Math.abs(sharp) > B.driftFrom
-        && car.rough === 0) {
+        && car.rough < 0.5) {
       if (this.random() < level.drift) {
         this.driftSide = side;
         this.driftStart = this.time;
