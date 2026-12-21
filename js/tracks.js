@@ -269,9 +269,273 @@ const AVIATOR_DANGER = {
 
 TRACKS.push(AVIATOR_DANGER);
 
-// Grand Prix cups: four races each, run in this order. Classic tracks fill the gaps until each cup has its own four.
+// ---------------------------------------------------------------- Phase 7: three more tracks per cup
+// Every one has drift corners, a jump, boost pads, a shortcut and its own gimmick (see js/themes/gimmicks.js).
+
+const CITY_LOOK = CITY_SCRAMBLE.look;
+
+const RUSH_HOUR = {
+  id: 'rushhour', name: 'Rush Hour', blurb: 'Dodge the buses across town', seed: 13, cup: 'city',
+  theme: 'city', flat: true, ring: 0, hills: 0, offroad: 'pavement',
+  width: 14,
+  road: [
+    [-90, -40, 0], [-90, 0, 0], [-90, 40, 0], [-84, 62, 0], [-66, 72, 0], [-30, 72, 0], [10, 72, 0], [26, 96, 0], [50, 104, 0], [70, 90, 0],
+    [64, 64, 0], [46, 42, 0], [44, 16, 0], [62, 2, 0], [90, 0, 0], [110, -10, 0], [116, -36, 0], [106, -62, 0], [80, -76, 0], [40, -78, 0],
+    [0, -76, 0], [-20, -62, 0], [-40, -78, 0], [-66, -84, 0], [-86, -68, 0],
+  ],
+  shortcut: { width: 6, points: [[-90, 30], [-78, 50], [-62, 62], [-44, 72]] },   // through the park
+  ramps: [{ at: [76, 1], length: 10, height: 1.6 }],
+  pads: [{ at: [-90, -16], side: 3 }, { at: [-10, 72], side: -3 }, { at: [113, -24], side: 0 }, { at: [20, -77], side: 3 }],
+  crossers: [{ kind: 'bus', at: [-36, 72], speed: 1 }, { kind: 'bus', at: [56, -78], speed: 0.8 }, { kind: 'bus', at: [44, 28], speed: 1.2 }],
+  roundabouts: [{ at: [-20, -40], radius: 10 }],
+  parks: [[-70, 48, 12]],
+  billboards: [{ at: [-90, 20], side: -1 }, { at: [90, 0], side: 1 }, { at: [0, -76], side: -1 }],
+  lamps: [[[-90, -40], [-90, 40], 1], [[-90, -40], [-90, 40], -1], [[-30, 72], [10, 72], 1], [[80, -76], [0, -76], -1]],
+  cones: [[-26, -60], [-14, -66], [24, 92], [30, 99]],
+  scatter: [
+    ['bin', 30, { out: 0.8, within: 4, room: 3 }], ['crate', 14, { out: 0.8, within: 5, room: 1.4 }], ['barrel', 10, { out: 0.8, within: 5, room: 1.4 }],
+    ['round_tree', 18, { out: 2.5, within: 12, scale: [0.7, 1.1], room: 7 }], ['bush', 20, { out: 2, within: 8, scale: [0.6, 1], room: 4 }]],
+  look: { ...CITY_LOOK, music: { bpm: 132, root: 50, scale: 'mixolydian', chords: [0, 6, 3, 0], swing: 0.15 } },
+};
+
+const NEON_NIGHTS = {
+  id: 'neon', name: 'Neon Nights', blurb: 'The city after dark, through two tunnels', seed: 17, cup: 'city',
+  theme: 'city', flat: true, ring: 0, hills: 0, offroad: 'pavement',
+  width: 14,
+  road: [
+    [0, -100, 0], [50, -100, 0, 'tunnel'], [90, -96, 0], [110, -76, 0], [108, -46, 0], [86, -30, 0], [56, -30, 0], [30, -20, 0], [20, 4, 0],
+    [30, 30, 0], [60, 40, 0], [96, 46, 0], [112, 70, 0], [104, 98, 0], [76, 108, 0], [40, 106, 0], [0, 104, 0, 'tunnel'], [-40, 104, 0],
+    [-80, 100, 0], [-102, 80, 0], [-104, 40, 0], [-92, 14, 0], [-70, 4, 0], [-58, -20, 0], [-70, -46, 0], [-96, -62, 0], [-100, -86, 0],
+    [-80, -102, 0], [-40, -102, 0],
+  ],
+  shortcut: { width: 6, points: [[-96, 20], [-86, -2], [-78, -24], [-72, -42]] },  // a back alley inside the bends
+  ramps: [{ at: [76, 107], length: 10, height: 1.6 }],
+  pads: [{ at: [20, -100], side: -3 }, { at: [-60, 103], side: 3 }, { at: [70, 43], side: 0 }, { at: [-104, 56], side: 0 }],
+  crossers: [{ kind: 'bus', at: [-20, -102], speed: 1.1 }],
+  roundabouts: [{ at: [62, 70], radius: 11 }],
+  billboards: [{ at: [-40, 104], side: 1 }, { at: [108, -46], side: -1 }, { at: [30, 30], side: 1 }, { at: [-104, 40], side: -1 }, { at: [0, -100], side: 1 }],
+  lamps: [[[-80, -102], [0, -100], 1], [[-80, -102], [0, -100], -1], [[96, 46], [30, 30], 1], [[-102, 80], [-92, 14], 1], [[90, -96], [108, -46], -1]],
+  cones: [[24, -10], [34, -24], [18, 16], [-64, -4], [-62, -34]],
+  scatter: [
+    ['bin', 30, { out: 0.8, within: 4, room: 3 }], ['crate', 14, { out: 0.8, within: 5, room: 1.4 }], ['barrel', 14, { out: 0.8, within: 5, room: 1.4 }]],
+  look: {
+    ...CITY_LOOK, night: true, stars: true,
+    music: { bpm: 120, root: 45, scale: 'minor', chords: [0, 5, 3, 4], lead: 0.9 },
+    skyTop: '#1b1840', horizon: '#6a4a8a', fog: [60, 240], clouds: '#5c5488',
+    sun: '#b9b8ff', sunPower: 1.5, ambient: [0.55, 0.5, 0.85], ambientPower: 1.8,
+    road: ['#55526a', '#4f4c63'], line: '#ffd97a', curbs: ['#ff6fa8', '#5ce1e6'],
+    barrier: { height: 0.95, colors: ['#ff6fa8', '#2f2836'] }, rail: { height: 1.05, colors: ['#5ce1e6', '#2f2836'] },
+    buildings: ['#5b5280', '#6a4f78', '#4d5f80', '#7a5a7a', '#4f4a6e', '#5f6a8a'], window: '#2f2c48', windowLit: '#ffe08a',
+    ads: [['#2f2836', '#ff6fa8', '#5ce1e6'], ['#1b1840', '#ffd97a', '#ff6fa8'], ['#2f2836', '#5ce1e6', '#b56bff']],
+    tunnel: ['#4f4a6e', '#45405f', '#ff6fa8'],
+  },
+};
+
+const SKYWAY_WORKS = {
+  id: 'skyway', name: 'Skyway Works', blurb: 'An unfinished flyover with two gaps to jump', seed: 23, cup: 'city',
+  theme: 'city', flat: true, ring: 0, hills: 0, offroad: 'pavement',
+  width: 13,
+  road: [
+    [-100, -60, 0], [-100, -20, 0], [-100, 20, 0], [-92, 52, 0], [-72, 74, 0], [-46, 100, 0], [-16, 106, 1], [8, 90, 2.5], [18, 64, 4],     // START, the hairpin
+    [40, 52, 6], [66, 58, 8], [88, 72, 9], [104, 56, 9], [108, 34, 9], [108, 14, 9, 'gap'], [108, 8, 8.4], [108, -14, 8.4],                // up onto the flyover, GAP 1
+    [104, -40, 8], [88, -64, 6.5], [60, -78, 5], [34, -80, 3.6, 'gap'], [28, -80, 3], [4, -80, 2], [-20, -72, 1],                           // GAP 2 on the way down
+    [-40, -58, 0], [-60, -64, 0], [-80, -84, 0], [-98, -80, 0],
+  ],
+  shortcut: { width: 6, points: [[-90, 56], [-64, 74], [-36, 84], [-12, 94], [6, 92]] },
+  ramps: [{ at: [108, 24], length: 9, height: 1.5 }, { at: [44, -79.5], length: 8, height: 1 }],
+  pads: [{ at: [-100, 0], side: 3 }, { at: [108, 40], side: 0 }, { at: [96, -52], side: 0 }, { at: [-50, -60], side: 0 }],
+  billboards: [{ at: [-100, -40], side: -1 }, { at: [18, 64], side: 1 }],
+  parks: [[-20, 0, 26]],
+  lamps: [[[-100, -60], [-100, 20], 1], [[-100, -60], [-100, 20], -1]],
+  cones: [[-36, -50], [-44, -66], [-56, -56], [-62, -72], [-12, 96], [-20, 100]],
+  props: [['crate', -10, 20], ['crate', -11, 21.2, 0.8], ['barrel', 6, -30], ['barrel', 7.5, -29], ['crate', -40, -20, 1.2]],
+  scatter: [
+    ['crate', 24, { out: 0.8, within: 6, room: 1.4 }], ['barrel', 20, { out: 0.8, within: 6, room: 1.4 }], ['bin', 16, { out: 0.8, within: 4, room: 3 }]],
+  look: { ...CITY_LOOK, music: { bpm: 138, root: 47, scale: 'dorian', chords: [0, 3, 4, 3], swing: 0.1 },
+    barrier: { height: 0.95, colors: ['#e8bd66', '#2f2836'] }, rail: { height: 1.05, colors: ['#e8bd66', '#2f2836'] } },
+};
+
+const DUNE_DRIFT = {
+  id: 'dunes', name: 'Dune Drift', blurb: 'Big dunes, two sand pits and runaway tumbleweeds', seed: 37, cup: 'desert',
+  theme: 'desert', offroad: 'sand',
+  width: 14,
+  hills: 3,
+  road: [
+    [-110, -40, 0], [-110, 10, 1], [-100, 50, 3], [-74, 80, 5], [-36, 90, 6], [0, 82, 5], [20, 58, 4], [46, 44, 3], [80, 54, 3], [106, 80, 4],
+    [126, 60, 5], [122, 20, 4], [104, -6, 3], [70, -14, 2], [40, -30, 1], [30, -60, 1], [50, -90, 1.5], [30, -112, 1], [-10, -108, 0.5],
+    [-40, -90, 0], [-70, -96, 0], [-98, -76, 0],
+  ],
+  shortcut: { width: 6, points: [[82, 52], [100, 50], [116, 46], [124, 34]] },
+  ramps: [{ at: [-110, -12], length: 11, height: 1.9 }],
+  pads: [{ at: [-108, 28], side: 0 }, { at: [55, -22], side: 0 }, { at: [42, -100], side: 0 }],
+  pits: [{ at: [-18, 92], radius: 15, core: 4 }, { at: [-56, -88], radius: 14, core: 4 }],
+  crossers: [{ kind: 'tumbleweed', at: [123, 40], count: 2, gap: 9 }, { kind: 'tumbleweed', at: [36, -45], count: 2, gap: 8, speed: 1.2 }],
+  towers: [{ at: [-140, 20], height: 18 }, { at: [150, 0], height: 14, width: 3.4 }],
+  mummies: 0,
+  cacti: 90,
+  scatter: [
+    ['pot', 24, { out: 0.8, within: 6, scale: [0.9, 1.4], room: 1.5 }], ['crate', 8, { out: 1, within: 6, room: 1.5 }],
+    ['rock', 60, { scale: [0.8, 2.2], room: 2 }], ['bush', 20, { out: 3, scale: [0.6, 1.1], room: 1.5 }]],
+  look: { ...SAND_LOOK, music: { bpm: 112, root: 50, scale: 'phrygian', chords: [0, 1, 0, 4], swing: 0.2 } },
+};
+
+const CANYON_CHASE = {
+  id: 'canyon', name: 'Canyon Chase', blurb: 'Through the rock tunnel, past rolling boulders', seed: 41, cup: 'desert',
+  theme: 'desert', offroad: 'sand',
+  width: 13,
+  hills: 2,
+  road: [
+    [100, -80, 0], [40, -84, 0], [-10, -88, 0], [-60, -80, 0], [-96, -60, 1], [-108, -20, 2], [-96, 16, 3], [-64, 24, 3], [-40, 8, 2],
+    [-30, -20, 1], [-6, -40, 1], [20, -30, 1.5], [30, 0, 2], [16, 30, 3], [-10, 50, 4], [-40, 64, 5], [-60, 90, 6], [-30, 112, 6, 'tunnel'],
+    [10, 110, 5, 'tunnel'], [48, 98, 4], [80, 84, 3], [100, 60, 2], [96, 30, 1.5], [110, 0, 1], [120, -40, 0.5], [116, -70, 0],
+  ],
+  shortcut: { width: 5.5, points: [[-64, 26], [-44, 44], [-28, 50], [-12, 52]] },
+  ramps: [{ at: [62, -82], length: 11, height: 1.9 }],
+  pads: [{ at: [-30, -86], side: 3 }, { at: [110, 0], side: 0 }, { at: [70, 89], side: -3 }],
+  towers: [{ at: [-130, -40], height: 26, width: 5 }, { at: [-80, 40], height: 20, width: 4 }, { at: [10, 70], height: 16, width: 4 },
+    { at: [60, 40], height: 22, width: 5 }, { at: [140, -20], height: 24, width: 5 }, { at: [40, -120], height: 18, width: 4 },
+    { at: [-100, 120], height: 22, width: 5 }, { at: [80, 130], height: 16, width: 4 }],
+  crossers: [{ kind: 'boulder', at: [-104, -40], speed: 0.9 }, { kind: 'boulder', at: [100, 50], speed: 1 }],
+  mummies: 0,
+  cacti: 50,
+  scatter: [
+    ['pot', 16, { out: 0.8, within: 6, scale: [0.9, 1.4], room: 1.5 }], ['barrel', 8, { out: 1, within: 6, room: 1.5 }],
+    ['rock', 120, { scale: [1, 3], room: 2.2 }]],
+  look: { ...SAND_LOOK, music: { bpm: 116, root: 45, scale: 'arabic', chords: [0, 4, 1, 0], lead: 0.9 },
+    grass: ['#d9a56e', '#c9925b'], road: ['#c98d55', '#c0844c'], sand: '#e5b77e' },
+};
+
+const TOMB_RUSH = {
+  id: 'tomb', name: 'Tomb Rush', blurb: 'A moonlit pyramid packed with mummies', seed: 59, cup: 'desert',
+  theme: 'desert', offroad: 'sand',
+  width: 13,
+  hills: 1.2,
+  road: [
+    [-110, -60, 0], [-112, -10, 0], [-104, 40, 0], [-84, 76, 0], [-54, 90, 0, 'tunnel'], [-26, 82, 0, 'tunnel'], [0, 96, 0, 'tunnel'],
+    [26, 84, 0, 'tunnel'], [54, 90, 0], [80, 82, 0], [104, 60, 0], [108, 28, 0], [90, 4, 0], [60, 0, 0], [40, -16, 0], [44, -44, 0],
+    [70, -56, 0], [100, -60, 0], [110, -84, 0], [90, -108, 0], [50, -110, 0], [10, -100, 0], [-20, -84, 0], [-50, -96, 0], [-84, -100, 0],
+    [-104, -86, 0],
+  ],
+  shortcut: { width: 6, points: [[106, 20], [106, -10], [104, -36], [101, -58]] },
+  ramps: [{ at: [-111, 12], length: 11, height: 1.9 }],
+  pads: [{ at: [-110, -34], side: 0 }, { at: [70, 86], side: 0 }, { at: [30, -104], side: 3 }],
+  pyramids: [{ at: [0, 90], size: [96, 54], steps: 6, step: 4.4 }],
+  mummies: 10,
+  towers: [{ at: [-140, 60], height: 16 }, { at: [140, -40], height: 20, width: 4 }],
+  cacti: 50,
+  scatter: [
+    ['pot', 30, { out: 0.8, within: 6, scale: [0.9, 1.4], room: 1.5 }], ['crate', 8, { out: 1, within: 6, room: 1.5 }],
+    ['rock', 60, { scale: [0.8, 2.2], room: 2 }]],
+  look: {
+    ...SAND_LOOK, night: true, stars: true, haze: 0,
+    music: { bpm: 96, root: 49, scale: 'arabic', chords: [0, 1, 6, 0], lead: 0.8 },
+    skyTop: '#1c1a3e', horizon: '#5d4a7a', fog: [50, 220], clouds: '#4d4570',
+    sun: '#c4c2ff', sunPower: 1.6, ambient: [0.6, 0.55, 0.85], ambientPower: 1.7,
+    grass: ['#9c8aa0', '#8a7a92'], road: ['#a58a7a', '#9c8172'], sand: '#b8a3a6',
+  },
+};
+
+const MEADOW_LOOK = { ...LAKESIDE.look };
+
+const WINDMILL_MEADOWS = {
+  id: 'windmill', name: 'Windmill Meadows', blurb: 'Windmills, hay and cows that won\'t move', seed: 61, cup: 'grass',
+  width: 14,
+  hills: 1.4,
+  water: -2,
+  road: [
+    [-100, -50, 0], [-104, 0, 0.5], [-96, 48, 1.5], [-70, 84, 3], [-30, 96, 4], [10, 90, 4], [36, 68, 3], [44, 40, 2], [70, 24, 2],
+    [104, 30, 2.5], [118, 0, 2], [110, -36, 1.5], [84, -56, 1], [50, -50, 1], [20, -64, 0.5], [10, -92, 0.3], [-20, -108, 0], [-60, -104, 0],
+    [-90, -84, 0],
+  ],
+  shortcut: { width: 5.5, points: [[72, 20], [80, -6], [84, -30], [86, -52]] },
+  ramps: [{ at: [-103, 18], length: 11, height: 1.9 }],
+  pads: [{ at: [-102, -26], side: 3 }, { at: [-10, 94], side: 0 }, { at: [35, -57], side: -3 }],
+  windmills: [{ at: [-124, 26], height: 15 }, { at: [70, 54], height: 14 }, { at: [-40, -80], height: 13 }, { at: [140, 10], height: 16 }],
+  crossers: [{ kind: 'cow', at: [-50, 92], count: 2, gap: 5 }, { kind: 'sheep', at: [113, -20], count: 3, gap: 3 }, { kind: 'cow', at: [-40, -106] }],
+  houses: [[-130, -30, 1.6], [0, 120, 1.5], [40, 110, 1.4], [60, -86, 1.5], [-130, 70]],
+  fences: [[[-100, -50], [-96, 48], 1], [[-70, 84], [10, 90], -1], [[84, -56], [20, -64], 1]],
+  lamps: [[[-104, 0], [-70, 84], -1]],
+  cones: [[96, 33], [112, 22]],
+  scatter: [
+    ['hay', 30, { out: 1.5, within: 9, scale: [0.9, 1.3], room: 2 }], ['crate', 8, { out: 1, within: 5, room: 1.5 }],
+    ['round_tree', 110, { scale: [1, 1.7], room: 3 }], ['bush', 90, { out: 2.5, scale: [0.8, 1.5], room: 1.2 }], ['rock', 30, { scale: [0.7, 1.5], room: 1.6 }]],
+  look: { ...MEADOW_LOOK, music: { bpm: 108, root: 55, scale: 'major', chords: [0, 3, 4, 0], swing: 0.25 },
+    grass: ['#a9c97f', '#97b971'], tufts: ['#86ad66', '#b5d48f', '#f5efe0', '#f0c76a', '#f0c76a'] },
+};
+
+const MUSHROOM_HOLLOW = {
+  id: 'mushroom', name: 'Mushroom Hollow', blurb: 'A twilight forest with bouncy mushrooms', seed: 67, cup: 'grass',
+  width: 13,
+  hills: 2,
+  road: [
+    [0, -100, 0], [50, -104, 0.5], [96, -90, 1], [116, -56, 2], [100, -24, 3], [66, -16, 3], [44, 6, 3.5], [56, 36, 4], [90, 50, 5], [110, 80, 6],
+    [90, 110, 6], [50, 112, 5.5], [16, 96, 5], [-4, 66, 4.5], [-30, 50, 4], [-66, 60, 4], [-96, 80, 3.5], [-116, 50, 3], [-110, 10, 2],
+    [-84, -10, 1.5], [-90, -44, 1], [-74, -80, 0.5], [-40, -98, 0],
+  ],
+  shortcut: { width: 5.5, points: [[-34, 46], [-60, 40], [-88, 34], [-113, 30]] },
+  ramps: [{ at: [26, -102], length: 11, height: 1.9 }],
+  pads: [{ at: [-22, -99], side: 0 }, { at: [70, 111], side: 0 }, { at: [-87, -27], side: 0 }],
+  mushrooms: [{ at: [72, -98] }, { at: [-113, 30], side: 3 }, { at: [100, 64], side: -2 }, { at: [-16, 58] }],
+  houses: [[-20, 20, 1.4], [140, 0, 1.5]],
+  lamps: [[[-110, 10], [-74, -80], 1], [[16, 96], [-30, 50], -1]],
+  cones: [[46, 10], [50, 26]],
+  scatter: [
+    ['crate', 8, { out: 1, within: 5, room: 1.5 }], ['pumpkin', 20, { out: 2.5, within: 20, scale: [1, 1.6], room: 1 }],
+    ['pine', 170, { scale: [1.1, 2.1], room: 2.4 }], ['round_tree', 120, { scale: [1, 2], room: 2.6 }],
+    ['bush', 120, { out: 2.5, scale: [0.8, 1.5], room: 1.1 }], ['rock', 40, { scale: [0.8, 1.8], room: 1.6 }]],
+  look: {
+    ...MEADOW_LOOK,
+    music: { bpm: 98, root: 52, scale: 'lydian', chords: [0, 1, 4, 3], lead: 0.9, swing: 0.2 },
+    skyTop: '#5a4a92', horizon: '#f0a7a0', fog: [50, 210], clouds: '#f6cfe0',
+    sun: '#ffc9b8', sunPower: 2.0, ambient: [0.72, 0.62, 0.86], ambientPower: 2.0,
+    grass: ['#6f9a72', '#5f8a66'], road: ['#8a7f92', '#82778a'], curbs: ['#e2435a', '#f7efdf'], dirt: ['#9a7a62', '#856752'],
+    barrier: { height: 0.95, colors: ['#e2435a', '#f7efdf'] },
+    tufts: ['#4f7a5c', '#8fbf8f', '#e2435a', '#f7efdf', '#b56bff'],
+    paint: { leaf: ['#6aa07a', '#8a6fb5'], leaf_dark: ['#55886a', '#735a9c'], pine: ['#4a7a6a'], pine_dark: ['#3d6658'] },
+  },
+};
+
+const CRAB_COVE = {
+  id: 'cove', name: 'Crab Cove', blurb: 'Along the beach and over the bay, mind the crabs', seed: 79, cup: 'grass',
+  width: 14,
+  hills: 1,
+  water: -1.6,
+  road: [
+    [-100, -60, 0], [-104, -10, 0.5], [-96, 40, 1], [-72, 76, 2], [-30, 90, 2.5], [10, 84, 2], [40, 64, 1.5], [60, 30, 1], [64, -10, 0.8],
+    [80, -40, 0.6], [108, -50, 0.6], [120, -80, 0.6], [100, -108, 0.6], [60, -110, 0.6], [20, -100, 0.8], [-10, -110, 0.6], [-50, -104, 0.4],
+    [-84, -90, 0.2],
+  ],
+  bridges: [[[36, -104], [4, -104]]],
+  lakes: [{ at: [130, 30], size: [70, 80] }, { at: [20, -110], size: [22, 16] }, { at: [-10, 30], size: [36, 28] }],
+  shortcut: { width: 6, points: [[66, -20], [76, -56], [88, -88], [98, -106]] },
+  ramps: [{ at: [-103, 6], length: 11, height: 1.9 }],
+  pads: [{ at: [-102, -36], side: 3 }, { at: [-50, 86], side: 0 }, { at: [62, 10], side: 0 }, { at: [-30, -107], side: 0 }],
+  crossers: [{ kind: 'crab', at: [62, 0], count: 3, gap: 4 }, { kind: 'crab', at: [116, -70], count: 2, gap: 4 }, { kind: 'crab', at: [-10, 87], count: 2, gap: 4 }],
+  rails: [[[60, 30], [64, -10], -1]],
+  houses: [[-130, 10, 1.5], [-60, 116, 1.4], [-20, 118, 1.6]],
+  fences: [[[-96, 40], [-72, 76], 1]],
+  lamps: [[[-104, -10], [-72, 76], -1], [[100, -108], [20, -100], 1]],
+  cones: [[64, -30], [70, -42]],
+  scatter: [
+    ['barrel', 10, { out: 1, within: 5, room: 1.5 }], ['crate', 10, { out: 1, within: 5, room: 1.5 }],
+    ['round_tree', 60, { scale: [1, 1.6], room: 3 }], ['bush', 80, { out: 2.5, scale: [0.8, 1.4], room: 1.2 }], ['rock', 50, { scale: [0.7, 1.8], room: 1.6 }]],
+  look: {
+    ...MEADOW_LOOK,
+    music: { bpm: 116, root: 52, scale: 'major', chords: [0, 5, 3, 4], swing: 0.3 },
+    skyTop: '#6fc0e0', horizon: '#fbe9c9', sand: '#f3dfae', water: '#4fb8c9',
+    grass: ['#c8cf8c', '#b6bf7c'], tufts: ['#a5b46a', '#e8d9a0', '#f5efe0', '#e5959e'],
+  },
+};
+
+TRACKS.push(RUSH_HOUR, NEON_NIGHTS, SKYWAY_WORKS, DUNE_DRIFT, CANYON_CHASE, TOMB_RUSH, WINDMILL_MEADOWS, MUSHROOM_HOLLOW, CRAB_COVE);
+
+// Grand Prix cups: four races each, run in this order, the cup's big track last.
 export const CUPS = [
-  { id: 'city', name: 'City Cup', badge: '🏙', tracks: ['lakeside', 'graveyard', 'autumn', 'city'] },
-  { id: 'desert', name: 'Sand Desert Cup', badge: '🏜', tracks: ['autumn', 'lakeside', 'graveyard', 'oasis'] },
-  { id: 'grass', name: 'Grasslands Cup', badge: '🌿', tracks: ['graveyard', 'autumn', 'lakeside', 'aviator'] },
+  { id: 'city', name: 'City Cup', badge: '🏙', tracks: ['rushhour', 'neon', 'skyway', 'city'] },
+  { id: 'desert', name: 'Sand Desert Cup', badge: '🏜', tracks: ['dunes', 'canyon', 'tomb', 'oasis'] },
+  { id: 'grass', name: 'Grasslands Cup', badge: '🌿', tracks: ['windmill', 'mushroom', 'cove', 'aviator'] },
 ];
+
+// the track list shows the classics first, then each cup's tracks in race order
+const ORDER = ['lakeside', 'autumn', 'graveyard', ...CUPS.flatMap((c) => c.tracks)];
+TRACKS.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Builder, COLORED, onMap, seeded, TUFTS } from './builder.js';
 import { instancedProp } from './models.js';
 import { THEMES } from './themes.js';
+import { buildGimmicks } from './themes/gimmicks.js';
 import { TRACKS } from './tracks.js';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
@@ -231,6 +232,7 @@ export class Track extends World {
     this.buildBarriers();
     this.placeProps();
     THEMES[plan.theme]?.(this);
+    buildGimmicks(this);
   }
 
   // forces from the track on a car, every physics step: sand pits pull you in and slow you down,

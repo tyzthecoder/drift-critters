@@ -76,6 +76,9 @@ const TIPS = [
   'In Aviator Danger, the sharp path is faster but has no barriers.',
   'Sand pits pull you in: steer outwards to escape.',
   'Your teammate\'s points count towards your team score.',
+  'Bouncy mushrooms in Mushroom Hollow throw you up and give you a little boost.',
+  'Buses, cows and crabs don\'t stop for anybody. Go round them!',
+  'In Time Trial your best run comes back as a see-through ghost to race.',
 ];
 export function show(name) {
   if (name === 'loading') $('tip').textContent = `Tip: ${TIPS[Math.floor(Math.random() * TIPS.length)]}`;
