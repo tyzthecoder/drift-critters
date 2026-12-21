@@ -4,6 +4,7 @@
 
 const LAKESIDE = {
   id: 'lakeside', name: 'Lakeside Village', blurb: 'Sunny bends around the lake', seed: 11,
+  scenery: { beach: { palms: 0, umbrellas: 10 } },
   width: 14,
   hills: 1.1,
   water: -1.6,
@@ -42,6 +43,7 @@ const LAKESIDE = {
 
 const AUTUMN = {
   id: 'autumn', name: 'Maple Ridge', blurb: 'Up and over the autumn hills', seed: 29,
+  scenery: { herd: 6 },
   width: 13,
   hills: 2.2,
   road: [
@@ -198,6 +200,7 @@ const SAND_LOOK = {
 
 const OUTBACK_OASIS = {
   id: 'oasis', name: 'Outback Oasis', blurb: 'Through the pyramid, round the oasis, past the sand pit', seed: 71, cup: 'desert',
+  scenery: { mesas: 4 },
   theme: 'desert', offroad: 'sand',
   width: 13,
   hills: 1.6,
@@ -243,6 +246,7 @@ const GAP_POINT = AVIATOR_ROAD.findIndex((p) => p[3] === 'gap');
 
 const AVIATOR_DANGER = {
   id: 'aviator', name: 'Aviator Danger', blurb: 'Above the clouds, into the storm. Mind the edge!', seed: 93, cup: 'grass',
+  scenery: { islands: 14, kites: 10 },
   theme: 'sky', flat: true, floating: true, groundY: -60, ring: 0, hills: 0, split: true,
   width: 12,
   road: AVIATOR_ROAD,
@@ -357,6 +361,7 @@ const SKYWAY_WORKS = {
 
 const DUNE_DRIFT = {
   id: 'dunes', name: 'Dune Drift', blurb: 'Big dunes, two sand pits and runaway tumbleweeds', seed: 37, cup: 'desert',
+  scenery: { mesas: 5 },
   theme: 'desert', offroad: 'sand',
   width: 14,
   hills: 3,
@@ -381,6 +386,7 @@ const DUNE_DRIFT = {
 
 const CANYON_CHASE = {
   id: 'canyon', name: 'Canyon Chase', blurb: 'Through the rock tunnel, past rolling boulders', seed: 41, cup: 'desert',
+  scenery: { cliffs: { gap: 7, out: 11, height: [10, 22] }, mesas: 6 },
   theme: 'desert', offroad: 'sand',
   width: 13,
   hills: 2,
@@ -407,6 +413,7 @@ const CANYON_CHASE = {
 
 const TOMB_RUSH = {
   id: 'tomb', name: 'Tomb Rush', blurb: 'A moonlit pyramid packed with mummies', seed: 59, cup: 'desert',
+  scenery: { mesas: 4 },
   theme: 'desert', offroad: 'sand',
   width: 13,
   hills: 1.2,
@@ -439,6 +446,7 @@ const MEADOW_LOOK = { ...LAKESIDE.look };
 
 const WINDMILL_MEADOWS = {
   id: 'windmill', name: 'Windmill Meadows', blurb: 'Windmills, hay and cows that won\'t move', seed: 61, cup: 'grass',
+  scenery: { herd: 16 },
   width: 14,
   hills: 1.4,
   water: -2,
@@ -465,6 +473,7 @@ const WINDMILL_MEADOWS = {
 
 const MUSHROOM_HOLLOW = {
   id: 'mushroom', name: 'Mushroom Hollow', blurb: 'A twilight forest with bouncy mushrooms', seed: 67, cup: 'grass',
+  scenery: { toadstools: 40 },
   width: 13,
   hills: 2,
   road: [
@@ -497,6 +506,7 @@ const MUSHROOM_HOLLOW = {
 
 const CRAB_COVE = {
   id: 'cove', name: 'Crab Cove', blurb: 'Along the beach and over the bay, mind the crabs', seed: 79, cup: 'grass',
+  scenery: { beach: { palms: 26, umbrellas: 18 } },
   width: 14,
   hills: 1,
   water: -1.6,

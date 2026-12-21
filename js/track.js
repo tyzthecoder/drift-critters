@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { Builder, COLORED, onMap, seeded, TUFTS } from './builder.js';
 import { instancedProp } from './models.js';
 import { THEMES } from './themes.js';
+import { buildDecor } from './themes/decor.js';
 import { buildGimmicks } from './themes/gimmicks.js';
+import { buildScenery } from './themes/scenery.js';
 import { TRACKS } from './tracks.js';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
@@ -77,6 +79,11 @@ export const BREAKABLE = {
   bin: { radius: 0.4, slow: 0.05, back: 14 },
   pot: { radius: 0.45, slow: 0.05, back: 14 },
   hay: { radius: 0.7, slow: 0.1, back: 15 },
+  chevron_l: { radius: 1.0, slow: 0.05, back: 16 },
+  chevron_r: { radius: 1.0, slow: 0.05, back: 16 },
+  tyres: { radius: 0.5, slow: 0.12, back: 15 },
+  arrow_l: { radius: 1.0, slow: 0.05, back: 16 },
+  arrow_r: { radius: 1.0, slow: 0.05, back: 16 },
 };
 const SMASH = { launch: 0.85, up: [4, 8], spin: 12, gravity: 22, fade: 2.2 }; // how smashed things fly
 
@@ -239,6 +246,8 @@ export class Track extends World {
     this.placeProps();
     THEMES[plan.theme]?.(this);
     buildGimmicks(this);
+    buildScenery(this);
+    buildDecor(this);
   }
 
   // forces from the track on a car, every physics step: sand pits pull you in and slow you down,
@@ -594,8 +603,15 @@ export class Track extends World {
       build.quad(l, r, main.point(to, w, height), main.point(to, -w, height), look.ramp[1], main.point(to + 1).sub(main.point(to)));
       this.addWall(l.x, l.z, r.x, r.z, l.y + height, r.y + height);
     }
-    this.buildTunnels(build);
     this.group.add(build.mesh(COLORED));
+    const tunnels = new Builder();
+    this.buildTunnels(tunnels);
+    if (tunnels.positions.length) { // the camera stays inside them
+      const mesh = tunnels.mesh(COLORED);
+      mesh.castShadow = true;
+      this.group.add(mesh);
+      this.solids.push(mesh);
+    }
 
     this.pads = this.plan.pads.map((pad) => {
       const side = pad.side ?? 0, s = this.along(pad), p = main.point(s, side, 0.01), here = main.sample(s + 0.01);

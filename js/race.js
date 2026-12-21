@@ -147,7 +147,7 @@ export class Race {
     const along = car.velocity.x * road.tx + car.velocity.z * road.tz;
     racer.wrongFor = along < -3 ? racer.wrongFor + dt : 0;
     racer.stuckFor = racer.autopilot && car.speed < 2 && !(car.carryLeft > 0) ? racer.stuckFor + dt : 0;
-    if (racer.stuckFor > STUCK_TIME) this.respawn(racer);
+    if (racer.stuckFor > STUCK_TIME || (racer.autopilot && racer.bot.wantsRescue)) { racer.bot.wantsRescue = false; this.respawn(racer); }
   }
 
   finishLap(racer) {

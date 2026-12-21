@@ -16,7 +16,7 @@ export const DESERT = {
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 const { lerp } = THREE.MathUtils;
 
-function boxAt(build, x, y, z, w, h, d, color, turn = 0) {
+export function boxAt(build, x, y, z, w, h, d, color, turn = 0) {
   const sin = Math.sin(turn), cos = Math.cos(turn);
   const at = (a, b, yy) => v(x + a * cos + b * sin, yy, z - a * sin + b * cos);
   const ring = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
@@ -24,7 +24,7 @@ function boxAt(build, x, y, z, w, h, d, color, turn = 0) {
 }
 
 // a little round-ish shape: n sided prism from y0 to y1, radius r0 at the bottom and r1 at the top
-function prism(build, x, y0, z, r0, y1, r1, sides, color, top = color) {
+export function prism(build, x, y0, z, r0, y1, r1, sides, color, top = color) {
   for (let k = 0; k < sides; k++) {
     const a0 = k / sides * Math.PI * 2, a1 = (k + 1) / sides * Math.PI * 2;
     const p = (r, a, y) => v(x + Math.sin(a) * r, y, z + Math.cos(a) * r);
@@ -33,7 +33,7 @@ function prism(build, x, y0, z, r0, y1, r1, sides, color, top = color) {
   }
 }
 
-function palm(build, x, y, z, height, lean, random, look) {
+export function palm(build, x, y, z, height, lean, random, look) {
   let px = x, pz = z, py = y;
   const dir = random() * Math.PI * 2, pieces = 6;
   for (let k = 0; k < pieces; k++) { // a curved trunk of rings
@@ -271,6 +271,7 @@ export function buildDesert(track) {
     };
     track.animations.push((time) => { clock = time; place(time); });
     place(0);
+    (track.walkers ??= []).push(...mummies.map((m) => ({ s: m.s, at: m.at, radius: DESERT.mummyRadius }))); // bots steer round these
     track.forces.push((car) => {
       for (const m of mummies) {
         const dx = car.position.x - m.at.x, dz = car.position.z - m.at.z, d = Math.hypot(dx, dz);

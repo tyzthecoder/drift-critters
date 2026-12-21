@@ -28,7 +28,7 @@ function block(b, x0, x1, y0, y1, z0, z1, color) {
   b.box([v(x0, y0, z0), v(x1, y0, z0), v(x1, y0, z1), v(x0, y0, z1)], [v(x0, y1, z0), v(x1, y1, z0), v(x1, y1, z1), v(x0, y1, z1)], color);
 }
 // all of these face +Z and stand on y = 0
-function cow(b) {
+export function cow(b) {
   block(b, -0.55, 0.55, 0.7, 1.5, -1.1, 0.9, '#f7efdf');      // body
   block(b, -0.56, 0.1, 0.9, 1.51, -0.6, 0.2, '#2f2836');      // a black patch
   block(b, 0.2, 0.57, 0.8, 1.3, 0.3, 0.8, '#2f2836');
@@ -40,7 +40,7 @@ function cow(b) {
   block(b, 0.1, 0.25, 1.45, 1.6, 1.6, 1.62, '#2f2836');
   for (const [x, z] of [[-0.4, -0.9], [0.4, -0.9], [-0.4, 0.7], [0.4, 0.7]]) block(b, x - 0.13, x + 0.13, 0, 0.75, z - 0.13, z + 0.13, '#e8dcc6');
 }
-function sheep(b) {
+export function sheep(b) {
   block(b, -0.5, 0.5, 0.45, 1.2, -0.7, 0.6, '#fbf6ec');
   block(b, -0.25, 0.25, 0.75, 1.2, 0.6, 1.0, '#2f2836');
   block(b, -0.18, -0.06, 0.98, 1.06, 1.0, 1.02, '#fbf6ec');
@@ -132,7 +132,8 @@ export function buildGimmicks(track) {
     place(0);
   }
   if (crossers.length) {
-    track.crossers = crossers; // bots look at these
+    track.crossers = crossers;
+    (track.walkers ??= []).push(...crossers.map((c) => ({ s: c.s, at: c.at, radius: c.kind.radius + (c.kind.long ? 3 : 0) }))); // bots steer round these
     track.forces.push((car) => {
       for (const c of crossers) {
         const r = c.kind.radius + 0.7;

@@ -18,7 +18,11 @@ export const BOTS = {
   missedBy: 5,           // metres off the side of a shortcut before a bot gives up on it and goes back to the main road
   stuckAfter: 0.6,       // seconds pushing at a standstill before backing out...
   reverseFor: 0.9,       // ...for this long, steering the other way
+  tries: 3,              // backing out this many times...
+  triesWithin: 12,       // ...within this many seconds, without getting 15 m further, gets it put back on the road
   pitRoom: 3,            // metres of clearance bots keep from the middle of a sand pit
+  dodgeAhead: 32,        // metres ahead that bots start steering round animals and buses on the road
+  dodgeRoom: 1.6,        // metres they leave between their kart and them
 };
 
 export class Bot {
@@ -71,7 +75,13 @@ export class Bot {
     this.time += dt;
     // stuck against something: back out of it, steering the other way, then try again
     this.pushing = car.speed < 1.5 && car.grounded && !(car.carryLeft > 0) && !(this.reverseLeft > 0) ? (this.pushing ?? 0) + dt : 0;
-    if (this.pushing > B.stuckAfter) { this.reverseLeft = B.reverseFor; this.pushing = 0; this.reverseSteer = -Math.sign(input.steer || 1); }
+    if (this.pushing > B.stuckAfter) {
+      this.reverseLeft = B.reverseFor; this.pushing = 0; this.reverseSteer = -Math.sign(input.steer || 1);
+      // backed out several times without getting anywhere: ask to be put back on the road
+      this.tries = (this.tries ?? []).filter((t) => this.time - t.time < B.triesWithin && Math.abs(t.s - s) < 15);
+      this.tries.push({ time: this.time, s });
+      if (this.tries.length >= B.tries) { this.tries = []; this.wantsRescue = true; }
+    }
     if (this.reverseLeft > 0) {
       this.reverseLeft -= dt;
       Object.assign(input, { throttle: 0, brake: 1, steer: this.reverseSteer, drift: false });
@@ -104,6 +114,13 @@ export class Bot {
     for (const pit of this.track.pits ?? []) { // steer round sand pits: aim for the side of the road away from the middle
       const p = ribbon.point(at), off = (pit.x - p.x) * ribbon.sample(at).lx + (pit.z - p.z) * ribbon.sample(at).lz;
       if (Math.hypot(pit.x - p.x, pit.z - p.z) < pit.radius + 4) lane = clamp(Math.abs(off) < room ? -Math.sign(off || 1) : lane, -1, 1) * Math.min(1, (pit.core + B.pitRoom) / Math.max(1, room));
+    }
+    for (const w of this.track.walkers ?? []) { // cows, buses, crabs, mummies on the road ahead: go round them
+      const ahead = this.track.gap(s, w.s);
+      if (ahead < 4 || ahead > B.dodgeAhead || ribbon !== this.track.main) continue;
+      const here = ribbon.sample(w.s), d = (w.at.x - here.x) * here.lx + (w.at.z - here.z) * here.lz; // where it is across the road
+      if (Math.abs(d) > ribbon.half + w.radius) continue;
+      if (Math.abs(lane * room - d) < w.radius + B.dodgeRoom) lane = clamp((d - Math.sign(d || 1) * (w.radius + B.dodgeRoom + 1)) / room, -1, 1);
     }
     for (const pad of this.track.pads) {
       const left = this.track.gap(s, pad.s);

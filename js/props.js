@@ -46,4 +46,36 @@ export const PROPS = {
       b.tri(v(-0.6, 0.6, 0), p(a0, -0.6), p(a1, -0.6), '#c9a24a');
     }
   }),
+  // corner signs: a red board on two legs with three white chevrons pointing the way round (left or right as you look at it)
+  chevron_l: geometry((b) => chevron(b, -1)),
+  chevron_r: geometry((b) => chevron(b, 1)),
+  // a stack of three old tyres with a painted band, at the apex of a big corner
+  tyres: geometry((b) => {
+    for (let t = 0; t < 3; t++) {
+      round(b, 0.42, 0.42, t * 0.3, t * 0.3 + 0.28, t === 1 ? '#d66a60' : '#2f2836', 9, false);
+      round(b, 0.2, 0.2, t * 0.3 + 0.27, t * 0.3 + 0.29, '#4a4452', 9);
+    }
+  }),
+  // the sign before a shortcut: a big arrow pointing to it
+  arrow_l: geometry((b) => arrowSign(b, -1)),
+  arrow_r: geometry((b) => arrowSign(b, 1)),
 };
+
+// facing +Z; `way` -1 points to the left of whoever looks at it, 1 to the right
+function chevron(b, way) {
+  for (const x of [-0.9, 0.9]) box(b, x - 0.08, x + 0.08, 0, 2.3, -0.08, 0.08, '#2f2836');
+  box(b, -1.3, 1.3, 1.1, 2.4, 0.08, 0.2, '#d66a60');
+  const at = (x, y) => v(x * way, y, 0.21);
+  for (const k of [-0.75, 0, 0.75]) {
+    b.quad(at(k + 0.25, 1.75), at(k + 0.09, 1.75), at(k - 0.21, 2.15), at(k - 0.05, 2.15), '#f7efdf', v(0, 0, 1));
+    b.quad(at(k + 0.25, 1.75), at(k - 0.05, 1.35), at(k - 0.21, 1.35), at(k + 0.09, 1.75), '#f7efdf', v(0, 0, 1));
+  }
+}
+function arrowSign(b, way) {
+  box(b, -0.1, 0.1, 0, 3.2, -0.1, 0.1, '#8f6748');
+  box(b, -1.4, 1.4, 2.0, 3.3, 0.1, 0.22, '#e8bd66');
+  const at = (x, y) => v(x * way, y, 0.23);
+  b.quad(at(-1.0, 2.53), at(0.3, 2.53), at(0.3, 2.77), at(-1.0, 2.77), '#2f2836', v(0, 0, 1));
+  b.tri(at(0.3, 2.23), at(1.05, 2.65), at(0.3, 3.07), '#2f2836');
+  b.tri(at(0.3, 3.07), at(1.05, 2.65), at(0.3, 2.23), '#2f2836');
+}

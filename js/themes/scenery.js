@@ -1,0 +1,208 @@
+import * as THREE from 'three';
+import { Builder, COLORED } from '../builder.js';
+import { boxAt, palm, prism } from './desert.js';
+import { cow, sheep } from './gimmicks.js';
+
+// Extra scenery any track can ask for in its plan, so it looks finished:
+//   cliffs: { gap, out, height }      rock walls both sides of the road (a canyon)
+//   mesas: count                      big flat-topped rocks far off, on the horizon
+//   beach: { palms, umbrellas }       palms, sunshades and towels along the shore of its lakes
+//   toadstools: count                 giant mushrooms in the woods
+//   herd: count                       cows and sheep grazing in the fields
+//   islands: count                    rocky islands floating below a sky track, with trees on top
+//   kites: count                      little hot air balloons drifting around a sky track
+export const SCENERY = {
+  cliffClear: 7,      // metres of room a cliff leaves to any road
+  mesaFrom: 70,       // mesas stand this far from the road at least...
+  mesaTo: 150,        // ...and at most
+  shoreFrom: 1.5,     // beach things stand on dry ground this close to the water...
+  shoreTo: 16,        // ...and no further
+  balloonDrift: 0.25, // how fast the little balloons bob up and down
+};
+
+const v = (x, y, z) => new THREE.Vector3(x, y, z);
+const PALM_LOOK = { trunk: ['#a7804f', '#8f6b40'], frond: ['#6aa84f', '#558f3e'] };
+
+export function buildScenery(track) {
+  const { plan, random, look } = track;
+  const want = plan.scenery ?? {};
+  if (!Object.keys(want).length) return;
+  const build = new Builder(), solid = new Builder();
+  const { x0, z0, size, nx, nz } = track.ground;
+  const anywhere = () => [x0 + random() * nx * size, z0 + random() * nz * size];
+  const offRoad = (x, z) => track.roadEdge(x, z).off;
+  const ground = (x, z) => track.groundHeight(x, z);
+  const free = (x, z, room) => !track.nearAnyRoad(x, z, room) && !Object.values(track.spots).some((list) => list.some((p) => Math.hypot(p.x - x, p.z - z) < 2.5));
+  const stone = look.stone ?? ['#c9a36b', '#b8935c', '#a6834f'];
+
+  // ---- canyon walls: stacks of layered rock both sides of the road
+  if (want.cliffs) {
+    const { gap = 7, out = 12, height = [9, 18] } = want.cliffs;
+    const main = track.main;
+    for (let s = 0; s < main.length; s += gap) {
+      const here = main.sample(s);
+      if (here.deck || here.bridge || here.gap) continue;
+      for (const side of [-1, 1]) {
+        const d = side * (main.edge + out + random() * 5), p = main.point(s, d);
+        if (!free(p.x, p.z, SCENERY.cliffClear) || (track.hazard?.(p))) continue;
+        const y = ground(p.x, p.z) - 1, tall = THREE.MathUtils.lerp(height[0], height[1], random()), w = 5 + random() * 4;
+        let h = y, wide = w;
+        for (let k = 0; h < y + tall; k++) { // layers, a little narrower going up
+          const step = 2 + random() * 2.5;
+          boxAt(solid, p.x + (random() - 0.5) * 0.8, h, p.z + (random() - 0.5) * 0.8, wide, step, wide * (0.8 + random() * 0.4), stone[k % stone.length], here.heading + (random() - 0.5) * 0.4);
+          h += step;
+          wide *= 0.9 + random() * 0.08;
+        }
+        track.addPost(p.x, p.z, w * 0.45, h);
+      }
+    }
+  }
+
+  // ---- mesas on the horizon
+  for (let placed = 0, tries = 0; placed < (want.mesas ?? 0) && tries < 3000; tries++) {
+    const [x, z] = anywhere(), off = offRoad(x, z);
+    if (off < SCENERY.mesaFrom || off > SCENERY.mesaTo) continue;
+    const y = ground(x, z) - 2, w = 14 + random() * 22, d = w * (0.6 + random() * 0.6), tall = 14 + random() * 22, turn = random() * 3;
+    boxAt(build, x, y, z, w * 1.25, tall * 0.35, d * 1.25, stone[2], turn);   // the slope round the foot
+    boxAt(build, x, y + tall * 0.35, z, w, tall * 0.5, d, stone[0], turn);     // the cliffs
+    boxAt(build, x, y + tall * 0.85, z, w * 0.92, tall * 0.15, d * 0.92, stone[1], turn); // the cap
+    placed++;
+  }
+
+  // ---- the beach: palms, sunshades and towels round the lakes
+  if (want.beach) {
+    const { palms = 20, umbrellas = 12 } = want.beach;
+    const shore = (x, z) => {
+      const y = ground(x, z);
+      if (y < track.water + 0.4) return false;
+      for (let r = SCENERY.shoreFrom; r <= SCENERY.shoreTo; r += 2.5) {
+        for (let a = 0; a < 6; a++) if (ground(x + Math.sin(a) * r, z + Math.cos(a) * r) < track.water) return true;
+      }
+      return false;
+    };
+    const stripes = [['#d66a60', '#f7efdf'], ['#58aea6', '#f7efdf'], ['#e8bd66', '#f7efdf'], ['#8573a8', '#f7efdf']];
+    for (let placed = 0, tries = 0; placed < palms + umbrellas && tries < 8000; tries++) {
+      const [x, z] = anywhere();
+      if (!shore(x, z) || !free(x, z, 3) || offRoad(x, z) > 60) continue;
+      const y = ground(x, z);
+      if (placed < palms) {
+        palm(build, x, y - 0.2, z, 5 + random() * 3, 1 + random() * 2.5, random, PALM_LOOK);
+        track.addPost(x, z, 0.35, y + 6);
+      } else { // a sunshade with a towel under it
+        const colors = stripes[Math.floor(random() * stripes.length)], tilt = (random() - 0.5) * 0.3;
+        prism(build, x, y - 0.2, z, 0.05, y + 2.4, 0.05, 4, '#f7efdf');
+        for (let k = 0; k < 8; k++) {
+          const a0 = k / 8 * Math.PI * 2, a1 = (k + 1) / 8 * Math.PI * 2;
+          build.tri(v(x, y + 2.7, z), v(x + Math.sin(a0) * 1.6, y + 2.1 + Math.sin(a0) * tilt, z + Math.cos(a0) * 1.6),
+            v(x + Math.sin(a1) * 1.6, y + 2.1 + Math.sin(a1) * tilt, z + Math.cos(a1) * 1.6), colors[k % 2]);
+        }
+        boxAt(build, x + 1.1, y - 0.05, z + 0.4, 0.9, 0.1, 1.8, colors[0], random() * 3);
+        track.addPost(x, z, 0.1, y + 2.6);
+      }
+      placed++;
+    }
+  }
+
+  // ---- giant toadstools in the woods
+  const caps = [['#e2435a', '#f7efdf'], ['#8a6fb5', '#e8dcf7'], ['#58aea6', '#f7efdf'], ['#e8bd66', '#fff3d6']];
+  for (let placed = 0, tries = 0; placed < (want.toadstools ?? 0) && tries < 4000; tries++) {
+    const [x, z] = anywhere(), off = offRoad(x, z), big = 1.5 + random() * 3;
+    if (off < 6 + big * 2.5 || off > 55 || !free(x, z, 6 + big * 2.5)) continue; // the bigger, the further back: caps never hang over the road
+    const y = ground(x, z), [cap, dots] = caps[Math.floor(random() * caps.length)];
+    prism(build, x, y - 0.3, z, 0.45 * big, y + 2.2 * big, 0.35 * big, 7, '#f3e6cc');
+    for (let k = 0; k < 10; k++) {
+      const a0 = k / 10 * Math.PI * 2, a1 = (k + 1) / 10 * Math.PI * 2;
+      const q = (r, a, yy) => v(x + Math.sin(a) * r * big, y + yy * big, z + Math.cos(a) * r * big);
+      build.quad(q(1.6, a0, 2.0), q(1.6, a1, 2.0), q(1.0, a1, 2.7), q(1.0, a0, 2.7), cap, v(Math.sin(a0), 0.6, Math.cos(a0)));
+      build.tri(v(x, y + 2.95 * big, z), q(1.0, a0, 2.7), q(1.0, a1, 2.7), k % 3 ? cap : dots);
+      build.quad(q(1.6, a0, 2.0), q(1.6, a1, 2.0), q(0.4, a1, 2.05), q(0.4, a0, 2.05), '#f0d9b5', v(0, -1, 0)); // the gills underneath
+    }
+    if (off < 30) track.addPost(x, z, 0.45 * big, y + 2 * big);
+    placed++;
+  }
+
+  // ---- cows and sheep grazing in the fields, nodding their heads now and then
+  if (want.herd) {
+    const animals = [];
+    for (let tries = 0; animals.length < want.herd && tries < 3000; tries++) {
+      const [x, z] = anywhere(), off = offRoad(x, z);
+      if (off < 8 || off > 45 || !free(x, z, 8) || ground(x, z) < track.water + 0.5) continue;
+      animals.push({ x, z, y: ground(x, z), turn: random() * 6.3, kind: random() < 0.55 ? 'cow' : 'sheep', phase: random() * 9 });
+    }
+    for (const [kind, draw] of [['cow', cow], ['sheep', sheep]]) {
+      const list = animals.filter((a) => a.kind === kind);
+      if (!list.length) continue;
+      const b = new Builder();
+      draw(b);
+      const herd = new THREE.InstancedMesh(b.mesh(COLORED).geometry, COLORED, list.length);
+      herd.castShadow = true;
+      const dummy = new THREE.Object3D();
+      const place = (time) => {
+        list.forEach((a, i) => {
+          dummy.position.set(a.x, a.y, a.z);
+          dummy.rotation.set(Math.max(0, Math.sin(time * 0.7 + a.phase)) * 0.12, a.turn + Math.sin(time * 0.13 + a.phase) * 0.3, 0); // heads down to graze
+          dummy.updateMatrix();
+          herd.setMatrixAt(i, dummy.matrix);
+        });
+        herd.instanceMatrix.needsUpdate = true;
+      };
+      place(0);
+      track.group.add(herd);
+      track.animations.push((time) => place(time));
+      for (const a of list) track.addPost(a.x, a.z, kind === 'cow' ? 1.1 : 0.7, a.y + 1.6);
+    }
+  }
+
+  // ---- sky tracks: rocky islands floating far below the road, and little balloons drifting about
+  if (want.islands) {
+    const roads = track.ribbons.flatMap((r) => r.samples);
+    const low = Math.min(...roads.map((p) => p.y));
+    for (let placed = 0, tries = 0; placed < want.islands && tries < 2000; tries++) {
+      const x = x0 + nx * size / 2 + (random() - 0.5) * (nx * size + 160), z = z0 + nz * size / 2 + (random() - 0.5) * (nz * size + 160);
+      const y = low - 12 - random() * 30, r = 6 + random() * 10;
+      if (roads.some((p) => Math.hypot(p.x - x, p.z - z) < r + 14)) continue;
+      prism(build, x, y - r * 1.4, z, 0.2, y, r, 7, stone[1], look.grass?.[0] ?? '#9cc088'); // an upside-down cone of rock, grass on top
+      prism(build, x, y - r * 0.6, z, r * 0.55, y - 0.01, r, 7, stone[0], look.grass?.[0] ?? '#9cc088');
+      for (let k = 0; k < 3; k++) { // a few round trees
+        const a = random() * 6.3, d = random() * r * 0.6, tx = x + Math.sin(a) * d, tz = z + Math.cos(a) * d;
+        prism(build, tx, y, tz, 0.3, y + 2.2, 0.25, 5, '#8f6748');
+        prism(build, tx, y + 1.8, tz, 1.6, y + 4.6, 0.3, 6, '#7aa26b');
+      }
+      placed++;
+    }
+  }
+  if (want.kites) {
+    const group = new THREE.Group(), kites = [];
+    const colors = look.balloon ?? ['#e5959e', '#f7efdf', '#7fb2cc', '#e8bd66'];
+    for (let k = 0; k < want.kites; k++) {
+      const b = new Builder();
+      for (let g = 0; g < 8; g++) {
+        for (let r = 0; r < 4; r++) {
+          const a0 = g / 8 * Math.PI * 2, a1 = (g + 1) / 8 * Math.PI * 2, t0 = r / 4, t1 = (r + 1) / 4;
+          const radius = (t) => Math.sin(Math.PI * (0.15 + t * 0.85)) * 3;
+          const p = (a, t) => v(Math.sin(a) * radius(t), t * 6, Math.cos(a) * radius(t));
+          b.quad(p(a0, t0), p(a1, t0), p(a1, t1), p(a0, t1), colors[(g + k) % colors.length], v(Math.sin(a0), 0, Math.cos(a0)));
+        }
+      }
+      const basket = [[-0.6, -0.6], [0.6, -0.6], [0.6, 0.6], [-0.6, 0.6]];
+      b.box(basket.map(([x, z]) => v(x, -2.4, z)), basket.map(([x, z]) => v(x, -1.5, z)), '#a8764f');
+      const mesh = b.mesh(COLORED);
+      const x = x0 + random() * nx * size, z = z0 + random() * nz * size;
+      const roads = track.ribbons.flatMap((r) => r.samples), near = roads.reduce((m, p) => Math.min(m, Math.hypot(p.x - x, p.z - z)), Infinity);
+      if (near < 25) continue;
+      mesh.position.set(x, 8 + random() * 40, z);
+      kites.push({ mesh, y: mesh.position.y, phase: random() * 9 });
+      group.add(mesh);
+    }
+    track.group.add(group);
+    track.animations.push((time) => { for (const k of kites) { k.mesh.position.y = k.y + Math.sin(time * SCENERY.balloonDrift + k.phase) * 3; k.mesh.rotation.y = time * 0.1 + k.phase; } });
+  }
+
+  for (const [b, isSolid] of [[build, false], [solid, true]]) {
+    if (!b.positions.length) continue;
+    const mesh = b.mesh(COLORED);
+    mesh.castShadow = true;
+    track.group.add(mesh);
+    if (isSolid) track.solids.push(mesh); // the camera doesn't go through canyon walls
+  }
+}
