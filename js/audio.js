@@ -1,5 +1,6 @@
 // All sound goes through here. Files live in /sounds, see sounds/make_sounds.mjs.
 // Anything without a file is made in code instead (synth.js).
+import { makeMusic } from './music.js';
 import { synthesize } from './synth.js';
 
 const MADE = ['ting', 'whoosh', 'land', 'wall', 'trick', 'thunder', 'smash']; // always made in code
@@ -36,7 +37,8 @@ export class Sound {
     for (const name of MADE) this.buffers[name] = synthesize(ctx, name);
     this.engine = this.loop('engine', 0);
     this.screech = this.loop('screech', 0);
-    this.music = this.loop('music', VOLUME.music);
+    if (this.song) this.setSong(this.song);
+    else this.music = this.loop('music', VOLUME.music);
     this.setMood(this.mood ?? 1);
   }
 
@@ -61,10 +63,43 @@ export class Sound {
     source.start();
   }
 
+  // each track has its own tune, made in code from its look.music settings (see music.js)
+  setSong(settings) {
+    this.song = settings;
+    if (!this.ctx) return; // made as soon as sound is allowed
+    const key = JSON.stringify(settings);
+    this.songs ??= new Map();
+    if (!this.songs.has(key)) {
+      const { samples, rate } = makeMusic(settings);
+      const buffer = this.ctx.createBuffer(1, samples.length, rate);
+      buffer.getChannelData(0).set(samples);
+      this.songs.set(key, buffer);
+    }
+    if (this.playing === key) return;
+    this.playing = key;
+    this.musicSource?.stop(this.ctx.currentTime + 0.4);
+    this.musicGain?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.12);
+    const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
+    source.buffer = this.songs.get(key);
+    source.loop = true;
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(VOLUME.music * (this.musicVolume ?? 1), this.ctx.currentTime + 0.2, 0.3);
+    source.connect(gain).connect(this.master);
+    source.start(this.ctx.currentTime + 0.2);
+    this.musicSource = source;
+    this.musicGain = gain;
+    this.music = { rate: source.playbackRate, gain: gain.gain };
+  }
+
   // slower and lower music for the graveyard
   setMood(mood) {
     this.mood = mood;
     this.music?.rate.setTargetAtTime(mood, this.ctx.currentTime, 0.4);
+  }
+
+  setMusicOn(on) {
+    this.musicVolume = on ? 1 : 0;
+    this.musicGain?.gain.setTargetAtTime(VOLUME.music * this.musicVolume, this.ctx.currentTime, 0.1);
   }
 
   setOn(on) {

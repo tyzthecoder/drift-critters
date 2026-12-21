@@ -22,6 +22,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap; // soft edges, see SHADOWS in sky.
 const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.1, 400);
 const chase = new ChaseCamera(camera);
 const sound = new Sound(ui.settings.sound);
+sound.musicVolume = ui.settings.music === false ? 0 : 1;
 
 const lines = new SpeedLines(document.getElementById('lines'));
 const haze = new Haze();
@@ -102,7 +103,8 @@ async function startRace(trackId, player, level) {
   };
   game = { race, track, scene, sky, particles, skids, dust, subject: race.player ?? race.racers[2], tier: 0 };
   Object.assign(window.game, game);
-  sound.setMood(track.look.night ? 0.84 : 1);
+  sound.setSong(track.look.music ?? {});
+  sound.setMood(1);
   ui.prepareHud(track);
   paused = newRecord = false;
   resultsAt = Infinity;
@@ -290,6 +292,7 @@ function toggle(setting) {
   ui.saveSettings();
   ui.refreshToggles();
   if (setting === 'pixels' || setting === 'pixelsize') resize();
+  else if (setting === 'music') sound.setMusicOn(ui.settings.music);
   else sound.setOn(ui.settings.sound);
 }
 

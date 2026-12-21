@@ -29,6 +29,7 @@ const LAKESIDE = {
     ['bush', 110, { out: 2.5, scale: [0.8, 1.5], room: 1.2 }], ['rock', 45, { scale: [0.7, 1.7], room: 1.6 }],
   ],
   look: {
+    music: { bpm: 112, root: 48, scale: 'major', chords: [0, 4, 5, 3] },
     skyTop: '#7fb6d6', horizon: '#f0e2cb', fog: [80, 260], clouds: '#fff6ea',
     sun: '#fff1da', sunPower: 2.3, ambient: [0.62, 0.74, 0.82], ambientPower: 2.2,
     grass: ['#9cc088', '#86ad78'], sand: '#e6d3a3', water: '#6db4c4',
@@ -63,6 +64,7 @@ const AUTUMN = {
     ['bush', 110, { out: 2.5, scale: [0.8, 1.5], room: 1.1 }], ['rock', 60, { scale: [0.8, 2], room: 1.6 }], ['pumpkin', 26, { out: 2.5, within: 20, scale: [1, 1.8], room: 1 }],
   ],
   look: {
+    music: { bpm: 100, root: 53, scale: 'major', chords: [3, 0, 1, 4], swing: 0.3 },
     skyTop: '#8fb0c9', horizon: '#f4d3a6', fog: [70, 240], clouds: '#fbe8d0',
     sun: '#ffdcae', sunPower: 2.6, ambient: [0.8, 0.74, 0.74], ambientPower: 2.0,
     grass: ['#bcae68', '#a3985a'],
@@ -99,6 +101,7 @@ const GRAVEYARD = {
     ['pumpkin', 70, { out: 2, within: 26, scale: [1, 2], room: 1 }], ['bush', 60, { out: 2.5, scale: [0.8, 1.4], room: 1.2 }],
   ],
   look: {
+    music: { bpm: 92, root: 50, scale: 'minor', chords: [0, 5, 2, 6], lead: 0.8 },
     skyTop: '#1d1b3a', horizon: '#57508a', fog: [40, 190], stars: true, night: true,
     sun: '#b4c2ff', sunPower: 1.7, ambient: [0.5, 0.5, 0.82], ambientPower: 1.7,
     grass: ['#6f8a78', '#5b7569'],
@@ -157,6 +160,7 @@ const CITY_SCRAMBLE = {
     ['bin', 30, { out: 0.8, within: 4, room: 3 }], ['crate', 16, { out: 0.8, within: 5, room: 1.4 }], ['barrel', 10, { out: 0.8, within: 5, room: 1.4 }],
     ['round_tree', 16, { out: 2.5, within: 12, scale: [0.7, 1.1], room: 7 }], ['bush', 20, { out: 2, within: 8, scale: [0.6, 1], room: 4 }]],
   look: {
+    music: { bpm: 126, root: 45, scale: 'dorian', chords: [0, 3, 0, 3, 5, 4, 0, 3], swing: 0.2 },
     skyTop: '#86b9dd', horizon: '#f6e1c6', fog: [90, 300], clouds: '#fff4e6',
     sun: '#fff0d6', sunPower: 2.4, ambient: [0.66, 0.72, 0.82], ambientPower: 2.2,
     grass: ['#cfc8bc', '#c3bcaf'], water: '#7fc3cf',
@@ -177,6 +181,7 @@ TRACKS.push(CITY_SCRAMBLE);
 // ---------------------------------------------------------------- Sand Desert Cup
 
 const SAND_LOOK = {
+    music: { bpm: 104, root: 52, scale: 'arabic', chords: [0, 1, 0, 6] },
   skyTop: '#a98bb8', horizon: '#ffc58c', fog: [90, 300], clouds: '#ffe0c0',
   sun: '#ffcf9a', sunPower: 2.6, ambient: [0.86, 0.72, 0.66], ambientPower: 2.0,
   grass: ['#ecc98c', '#ddb677'], sand: '#f3dcaa', water: '#56b6bd',
@@ -249,6 +254,7 @@ const AVIATOR_DANGER = {
   balloons: [{ at: [80 * SKY_SCALE, 64 * SKY_SCALE] }],
   scatter: [],
   look: {
+    music: { bpm: 118, root: 55, scale: 'lydian', chords: [0, 1, 5, 4], lead: 0.9 },
     skyTop: '#7f6fb5', horizon: '#ffb3a3', fog: [140, 420], clouds: '#fff0f2',
     sun: '#ffd8c8', sunPower: 2.4, ambient: [0.86, 0.76, 0.84], ambientPower: 2.2,
     grass: ['#e6d6b6', '#dfcdab'], dirt: ['#d8c6a3', '#c4b190'],
