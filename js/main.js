@@ -8,8 +8,9 @@ import { listen } from './input.js';
 import { loadModel } from './models.js';
 import { LAPS, POINTS, Race } from './race.js';
 import { combine, DIFFICULTIES, DRIVERS, TEAMS, VEHICLES } from './roster.js';
+import { Lobby } from './online.js';
 import { Sky } from './sky.js';
-import { CUPS } from './tracks.js';
+import { CUPS, TRACKS } from './tracks.js';
 import { loadTrack } from './track.js';
 import * as ui from './ui.js';
 
@@ -107,6 +108,7 @@ async function startRace(trackId, player, level, entries = lineUp(player, ui.set
     snow: [pale('#ffffff', 0), pale('#dfe8f2', 0)],
   };
   game = { race, track, scene, sky, particles, skids, dust, subject: race.player ?? race.racers[2], tier: 0, entries, newRace: false };
+  if (online?.racing && player) { online.attach(race); game.online = true; game.waiting = !online.going; }
   // time trial: record this run, and race the saved best one as a see-through ghost
   game.recording = player && race.racers.length === 1 ? { driver: player.driver.id, vehicle: player.vehicle.id, frames: [] } : null;
   game.ghost = game.recording ? await makeGhost(trackId) : null;
@@ -121,6 +123,7 @@ async function startRace(trackId, player, level, entries = lineUp(player, ui.set
   chase.reset();
   busy = false;
   ui.show(player ? null : 'title');
+  if (game.online) { online.loaded(); if (game.waiting) ui.message('Waiting for everybody...', 30); }
 }
 // ---------------------------------------------------------------- game modes
 
@@ -383,7 +386,7 @@ function react() {
   if (ui.screen() === 'results') { // the others may still be crossing the line
     const table = race.order.map((r) => r.name + r.ride + r.finished).join();
     if (table !== game.table) {
-      ui.fillResults(race, newRecord, { mode: game.recording ? 'trial' : gp ? 'gp' : 'single', newRace: game.newRace,
+      ui.fillResults(race, newRecord, { mode: game.online ? 'online' : game.recording ? 'trial' : gp ? 'gp' : 'single', newRace: game.newRace,
         gp: gp && { number: gp.index + 1, of: gp.cup.tracks.length, totals: gp.totals } });
     }
     game.table = table;
@@ -470,6 +473,96 @@ function sideView(scene, eye, fov, distance, fit, aim) {
   renderer.setViewport(0, 0, w, h);
 }
 
+// ---------------------------------------------------------------- online lobbies
+
+let online = null;
+const $ = (id) => document.getElementById(id);
+const myself = () => ({ name: DRIVERS.find((d) => d.id === $('online-driver').value)?.name, driver: $('online-driver').value, vehicle: $('online-vehicle').value });
+for (const [id, list, key] of [['online-driver', DRIVERS, 'driver'], ['online-vehicle', VEHICLES, 'vehicle'], ['online-track', TRACKS, 'track']]) {
+  const box = $(id);
+  for (const item of list) box.append(new Option(item.name, item.id));
+  box.value = ui.settings[key];
+  box.onchange = () => {
+    if (id === 'online-track') online?.setTrack(box.value);
+    else { ui.settings[key] = box.value; ui.saveSettings(); online?.update(myself()); }
+  };
+}
+function showLobby() {
+  const inside = !!online?.code && (online.isHost || online.link);
+  $('online-start').hidden = inside;
+  $('online-lobby').hidden = !inside;
+  $('online').classList.toggle('hosting', !!online?.isHost);
+  if (!inside) return;
+  $('online-shown-code').textContent = online.code;
+  $('online-track').value = online.track;
+  const trackName = TRACKS.find((t) => t.id === online.track)?.name ?? '';
+  $('online-wait').textContent = `Waiting for the host to start... (${trackName})`;
+  $('online-players').replaceChildren(...online.players.map((p) => {
+    const item = document.createElement('li');
+    item.textContent = `${p.name} · ${VEHICLES.find((v) => v.id === p.vehicle)?.name ?? ''}${p.id === online.id ? ' (you)' : p.id === 'host' ? ' (host)' : ''}`;
+    return item;
+  }));
+}
+function leaveOnline() {
+  online?.close();
+  online = null;
+}
+// the same line-up for everybody: the real players at the back, bots in front, at most 8
+function onlineLineUp() {
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  const humans = online.players.map((p) => ({ driver: p.driver, vehicle: p.vehicle, owner: p.id }));
+  const taken = new Set(humans.map((h) => h.driver));
+  const bots = DRIVERS.filter((d) => !taken.has(d.id)).sort(() => Math.random() - 0.5)
+    .slice(0, Math.max(0, RACERS - humans.length)).map((d) => ({ driver: d.id, vehicle: pick(VEHICLES).id, owner: 'bot' }));
+  const painted = new Map();
+  return [...bots, ...humans.sort(() => Math.random() - 0.5)].map((e) => {
+    const n = painted.get(e.vehicle) ?? 0;
+    painted.set(e.vehicle, n + 1);
+    return { ...e, paint: n };
+  });
+}
+function entriesFrom(setup) {
+  return setup.entries.map(({ driver: d, vehicle: v, paint, owner }) => {
+    const driver = DRIVERS.find((x) => x.id === d) ?? DRIVERS[0], vehicle = VEHICLES.find((x) => x.id === v) ?? VEHICLES[0];
+    return { name: driver.name, ride: vehicle.name, stats: combine(driver, vehicle), driver, vehicle, owner,
+      team: TEAMS.find((t) => t.id === driver.team), paint: vehicle.paint[paint % vehicle.paint.length], player: owner === online.id || undefined };
+  });
+}
+async function onlineAct(what) {
+  $('online-error').textContent = '';
+  try {
+    if (what === 'online' || what === 'lobby') {
+      if (what === 'lobby') online?.finished();
+      ui.show('online');
+      showLobby();
+      if (what === 'lobby' && !online) startDemo();
+    } else if (what === 'leave') {
+      leaveOnline();
+      if (game?.race.player) startDemo(); else ui.show('title');
+    } else if (what === 'host' || what === 'join') {
+      leaveOnline();
+      const code = $('online-code').value;
+      if (what === 'join' && code.trim().length !== 4) throw new Error('Type the 4-letter code from your friend');
+      $('online-error').textContent = 'Connecting...';
+      online = new Lobby(myself(), {
+        change: showLobby,
+        start: (setup) => { gp = null; startRace(setup.track, ui.chosen(), DIFFICULTIES[1], entriesFrom(setup)); },
+        go: () => { if (game?.online) { game.waiting = false; ui.message('', 0); } },
+        left: (reason) => { leaveOnline(); startDemo().then(() => { ui.show('online'); showLobby(); $('online-error').textContent = reason; }); },
+      });
+      if (what === 'host') { online.track = ui.settings.track; await online.host(); } else await online.join(code);
+      $('online-error').textContent = '';
+      showLobby();
+    } else if (what === 'startonline' && online?.isHost) {
+      online.start({ track: online.track, entries: onlineLineUp() });
+    }
+  } catch (error) {
+    leaveOnline();
+    showLobby();
+    $('online-error').textContent = `Couldn't connect: ${error.message ?? error}`;
+  }
+}
+
 // ---------------------------------------------------------------- buttons and keys
 
 // the menus in order, which depend on the mode: a Grand Prix picks a cup, the others a track
@@ -491,9 +584,10 @@ function act(what) {
   if (what === 'play') ui.show('mode');
   else if (what === 'next') { if (at === steps().length - 1) startChosen(); else ui.show(steps()[at + 1]); }
   else if (what === 'back') ui.show(steps()[at - 1]);
-  else if (what === 'restart') restart();
+  else if (what === 'restart') { if (!game?.online) restart(); }
   else if (what === 'nextrace' && gp) nextRace();
-  else if (what === 'quit') { gp = null; startDemo(); }
+  else if (what === 'quit') { gp = null; leaveOnline(); startDemo(); }
+  else if (['online', 'host', 'join', 'startonline', 'lobby', 'leave'].includes(what)) onlineAct(what);
   else if (what === 'resume') setPaused(false);
   else if (what === 'settings') { settingsFrom = ui.screen(); ui.show('settings'); }
   else if (what === 'done') ui.show(settingsFrom ?? 'title');
@@ -552,7 +646,9 @@ function frame(now, draw = true) {
   }
   const { race, track, sky, scene, particles, subject } = game;
   if (!paused) {
+    if (game.waiting) owed = 0; // online: everybody starts the countdown together
     for (owed += dt; owed >= STEP; owed -= STEP) { race.step(input, STEP); record(race); }
+    if (game.online) online?.tick(dt);
     react();
     moveGhost(race, dt);
     for (const { car, view } of race.racers) {

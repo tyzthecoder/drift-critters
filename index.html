@@ -31,7 +31,7 @@
 <section class="screen" id="title" hidden>
   <h1>Drift<br>Critters</h1>
   <button class="go" data-do="play">Play!</button>
-  <div class="row"><button data-do="settings">Settings</button></div>
+  <div class="row"><button data-do="online">Online</button><button data-do="settings">Settings</button></div>
   <p class="keys"><b>WASD</b> or arrows to drive, hold <b>Space</b> or <b>Shift</b> while turning to drift, let go to boost<br>
     <b>R</b> back on the road, <b>Esc</b> pause. A gamepad works too.</p>
 </section>
@@ -87,7 +87,7 @@
   <p id="results-note"></p>
   <h3 id="results-teams-title">Team score</h3>
   <div id="results-teams"></div>
-  <div class="row"><button class="go" id="results-next" data-do="nextrace">Next race</button><button class="go" id="results-again" data-do="restart">Race again</button><button data-do="quit">Menu</button></div>
+  <div class="row"><button class="go" id="results-next" data-do="nextrace">Next race</button><button class="go" id="results-again" data-do="restart">Race again</button><button data-do="quit">Menu</button><button class="go" id="results-lobby" data-do="lobby">Back to lobby</button></div>
 </section>
 
 <section class="screen pick" id="podium" hidden>
@@ -95,6 +95,26 @@
   <p id="podium-cup"></p>
   <table><tbody id="podium-rows"></tbody></table>
   <div class="row"><button class="go" data-do="quit">Menu</button></div>
+</section>
+
+<section class="screen" id="online" hidden>
+  <h2>Race your friends</h2>
+  <div id="online-start">
+    <p>Pick who you are, then host a lobby or type a friend's code.</p>
+    <div class="row"><select id="online-driver"></select><select id="online-vehicle"></select></div>
+    <div class="row"><button class="go" data-do="host">Host a lobby</button></div>
+    <div class="row"><input id="online-code" maxlength="4" placeholder="CODE" autocomplete="off"><button data-do="join">Join</button></div>
+  </div>
+  <div id="online-lobby" hidden>
+    <p>Lobby code</p>
+    <div id="online-shown-code"></div>
+    <ul id="online-players"></ul>
+    <p id="online-wait">Waiting for the host to start...</p>
+    <div class="row host-only"><select id="online-track"></select><button class="go" data-do="startonline">Start race</button></div>
+    <p class="small">Empty spots are filled with bots. Up to 8 racers.</p>
+  </div>
+  <p id="online-error"></p>
+  <button data-do="leave">Back</button>
 </section>
 
 <section class="screen" id="settings" hidden>

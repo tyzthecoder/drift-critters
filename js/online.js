@@ -1,0 +1,226 @@
+import { Quaternion, Vector3 } from 'three';
+
+// Online lobbies: one player hosts and gets a 4-letter code, friends join with it.
+// Browsers talk straight to each other with PeerJS (its free public server only introduces them).
+// The host runs the bots and sends everybody's karts out ONLINE.rate times a second;
+// each player drives their own kart and sends it to the host.
+export const ONLINE = {
+  rate: 20,          // updates sent per second
+  blend: 0.18,       // how quickly a remote kart slides to where it was last seen, per physics step
+  ahead: 0.25,       // seconds a remote kart is predicted ahead along its velocity, at most
+  readyWait: 20,     // seconds the host waits for slow loaders before starting anyway
+  prefix: 'driftcritters-',
+  peerjs: 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/+esm',
+};
+
+let Peer = null;
+// ?peerserver=localhost:9000 uses your own PeerJS server instead of the free public one (for testing)
+const custom = new URLSearchParams(location.search).get('peerserver');
+const SERVER = custom ? { host: custom.split(':')[0], port: +custom.split(':')[1] || 9000, path: '/', secure: false } : {};
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const newCode = () => Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
+const opened = (peer) => new Promise((resolve, reject) => {
+  peer.once('open', () => resolve(peer));
+  peer.once('error', reject);
+});
+const r = (v, k = 100) => Math.round(v * k) / k;
+
+export class Lobby {
+  // events: { change(), start(setup), go(), left(reason) }
+  constructor(me, events) {
+    Object.assign(this, { me, events, players: [], track: 'lakeside', isHost: false, links: new Map(), ready: new Set() });
+  }
+
+  async connect() {
+    Peer ??= window.peerjs?.Peer ?? (await import(ONLINE.peerjs)).Peer; // tests can load it first
+  }
+
+  async host() {
+    await this.connect();
+    for (let tries = 0; !this.peer; tries++) {
+      this.code = newCode();
+      try { this.peer = await opened(new Peer(ONLINE.prefix + this.code, SERVER)); } catch (error) { if (tries > 3) throw error; } // code taken: try another
+    }
+    this.isHost = true;
+    this.id = 'host';
+    this.players = [{ id: 'host', ...this.me }];
+    this.peer.on('connection', (link) => {
+      link.on('data', (m) => this.fromGuest(link, m));
+      link.on('close', () => this.drop(link.peer));
+      link.on('error', () => this.drop(link.peer));
+    });
+    this.peer.on('disconnected', () => this.peer.reconnect?.());
+    this.events.change();
+  }
+
+  async join(code) {
+    await this.connect();
+    this.code = code.trim().toUpperCase();
+    this.peer = await opened(new Peer(SERVER));
+    this.id = this.peer.id;
+    this.link = this.peer.connect(ONLINE.prefix + this.code, { serialization: 'json', reliable: true });
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('No lobby with that code')), 8000);
+      this.link.once('open', () => { clearTimeout(timer); resolve(); });
+      this.peer.once('error', (e) => { clearTimeout(timer); reject(e.type === 'peer-unavailable' ? new Error('No lobby with that code') : e); });
+    });
+    this.link.on('data', (m) => this.fromHost(m));
+    this.link.on('close', () => this.events.left('The host left the lobby'));
+    this.link.send({ type: 'hello', me: this.me });
+  }
+
+  // ------------------------------------------------ host side
+
+  fromGuest(link, m) {
+    if (m.type === 'hello') {
+      if (this.players.length >= 8 || this.racing) { link.send({ type: 'full' }); setTimeout(() => link.close(), 300); return; }
+      this.links.set(link.peer, link);
+      this.players.push({ id: link.peer, ...m.me });
+      this.share();
+    } else if (m.type === 'me') {
+      const player = this.players.find((p) => p.id === link.peer);
+      if (player) Object.assign(player, m.me);
+      this.share();
+    } else if (m.type === 'ready') {
+      this.ready.add(link.peer);
+      this.maybeGo();
+    } else if (m.type === 'car') this.apply(m.car);
+  }
+
+  drop(id) {
+    if (!this.links.has(id)) return;
+    this.links.delete(id);
+    this.players = this.players.filter((p) => p.id !== id);
+    const racer = this.race?.racers.find((x) => x.owner === id);
+    if (racer) { racer.remote = null; racer.autopilot = true; racer.owner = 'bot'; } // a bot takes over their kart
+    this.ready.delete(id);
+    this.maybeGo();
+    this.share();
+  }
+
+  send(message) { for (const link of this.links.values()) if (link.open) link.send(message); }
+
+  share() {
+    this.send({ type: 'lobby', players: this.players, track: this.track });
+    this.events.change();
+  }
+
+  setTrack(track) { this.track = track; this.share(); }
+
+  // setup: { track, entries: [{ driver, vehicle, paint, team, owner }] }, the same for everybody
+  start(setup) {
+    this.ready = new Set();
+    this.racing = true;
+    this.going = false;
+    this.send({ type: 'start', setup });
+    this.events.start(setup);
+    clearTimeout(this.readyTimer);
+    this.readyTimer = setTimeout(() => this.go(), ONLINE.readyWait * 1000);
+  }
+
+  loaded() { // this computer finished loading the track
+    if (this.isHost) { this.ready.add('host'); this.maybeGo(); } else this.link?.send({ type: 'ready' });
+  }
+
+  maybeGo() {
+    if (!this.isHost || !this.racing || this.going) return;
+    if (this.players.every((p) => this.ready.has(p.id))) this.go();
+  }
+
+  go() {
+    if (this.going) return;
+    this.going = true;
+    clearTimeout(this.readyTimer);
+    this.send({ type: 'go' });
+    this.events.go();
+  }
+
+  finished() { // back in the lobby, ready for another race
+    this.racing = this.going = false;
+    this.race = null;
+    if (this.isHost) this.share();
+  }
+
+  // ------------------------------------------------ guest side
+
+  fromHost(m) {
+    if (m.type === 'lobby') {
+      this.players = m.players;
+      this.track = m.track;
+      this.events.change();
+    } else if (m.type === 'full') this.events.left('That lobby is full or already racing');
+    else if (m.type === 'start') { this.racing = true; this.going = false; this.events.start(m.setup); }
+    else if (m.type === 'go') { this.going = true; this.events.go(); }
+    else if (m.type === 'cars') for (const car of m.cars) if (car[0] !== this.myIndex) this.apply(car);
+  }
+
+  update(me) { // a new driver or vehicle picked in the lobby
+    this.me = me;
+    if (this.isHost) { Object.assign(this.players[0], me); this.share(); } else this.link?.send({ type: 'me', me });
+  }
+
+  // ------------------------------------------------ during the race
+
+  // which karts are driven elsewhere: everybody else's, and on guests also the bots
+  attach(race) {
+    this.race = race;
+    this.clock = 0;
+    race.racers.forEach((racer, i) => {
+      if (racer.owner === this.id) { this.myIndex = i; return; }
+      if (this.isHost && racer.owner === 'bot') return;
+      racer.remote = REMOTE;
+      racer.autopilot = false;
+    });
+  }
+
+  // every frame: send what we drive
+  tick(dt) {
+    const race = this.race;
+    if (!race || !this.going) return;
+    this.clock += dt;
+    if (this.clock < 1 / ONLINE.rate) return;
+    this.clock = 0;
+    if (this.isHost) this.send({ type: 'cars', cars: race.racers.map((racer, i) => pack(racer, i)) });
+    else if (this.myIndex !== undefined) this.link?.send({ type: 'car', car: pack(race.racers[this.myIndex], this.myIndex) });
+  }
+
+  apply([i, x, y, z, qx, qy, qz, qw, vx, vy, vz, heading, steer, drifting, progress, finished, laps]) {
+    const racer = this.race?.racers[i];
+    if (!racer?.remote) return;
+    racer.net = { p: new Vector3(x, y, z), q: new Quaternion(qx, qy, qz, qw).normalize(), v: new Vector3(vx, vy, vz), at: performance.now() };
+    Object.assign(racer.car, { heading, steer, drifting });
+    racer.progress = progress;
+    racer.laps = laps;
+    racer.finished = finished;
+  }
+
+  close() {
+    clearTimeout(this.readyTimer);
+    this.peer?.destroy();
+    this.peer = null;
+  }
+}
+
+function pack(racer, i) {
+  const { car } = racer, p = car.position, q = car.quaternion, v = car.velocity;
+  return [i, r(p.x), r(p.y), r(p.z), r(q.x, 1000), r(q.y, 1000), r(q.z, 1000), r(q.w, 1000), r(v.x), r(v.y), r(v.z),
+    r(car.heading, 1000), r(car.steer), car.drifting, r(racer.progress), racer.finished, racer.laps.map((t) => r(t, 1000))];
+}
+
+// moves a kart that somebody else drives: keep going the way it was going, and slide towards where it really is
+const target = new Vector3();
+const REMOTE = {
+  step(racer, dt) {
+    const { car, net } = racer;
+    car.previousPosition.copy(car.position);
+    car.previousQuaternion.copy(car.quaternion);
+    if (!net) return;
+    if (!racer.placed) { car.position.copy(net.p); car.quaternion.copy(net.q); racer.placed = true; }
+    const age = Math.min((performance.now() - net.at) / 1000, ONLINE.ahead);
+    target.copy(net.p).addScaledVector(net.v, age);
+    car.velocity.copy(net.v);
+    car.position.addScaledVector(car.velocity, dt).lerp(target, ONLINE.blend);
+    car.quaternion.slerp(net.q, 0.3);
+    car.forwardSpeed = car.speed;
+  },
+};

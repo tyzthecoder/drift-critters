@@ -60,3 +60,12 @@ Each cup now has 4 of its own tracks, its big one last (CUPS in js/tracks.js). C
 - New gimmicks any track can use: js/themes/gimmicks.js (crossers: cow, sheep, bus, tumbleweed, boulder, crab; windmills; mushrooms). Tuning in GIMMICKS.
 - All 9 tested with 8 bots: everyone finishes, 0 to 3 put-backs per race.
 - Models you could make in Blender to replace the code-drawn ones: cow, sheep, bus, tumbleweed, boulder, crab, windmill, bouncy mushroom.
+
+## Phase 8 (quick version, done)
+Settings screen from the title and pause menus: volume and music sliders, sound/music/pixel toggles, controls list. Gamepad: RT or A to go, LT or B to brake, RB/LB/X to drift.
+
+## Phase 9: online multiplayer (first version, done)
+- Title → Online: pick a driver and ride, then Host a lobby (you get a 4-letter code) or Join with a friend's code. Up to 8 racers, bots fill the rest. The host picks the track and presses Start.
+- js/online.js, uses PeerJS (browsers connect straight to each other; the free PeerJS server only introduces them). The host runs the bots and sends every kart 20 times a second. Tuning in ONLINE.
+- Tested here with 2 players through a local PeerJS server (?peerserver=localhost:9000). Not tested over the real internet yet.
+- Single races only for now (no online Grand Prix). Some school/work wifi blocks direct connections.

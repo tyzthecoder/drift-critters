@@ -47,13 +47,14 @@ export class Race {
         const gap = this.player && racer !== this.player ? this.player.progress - racer.progress : 0;
         input = racer.autopilot ? racer.bot.think(racer.progress, dt, this.cars, gap) : playerInput;
       }
-      racer.car.step(input, dt, this.track);
+      if (racer.remote) racer.remote.step(racer, dt); // driven on somebody else's computer, see online.js
+      else racer.car.step(input, dt, this.track);
     }
     for (let i = 0; i < this.cars.length; i++) {
       for (let j = i + 1; j < this.cars.length; j++) bump(this.cars[i], this.cars[j]);
     }
     if (racing) {
-      for (const racer of this.racers) this.follow(racer, dt);
+      for (const racer of this.racers) if (!racer.remote) this.follow(racer, dt);
       this.slipstream(dt);
     }
     this.rank();
@@ -69,6 +70,7 @@ export class Race {
 
   launch() {
     for (const racer of this.racers) {
+      if (racer.remote) continue;
       let rocket = false, spin = false;
       if (racer.player) {
         const at = racer.revAt;
