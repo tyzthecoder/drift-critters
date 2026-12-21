@@ -610,6 +610,7 @@ function toggle(setting) {
   ui.refreshToggles();
   if (setting === 'pixels' || setting === 'pixelsize') resize();
   else if (setting === 'music') sound.setMusicOn(ui.settings.music);
+  else if (setting === 'mph') return;
   else sound.setOn(ui.settings.sound);
 }
 

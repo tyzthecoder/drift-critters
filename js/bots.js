@@ -13,8 +13,8 @@ export const BOTS = {
   brakeMargin: 0.92,     // lower = brakes earlier for tight corners
   catchUp: 0.1,          // rubber band: up to 10% faster far behind the player, 10% slower far ahead
   catchUpDistance: 120,  // metres of gap for the full effect
-  openCare: 0.55,        // on roads with no barriers: brake for corners this much earlier, and keep to the middle
-  openSpeed: 24,         // and never go faster than this into a bend there (m/s)
+  openCare: 0.5,         // on roads with no barriers: brake for corners this much earlier, and keep to the middle
+  openSpeed: 21,         // and never go faster than this into a bend there (m/s)
 };
 
 export class Bot {

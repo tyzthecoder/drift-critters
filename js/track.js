@@ -600,6 +600,9 @@ export class Track extends World {
         const reach = r.edge + (r === main ? 1.2 : 6); // a wide mouth for shortcuts
         return !q.bridge && !q.deck && Math.abs(q.y - p.y) < 3 && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < reach * reach;
       }));
+      // where a split path or shortcut leaves or joins a raised road at the same height, the rail must open up
+      const mouth = (p) => this.ribbons.some((r) => r !== main && r.samples.some((q) =>
+        Math.abs(q.y - p.y) < 3 && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < (r.edge - 0.5) ** 2)); // only where its road surface really reaches the rail
       for (let i = 0; i < main.segments; i++) {
         const { bridge, deck, tunnel, gap, stairs, open, lx, lz } = main.samples[i];
         if (gap || tunnel || open || main.samples[(i + 1) % main.segments].gap) continue;
@@ -607,6 +610,7 @@ export class Track extends World {
         if (!fenced && !grown[i]) continue;
         const a = spot(i), b = spot(i + 1);
         if (!fenced && (blocked(a) || blocked(b))) continue;
+        if (deck && !bridge && (mouth(a) || mouth(b))) continue;
         const thick = new THREE.Vector3(lx, 0, lz).multiplyScalar(side * 0.45);
         const corners = [a, b, b.clone().add(thick), a.clone().add(thick)];
         const height = bridge ? 0.8 : deck ? (look.rail?.height ?? 1.0) + (stairs ? 0.5 : 0) : look.barrier.height;

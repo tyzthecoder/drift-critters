@@ -157,6 +157,7 @@ export function refreshToggles() {
   for (const b of document.querySelectorAll('[data-do=pixels]')) b.textContent = `Pixel look: ${settings.pixels ? 'on' : 'off'}`;
   for (const b of document.querySelectorAll('[data-do=pixelsize]')) b.textContent = `Pixels: ${PIXEL_SIZES[settings.pixelSize ?? 1].name}`;
   for (const b of document.querySelectorAll('[data-do=sound]')) b.textContent = `Sound: ${settings.sound ? 'on' : 'off'}`;
+  for (const b of document.querySelectorAll('[data-do=mph]')) b.textContent = `Speed in: ${settings.mph ? 'mph' : 'km/h'}`;
   for (const b of document.querySelectorAll('[data-do=music]')) b.textContent = `Music: ${settings.music !== false ? 'on' : 'off'}`;
 }
 
@@ -270,7 +271,8 @@ export function updateHud(race) {
   $('timer').textContent = clock(Math.max(0, racer.finished ?? race.time), 1);
   const best = alone ? bestRace(race.track.id) : bestLap(race.track.id);
   $('best').textContent = best ? `${alone ? 'Record' : 'Best lap'} ${clock(best)}` : '';
-  $('speed').textContent = Math.round(car.speed * 3.6);
+  $('speed').textContent = Math.round(car.speed * (settings.mph ? 2.237 : 3.6)); // metres a second to mph or km/h
+  $('speed-unit').textContent = settings.mph ? 'mph' : 'km/h';
   $('charge').style.width = `${Math.min(1, car.charge / TUNING.boostCharge.at(-1)) * 100}%`;
   $('charge').style.background = TIER_COLORS[car.tier];
 
