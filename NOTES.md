@@ -5,7 +5,8 @@ Branch: `phase1-wip`. Never push to `main` until it's tested.
 ## Test it
 
 1. `git pull`, then `npx serve .` in this folder, then open the link in Chrome.
-2. Jump straight into a race: `?quick=city&driver=cat&vehicle=kart` (tracks: `lakeside`, `autumn`, `graveyard`, `city`, `oasis`, `aviator`; add `&level=hard`).
+2. Jump straight into a race: `?quick=city&driver=cat&vehicle=kart` (tracks: `lakeside`, `autumn`, `graveyard`, `rushhour`, `neon`, `skyway`, `city`,
+   `dunes`, `canyon`, `tomb`, `oasis`, `windmill`, `mushroom`, `cove`, `aviator`; add `&level=hard`).
 3. `check-models.html` shows every driver in every vehicle from four sides.
 4. `test.html` runs the driving checks (it takes a few minutes, it races bots on every track).
 5. `?test` stops the game clock so automated tests can step it with `game.advance(seconds)`.
@@ -43,6 +44,10 @@ Branch: `phase1-wip`. Never push to `main` until it's tested.
 - Camera: `CAMERA` in camera.js. Shadows: `SHADOWS` in sky.js. Bots: `BOTS` in bots.js.
 - City: `CITY` in themes/city.js. Desert pit and mummies: `DESERT` in themes/desert.js. Sky clouds, storm, push panels: `SKY` in themes/sky.js.
 - Smashables: `BREAKABLE` and `SMASH` in track.js.
+- Shortcut mouths: `JOIN` and `MOUTH` in track.js. Barriers: `RAIL_REACH`, `RAMP_FENCE`. Trees and rocks near the road: `SOLID_CLEAR`.
+- Boost pads: `PADS` in track.js (put a track's own pads exactly where drawn with `padsAsDrawn: true`, change how many with `padCount`).
+- Corner signs, tyres, shortcut flags, grandstand: `DECOR` in themes/decor.js. Canyon walls, mesas, beach, toadstools, herds, sky islands: `SCENERY` in themes/scenery.js
+  (each track asks for them with `scenery: { ... }` in tracks.js).
 
 
 ## Phase 6: game modes (done)
@@ -69,3 +74,31 @@ Settings screen from the title and pause menus: volume and music sliders, sound/
 - js/online.js, uses PeerJS (browsers connect straight to each other; the free PeerJS server only introduces them). The host runs the bots and sends every kart 20 times a second. Tuning in ONLINE.
 - Tested here with 2 players through a local PeerJS server (?peerserver=localhost:9000). Not tested over the real internet yet.
 - Single races only for now (no online Grand Prix). Some school/work wifi blocks direct connections.
+
+## Phase 10: all 15 tracks tested and improved (done)
+Every track raced with 8 bots for 3 laps on Hard, Normal and Easy, with every bot forced down the shortcut too, and looked at every few seconds.
+Now 0 put-backs in almost every race (1 in about 30: a bot too slow for Aviator's gap), and all 91 checks in test.html pass.
+- **Fixed for every track (track.js, bots.js, race.js, car.js):** shortcut mouths sit on the grass edge instead of under it, and merge alongside the main road at the end;
+  progress on a shortcut follows the main road where they meet (bots used to get lost on Gloomy Graveyard); "Wrong way!" no longer shows on split paths;
+  barriers carry on where the rail steps in or out, run beside water, fence the ramps up to raised roads, and are taller than they look so karts can't hop over;
+  no columns or trees on or right beside the roads; a boost can't push you faster than its cap while drifting through the air;
+  put-backs never land in a sand pit; bots back out when stuck, steer round sand pits, buses, cows, crabs and mummies, only join a shortcut at its mouth,
+  and drop a boost rather than fly off a corner.
+- **Shortcuts redesigned** so they fork and merge at gentle angles and are worth taking: Lakeside, Gloomy Graveyard, City Scramble (market alley), Canyon Chase (riverbed),
+  Skyway Works (building site), Rush Hour, Dune Drift, Tomb Rush, Windmill Meadows, Mushroom Hollow, Crab Cove, a smoother Aviator split, and a new one on Outback Oasis.
+- **Every track:** chevron signs and tyre stacks round the big drift corners, flags + painted arrows + an arrow sign at every shortcut, a grandstand of fans at the start
+  (all smashable except the stand), boost pads moved to the exits of the big drift corners, the five tightest hairpins opened up.
+- **Scenery:** canyon walls on Canyon Chase, mesas on the desert tracks, palms and sunshades on Crab Cove and Lakeside, giant toadstools in Mushroom Hollow,
+  cows and sheep grazing on Windmill Meadows and Maple Ridge, floating islands and little balloons round Aviator Danger.
+- Tunnels, the pyramid, towers and canyon walls are solid for the camera.
+
+## Phase 11: online lobby upgrade (done)
+- The lobby shows the chosen track's layout, name, cup and blurb to everybody; the host steps through tracks with arrows or the list.
+- You pick your driver and ride with cards (the same choice as the menus), see the stat bars and the 3D turntable of your driver in your ride beside the lobby.
+- The player list shows each player's name, driver, ride, team colour and a mini stat summary. The Grip stat is called Handling now.
+- Tested with two browsers through a local PeerJS server (`?peerserver=127.0.0.1:9000`): join, change picks, change track, start, race.
+
+## Testing without a screen
+A Node harness (outside the repo) builds tracks and runs whole bot races in a second or two per track, logging every put-back with where and why,
+draws top-down maps of roads, walls and props, and drives Chrome with puppeteer (SwiftShader) using `?test` and `game.advance()` for screenshots.
+test.html also runs in Node with a tiny fake `document`.
