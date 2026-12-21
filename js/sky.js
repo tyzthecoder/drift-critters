@@ -75,6 +75,8 @@ export class Sky {
 
     this.ambient = new THREE.AmbientLight(new THREE.Color().setRGB(...look.ambient), look.ambientPower);
     this.group.add(this.ambient);
+    const fill = new THREE.HemisphereLight(look.skyTop, look.grass[0], look.night ? 0.12 : 0.28);
+    this.group.add(fill);
     this.base = { fog: this.fog.color.clone(), ambient: look.ambientPower, sun: look.sunPower }; // for weather to change and restore
     const sun = this.sun = new THREE.DirectionalLight(look.sun, look.sunPower);
     this.sunOffset = new THREE.Vector3(...(look.night ? [-12, 24, 18] : [-14, 26, -12]));

@@ -155,3 +155,12 @@ test.html also runs in Node with a tiny fake `document`.
 - HUD scales with the window (`HUD_SIZE` in main.js sets `--hud`, used as CSS zoom on #hud and #message).
 - The "switch to game controls" waiting screen and console hint are gone: races start straight away; controller
   and keyboard hints still switch by themselves.
+
+## Roadside Club polish and portable progress
+- New cinematic title treatment, locally hosted OFL Fraunces, Nunito and DM Sans typography, revised HUD, settings, cards, results and focus styling. Title camera uses a slower wider collision-aware orbit and reduced-motion preferences.
+- Driver stays planted at the seat; rigid chassis follows wheel travel, braking/turning load and bounded landing/impact springs instead of continuous bob or rubbery scaling. Steering wheel and front tyres ease together. Physics timing, boost levels, track layout and the handling-2 worldwide version remain unchanged to preserve fair comparison with existing times.
+- Blender palette retouches: all three rides have alternating tyre tread tones; cat, dog and otter sleeve accents; pine and round tree foliage undersides. Retouch script exports to retouched/; all eight files retain original named nodes, local transforms, texture sampling and triangle counts. Original generator and approved models remain available in history.
+- All tracks gain subtle pavement tone variation, shoulder tint and baked tyre wear on corners, plus a sky-coloured hemisphere fill. Additional speed/exposure-sensitive wind audio; idle particle matrices stop being rewritten when dead.
+- Time Trial Records has a direct track dropdown, personal-best summary and collapsible worldwide profile. The first ranked row is highlighted without implying it belongs to the local player. Publishing is still optional and aliases are recommended.
+- Settings > Export Save / Import Save transfers local career, unlocked paint progress, personal rankings/times, trophies, drift scores and preferences. Validated versioned JSON, best-record/highest-progress merge, confirmation and rollback on storage failure. No worldwide private identifier or nickname, online player name or ghost replay data is exported. Existing local ghosts are untouched. Fine is the default for new players; explicit saved pixel settings are preserved.
+- Tests: node --test tests/*.mjs covers input, portable saves and new view/effects checks; test.html covers 128 driving, track, career and records checks. Real hardware performance, live multiplayer and final visual playtesting still require a browser with WebGL.

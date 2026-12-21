@@ -569,6 +569,7 @@ export class CarView {
     if (!this.chassis.children.length) this.chassis.add(vehicle); // missing-model placeholder
     this.driver = new THREE.Group();
     this.driver.position.copy(vehicle.getObjectByName('seat')?.position ?? new THREE.Vector3(0, 0.6, 0));
+    this.driverSeat = this.driver.position.clone();
     this.driver.add(driver);
     this.chassis.add(this.driver);
     this.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
@@ -576,6 +577,11 @@ export class CarView {
     this.squashSpeed = 0;
     this.lean = 0;
     this.pitch = 0;
+    this.heave = 0;
+    this.bodyRoll = 0;
+    this.driverPitch = 0;
+    this.driverRoll = 0;
+    this.wheelTurn = 0;
     this.recoil = 0;
     this.recoilSpeed = 0;
     this.time = 0;
@@ -584,15 +590,15 @@ export class CarView {
     this.flinchLeft = 0;
   }
 
-  trick() { this.spin = 1; this.squashSpeed = 2.6; }
+  trick() { this.spin = 1; this.squashSpeed = 0.7; }
   cheer() { this.cheerLeft = 0.6; }
   flinch() { this.flinchLeft = 0.4; }
 
-  land(power) { this.squashSpeed = -Math.min(power * 0.35, 4.5); }
-  kick(power) { this.squashSpeed = Math.min(1 + power * 0.12, 2.6); } // a boost starting stretches the kart
-  hop() { this.squashSpeed = 2.2; }
+  land(power) { this.squashSpeed = -Math.min(power * 0.12, 1.8); }
+  kick(power) { this.squashSpeed = Math.min(0.35 + power * 0.04, 0.9); } // a boost starting stretches the kart
+  hop() { this.squashSpeed = 0.5; }
   impact(power) { this.recoilSpeed = Math.min(4, power * 0.22); }
-  driftEntry() { this.squashSpeed = -0.85; }
+  driftEntry() { this.squashSpeed = -0.3; }
 
   // a little striped hot air balloon that holds the kart while it's carried back after a fall
   makeBalloon() {
@@ -641,36 +647,38 @@ export class CarView {
       this.recoilSpeed += (-this.recoil * 180 - this.recoilSpeed * 16) * slice;
       this.recoil += this.recoilSpeed * slice;
     }
-    const stretch = 1 + clamp(this.squash, -0.35, 0.25);
-    this.chassis.scale.set(1 / Math.sqrt(stretch), stretch, 1 / Math.sqrt(stretch));
-
+    // The chassis is rigid; suspension travel, not scaling the entire model,
+    // absorbs bumps. A planted seat keeps the driver's paws close to the wheel.
     const effort = clamp(car.speed / 12, 0, 1);
-    this.lean = damp(this.lean, (car.steer + car.drifting * 0.6) * effort, 8, dt);
-    const roll = clamp((car.sideLoad ?? 0) * 0.75 + this.lean * 0.45, -1.35, 1.35);
-    this.chassis.rotation.z = roll * 0.13; // weight transfers to the outside tyres
-    this.pitch = damp(this.pitch, (car.longLoad ?? 0) * -0.105, 10, dt);
-    this.chassis.rotation.x = this.pitch + clamp(this.recoil, -0.12, 0.12);
-    this.chassis.position.y = Math.min(0.06, Math.max(-0.13, this.squash * 0.18 - (car.rough ?? 0) * 0.025 * Math.abs(Math.sin(this.time * 28))));
-    this.driver.rotation.z = -this.lean * 0.22;        // the driver leans into the turn
-    this.driver.rotation.y = this.lean * 0.12;
-    // bob over bumps, hop up when cheering, flinch back when hit
+    const travel = car.wheelTravel ?? [0, 0, 0, 0];
+    const grounded = car.grounded !== false;
+    const mean = (travel[0] + travel[1] + travel[2] + travel[3]) * 0.25;
+    this.heave = damp(this.heave, grounded ? clamp(mean * 0.38 + this.squash, -0.075, 0.045) : 0, 15, dt);
+    this.chassis.position.y = this.heave;
+    this.lean = damp(this.lean, (car.steer + car.drifting * 0.45) * effort, 9, dt);
+    const roll = clamp((car.sideLoad ?? 0) * 0.075 + (travel[0] + travel[2] - travel[1] - travel[3]) * 0.18, -0.12, 0.12);
+    this.bodyRoll = damp(this.bodyRoll, grounded ? roll : 0, 12, dt);
+    this.chassis.rotation.z = this.bodyRoll;
+    this.pitch = damp(this.pitch, clamp((car.longLoad ?? 0) * -0.07 + (travel[2] + travel[3] - travel[0] - travel[1]) * 0.18, -0.12, 0.12), 12, dt);
+    this.chassis.rotation.x = this.pitch + clamp(this.recoil, -0.09, 0.09);
+
     this.cheerLeft = Math.max(0, this.cheerLeft - dt);
     this.flinchLeft = Math.max(0, this.flinchLeft - dt);
-    const cheer = Math.sin(Math.min(1, this.cheerLeft / 0.6) * Math.PI) * 0.16;
-    const bob = Math.sin(this.time * (6 + effort * 12)) * (0.012 + effort * 0.01) + cheer;
-    this.driver.position.y += bob - (this.bob ?? 0);
-    this.bob = bob;
-    this.driver.rotation.x = -Math.sin(this.flinchLeft / 0.4 * Math.PI) * 0.35 + cheer * 0.6;
-    if (this.cheerLeft > 0) this.driver.rotation.y += Math.sin(this.time * 30) * 0.15;
+    const cheer = Math.sin(this.cheerLeft / 0.6 * Math.PI);
+    const flinch = Math.sin(this.flinchLeft / 0.4 * Math.PI);
+    this.driver.position.copy(this.driverSeat);
+    this.driverRoll = damp(this.driverRoll, clamp(-this.lean * 0.12 - this.bodyRoll * 0.4, -0.18, 0.18), 9, dt);
+    this.driverPitch = damp(this.driverPitch, clamp((car.longLoad ?? 0) * 0.045 - flinch * 0.16 + cheer * 0.09 - this.squash * 0.7, -0.18, 0.18), 11, dt);
+    this.driver.rotation.set(this.driverPitch, this.lean * 0.065, this.driverRoll);
 
-    if (this.steeringWheel) this.steeringWheel.quaternion.setFromAxisAngle(WHEEL_TILT, car.steer * 1.1);
-    const wheelTurn = car.drifting ? car.steer * 0.35 - car.slip * 0.6 : car.steer * 0.42;
+    this.wheelTurn = damp(this.wheelTurn, clamp(car.drifting ? car.steer * 0.35 - car.slip * 0.6 : car.steer * 0.42, -0.65, 0.65), 14, dt);
+    if (this.steeringWheel) this.steeringWheel.quaternion.setFromAxisAngle(WHEEL_TILT, this.wheelTurn * 2.2);
     for (const wheel of this.wheels) {
       const { part, front, radius, baseY, corner } = wheel;
       wheel.travel = damp(wheel.travel, car.wheelTravel?.[corner] ?? 0, 18, dt);
       part.position.y = baseY + wheel.travel;
       part.rotation.x = (part.rotation.x + (car.forwardSpeed ?? 0) / radius * dt) % (Math.PI * 2);
-      if (front) part.rotation.y = wheelTurn;
+      if (front) part.rotation.y = this.wheelTurn;
     }
   }
 }

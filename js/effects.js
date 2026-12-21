@@ -19,6 +19,7 @@ export class Particles {
     this.mesh.frustumCulled = false;
     this.items = Array.from({ length: COUNT }, (_, i) => {
       this.mesh.setColorAt(i, FLAMES[0]);
+      this.mesh.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0));
       return { position: new THREE.Vector3(), velocity: new THREE.Vector3(), life: 0, span: 1, size: 0, weight: 0, grow: 0 };
     });
     this.next = 0;
@@ -120,7 +121,10 @@ export class Particles {
   }
 
   update(dt) {
+    let changed = false;
     this.items.forEach((p, i) => {
+      if (p.life <= 0) return;
+      changed = true;
       if (p.life > 0) {
         p.life -= dt;
         p.velocity.y -= p.weight * dt;
@@ -133,7 +137,7 @@ export class Particles {
       this.dummy.updateMatrix();
       this.mesh.setMatrixAt(i, this.dummy.matrix);
     });
-    this.mesh.instanceMatrix.needsUpdate = true;
+    if (changed) this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
 

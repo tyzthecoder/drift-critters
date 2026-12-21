@@ -31,6 +31,7 @@ export const RECIPES = {
   motor: () => make(1, t => 0.55 * Math.sin(TAU * 48 * t) + 0.24 * Math.sin(TAU * 96 * t) + 0.13 * Math.sin(TAU * 144 * t + 0.8 * Math.sin(TAU * 24 * t)) + 0.08 * Math.sin(TAU * 240 * t)),
   gravel: () => lowPass(make(1, (t) => noise() * (0.55 + 0.45 * Math.sin(TAU * 47 * t) ** 4)), 0.42),
   roadroll: () => lowPass(make(1, t => noise() * 0.5 + Math.sin(TAU * 67 * t) * 0.18), 0.13),
+  wind: () => lowPass(make(4, t => noise() * (0.55 + 0.25 * Math.sin(TAU * 0.5 * t) + 0.15 * Math.sin(TAU * 1.25 * t))), 0.025),
   gear: () => make(0.12, (t, u) => (noise() * 0.35 + Math.sin(TAU * (145 - 85 * u) * t) * 0.65) * env(u, 0.01, 3)),
   // fallbacks for the files in /sounds
   beep: () => make(0.25, (t, u) => Math.sign(Math.sin(TAU * 660 * t)) * 0.4 * env(u, 0.005, 1)),

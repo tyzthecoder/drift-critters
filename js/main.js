@@ -1,3 +1,4 @@
+import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js';
 import * as THREE from 'three';
 import { Sound } from './audio.js';
 import { driftTargets } from './drift-score.js';
@@ -37,7 +38,7 @@ const lines = new SpeedLines(document.getElementById('lines'));
 const haze = new Haze();
 // pixel look: draw a fixed number of pixel rows whatever the window size, then stretch it without smoothing
 const resize = () => {
-  const rows = ui.PIXEL_SIZES[ui.settings.pixelSize ?? 1].lines;
+  const rows = ui.PIXEL_SIZES[ui.settings.pixelSize ?? 2].lines;
   const scale = ui.settings.pixels ? Math.min(1, rows / innerHeight) : Math.min(devicePixelRatio, 2);
   canvas.classList.toggle('pixels', ui.settings.pixels);
   renderer.setSize(Math.round(innerWidth * scale), Math.round(innerHeight * scale), false);
@@ -172,6 +173,7 @@ async function startRace(trackId, player, level, entries = lineUp(player, ['tria
   }
   Object.assign(window.game, game);
   sound.setSong(track.look.music ?? {});
+  sound.setEnvironment(track.plan);
   sound.setMood(1);
   ui.prepareHud(track);
   paused = newRecord = false;
@@ -694,7 +696,7 @@ async function onlineAct(what) {
 // the menus in order, which depend on the mode: a Grand Prix picks a cup, the others a track
 const steps = () => ['title', 'mode', 'driver', 'vehicle', ui.settings.mode === 'gp' ? 'cup' : 'track'];
 function toggle(setting) {
-  if (setting === 'pixelsize') ui.settings.pixelSize = ((ui.settings.pixelSize ?? 1) + 1) % ui.PIXEL_SIZES.length;
+  if (setting === 'pixelsize') ui.settings.pixelSize = ((ui.settings.pixelSize ?? 2) + 1) % ui.PIXEL_SIZES.length;
   else ui.settings[setting] = !ui.settings[setting];
   ui.saveSettings();
   ui.refreshToggles();
@@ -724,6 +726,15 @@ function act(what) {
   else if (what === 'worldboard' || what === 'localboard') ui.scopeTrialBoard(what === 'worldboard' ? 'world' : 'local');
   else if (['worldsave','worlddisable','worlddelete'].includes(what)) ui.worldProfileAction(what);
   else if (what === 'boardprev' || what === 'boardnext') ui.stepTrialBoard(what === 'boardnext' ? 1 : -1);
+  else if (what === 'exportsave') {
+    try {
+      const url = URL.createObjectURL(new Blob([exportSave()], {type:'application/json'}));
+      const a = document.createElement('a'); a.href = url; a.download = 'drift-critters-save.json';
+      a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      $('save-status').textContent = 'Save exported.';
+    } catch (e) { $('save-status').textContent = e.message; }
+  }
+  else if (what === 'importsave') $('save-file').click();
   else if (what === 'boardrace') { ui.settings.track = ui.selectedBoardTrack(); ui.settings.mode = 'trial'; ui.saveSettings(); ui.show('driver'); showChoice(); }
   else if (what === 'next') { if (at === steps().length - 1) startChosen(); else { const next = steps()[at + 1]; ui.show(next); if (next === 'driver' || next === 'vehicle') showChoice(); } }
   else if (what === 'back') ui.show(steps()[at - 1]);
@@ -737,6 +748,17 @@ function act(what) {
   else toggle(what);
 }
 
+$('trial-track-select').onchange = e => ui.refreshTrialBoard(e.target.value);
+$('save-file').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  try {
+    if (file.size > MAX_SAVE_BYTES) throw Error('Save file is too large.');
+    const raw = await file.text(); inspectSave(raw);
+    if (!confirm('Import this save? Your best records and highest career progress will be kept. Imported preferences will replace current preferences and the game will reload. Export a backup first if needed.')) return;
+    importSave(raw); location.reload();
+  } catch (err) { $('save-status').textContent = err.message; }
+};
 let settingsFrom = null; // the screen Settings was opened from, to go back to
 function setPaused(on) {
   paused = on;
@@ -812,7 +834,7 @@ function frame(now, draw = true) {
     game.skids.emitFrom(race.racers);
     game.skids.update(dt);
     track.update(race.time, dt, race.cars);
-    chase.update(subject.car, subject.view.root.position, track, dt, !race.player || race.player.finished !== null, { lookBack: !ui.screen() && input.lookBack, reducedMotion: ui.settings.reducedMotion, view: ui.settings.cameraView });
+    chase.update(subject.car, subject.view.root.position, track, dt, !race.player || race.player.finished !== null, { lookBack: !ui.screen() && input.lookBack, reducedMotion: ui.settings.reducedMotion, view: ui.settings.cameraView, cinematic: ui.screen() === "title" && !race.player });
     sky.update(camera, subject.view, race.time);
     track.weather?.(camera, sky, race.time, dt);
     if (track.thunder) { if (race.player) sound.play('thunder', track.thunder); track.thunder = 0; }

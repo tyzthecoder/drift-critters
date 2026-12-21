@@ -25,7 +25,7 @@ const read = (key, fallback) => {
 const write = (key, value) => {
   try { localStorage.setItem(`drift-critters-${key}`, JSON.stringify(value)); } catch { /* private window: just don't remember */ }
 };
-export const settings = read('settings', { pixels: true, pixelSize: 1, sound: true, music: true, driver: 'cat', vehicle: 'kart', track: 'lakeside', level: 'normal', mode: 'single', cup: 'city' });
+export const settings = read('settings', { pixels: true, pixelSize: 2, sound: true, music: true, driver: 'cat', vehicle: 'kart', track: 'lakeside', level: 'normal', mode: 'single', cup: 'city' });
 // how many rows of pixels the game is drawn with when the pixel look is on
 export const PIXEL_SIZES = [{ name: 'chunky', lines: 240 }, { name: 'medium', lines: 320 }, { name: 'fine', lines: 440 }];
 export const saveSettings = () => write('settings', settings);
@@ -111,7 +111,10 @@ export function submitRace(track, seconds) {
 const legacyTrials = read('best-trials', {});
 const trials = read('best-trials-v2', {});
 let trialBoard = loadTrialBoard();
-export const bestTrial = (track) => trials[track] ?? trialBoard[track]?.[0]?.time;
+export const bestTrial = (track) => {
+  const time = Math.min(trials[track] ?? Infinity, trialBoard[track]?.[0]?.time ?? Infinity);
+  return Number.isFinite(time) ? time : undefined;
+};
 const legacyTrial = track => legacyTrials[track] ?? read(`ghost-${track}`, {})?.time;
 export function submitTrialRun(track, run) {
   const result = rankTrial(trialBoard, track, run);
@@ -143,6 +146,12 @@ let boardTrack = null, boardScope = 'world', boardRequest = 0;
 export function refreshTrialBoard(track = boardTrack ?? settings.track) {
   const plan = TRACKS.find(t => t.id === track) ?? TRACKS[0];
   boardTrack = plan.id;
+  const select = $('trial-track-select');
+  if (!select.options.length) for (const t of TRACKS) {
+    const option = make('option','',t.name); option.value = t.id; select.append(option);
+  }
+  select.value = plan.id;
+  $('trial-personal-best').textContent = bestTrial(plan.id) ? clock(bestTrial(plan.id)) : '—';
   $('trial-board-name').textContent = plan.name;
   $('trial-board-count').textContent = `${TRACKS.indexOf(plan)+1} / ${TRACKS.length} tracks`;
   const request = ++boardRequest;
@@ -150,6 +159,7 @@ export function refreshTrialBoard(track = boardTrack ?? settings.track) {
   $('trial-board-world').setAttribute('aria-pressed', String(world));
   $('trial-board-local').setAttribute('aria-pressed', String(!world));
   $('world-name-panel').hidden = !world;
+  if (!world || !worldTrials.worldEnabled()) $('world-name-panel').open = world;
   $('trial-board-description').textContent = world ? 'Worldwide · best three-lap time per racing profile' : 'Personal · top 10 three-lap runs on this device';
   $('trial-board-name-head').hidden = !world;
   $('trial-board-table').hidden = true;
@@ -158,7 +168,7 @@ export function refreshTrialBoard(track = boardTrack ?? settings.track) {
     $('trial-board-empty').textContent = world ? 'No worldwide times yet. Set the first record!' : 'No recorded runs with the new handling yet. Set your first time!';
     $('trial-board-table').hidden = !rows.length;
     $('trial-board-rows').replaceChildren(...rows.map((r,i) => {
-      const row = make('tr', i === 0 ? 'you' : '');
+      const row = make('tr', i === 0 ? 'rank-first' : '');
       row.append(make('td','',String(i+1)));
       if (world) row.append(make('td','',r.nickname));
       row.append(make('td','',clock(world ? r.time_ms/1000 : r.time)), make('td','',clock(world ? r.lap_ms/1000 : r.lap)),
@@ -320,7 +330,7 @@ export const chosen = () => ({
 
 export function refreshToggles() {
   for (const b of document.querySelectorAll('[data-do=pixels]')) b.textContent = `Pixel look: ${settings.pixels ? 'on' : 'off'}`;
-  for (const b of document.querySelectorAll('[data-do=pixelsize]')) b.textContent = `Pixels: ${PIXEL_SIZES[settings.pixelSize ?? 1].name}`;
+  for (const b of document.querySelectorAll('[data-do=pixelsize]')) b.textContent = `Pixels: ${PIXEL_SIZES[settings.pixelSize ?? 2].name}`;
   for (const b of document.querySelectorAll('[data-do=sound]')) b.textContent = `Sound: ${settings.sound ? 'on' : 'off'}`;
   for (const b of document.querySelectorAll('[data-do=mph]')) b.textContent = `Speed in: ${settings.mph ? 'mph' : 'km/h'}`;
   for (const b of document.querySelectorAll('[data-do=reducedMotion]')) b.textContent = `Reduced motion: ${settings.reducedMotion ? 'on' : 'off'}`;

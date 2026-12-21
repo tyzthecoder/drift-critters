@@ -45,7 +45,8 @@ export class ChaseCamera {
 
   update(car, carPosition, world, dt, orbit = false, options = {}) {
     const C = CAMERA;
-    this.orbit = orbit ? (this.orbit ?? 0) + dt * 0.35 : 0;
+    const cinematic = options.cinematic && !options.reducedMotion;
+    this.orbit = orbit && !options.reducedMotion ? (this.orbit ?? 0) + dt * (cinematic ? 0.17 : 0.35) : 0;
     // Do not whip the camera around with a spinning kart.
     const drivingYaw = car.spinLeft > 0 && !this.fresh ? (this.drivingYaw ?? car.heading) : car.heading - car.slip * C.driftSwing;
     this.drivingYaw = drivingYaw;
@@ -57,7 +58,7 @@ export class ChaseCamera {
     // narrow screens: how much of the wanted width the view still can't show, 0 on a normal widescreen
     const toWide = (wide) => THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(wide) / 2) / this.camera.aspect));
     const short = THREE.MathUtils.clamp((toWide(C.minWide) - C.maxTall) / 40, 0, 1);
-    const distance = C.distance * (close ? 0.76 : 1) + (bumper ? 0 : short * C.narrowBack);
+    const distance = C.distance * (cinematic ? 1.35 : close ? 0.76 : 1) + (bumper ? 0 : short * C.narrowBack);
     if (mode !== this.mode) { this.fresh = true; this.mode = mode; }
     const pace = Math.min(1, car.speed / car.topSpeed);
     if (this.fresh) {

@@ -3,7 +3,7 @@
 import { makeMusic } from './music.js';
 import { synthesize } from './synth.js';
 
-const MADE = ['ting', 'whoosh', 'land', 'wall', 'trick', 'thunder', 'smash', 'motor', 'roadroll', 'gravel', 'gear']; // always made in code
+const MADE = ['ting', 'whoosh', 'land', 'wall', 'trick', 'thunder', 'smash', 'motor', 'roadroll', 'gravel', 'gear', 'wind']; // always made in code
 const FILES = ['engine', 'screech', 'boost', 'thud', 'splash', 'hop', 'click', 'charge', 'beep', 'go', 'lap', 'finish', 'music'];
 export const VOLUME = { engine: 0.16, screech: 0.2, music: 0.34, effects: 0.6 };
 
@@ -40,6 +40,7 @@ export class Sound {
     this.motor = this.loop('motor', 0);
     this.roadroll = this.loop('roadroll', 0);
     this.gravel = this.loop('gravel', 0);
+    this.wind = this.loop('wind', 0);
     if (this.song) this.setSong(this.song);
     else this.music = this.loop('music', VOLUME.music);
     this.setMood(this.mood ?? 1);
@@ -63,6 +64,7 @@ export class Sound {
     source.playbackRate.value = rate;
     gain.gain.value = volume * VOLUME.effects;
     source.connect(gain).connect(this.master);
+    source.onended = () => { source.disconnect(); gain.disconnect(); };
     source.start();
   }
 
@@ -95,6 +97,10 @@ export class Sound {
   }
 
   // slower and lower music for the graveyard
+  setEnvironment(plan) {
+    this.exposure = plan.floating ? 0.075 : plan.offroad === "sand" ? 0.055 : 0.025;
+  }
+
   setMood(mood) {
     this.mood = mood;
     this.music?.rate.setTargetAtTime(mood, this.ctx.currentTime, 0.4);
@@ -121,16 +127,20 @@ export class Sound {
     if (!car) {
       set(this.engine.gain, 0);
       set(this.screech.gain, 0);
-      for (const loop of [this.motor, this.roadroll, this.gravel]) if (loop) set(loop.gain, 0);
+      for (const loop of [this.motor, this.roadroll, this.gravel, this.wind]) if (loop) set(loop.gain, 0);
       return;
     }
     const pace = Math.min(1.5, car.speed / car.topSpeed);
+    if (this.wind) {
+      set(this.wind.gain, (this.exposure ?? 0.035) + 0.07 * Math.min(1, pace) ** 2 + (car.grounded ? 0 : 0.025), 0.18);
+      set(this.wind.rate, 0.85 + pace * 0.45, 0.18);
+    }
     const rpm = Math.max(car.rpm ?? 0.22, car.speed < 1 ? 0.22 + throttle * 0.32 : 0);
     const load = 0.48 + throttle * 0.52;
     const shift = car.shiftLeft > 0 ? 0.65 : 1;
     const weight = Math.min(2, Math.max(0.65, car.stats.weight));
     set(this.engine.rate, (0.65 + rpm * 0.95) / Math.sqrt(weight));
-    set(this.engine.gain, VOLUME.engine * load * shift);
+    set(this.engine.gain, VOLUME.engine * load * shift * (0.85 + 0.15 * pace));
     if (this.motor) {
       set(this.motor.rate, (0.68 + rpm * 1.35) / Math.sqrt(weight), 0.035);
       set(this.motor.gain, 0.13 * load * shift * (car.boostLeft > 0 ? 1.2 : 1), 0.035);

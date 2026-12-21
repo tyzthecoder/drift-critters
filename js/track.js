@@ -500,6 +500,8 @@ export class Track extends World {
     const { look, main } = this;
     const build = new Builder();
     const [roadA, roadB] = look.road, grass = look.grass[1];
+    const roadTint = new THREE.Color();
+    const shoulderTint = new THREE.Color(grass).lerp(new THREE.Color(roadA), 0.17);
     const w = main.half, e = main.edge, o = e + SHOULDER;
     const strips = (ribbon, i, edges, paint) => {
       const a = i * ribbon.step, b = a + ribbon.step;
@@ -514,7 +516,7 @@ export class Track extends World {
     };
     const pillar = look.pillar ?? look.planks;
     for (let i = 0; i < main.segments; i++) {
-      const tone = i % 8 < 4 ? roadA : roadB, s = i * main.step, here = main.samples[i];
+      const tone = roadTint.set(roadA).lerp(new THREE.Color(roadB), 0.5 + 0.5 * Math.sin(i * 0.61)).clone(), s = i * main.step, here = main.samples[i];
       if (here.gap) continue;
       if (here.stairs) { // flat steps with a riser at the far end of each, both drawn where the cars feel them
         const next = main.samples[(i + 1) % main.segments], top = (k) => main.height(here, k), low = (k) => main.height(next, k);
@@ -561,7 +563,7 @@ export class Track extends World {
         continue;
       }
       const curb = look.curbs[(i >> 1) % 2], line = i % 4 < 2 ? look.line : tone;
-      const colors = [grass, curb, tone, look.line, tone, line, tone, look.line, tone, curb, grass];
+      const colors = [shoulderTint, curb, tone, look.line, tone, line, tone, look.line, tone, curb, shoulderTint];
       strips(main, i, [-o, -e, -w, -w + 0.35, -w + 0.6, -0.14, 0.14, w - 0.6, w - 0.35, w, e, o], (k) => colors[k]);
     }
     if (this.shortcut && !this.shortcut.dirt) {
@@ -581,6 +583,22 @@ export class Track extends World {
       const colors = [grass, light, dark, light, dark, light, grass]; // two wheel tracks
       const edges = [-half - SHOULDER, -half, -half * 0.55, -half * 0.25, half * 0.25, half * 0.55, half, half + SHOULDER];
       for (let i = 0; i < segments; i++) strips(this.shortcut, i, edges, (k) => colors[k]);
+    }
+
+    // Subtle worn pavement on the racing line, baked into the same road mesh.
+    const wear = new THREE.Color(roadA).lerp(new THREE.Color('#34303e'), 0.13);
+    for (let i = 3; i < main.segments - 3; i++) {
+      const here = main.samples[i], next = main.samples[i + 1];
+      const bend = Math.abs(Math.atan2(Math.sin(next.heading - here.heading), Math.cos(next.heading - here.heading)));
+      const s = i * main.step;
+      if (bend < 0.025 || here.gap || here.stairs || here.bridge || next.gap || next.stairs ||
+          this.ramps.some(r => s + main.step >= r.from && s <= r.to)) continue;
+      for (const d of [-0.47, 0.47]) {
+        const lane = (Math.sin(i * 0.11) * 0.1 + d) * w;
+        const a = s + 0.12, b = s + main.step - 0.12;
+        build.quad(main.point(a, lane - 0.075, 0.012), main.point(a, lane + 0.075, 0.012),
+          main.point(b, lane + 0.075, 0.012), main.point(b, lane - 0.075, 0.012), wear);
+      }
     }
 
     // checkered start line and the gate above it

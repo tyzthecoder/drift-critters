@@ -1,0 +1,112 @@
+// Portable local progress. Never copy the worldwide profile secret, online nickname or arbitrary keys.
+import { TRACKS, CUPS } from './tracks.js';
+import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js';
+import { freshCareer, loadCareer } from './career.js';
+import { loadTrialBoard, rankTrial } from './trial-board.js';
+
+const PREFIX = 'drift-critters-';
+const tracks = TRACKS.map(t => t.id), cups = CUPS.map(c => c.id);
+const drivers = DRIVERS.map(d => d.id), rides = VEHICLES.map(v => v.id);
+const levels = DIFFICULTIES.map(d => d.id);
+const timing = ['best-laps','best-races','best-sprints','best-trials','best-trials-v2'];
+const keys = [...timing, 'best-drifts', 'trophies', 'career-v1', 'trial-board-v2', 'settings'];
+const object = v => v && typeof v === 'object' && !Array.isArray(v);
+const num = (v, lo, hi) => Number.isFinite(v) && v >= lo && v <= hi;
+const parse = (storage, key) => JSON.parse(storage.getItem(PREFIX + key) ?? '{}');
+export const MAX_SAVE_BYTES = 1024 * 1024;
+const fail = () => { throw Error('Invalid or unsupported Drift Critters save file. No progress changed.'); };
+const preference = {
+  pixels: v => typeof v === 'boolean', pixelSize: v => Number.isInteger(v) && num(v,0,2),
+  sound: v => typeof v === 'boolean', music: v => typeof v === 'boolean', mph: v => typeof v === 'boolean',
+  reducedMotion: v => typeof v === 'boolean', volume: v => num(v,0,100), musicVolume: v => num(v,0,100),
+  driver: v => drivers.includes(v), vehicle: v => rides.includes(v), track: v => tracks.includes(v),
+  cup: v => cups.includes(v), level: v => levels.includes(v),
+  mode: v => ['gp','single','trial','drift','sprint','practice'].includes(v),
+  cameraView: v => ['chase','close','bumper'].includes(v),
+  paint: v => typeof v === 'string' && /^[a-z-]{1,20}$/.test(v),
+};
+function validate(data) {
+  if (!object(data) || data.format !== 'drift-critters-save' || data.version !== 1 || !object(data.progress)) fail();
+  const result = {};
+  for (const k of keys) {
+    const v = data.progress[k]; if (v === undefined) continue;
+    if (!object(v)) fail();
+    const out = result[k] = {};
+    if (k === 'settings') {
+      for (const [name, check] of Object.entries(preference)) if (Object.hasOwn(v,name)) {
+        if (!check(v[name])) fail(); out[name] = v[name];
+      }
+    } else if (k === 'career-v1') {
+      const profile = freshCareer();
+      for (const field of Object.keys(profile)) {
+        if (!Object.hasOwn(v,field)) continue;
+        if (field === 'tracks' || field === 'cups') {
+          if (!object(v[field])) fail(); out[field] = {};
+          for (const [id, value] of Object.entries(v[field])) {
+            if (!(field === 'tracks' ? tracks : cups).includes(id) || !object(value)) fail();
+            const fields = field === 'tracks' ? ['finishes','wins','clean','medal'] : ['gold'];
+            out[field][id] = {};
+            for (const f of fields) if (Object.hasOwn(value,f)) {
+              if (!num(value[f],0,f==='medal'?3:f==='gold'?1:1e9)) fail();
+              out[field][id][f] = value[f];
+            }
+          }
+        } else { if (!num(v[field],0,1e9)) fail(); out[field] = v[field]; }
+      }
+    } else if (k === 'trial-board-v2') {
+      for (const [id, rows] of Object.entries(v)) {
+        if (!tracks.includes(id) || !Array.isArray(rows) || rows.length > 10) fail();
+        out[id] = [];
+        for (const r of rows) {
+          if (!object(r) || !num(r.time,0.001,3599.999) || !num(r.lap,0.001,r.time) ||
+              !drivers.includes(r.driver) || !rides.includes(r.vehicle) || !Number.isInteger(r.rescues) || !num(r.rescues,0,1e6)) fail();
+          out[id].push({time:r.time,lap:r.lap,driver:r.driver,vehicle:r.vehicle,rescues:r.rescues});
+        }
+      }
+    } else for (const [id, value] of Object.entries(v)) {
+      const validId = k === 'trophies' ? cups.some(c => levels.some(l => id === c+'-'+l)) : tracks.includes(id);
+      if (!validId || !num(value,k==='best-drifts'?0:0.001,k==='best-drifts'?1e9:k==='trophies'?8:3600)) fail();
+      out[id] = value;
+    }
+  }
+  return result;
+}
+export function exportSave(storage = localStorage) {
+  const progress = {};
+  for (const k of keys) progress[k] = parse(storage,k);
+  return JSON.stringify({format:'drift-critters-save',version:1,progress:validate({format:'drift-critters-save',version:1,progress})},null,2);
+}
+export const inspectSave = raw => {
+  if (typeof raw !== 'string' || new TextEncoder().encode(raw).length > MAX_SAVE_BYTES) fail();
+  try { return validate(JSON.parse(raw)); } catch { return fail(); }
+};
+function maxMerge(a,b) {
+  const out = {...a};
+  for (const [k,v] of Object.entries(b)) out[k] = object(v) ? maxMerge(object(a[k])?a[k]:{},v) : Math.max(a[k]??0,v);
+  return out;
+}
+export function importSave(raw, storage = localStorage) {
+  const incoming = inspectSave(raw), writes = new Map(), backup = new Map();
+  for (const [k,v] of Object.entries(incoming)) {
+    let old = parse(storage,k), next;
+    if (k === 'settings') next = {...old,...v};
+    else if (k === 'career-v1') next = maxMerge(loadCareer(storage),v);
+    else if (k === 'trial-board-v2') {
+      next = loadTrialBoard(storage);
+      for (const [track,rows] of Object.entries(v)) for (const row of rows) {
+        if (!(next[track]??[]).some(r=>JSON.stringify(r)===JSON.stringify(row))) next = rankTrial(next,track,row).board;
+      }
+    } else {
+      next = {...old};
+      for (const [id,value] of Object.entries(v)) next[id] = old[id] === undefined ? value : k==='best-drifts'?Math.max(old[id],value):Math.min(old[id],value);
+    }
+    const key = PREFIX+k; backup.set(key,storage.getItem(key)); writes.set(key,JSON.stringify(next));
+  }
+  // Validate everything before writing; restore any completed writes if quota/storage fails.
+  const done = [];
+  try { for (const [key,value] of writes) { storage.setItem(key,value); done.push(key); } }
+  catch (e) {
+    for (const key of done.reverse()) { const v=backup.get(key); if(v===null)storage.removeItem(key);else storage.setItem(key,v); }
+    throw Error('Could not import: browser storage is full or unavailable.');
+  }
+}

@@ -5,9 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Drift Critters</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=20261221-screens">
+<link rel="stylesheet" href="style.css?v=20261221-polish">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
@@ -36,8 +34,8 @@
 <div id="message" role="status"></div>
 
 <section class="screen" id="title" hidden>
-  <h1>Drift<br>Critters</h1>
-  <button class="go" data-do="play">Play!</button>
+  <div class="title-mark"><span class="title-stripe"></span><h1>Drift<br>Critters</h1></div>
+  <button class="go" data-do="play">Race now <span aria-hidden="true">›</span></button>
   <div class="row"><button data-do="online">Online</button><button data-do="career">Career</button><button data-do="trialboard">Time Trial Records</button><button data-do="settings">Settings</button></div>
   <p class="keys" id="keyboard-hints"><b>WASD</b> or arrows to drive, hold <b>Space</b> or <b>Shift</b> while turning to drift, let go to boost<br>
     <b>V</b> change camera, <b>R</b> back on the road, <b>Esc</b> pause. A gamepad works too.</p>
@@ -81,13 +79,14 @@
   <h2>Time Trial Records</h2>
   <p id="trial-board-description">Worldwide · fastest three-lap runs</p>
   <div class="row"><button id="trial-board-world" data-do="worldboard" aria-pressed="true">Worldwide</button><button id="trial-board-local" data-do="localboard" aria-pressed="false">Personal</button></div>
-  <div id="world-name-panel">
+  <details id="world-name-panel"><summary id="world-profile-details-label">Worldwide racing profile</summary><div id="world-profile-details">
     <label for="world-nickname">Racing nickname</label>
     <div class="row"><input id="world-nickname" maxlength="16" placeholder="TurboFrog" autocomplete="off" spellcheck="false"><button data-do="worldsave">Enable publishing</button></div>
     <small>Choose an alias, not your real name or contact details. Your nickname, ride and best lap times will be public.</small>
     <p id="world-profile-status" role="status"></p>
     <div class="row"><button id="world-disable" data-do="worlddisable">Stop publishing</button><button id="world-delete" data-do="worlddelete">Delete my worldwide times</button></div>
-  </div>
+  </div></details>
+  <div class="board-track"><label for="trial-track-select">Track</label><select id="trial-track-select"></select><div class="personal-best"><small>Personal best</small><b id="trial-personal-best">—</b></div></div>
   <div class="row"><button data-do="boardprev" aria-label="Previous track">‹</button><div><b id="trial-board-name"></b><small id="trial-board-count"></small></div><button data-do="boardnext" aria-label="Next track">›</button></div>
   <p id="trial-board-empty">No recorded runs with the new handling yet. Set your first time!</p>
   <table id="trial-board-table"><thead><tr><th>Rank</th><th id="trial-board-name-head">Name</th><th>Total</th><th>Best lap</th><th>Driver</th><th>Ride</th><th>Rescues</th></tr></thead><tbody id="trial-board-rows"></tbody></table>
@@ -174,6 +173,7 @@
   <div class="row"><button data-do="sound"></button><button data-do="music"></button></div>
   <div class="row"><button data-do="pixels"></button><button data-do="pixelsize"></button></div>
   <div class="row"><button data-do="mph"></button><button data-do="reducedMotion"></button></div>
+  <div class="save-panel"><h3>Portable save</h3><p>Transfer career, personal records and settings. Worldwide login stays on this device.</p><div class="row"><button data-do="exportsave">Export Save</button><button data-do="importsave">Import Save</button></div><input id="save-file" type="file" accept=".json,application/json" hidden><p id="save-status" role="status"></p></div>
   <table class="controls"><tbody>
     <tr><td></td><td>Keyboard</td><td>Gamepad</td></tr>
     <tr><td>Drive</td><td>W A S D / arrows</td><td>Stick, RT or A to go, LT or B to brake</td></tr>
@@ -188,7 +188,7 @@
 
 <section class="screen" id="loading"><h2>Loading...</h2><p id="tip"></p></section>
 
-<script type="module" src="js/main.js?v=20261221-screens"></script>
+<script type="module" src="js/main.js?v=20261221-polish"></script>
 </body>
 </html>
 
