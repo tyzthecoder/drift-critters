@@ -18,7 +18,7 @@ const RACERS = 8; // four teams of two
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.BasicShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap; // soft edges, see SHADOWS in sky.js
 const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.1, 400);
 const chase = new ChaseCamera(camera);
 const sound = new Sound(ui.settings.sound);
@@ -214,6 +214,8 @@ const studio = { scene: new THREE.Scene(), spot: new THREE.Group(), camera: new 
   sun.position.set(4, 7, 5);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 });
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.radius = 3;
   const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 2.1, 0.3, 14), new THREE.MeshLambertMaterial({ color: '#e8bd66', flatShading: true }));
   plate.position.y = -0.15;
   plate.receiveShadow = true;

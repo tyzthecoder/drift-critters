@@ -3,6 +3,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const { smoothstep } = THREE.MathUtils;
 
+// The sun's shadow: one small map that follows the car.
+export const SHADOWS = {
+  size: 2048,     // shadow map pixels: higher = sharper, slower
+  reach: 20,      // metres around the car that get shadows: smaller = sharper
+  softness: 3,    // blur of the shadow edge, in shadow map pixels
+  bias: -0.0004,  // nudges to stop stripes on surfaces facing the sun
+  normalBias: 0.03,
+};
+
 function softDot() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 32;
@@ -70,9 +79,14 @@ export class Sky {
     const sun = this.sun = new THREE.DirectionalLight(look.sun, look.sunPower);
     this.sunOffset = new THREE.Vector3(...(look.night ? [-12, 24, 18] : [-14, 26, -12]));
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, far: 70 });
-    sun.shadow.normalBias = 0.05;
+    // the direction the shadow camera looks, for snapping it to its pixel grid
+    this.sunTurn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(this.sunOffset, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)));
+    this.toSun = new THREE.Quaternion();
+    this.snap = new THREE.Vector3();
+    sun.shadow.mapSize.set(SHADOWS.size, SHADOWS.size);
+    const r = SHADOWS.reach;
+    Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, far: 70 });
+    Object.assign(sun.shadow, { radius: SHADOWS.softness, bias: SHADOWS.bias, normalBias: SHADOWS.normalBias });
     this.group.add(sun, sun.target);
 
     if (look.night) {
@@ -92,8 +106,14 @@ export class Sky {
     const p = view.root.position;
     this.far.position.copy(camera.position);
     if (this.clouds) this.clouds.rotation.y = time * 0.004;
-    this.sun.target.position.copy(p);
-    this.sun.position.copy(p).add(this.sunOffset);
+    // move the shadow in whole shadow-map pixels, so its edges don't crawl and flicker as you drive
+    const texel = SHADOWS.reach * 2 / SHADOWS.size;
+    const snapped = this.snap.copy(p).applyQuaternion(this.toSun.copy(this.sunTurn).invert());
+    snapped.x = Math.round(snapped.x / texel) * texel;
+    snapped.y = Math.round(snapped.y / texel) * texel;
+    snapped.applyQuaternion(this.sunTurn);
+    this.sun.target.position.copy(snapped);
+    this.sun.position.copy(snapped).add(this.sunOffset);
     if (this.beam) {
       this.beam.position.set(0, 1.1, 0.9).applyMatrix4(view.root.matrixWorld);
       this.beam.target.position.set(0, -0.6, 14).applyMatrix4(view.root.matrixWorld);
