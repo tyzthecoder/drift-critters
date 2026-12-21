@@ -121,10 +121,39 @@ table.controls { font-size: 16px; }
 table.controls td { padding: 4px 12px; }
 
 /* ---- online */
-#online { background: #2f2836cc; }
+#online { background: #2f2836cc; right: auto; width: min(600px, 62vw); align-items: stretch; justify-content: flex-start; }
+#online .row { flex-wrap: wrap; }
+#online-me { display: flex; flex-direction: column; gap: 8px; }
+#online.inside #online-lobby { order: -1; } /* in a lobby: the lobby first, your own picks under it */
+#online.inside h2 { order: -2; }
+#online-lobby { display: flex; flex-direction: column; gap: 12px; }
+#online-me::before { content: 'Your kart'; font-size: 18px; text-shadow: 0 2px 0 var(--ink); }
+#online:not(.inside) #online-me::before { display: none; }
+#online-drivers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#online-vehicles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+#online-me .card { font-size: 17px; padding: 4px 8px; }
+#online-me .card small { font-size: 12px; }
+#online-bars { padding: 8px 16px; font-size: 15px; gap: 4px 12px; }
+.lobby-head { display: flex; gap: 14px; align-items: center; justify-content: space-between; }
+#online-course { display: flex; gap: 10px; align-items: center; background: #fff8e822; border-radius: 16px; padding: 6px 12px; flex: 1; text-align: left; }
+#online-map svg { width: 120px; height: 120px; display: block; }
+#online-map path { fill: none; stroke: var(--cream); stroke-width: 14; stroke-linejoin: round; }
+#online-map path.dirt { stroke-width: 6; stroke: var(--yellow); }
+#online-course b { display: block; font-size: 24px; }
+#online-course small { display: block; font-weight: 500; font-size: 14px; opacity: .85; }
+#online-cup { text-transform: uppercase; letter-spacing: .06em; font-size: 12px !important; }
+#online-players li { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; align-items: center; text-align: left; border-left: 8px solid var(--team, #8573a8); }
+#online-players li.you { background: #e8bd6633; }
+#online-players .who { font-size: 20px; }
+#online-players .who small { font-weight: 500; font-size: 14px; opacity: .8; margin-left: 6px; }
+#online-players .who { grid-column: 1 / 3; }
+#online-players .ride { grid-column: 1 / 3; font-size: 14px; font-weight: 500; opacity: .85; }
+#online-players .mini { grid-row: 1 / 3; grid-column: 3; display: grid; grid-template-columns: auto 60px; gap: 1px 6px; font-size: 11px; font-weight: 500; align-items: center; }
+#online-players .mini div { height: 6px; border-radius: 4px; background: #fff8e833; overflow: hidden; }
+#online-players .mini i { display: block; height: 100%; background: var(--teal); }
 #online select, #online input { font: inherit; font-size: 20px; padding: 6px 12px; border-radius: 12px; border: 3px solid var(--ink); background: var(--cream); color: var(--ink); }
 #online-code { width: 6em; text-transform: uppercase; text-align: center; letter-spacing: .2em; }
-#online-shown-code { font-size: 64px; font-weight: 700; letter-spacing: .15em; color: var(--yellow); text-shadow: 0 4px 0 var(--ink); }
+#online-shown-code { font-size: 52px; font-weight: 700; letter-spacing: .15em; color: var(--yellow); text-shadow: 0 4px 0 var(--ink); }
 #online-players { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 20px; }
 #online-players li { background: #fff8e822; padding: 6px 16px; border-radius: 12px; }
 #online-error { color: #ffb3a3; }

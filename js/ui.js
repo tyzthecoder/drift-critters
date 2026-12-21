@@ -116,7 +116,7 @@ export function moveFocus(direction) {
   best?.focus({ focusVisible: true });
 }
 
-function trackPicture(plan) {
+export function trackPicture(plan) {
   const line = (points, closed) => new CatmullRomCurve3(points.map(([x, y]) => new Vector3(x, -y, 0)), closed, 'centripetal')
     .getSpacedPoints(90).map((p) => `${p.x.toFixed(0)} ${p.y.toFixed(0)}`).join('L');
   const xs = plan.road.map((p) => p[0]), ys = plan.road.map((p) => p[1]);
@@ -181,7 +181,7 @@ export function buildMenus(onDo, onChoice) {
     if (!driver || !vehicle) return; // an old saved choice that no longer exists, fixed a moment later
     const about = $('driver-about');
     about.replaceChildren(make('b', '', `${driver.name} · ${teamOf(driver).name}`), driver.about);
-    for (const id of ['driver-bars', 'vehicle-bars']) {
+    for (const id of ['driver-bars', 'vehicle-bars', 'online-bars']) {
       const bars = $(id);
       if (!bars.children.length) for (const { name } of statBars(driver, vehicle)) {
         const bar = make('div');
@@ -195,6 +195,9 @@ export function buildMenus(onDo, onChoice) {
   const next = () => onDo('next');
   cards('driver-cards', 'driver', DRIVERS, (b, d) => { b.append(teamChip(teamOf(d)), d.name, make('small', '', teamOf(d).name)); }, changed, next);
   cards('vehicle-cards', 'vehicle', VEHICLES, card, changed, next);
+  // the same pickers in the online lobby (they share the saved choice with the menus above)
+  cards('online-drivers', 'driver', DRIVERS, (b, d) => { b.append(teamChip(teamOf(d)), d.name, make('small', '', teamOf(d).name)); }, changed, () => {});
+  cards('online-vehicles', 'vehicle', VEHICLES, (b, { name }) => b.append(name), changed, () => {});
   cards('track-cards', 'track', TRACKS, (b, plan) => {
     b.append(make('small', 'cup', CUPS.find((c) => c.id === plan.cup)?.name ?? 'Classic'), plan.name);
     b.insertAdjacentHTML('beforeend', trackPicture(plan));
@@ -353,6 +356,18 @@ export function fillPodium(cup, standings, you, level) {
     row.append(make('td', '', i + 1), name, make('td', '', `${points} pts`));
     return row;
   }));
+}
+
+// a little stat summary (five tiny bars) for a driver in a vehicle, for the online lobby's player list
+export function miniStats(driver, vehicle) {
+  const box = make('div', 'mini');
+  for (const { name, value } of statBars(driver, vehicle)) {
+    const bar = make('div'), fill = make('i');
+    fill.style.width = `${value * 100}%`;
+    bar.append(fill);
+    box.append(make('span', '', name), bar);
+  }
+  return box;
 }
 
 export function teamChip(team) {

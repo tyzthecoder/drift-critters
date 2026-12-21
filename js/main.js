@@ -510,32 +510,51 @@ function sideView(scene, eye, fov, distance, fit, aim) {
 let online = null;
 const $ = (id) => document.getElementById(id);
 // your name in the lobby, on the results and on the tag above your kart: what you typed, or your driver's name
-const myself = () => ({ name: $('online-name').value.trim().slice(0, 12) || DRIVERS.find((d) => d.id === $('online-driver').value)?.name,
-  driver: $('online-driver').value, vehicle: $('online-vehicle').value });
+const myself = () => ({ name: $('online-name').value.trim().slice(0, 12) || DRIVERS.find((d) => d.id === ui.settings.driver)?.name,
+  driver: ui.settings.driver, vehicle: ui.settings.vehicle });
 $('online-name').value = ui.settings.playerName ?? '';
 $('online-name').onchange = () => { ui.settings.playerName = $('online-name').value.trim(); ui.saveSettings(); online?.update(myself()); };
-for (const [id, list, key] of [['online-driver', DRIVERS, 'driver'], ['online-vehicle', VEHICLES, 'vehicle'], ['online-track', TRACKS, 'track']]) {
-  const box = $(id);
-  for (const item of list) box.append(new Option(item.name, item.id));
-  box.value = ui.settings[key];
-  box.onchange = () => {
-    if (id === 'online-track') online?.setTrack(box.value);
-    else { ui.settings[key] = box.value; ui.saveSettings(); online?.update(myself()); }
-  };
-}
+// the host's track choice: a list, and arrows to step through it
+const trackBox = $('online-track');
+for (const plan of TRACKS) trackBox.append(new Option(plan.name, plan.id));
+trackBox.value = ui.settings.track;
+const pickTrack = (id) => { ui.settings.track = id; ui.saveSettings(); online?.setTrack(id); showLobby(); };
+trackBox.onchange = () => pickTrack(trackBox.value);
+const stepTrack = (by) => pickTrack(TRACKS[(TRACKS.findIndex((t) => t.id === trackBox.value) + by + TRACKS.length) % TRACKS.length].id);
+
 function showLobby() {
   const inside = !!online?.code && (online.isHost || online.link);
   $('online-start').hidden = inside;
   $('online-lobby').hidden = !inside;
   $('online').classList.toggle('hosting', !!online?.isHost);
+  $('online').classList.toggle('inside', inside);
   if (!inside) return;
   $('online-shown-code').textContent = online.code;
-  $('online-track').value = online.track;
-  const trackName = TRACKS.find((t) => t.id === online.track)?.name ?? '';
-  $('online-wait').textContent = `Waiting for the host to start... (${trackName})`;
+  // the track: its layout, name and cup, for everybody
+  const plan = TRACKS.find((t) => t.id === online.track) ?? TRACKS[0];
+  trackBox.value = plan.id;
+  $('online-map').innerHTML = ui.trackPicture(plan);
+  $('online-cup').textContent = CUPS.find((c) => c.id === plan.cup)?.name ?? 'Classic';
+  $('online-track-name').textContent = plan.name;
+  $('online-blurb').textContent = plan.blurb;
+  $('online-wait').textContent = 'Waiting for the host to start...';
+  // everybody in the lobby: name, driver, vehicle, team colour and their stats
   $('online-players').replaceChildren(...online.players.map((p) => {
+    const driver = DRIVERS.find((d) => d.id === p.driver) ?? DRIVERS[0], vehicle = VEHICLES.find((v) => v.id === p.vehicle) ?? VEHICLES[0];
+    const team = TEAMS.find((t) => t.id === driver.team);
     const item = document.createElement('li');
-    item.textContent = `${p.name} · ${VEHICLES.find((v) => v.id === p.vehicle)?.name ?? ''}${p.id === online.id ? ' (you)' : p.id === 'host' ? ' (host)' : ''}`;
+    item.className = p.id === online.id ? 'you' : '';
+    item.style.setProperty('--team', team.color);
+    const who = document.createElement('span');
+    who.className = 'who';
+    who.append(ui.teamChip(team), p.name);
+    const tag = document.createElement('small');
+    tag.textContent = p.id === online.id ? '(you)' : p.id === 'host' ? '(host)' : '';
+    who.append(tag);
+    const ride = document.createElement('span');
+    ride.className = 'ride';
+    ride.textContent = `${driver.name} · ${vehicle.name} · ${team.name}`;
+    item.append(who, ui.miniStats(driver, vehicle), ride);
     return item;
   }));
 }
@@ -578,6 +597,7 @@ async function onlineAct(what) {
       }
       ui.show('online');
       showLobby();
+      showChoice();
       if (what === 'lobby' && !online) startDemo();
     } else if (what === 'leave') {
       leaveOnline();
@@ -596,6 +616,8 @@ async function onlineAct(what) {
       if (what === 'host') { online.track = ui.settings.track; await online.host(); } else await online.join(code);
       $('online-error').textContent = '';
       showLobby();
+    } else if (what === 'trackprev' || what === 'tracknext') {
+      if (online?.isHost) stepTrack(what === 'tracknext' ? 1 : -1);
     } else if (what === 'startonline' && online?.isHost) {
       online.start({ track: online.track, entries: onlineLineUp() });
     }
@@ -631,7 +653,7 @@ function act(what) {
   else if (what === 'restart') { if (!game?.online) restart(); }
   else if (what === 'nextrace' && gp) nextRace();
   else if (what === 'quit') { gp = null; leaveOnline(); startDemo(); }
-  else if (['online', 'host', 'join', 'startonline', 'lobby', 'leave'].includes(what)) onlineAct(what);
+  else if (['online', 'host', 'join', 'startonline', 'lobby', 'leave', 'trackprev', 'tracknext'].includes(what)) onlineAct(what);
   else if (what === 'resume') setPaused(false);
   else if (what === 'settings') { settingsFrom = ui.screen(); ui.show('settings'); }
   else if (what === 'done') ui.show(settingsFrom ?? 'title');
@@ -682,7 +704,7 @@ function frame(now, draw = true) {
     if (draw) drawPodium(dt);
     return;
   }
-  if (['driver', 'vehicle'].includes(ui.screen())) {
+  if (['driver', 'vehicle', 'online'].includes(ui.screen())) { // the turntable: your driver in your ride
     ui.updateHud(null);
     lines.draw(0, '#fff', dt);
     if (draw) drawStudio(dt, now / 1000);
@@ -733,7 +755,7 @@ window.game.advance = (seconds, drawLast = true) => {
 const wish = new URLSearchParams(location.search);
 for (const key of ['driver', 'vehicle', 'level']) if (wish.has(key)) ui.settings[key] = wish.get(key);
 if (wish.has('quick')) ui.settings.track = wish.get('quick');
-ui.buildMenus(act, showChoice);
+ui.buildMenus(act, () => { showChoice(); if (online) { online.update(myself()); showLobby(); } });
 // volume sliders: saved with the other settings, 0..100
 for (const [id, key] of [['volume', 'volume'], ['music-volume', 'musicVolume']]) {
   const slider = document.getElementById(id);

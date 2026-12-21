@@ -97,21 +97,31 @@
   <div class="row"><button class="go" data-do="quit">Menu</button></div>
 </section>
 
-<section class="screen" id="online" hidden>
+<section class="screen online" id="online" hidden>
   <h2>Race your friends</h2>
+  <div class="row"><input id="online-name" maxlength="12" placeholder="Your name" autocomplete="off"></div>
+  <div id="online-me">
+    <div class="cards" id="online-drivers"></div>
+    <div class="cards" id="online-vehicles"></div>
+    <div class="bars" id="online-bars"></div>
+  </div>
   <div id="online-start">
     <p>Pick who you are, then host a lobby or type a friend's code.</p>
-    <div class="row"><input id="online-name" maxlength="12" placeholder="Your name" autocomplete="off"></div>
-    <div class="row"><select id="online-driver"></select><select id="online-vehicle"></select></div>
     <div class="row"><button class="go" data-do="host">Host a lobby</button></div>
     <div class="row"><input id="online-code" maxlength="4" placeholder="CODE" autocomplete="off"><button data-do="join">Join</button></div>
   </div>
   <div id="online-lobby" hidden>
-    <p>Lobby code</p>
-    <div id="online-shown-code"></div>
+    <div class="lobby-head">
+      <div><p>Lobby code</p><div id="online-shown-code"></div></div>
+      <div id="online-course">
+        <div id="online-map"></div>
+        <div><small id="online-cup"></small><b id="online-track-name"></b><small id="online-blurb"></small></div>
+      </div>
+    </div>
+    <div class="row host-only"><button data-do="trackprev" aria-label="Previous track">&#9664;</button><select id="online-track" aria-label="Track"></select><button data-do="tracknext" aria-label="Next track">&#9654;</button></div>
     <ul id="online-players"></ul>
     <p id="online-wait">Waiting for the host to start...</p>
-    <div class="row host-only"><select id="online-track"></select><button class="go" data-do="startonline">Start race</button></div>
+    <div class="row host-only"><button class="go" data-do="startonline">Start race</button></div>
     <p class="small">Empty spots are filled with bots. Up to 8 racers.</p>
   </div>
   <p id="online-error"></p>

@@ -39,7 +39,7 @@ export const DIFFICULTIES = [
   { id: 'hard', name: 'Hard', pace: 1, drift: 1, shortcut: 0.55, wobble: 0.7 },
 ];
 
-const STAT_NAMES = { topSpeed: 'Speed', acceleration: 'Acceleration', grip: 'Grip', drift: 'Drift', weight: 'Weight' };
+const STAT_NAMES = { topSpeed: 'Speed', acceleration: 'Acceleration', grip: 'Handling', drift: 'Drift', weight: 'Weight' };
 const product = (driver, vehicle, key) => driver.stats[key] * vehicle.stats[key];
 
 export const combine = (driver, vehicle) => Object.fromEntries(Object.keys(STAT_NAMES).map((key) => [key, product(driver, vehicle, key)]));
