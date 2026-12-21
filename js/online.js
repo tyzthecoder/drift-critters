@@ -9,6 +9,7 @@ export const ONLINE = {
   blend: 0.18,       // how quickly a remote kart slides to where it was last seen, per physics step
   ahead: 0.25,       // seconds a remote kart is predicted ahead along its velocity, at most
   readyWait: 20,     // seconds the host waits for slow loaders before starting anyway
+  maxPlayers: 8,     // maximum humans in a lobby (remaining grid spots go to bots)
   prefix: 'driftcritters-',
   peerjs: 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/+esm',
 };
@@ -73,18 +74,22 @@ export class Lobby {
 
   fromGuest(link, m) {
     if (m.type === 'hello') {
-      if (this.players.length >= 8 || this.racing) { link.send({ type: 'full' }); setTimeout(() => link.close(), 300); return; }
+      if (this.players.length >= ONLINE.maxPlayers || this.racing || this.links.has(link.peer)) { link.send({ type: 'full' }); setTimeout(() => link.close(), 300); return; }
       this.links.set(link.peer, link);
       this.players.push({ id: link.peer, ...m.me });
       this.share();
     } else if (m.type === 'me') {
       const player = this.players.find((p) => p.id === link.peer);
-      if (player) Object.assign(player, m.me);
+      if (player) Object.assign(player, { name: String(m.me?.name ?? player.name).slice(0, 12), driver: m.me?.driver ?? player.driver, vehicle: m.me?.vehicle ?? player.vehicle });
       this.share();
     } else if (m.type === 'ready') {
       this.ready.add(link.peer);
       this.maybeGo();
-    } else if (m.type === 'car') this.apply(m.car);
+    } else if (m.type === 'car') {
+      // Only the guest assigned to this grid slot may control it. Never trust a client-supplied racer index.
+      const index = this.race?.racers.findIndex((racer) => racer.owner === link.peer) ?? -1;
+      if (this.going && index >= 0 && Array.isArray(m.car) && m.car[0] === index) this.apply(m.car);
+    }
   }
 
   drop(id) {
@@ -184,7 +189,10 @@ export class Lobby {
     else if (this.myIndex !== undefined) this.link?.send({ type: 'car', car: pack(race.racers[this.myIndex], this.myIndex) });
   }
 
-  apply([i, x, y, z, qx, qy, qz, qw, vx, vy, vz, heading, steer, drifting, progress, finished, laps]) {
+  apply(packet) {
+    if (!Array.isArray(packet) || packet.length !== 17) return;
+    const [i, x, y, z, qx, qy, qz, qw, vx, vy, vz, heading, steer, drifting, progress, finished, laps] = packet;
+    if (!Number.isInteger(i) || ![x, y, z, qx, qy, qz, qw, vx, vy, vz, heading, steer, progress].every(Number.isFinite) || !Array.isArray(laps) || laps.some((lap) => !Number.isFinite(lap))) return;
     const racer = this.race?.racers[i];
     if (!racer?.remote) return;
     racer.net = { p: new Vector3(x, y, z), q: new Quaternion(qx, qy, qz, qw).normalize(), v: new Vector3(vx, vy, vz), at: performance.now() };
