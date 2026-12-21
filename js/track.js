@@ -248,7 +248,9 @@ export class Track extends World {
         break;
       }
     }
-    Object.assign(this.shortcut, { from, to, dirt: true });
+    // paved: a proper second road (a split path), drawn like the main one; floating ones have hard edges
+    Object.assign(this.shortcut, { from, to, dirt: !plan.paved });
+    if (plan.paved && this.plan.floating) for (const p of this.shortcut.samples) p.deck = true;
     this.ribbons.push(this.shortcut);
   }
 
@@ -374,6 +376,7 @@ export class Track extends World {
       }
     }
 
+    if (plan.floating) return; // up in the sky: nothing down there
     const build = new Builder(), shade = new THREE.Color(), sand = new THREE.Color(look.sand ?? look.grass[0]);
     const [light, dark] = look.grass.map((c) => new THREE.Color(c));
     const corner = (i, j) => new THREE.Vector3(x0 + i * size, heights[j * (nx + 1) + i], z0 + j * size);
@@ -438,10 +441,11 @@ export class Track extends World {
         const colors = [curb, tone, look.line, tone, line, tone, look.line, tone, curb];
         strips(main, i, [-e, -w, -w + 0.35, -w + 0.6, -0.14, 0.14, w - 0.6, w - 0.35, w, e], (k) => colors[k]);
         if (here.deck) {
-          for (const side of [-1, 1]) block(s, s + main.step, side * (e - 0.3), side * (e + 0.05), -0.9, 0.02, pillar[1]);
-          block(s, s + main.step, -e, e, -0.9, -0.7, pillar[0]); // underside
+          const under = this.plan.floating ? -2.4 : -0.9; // floating roads are thick slabs
+          for (const side of [-1, 1]) block(s, s + main.step, side * (e - 0.3), side * (e + 0.05), under, 0.02, pillar[1]);
+          block(s, s + main.step, -e, e, under, under + 0.2, pillar[0]); // underside
           const ground = this.groundY;
-          if (i % 6 === 0 && !here.roof && main.point(s).y > ground + 3) {
+          if (i % 6 === 0 && !here.roof && !this.plan.floating && main.point(s).y > ground + 3) {
             for (const side of [-1, 1]) {
               const foot = main.point(s, side * (w - 1.2));
               if (this.roadBelow(foot.x, foot.z, foot.y - 2)) continue; // never stand a pillar on another road
@@ -464,7 +468,19 @@ export class Track extends World {
       const colors = [grass, curb, tone, look.line, tone, line, tone, look.line, tone, curb, grass];
       strips(main, i, [-o, -e, -w, -w + 0.35, -w + 0.6, -0.14, 0.14, w - 0.6, w - 0.35, w, e, o], (k) => colors[k]);
     }
-    if (this.shortcut) {
+    if (this.shortcut && !this.shortcut.dirt) {
+      const cut = this.shortcut, h = cut.half;
+      for (let i = 0; i < cut.segments; i++) {
+        const tone = i % 8 < 4 ? roadA : roadB, curb = look.curbs[(i >> 1) % 2];
+        strips(cut, i, cut.samples[i].deck ? [-h - CURB, -h, -0.14, 0.14, h, h + CURB] : [-h - SHOULDER, -h - CURB, -h, -0.14, 0.14, h, h + CURB, h + CURB + SHOULDER],
+          (k) => (cut.samples[i].deck ? [curb, tone, i % 4 < 2 ? look.line : tone, tone, curb] : [grass, curb, tone, i % 4 < 2 ? look.line : tone, tone, curb, grass])[k]);
+        if (cut.samples[i].deck) {
+          const a = i * cut.step, b = a + cut.step, under = this.plan.floating ? -2.4 : -0.9;
+          const ring = [[a, -h - CURB], [a, h + CURB], [b, h + CURB], [b, -h - CURB]];
+          build.box(ring.map(([s, d]) => cut.point(s, d, under)), ring.map(([s, d]) => cut.point(s, d, -0.02)), pillar[i % 2]);
+        }
+      }
+    } else if (this.shortcut) {
       const { half, segments } = this.shortcut, [light, dark] = look.dirt;
       const colors = [grass, light, dark, light, dark, light, grass]; // two wheel tracks
       const edges = [-half - SHOULDER, -half, -half * 0.55, -half * 0.25, half * 0.25, half * 0.55, half, half + SHOULDER];
@@ -668,7 +684,7 @@ export class Track extends World {
         placed++;
       }
     }
-    this.placeTufts();
+    if (!plan.floating) this.placeTufts();
   }
 
   // little grass blades and flowers: they make speed visible on the grass

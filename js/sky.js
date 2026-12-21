@@ -32,7 +32,8 @@ export class Sky {
     }
     dome.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     const paint = { fog: false, depthWrite: false };
-    this.far.add(new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, ...paint })));
+    this.dome = new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, ...paint }));
+    this.far.add(this.dome);
 
     if (look.clouds) {
       const puff = (x, y, z, size) => new THREE.IcosahedronGeometry(size, 1).scale(1, 0.55, 1).translate(x, y, z);
@@ -63,7 +64,9 @@ export class Sky {
       this.far.add(moon);
     }
 
-    this.group.add(new THREE.AmbientLight(new THREE.Color().setRGB(...look.ambient), look.ambientPower));
+    this.ambient = new THREE.AmbientLight(new THREE.Color().setRGB(...look.ambient), look.ambientPower);
+    this.group.add(this.ambient);
+    this.base = { fog: this.fog.color.clone(), ambient: look.ambientPower, sun: look.sunPower }; // for weather to change and restore
     const sun = this.sun = new THREE.DirectionalLight(look.sun, look.sunPower);
     this.sunOffset = new THREE.Vector3(...(look.night ? [-12, 24, 18] : [-14, 26, -12]));
     sun.castShadow = true;

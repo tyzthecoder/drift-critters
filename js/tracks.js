@@ -209,3 +209,44 @@ const OUTBACK_OASIS = {
 };
 
 TRACKS.push(OUTBACK_OASIS);
+
+// ---------------------------------------------------------------- Grasslands Cup finale: up in the sky
+
+const SKY_SCALE = 1.25; // the drawing was a bit small: everything sideways is stretched by this
+const sky = (points) => points.map(([r, u, h, tag]) => [r * SKY_SCALE, u * SKY_SCALE, h, tag]);
+const AVIATOR_ROAD = sky([
+  [95, -10, 20], [95, 30, 20], [88, 58, 20], [65, 70, 20], [30, 72, 20],                                   // START, TURN 1 under the balloon
+  [0, 74, 20, 'open'], [-22, 70, 20, 'open'], [-30, 52, 20, 'open'], [-32, 30, 20, 'open'], [-36, 8, 20, 'open'], // PATH 1: sharp, no barriers
+  [-42, -12, 20], [-44, -32, 15], [-34, -50, 9], [-18, -60, 4],                                             // TURN 2: down through the clouds...
+  ...spiral([5, -74], 14, 0, 450, 0, -16, 30),                                                            // ...spiralling into the storm
+  [24, -90, -16], [36, -97, -16], [50, -98, -16], [58, -98, -16, 'gap'], [64, -98, -16.4], [80, -97, -16.4],
+  [105, -84, -12], [125, -62, -4], [128, -40, 6], [115, -28, 14], [99, -26, 18],                            // TURN 3: back up through the clouds
+]);
+const GAP_POINT = AVIATOR_ROAD.findIndex((p) => p[3] === 'gap');
+
+const AVIATOR_DANGER = {
+  id: 'aviator', name: 'Aviator Danger', blurb: 'Above the clouds, into the storm. Mind the edge!', seed: 93, cup: 'grass',
+  theme: 'sky', flat: true, floating: true, groundY: -60, ring: 0, hills: 0, split: true,
+  width: 12,
+  road: AVIATOR_ROAD,
+  // PATH 2: the wide, safe way round, with push panels on the outside
+  shortcut: { width: 17, paved: true, points: sky([[25, 72], [30, 50], [18, 32], [-2, 28], [-14, 12], [-30, 2], [-42, -12]]) },
+  pushers: [{ from: 0.12, to: 0.5, side: -1 }, { from: 0.55, to: 0.85, side: 1 }],
+  ramps: [{ point: GAP_POINT, offset: -9, length: 9, height: 1.2 }],
+  pads: [{ at: [-26 * SKY_SCALE, 64 * SKY_SCALE], side: 3 }, { at: [95 * SKY_SCALE, 10 * SKY_SCALE], side: 0 }, { point: GAP_POINT, offset: -20 }],
+  balloons: [{ at: [80 * SKY_SCALE, 64 * SKY_SCALE] }],
+  scatter: [],
+  look: {
+    skyTop: '#7f6fb5', horizon: '#ffb3a3', fog: [140, 420], clouds: '#fff0f2',
+    sun: '#ffd8c8', sunPower: 2.4, ambient: [0.86, 0.76, 0.84], ambientPower: 2.2,
+    grass: ['#e6d6b6', '#dfcdab'], dirt: ['#d8c6a3', '#c4b190'],
+    road: ['#e6d6b6', '#dccaa6'], line: '#fff8ee', curbs: ['#e58fa0', '#fff3e6'],
+    planks: ['#c4b190', '#b09d7c'], pillar: ['#d8c6a3', '#c4b190'], ramp: ['#e58fa0', '#d27c8e'], gate: ['#fff3e6', '#e58fa0'],
+    barrier: { height: 0.9, colors: ['#fff3e6', '#e58fa0'] }, rail: { height: 0.9, colors: ['#fff3e6', '#e58fa0'] },
+    stormFog: '#2b2f45', stormClouds: '#4a4f68', stormFloor: '#22263a',
+    balloon: ['#e5959e', '#f7efdf', '#7fb2cc', '#e8bd66'], basket: ['#a8764f', '#8f6142'], rope: '#d9c7a5', push: ['#ff9a3d', '#ffcf70', '#fff3e6'],
+    tufts: [],
+  },
+};
+
+TRACKS.push(AVIATOR_DANGER);

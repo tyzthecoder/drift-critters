@@ -6,6 +6,7 @@ const COUNTDOWN = 3;        // seconds of 3, 2, 1
 const LOST_TIME = 2;        // seconds off the map (or on the wrong piece of road) before you are put back
 const FALL_DEPTH = 5;       // metres under the road that count as falling off it
 const FALL_TIME = 0.7;      // seconds of falling before you are carried back
+const RESCUE_TIME = 1.4;    // seconds hanging under the rescue balloon
 const IDLE = { throttle: 0, brake: 0, steer: 0, drift: false };
 
 // One race: cars, bots, laps, checkpoints and positions. Draws nothing, so it can also run in a test.
@@ -117,7 +118,12 @@ export class Race {
     const spot = track.locate(x, z, racer.progress);
     if (spot?.ok && spot.y - y > FALL_DEPTH && spot.off < 30) { // fell off a raised road
       racer.fallFor = (racer.fallFor ?? 0) + dt;
-      if (racer.fallFor > FALL_TIME) { this.events.push({ type: 'fall', racer }); this.respawn(racer); return; }
+      if (racer.fallFor > FALL_TIME) {
+        this.events.push({ type: 'fall', racer });
+        this.respawn(racer);
+        racer.car.carry(RESCUE_TIME, 7); // a balloon lowers you back onto the road
+        return;
+      }
     } else racer.fallFor = 0;
     if (spot?.ok) {
       racer.progress += track.gap(racer.progress, spot.s);
@@ -136,7 +142,7 @@ export class Race {
     const road = track.main.sample(racer.progress);
     const along = car.velocity.x * road.tx + car.velocity.z * road.tz;
     racer.wrongFor = along < -3 ? racer.wrongFor + dt : 0;
-    racer.stuckFor = racer.autopilot && car.speed < 2 ? racer.stuckFor + dt : 0;
+    racer.stuckFor = racer.autopilot && car.speed < 2 && !(car.carryLeft > 0) ? racer.stuckFor + dt : 0;
     if (racer.stuckFor > 1.5) this.respawn(racer);
   }
 

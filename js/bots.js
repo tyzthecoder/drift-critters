@@ -13,6 +13,8 @@ export const BOTS = {
   brakeMargin: 0.92,     // lower = brakes earlier for tight corners
   catchUp: 0.1,          // rubber band: up to 10% faster far behind the player, 10% slower far ahead
   catchUpDistance: 120,  // metres of gap for the full effect
+  openCare: 0.55,        // on roads with no barriers: brake for corners this much earlier, and keep to the middle
+  openSpeed: 24,         // and never go faster than this into a bend there (m/s)
 };
 
 export class Bot {
@@ -29,7 +31,10 @@ export class Bot {
   }
 
   // decided once per lap
-  plan(first) { this.useShortcut = !first && this.random() < this.level.shortcut; }
+  plan(first) {
+    // a split path: any lap, about half the time. A shortcut: not on the first lap, more often for better bots
+    this.useShortcut = this.track.plan.split ? this.random() < 0.5 : !first && this.random() < this.level.shortcut;
+  }
 
   // the road this bot is on right now: curvature and points, with the shortcut swapped in
   road(s) {
@@ -63,10 +68,17 @@ export class Bot {
     const { ribbon, at, room } = this.road(ahead);
     let bend = 0;
     for (let k = 0; k < 4; k++) bend += this.curve(ahead + k * 6) / 4;
+    // a road without barriers coming up: stay near the middle and slow down more for its corners
+    let open = false;
+    for (let k = 0; k < 6 && !open; k++) open = this.road(s + k * 8).ribbon.sample(this.road(s + k * 8).at).open;
     let lane = this.lane * 0.55 + Math.sin(this.time * 0.5 + this.phase) * 0.16 * level.wobble + clamp(bend * 45, -1, 1) * B.cornerCut;
+    if (open) lane *= 0.25;
+    if (ribbon === this.track.shortcut) { // keep to the far side of push panels
+      for (const p of this.track.pushers ?? []) if (at > p.s0 - 25 && at < p.s1) lane = -p.side * 0.65;
+    }
     for (const pad of this.track.pads) {
       const left = this.track.gap(s, pad.s);
-      if (left > 0 && left < 45 && ribbon === this.track.main && Math.abs(this.lane * 3 - pad.side) < 4) lane = pad.side / room;
+      if (left > 0 && left < 45 && ribbon === this.track.main && Math.abs(this.lane * 3 - pad.side) < 4 && !open) lane = pad.side / room;
     }
     for (const other of others) { // go round whoever is right in front
       if (other === car) continue;
@@ -82,7 +94,7 @@ export class Bot {
     let sharp = 0;
     for (let k = 0; k < 5; k++) sharp += this.curve(s + 4 + k * 5) / 5;
     const side = Math.sign(sharp);
-    if (!this.driftSide && this.time > this.restUntil && car.grounded && car.speed > T.driftMinSpeed + 5 && Math.abs(sharp) > B.driftFrom
+    if (!this.driftSide && !open && this.time > this.restUntil && car.grounded && car.speed > T.driftMinSpeed + 5 && Math.abs(sharp) > B.driftFrom
         && car.rough < 0.5) {
       if (this.random() < level.drift) {
         this.driftSide = side;
@@ -115,9 +127,16 @@ export class Bot {
     // brake when a corner ahead is too tight for this speed
     input.throttle = 1;
     input.brake = 0;
+    if (open) { // no barriers to lean on: take every bend at a safe speed
+      let sharpest = 0;
+      for (let k = 0; k < 9; k++) sharpest = Math.max(sharpest, Math.abs(this.curve(s + k * 5)));
+      const safe = sharpest > 1 / 90 ? B.openSpeed : Infinity;
+      if (car.speed > safe + 2) { input.brake = 0.7; input.throttle = 0; car.boostLeft = 0; } // lifts off a boost too
+      else if (car.speed > safe) input.throttle = 0;
+    }
     for (let k = 1; k <= 6; k++) {
       const way = k * 5, radius = 1 / Math.max(1e-4, Math.abs(this.curve(s + way)));
-      const limit = Math.max(11, radius * 1.75 * B.brakeMargin * (this.driftSide ? 1.1 : 1));
+      const limit = Math.max(11, radius * 1.75 * B.brakeMargin * (this.driftSide ? 1.1 : 1) * (open ? B.openCare : 1));
       if (car.speed > Math.sqrt(limit * limit + 2 * 18 * way)) { input.brake = 0.8; input.throttle = 0; break; }
       if (way < 12 && car.speed > limit + 1) input.throttle = 0;
     }

@@ -153,6 +153,7 @@ export class Car {
     this.trick = 0;
     this.spinLeft = 0;
     this.draft = 0;
+    this.carryLeft = 0;
     this.updateQuaternion();
     this.previousPosition.copy(this.position);
     this.previousQuaternion.copy(this.quaternion);
@@ -162,11 +163,24 @@ export class Car {
   get topSpeed() { return TUNING.topSpeed * this.stats.topSpeed * this.pace; }
   get tier() { return TUNING.boostCharge.filter((t) => this.charge >= t).length; } // 0 to 3
 
+  // after falling off: hang under a rescue balloon for a moment, lowered onto the road
+  carry(seconds, lift) {
+    this.carryLeft = this.carryTime = seconds;
+    this.carryLift = lift;
+    this.carryBase = this.position.y;
+  }
+
   // input: { throttle 0..1, brake 0..1, steer -1..1, drift true/false }
   step(input, dt, world) {
     const T = TUNING;
     this.previousPosition.copy(this.position);
     this.previousQuaternion.copy(this.quaternion);
+    if (this.carryLeft > 0) {
+      this.carryLeft = Math.max(0, this.carryLeft - dt);
+      this.velocity.set(0, 0, 0);
+      this.position.y = this.carryBase + this.carryLift * (this.carryLeft / this.carryTime) ** 1.5;
+      return;
+    }
 
     if (this.spinLeft > 0) {
       this.spinLeft -= dt;
@@ -469,9 +483,37 @@ export class CarView {
   kick(power) { this.squashSpeed = Math.min(1 + power * 0.12, 2.6); } // a boost starting stretches the kart
   hop() { this.squashSpeed = 2.2; }
 
+  // a little striped hot air balloon that holds the kart while it's carried back after a fall
+  makeBalloon() {
+    const group = new THREE.Group(), paint = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+    const stripes = ['#e5959e', '#f7efdf', '#7fb2cc', '#e8bd66'];
+    for (let k = 0; k < 8; k++) { // the envelope in eight coloured slices
+      const slice = new THREE.Mesh(new THREE.SphereGeometry(1.7, 8, 6, k / 8 * Math.PI * 2, Math.PI / 4), paint(stripes[k % 4]));
+      slice.scale.y = 1.2;
+      slice.position.y = 4.6;
+      group.add(slice);
+    }
+    const ropes = paint('#7d6455');
+    for (const [x, z] of [[0.9, 0.9], [-0.9, 0.9], [0.9, -0.9], [-0.9, -0.9]]) {
+      const rope = new THREE.Mesh(new THREE.BoxGeometry(0.06, 3.4, 0.06), ropes);
+      rope.position.set(x * 0.7, 2.0, z * 0.7);
+      rope.rotation.set(z * 0.18, 0, -x * 0.18);
+      group.add(rope);
+    }
+    group.visible = false;
+    this.root.add(group);
+    return group;
+  }
+
   // alpha blends between the last two physics steps so it is smooth at any refresh rate
   update(car, alpha, dt) {
     this.time += dt;
+    if (car.carryLeft > 0 || this.balloon?.visible) {
+      this.balloon ??= this.makeBalloon();
+      this.balloon.visible = car.carryLeft > 0;
+      this.balloon.rotation.y = this.time * 0.8;
+      this.balloon.position.y = Math.sin(this.time * 3) * 0.08;
+    }
     this.root.position.lerpVectors(car.previousPosition, car.position, alpha);
     this.root.quaternion.slerpQuaternions(car.previousQuaternion, car.quaternion, alpha);
 

@@ -170,6 +170,9 @@ function react() {
       ui.message('Rocket start!', 1.2, true);
     } else if (event.type === 'botched' && mine) {
       ui.message('Too early!', 1.2);
+    } else if (event.type === 'fall' && mine) {
+      ui.message('Whoops!', 1.2);
+      sound.play('whoosh', 0.6, 0.7);
     } else if (event.type === 'respawn' && mine) {
       chase.reset();
     } else if ((event.type === 'lap' || event.type === 'finish') && mine) {
@@ -353,6 +356,8 @@ function frame(now, draw = true) {
     track.update(race.time, dt, race.cars);
     chase.update(subject.car, subject.view.root.position, track, dt, !race.player || race.player.finished !== null);
     sky.update(camera, subject.view, race.time);
+    track.weather?.(camera, sky, race.time, dt);
+    if (track.thunder) { if (race.player) sound.play('thunder', track.thunder); track.thunder = 0; }
     if (race.player) sound.follow(race.player.car, race.player.autopilot ? 0.6 : race.time < 0 ? input.throttle * 0.8 : input.throttle);
     else sound.follow(null);
   }
