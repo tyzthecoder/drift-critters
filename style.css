@@ -1,7 +1,7 @@
 @font-face{font-family:"DM Sans";src:url("fonts/DMSans_400Regular.woff") format("woff");font-weight:400 500;font-display:swap}
 @font-face{font-family:"DM Sans";src:url("fonts/DMSans_700Bold.woff") format("woff");font-weight:600 900;font-display:swap}
 @font-face{font-family:"Nunito";src:url("fonts/Nunito_700Bold.woff") format("woff");font-weight:500 900;font-display:swap}
-@font-face{font-family:"Fraunces";src:url("fonts/Fraunces_700Bold.woff") format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"Barlow Condensed";src:url("fonts/BarlowCondensed_700Bold_Italic.woff") format("woff");font-weight:700;font-style:italic;font-display:swap}
 :root { --ink: #2f2836; --cream: #fff8e8; --coral: #d66a60; --teal: #58aea6; --yellow: #e8bd66; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #c9dbe2; }
 body { font-family: Fredoka, sans-serif; font-weight: 700; color: var(--cream); user-select: none; }
@@ -256,8 +256,7 @@ body {font-family:"DM Sans",system-ui,sans-serif;font-weight:600;}
 .screen:not([hidden]) {animation:screen-in .22s ease-out;}
 @keyframes screen-in {from {opacity:0;transform:translateY(5px)} to {opacity:1;transform:none}}
 #title {align-items:flex-start;text-align:left;padding-left:clamp(24px,7vw,125px);background:linear-gradient(90deg,#152a2ced 0%,#172e30b8 34%,#19303316 80%),linear-gradient(0deg,#16292c99,transparent 35%);}
-.title-mark {position:relative; padding-left:15px;border-left:5px solid var(--yellow);}
-.title-stripe {display:block;width:94px;height:8px;margin-bottom:16px;background:repeating-linear-gradient(90deg,var(--yellow) 0 12px,transparent 12px 18px);transform:skew(-15deg);}
+.title-mark {position:relative; padding:0; border:0; max-width:100%;}
 #title h1 {font-size:clamp(68px,13vh,156px);line-height:.84;letter-spacing:-.065em;text-shadow:0 5px #ae5145,0 9px #203638;transform:none;margin:0 0 12px;}
 #title .go {font-size:clamp(22px,3.5vh,32px);padding:12px 22px;width:min(330px,90%);display:flex;align-items:center;justify-content:space-between;}
 #title .row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(330px,90%);gap:9px;}
@@ -305,4 +304,5 @@ tr.you td,tr.rank-first td {background:#e9bc68;color:#263b3a;}
 @media(max-width:650px){#title{padding:20px;justify-content:center;background:linear-gradient(90deg,#14282ce8,#14282c80)}#title h1{font-size:clamp(58px,14vw,100px)}.pick,#online{width:100%;background:#203638eb}.screen .row{flex-wrap:wrap}#trial-board-table td,#trial-board-table th{padding:5px 3px;font-size:11px}.board-track{gap:8px}}
 @media(prefers-reduced-motion:reduce){.screen:not([hidden]),#message.show{animation:none}button{transition:none}}
 
-#title h1{font-family:Fraunces,Nunito,serif;font-weight:700;letter-spacing:-.055em;line-height:.9;}
+#title h1{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;font-style:italic;text-transform:uppercase;letter-spacing:.005em;line-height:.84;font-size:clamp(62px,13vh,142px);text-shadow:2px 4px 0 #16292c;margin:0 0 8px;padding-right:.12em;} 
+@media(max-width:650px){#title h1{font-size:clamp(48px,14vw,96px)}}
