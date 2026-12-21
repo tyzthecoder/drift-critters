@@ -307,6 +307,61 @@ for (const [name, x, z, height] of [['small', 0, 10, 1.5], ['big', 14, 5, 3]]) {
   c.endDrift(true);
   check('telemetry: max tier boost carries the actual drift tier', c.events.some(e => e.type === 'driftboost' && e.tier === 3), 'purple drift boost event');
 }
+
+// Driving feel: real physics and presentation objects exercised without a WebGL renderer.
+{
+  const flat = surface => ({ pads: [], pushOut: () => null, raycastDown: () => ({ y: 0, normal: new THREE.Vector3(0, 1, 0), surface }), barriers: [], solids: [] });
+  const simulate = (c, input, seconds, w = flat('road')) => { for (let t = 0; t < seconds; t += STEP) c.step(input, STEP, w); };
+  const kart = start(0, 0, 0);
+  simulate(kart, go, 3.5);
+  check('feel: automatic transmission advances with speed', kart.gear >= 3 && kart.rpm > 0.2 && kart.rpm <= 1.15 && kart.events.some(e => e.type === 'shift'), `gear ${kart.gear}, rev ${kart.rpm.toFixed(2)}`);
+  simulate(kart, { ...go, throttle: 0, brake: 1 }, 0.35);
+  check('feel: braking transfers real weight forwards', kart.longLoad < -0.5, `load ${kart.longLoad.toFixed(2)}`);
+  const light = start(0, 0, 0, 20), heavy = new Car({ weight: 2 }); heavy.velocity.z = 20;
+  simulate(light, { ...go, steer: 1 }, 0.25); simulate(heavy, { ...go, steer: 1 }, 0.25);
+  check('feel: heavier vehicles respond more slowly to steering', Math.abs(light.heading) > Math.abs(heavy.heading) && light.sideLoad > 0, `${light.heading.toFixed(2)} vs ${heavy.heading.toFixed(2)} rad`);
+  const road = start(0, 0, 0, 14), snow = start(0, 0, 0, 14);
+  simulate(road, {...go, steer: 1}, 0.18, flat('road')); simulate(snow, {...go, steer: 1}, 0.18, flat('snow'));
+  check('feel: snow has less tyre bite than asphalt', snow.surfaceGrip < road.surfaceGrip, `${snow.surfaceGrip} vs ${road.surfaceGrip}`);
+  const car = start(0, 0, 0, 22);
+  simulate(car, {...go, steer: 1, drift: true}, 1);
+  const entry = car.events.filter(e => e.type === 'driftentry').length;
+  simulate(car, go, STEP);
+  const recovering = car.gripLeft > 0 && car.gripLeft <= T.gripRecovery;
+  simulate(car, go, 0.5);
+  check('feel: drift entry triggers once and tyres progressively regain grip', entry === 1 && recovering && car.gripLeft === 0 && Math.abs(car.slip) < 0.2, `${entry} entry, slip ${deg(car.slip)}°`);
+  const { CarView } = await import('./js/car.js');
+  const model = new THREE.Group(), body = new THREE.Group(), wheel = new THREE.Group();
+  body.name = 'body'; wheel.name = 'wheel_FL'; wheel.position.set(0.5, 0.3, 0.6);
+  model.add(body, wheel);
+  const view = new CarView(model, new THREE.Group());
+  car.wheelTravel[0] = 0.1; car.longLoad = 1; car.sideLoad = 1;
+  view.land(12);
+  for (let i = 0; i < 10; i++) view.update(car, 1, 0.1);
+  check('feel: suspension springs and wheel articulation stay stable at 10fps', Number.isFinite(view.squash) && Math.abs(view.squash) < 0.1 && view.chassis.rotation.x < 0 && wheel.position.y > 0.32, `wheel height ${wheel.position.y.toFixed(2)}`);
+  const { ChaseCamera } = await import('./js/camera.js');
+  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 200), chase = new ChaseCamera(camera);
+  car.position.set(0, 0, 0); car.heading = 0; car.slip = 0;
+  chase.update(car, car.position, flat('road'), STEP, false, {view:'chase', reducedMotion:true}); const rear = camera.position.z;
+  chase.update(car, car.position, flat('road'), STEP, false, {view:'close', reducedMotion:true}); const close = camera.position.z;
+  chase.update(car, car.position, flat('road'), STEP, false, {view:'bumper', reducedMotion:true}); const front = camera.position.z;
+  check('feel: chase, close and bumper cameras have distinct safe positions', rear < close && close < 0 && front > 0 && camera.position.y >= 0.7 && Number.isFinite(camera.fov), `${rear.toFixed(1)}, ${close.toFixed(1)}, ${front.toFixed(1)} m`);
+  const { RECIPES } = await import('./js/synth.js');
+  check('feel: procedural engine and road textures generate bounded finite samples', ['motor','roadroll','gravel','gear'].every(k => { const a = RECIPES[k](); return a.length > 1000 && a.every(v => Number.isFinite(v) && Math.abs(v) <= 1); }), 'all four sound layers');
+}
+
+{
+  const { rankTrial, loadTrialBoard, saveTrialBoard } = await import('./js/trial-board.js');
+  const run = {time:80, lap:25, driver:'cat', vehicle:'kart', rescues:0};
+  let board = {};
+  for(let i=0;i<12;i++) board=rankTrial(board,'lakeside',{...run,time:run.time-i}).board;
+  check('trial board: sorted, capped and independent for every track', board.lakeside.length===10 && board.lakeside[0].time===69 && !board.cove, 'ten fastest only');
+  const rejected=rankTrial(board,'lakeside',{...run,time:-1}), added=rankTrial(board,'cove',run);
+  check('trial board: rejects invalid runs and reports the actual rank', rejected.rank===null && added.rank===1 && added.board.cove.length===1, 'invalid rejected, first place reported');
+  let raw='';const store={getItem:()=>raw,setItem:(_,v)=>raw=v};
+  saveTrialBoard(added.board,store);
+  check('trial board: persists ranking without overwriting old records', JSON.stringify(loadTrialBoard(store))===JSON.stringify(added.board), 'round trip');
+}
 document.getElementById('out').textContent = lines.join('\n');
 document.title = lines.some((l) => l.startsWith('FAIL')) ? 'FAILED' : 'PASSED';
 </script>

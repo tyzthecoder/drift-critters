@@ -122,3 +122,12 @@ test.html also runs in Node with a tiny fake `document`.
 - **Sprint:** one lap against the pack, with its own saved records. **Free Practice:** endless solo laps with no countdown or result submission, a driving coach and live technique stats.
 - HUD displays the next rival's distance and a race progress bar. Results show drift boosts, tricks landed, rescues, maximum speed and new paint unlocks.
 - WebGL startup now displays a useful error rather than hanging on Loading when the browser cannot create a context.
+
+## Driving Feel & Time Trial Rankings
+
+- Steering has weight-dependent angular response, acceleration responds to the pedal progressively, and braking/coasting preserve momentum. Surface-specific tyre grip and a short recovery on drift exit improve the transition from slide to grip.
+- Four-speed automatic transmission with shift hysteresis and a small torque dip, engine revs/gear HUD, layered engine harmonics, road/gravel sound, tyre slip noise and mechanical shift feedback.
+- Per-wheel suspension travel, actual lateral/longitudinal acceleration driving body roll and pitch, stable display springs, collision recoil, stronger boost bursts and connected tyre marks. Original vehicle models are unchanged.
+- V / right stick click cycles chase, close chase and bumper views. C / left stick click still looks back. Reduced motion suppresses dynamic camera shake/FOV.
+- Time Trial Records: personal top 10 per track, previous handling's best times and ghosts archived, worldwide top 50 from a separate persistent D1 API. Racing nickname is opt-in; don't enter real names or contact details. Stop publishing or delete the browser's worldwide entries from the records menu. Best time per browser/track; a lost browser secret cannot recover or delete the old worldwide entry.
+- Worldwide times use one-use server-issued tickets, elapsed-time checks, allowed tracks/vehicles/drivers and plausible lap bounds. This is basic anti-abuse, not authoritative replay verification; records from modified clients are not guaranteed legitimate. No account or private information is required. API: https://drift-critters-leaderboard.framedbluebird32.chatgpt.site

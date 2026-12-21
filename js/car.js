@@ -9,7 +9,7 @@ export const TUNING = {
   acceleration: 34,      // push when starting off: higher = punchier launch
   accelerationCurve: 1.6, // how the push fades near top speed: higher = stays strong for longer
   brake: 42,
-  coast: 9,              // slowing down with no pedals pressed
+  coast: 6.5,              // slowing down with no pedals pressed
   reverseSpeed: 8,
   reverseAcceleration: 16,
   overspeedDrag: 9,      // how fast boost speed bleeds away afterwards
@@ -19,11 +19,14 @@ export const TUNING = {
   steerFast: 1.6,        // turn rate at top speed: lower = calmer at speed
   steerFullAt: 5,        // below this speed steering fades out, so you can't spin on the spot
   steerIn: 10,           // how quickly the wheel turns in (higher = snappier)
-  steerOut: 12,          // how quickly it centres again
+  steerOut: 12,
+  yawResponse: 15,      // steering develops a little angular momentum instead of rotating instantly
+  yawRelease: 19,          // how quickly it centres again
 
   // grip
-  grip: 9,               // how fast sideways sliding is killed: lower = more like ice
+  grip: 10,               // how fast sideways sliding is killed: lower = more like ice
   airGrip: 0.3,
+  gripRecovery: 0.20,   // tyres progressively regain their bite on drift release
 
   // drifting
   driftMinSpeed: 9,      // must be going this fast to start a drift
@@ -92,13 +95,13 @@ export const TUNING = {
 // What each kind of ground does: share of top speed left, and how rough it is (rough ground bumps the camera
 // and stops bots drifting). Tracks report one of these names from raycastDown.
 export const SURFACES = {
-  road: { speed: () => 1, rough: 0 },
-  grass: { speed: () => TUNING.grassSpeed, rough: 1 },
-  dirt: { speed: () => TUNING.dirtSpeed, rough: 0 },
-  sand: { speed: () => TUNING.sandSpeed, rough: 1 },
-  snow: { speed: () => TUNING.snowSpeed, rough: 1 },
-  pavement: { speed: () => TUNING.pavementSpeed, rough: 0.4 }, // city footpaths: slower than the road, faster than grass
-  stairs: { speed: () => 1, rough: 0.6 },                         // bumpy but not slow
+  road: { grip: 1, speed: () => 1, rough: 0 },
+  grass: { grip: 0.8, speed: () => TUNING.grassSpeed, rough: 1 },
+  dirt: { grip: 0.88, speed: () => TUNING.dirtSpeed, rough: 0 },
+  sand: { grip: 0.74, speed: () => TUNING.sandSpeed, rough: 1 },
+  snow: { grip: 0.65, speed: () => TUNING.snowSpeed, rough: 1 },
+  pavement: { grip: 0.93, speed: () => TUNING.pavementSpeed, rough: 0.4 }, // city footpaths: slower than the road, faster than grass
+  stairs: { grip: 0.92, speed: () => 1, rough: 0.6 },                         // bumpy but not slow
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -134,6 +137,18 @@ export class Car {
     this.up.copy(UP);
     this.heading = heading;
     this.steer = 0;
+    this.yawRate = 0;
+    this.longLoad = 0;
+    this.sideLoad = 0;
+    this.tyreSlip = 0;
+    this.surfaceGrip = 1;
+    this.wheelTravel = [0, 0, 0, 0];
+    this.forwardSpeed = 0;
+    this.gripLeft = 0;
+    this.powerPedal = 0;
+    this.gear = 1;
+    this.rpm = 0.22;
+    this.shiftLeft = 0;
     this.slip = 0;          // angle between where the car points and where it travels
     this.grounded = true;
     this.rough = 0;         // 0 on the road, 1 with all wheels on grass
@@ -194,16 +209,24 @@ export class Car {
     const turningIn = Math.abs(input.steer) > Math.abs(this.steer) || input.steer * this.steer < 0;
     this.steer = damp(this.steer, input.steer, turningIn ? T.steerIn : T.steerOut, dt);
 
+    const oldVx = this.velocity.x, oldVz = this.velocity.z;
+    this.powerPedal = damp(this.powerPedal, input.throttle, input.throttle > this.powerPedal ? 20 : 14, dt);
     this.touchGround(dt, world);
     this.touchPads(world);
     world.affect?.(this, dt); // track gimmicks: sand pits pulling, side panels pushing...
     if (this.spinLeft > 0) input = SPINNING;
     this.updateDriftState(input, dt);
+    this.updateEngine(input, dt);
     this.turn(dt);
     this.drive(input, dt);
 
     this.position.addScaledVector(this.velocity, dt);
     this.hitWalls(world);
+    // Actual acceleration (not just steering input) drives the body, tyre noise and camera.
+    const sin = Math.sin(this.heading), cos = Math.cos(this.heading);
+    const ax = (this.velocity.x - oldVx) / dt, az = (this.velocity.z - oldVz) / dt;
+    this.longLoad = damp(this.longLoad, this.grounded ? clamp((ax * sin + az * cos) / 25, -1.5, 1.5) : 0, 11, dt);
+    this.sideLoad = damp(this.sideLoad, this.grounded ? clamp((ax * cos - az * sin) / 25, -1.5, 1.5) : 0, 11, dt);
 
     this.up.lerp(this.grounded ? this.normal : UP, 1 - Math.exp(-(this.grounded ? T.alignSpeed : 1.5) * dt)).normalize();
     this.updateQuaternion();
@@ -215,21 +238,23 @@ export class Car {
     const { position: p, velocity: v } = this;
     const sin = Math.sin(this.heading), cos = Math.cos(this.heading);
     const reach = RAY_UP + (this.grounded ? T.groundReach : Math.max(0.05, -v.y * dt + 0.05));
-    let hits = 0, height = 0, rough = 0, speed = 0;
+    let hits = 0, height = 0, rough = 0, speed = 0, grip = 0;
     const counts = this.surfaces;
     for (const key in counts) counts[key] = 0;
     this.hopTime -= dt;
     this.normal.set(0, 0, 0);
     if (this.hopTime <= 0) {
-      for (const [cx, cz] of CORNERS) {
+      for (const [i, [cx, cz]] of CORNERS.entries()) {
         const x = cx * T.wheelX * cos + cz * T.wheelZ * sin;
         const z = -cx * T.wheelX * sin + cz * T.wheelZ * cos;
         const hit = world.raycastDown(p.x + x, p.y + RAY_UP, p.z + z, reach);
+        this.wheelTravel[i] = damp(this.wheelTravel[i], hit ? clamp(hit.y - p.y + (hit.normal.x * x + hit.normal.z * z) / hit.normal.y, -0.14, 0.14) : -0.1, 16, dt);
         if (!hit) continue;
         hits++;
         const kind = SURFACES[hit.surface] ?? SURFACES.road;
         rough += kind.rough;
         speed += kind.speed();
+        grip += kind.grip;
         counts[hit.surface] = (counts[hit.surface] ?? 0) + 1;
         this.normal.add(hit.normal);
         height += hit.y + (hit.normal.x * x + hit.normal.z * z) / hit.normal.y; // ground height under the middle
@@ -239,6 +264,7 @@ export class Car {
     this.grounded = hits > 0;
     if (!this.grounded) {
       this.airTime += dt;
+      for (let i = 0; i < 4; i++) this.wheelTravel[i] = damp(this.wheelTravel[i], -0.09, 10, dt);
       v.y = Math.min(v.y - T.gravity * dt, T.maxRise);
       return;
     }
@@ -250,6 +276,7 @@ export class Car {
     }
     this.rough = rough / hits;
     this.surfaceSpeed = speed / hits;
+    this.surfaceGrip = grip / hits;
     this.surface = Object.keys(counts).reduce((a, b) => (counts[a] >= counts[b] ? a : b));
     this.normal.normalize();
     const gap = height / hits - p.y;
@@ -282,6 +309,7 @@ export class Car {
     const pressed = input.drift && !this.driftHeld;
     this.driftHeld = input.drift;
     this.keepTime -= dt;
+    this.gripLeft = Math.max(0, this.gripLeft - dt);
     if (pressed && !this.grounded && this.airTime > T.trickAir && !this.trick && this.hopTime <= 0) {
       this.trick = 1;
       this.events.push({ type: 'trick', power: 1 });
@@ -299,6 +327,7 @@ export class Car {
         && Math.abs(this.slip) < 1.5) {
       this.drifting = Math.sign(input.steer);
       this.slide = this.slip;
+      this.events.push({ type: 'driftentry', power: this.speed });
       this.charge = 0;
     }
     if (!this.drifting) return;
@@ -316,10 +345,32 @@ export class Car {
     this.wantsDrift = false;
     this.charge = 0;
     this.keepTime = TUNING.driftExit;
+    this.gripLeft = TUNING.gripRecovery;
     if (withBoost && tier) {
       this.boost(TUNING.boostSpeed[tier - 1], TUNING.boostTime[tier - 1]);
       this.events.push({ type: 'driftboost', tier, power: TUNING.boostSpeed[tier - 1] });
     }
+  }
+
+  // Lightweight automatic transmission: speed-based gears with hysteresis, a brief torque dip
+  // and revs that respond to throttle, wheel slip and shifts instead of monotonically following speed.
+  updateEngine(input, dt) {
+    const pace = this.speed / this.topSpeed;
+    const limits = [0.30, 0.56, 0.81, 1.15];
+    this.shiftLeft = Math.max(0, this.shiftLeft - dt);
+    if (this.grounded && !this.shiftLeft) {
+      const before = this.gear;
+      if (this.gear < 4 && pace > limits[this.gear - 1]) this.gear++;
+      else if (this.gear > 1 && pace < limits[this.gear - 2] - 0.09) this.gear--;
+      if (before !== this.gear) {
+        this.shiftLeft = 0.13;
+        if (this.speed > 5) this.events.push({ type: 'shift', power: this.gear });
+      }
+    }
+    const lower = this.gear === 1 ? 0 : limits[this.gear - 2] - 0.14;
+    const rev = clamp((pace - lower) / (limits[this.gear - 1] - lower), 0, 1);
+    const target = clamp(0.22 + rev * 0.67 + input.throttle * 0.14 + (this.drifting ? 0.10 : 0) + (!this.grounded ? input.throttle * 0.20 : 0), 0.18, 1.15);
+    this.rpm = damp(this.rpm, target, this.shiftLeft ? 22 : 12, dt);
   }
 
   // Separate contact resolution from damage so overlapping hazards cannot stun-lock a kart.
@@ -346,6 +397,8 @@ export class Car {
     this.spinDirection = direction;
     this.wantsDrift = false;
     this.keepTime = 0;
+    this.gripLeft = 0;
+    this.yawRate = 0;
     this.draft = 0;
     this.boostLeft = 0;
     this.events.push({ type: 'spin', power: 1 });
@@ -365,12 +418,17 @@ export class Car {
       // the body hangs at an angle to the direction of travel, steering only changes that angle
       const target = this.drifting * lerp(T.driftAngleMin, T.driftAngleMax, this.driftTightness);
       this.slide = damp(this.slide, target, T.driftSnap, dt);
-      this.heading = travel + this.slide;
+      const targetHeading = travel + this.slide;
+      this.yawRate = clamp(wrapAngle(targetHeading - this.heading) / dt, -9, 9);
+      this.heading += this.yawRate * dt;
     } else {
       const forward = v.x * Math.sin(this.heading) + v.z * Math.cos(this.heading);
       const rate = lerp(T.steerSlow, T.steerFast, clamp(Math.abs(forward) / this.topSpeed, 0, 1));
       const bite = clamp(forward / T.steerFullAt, -1, 1);
-      this.heading += this.steer * (this.grounded ? rate * bite : T.airSteer * bite) * dt;
+      const agility = clamp(1 / Math.sqrt(this.stats.weight), 0.89, 1.12);
+      const desired = this.steer * (this.grounded ? rate * bite * agility * lerp(0.7, 1, this.surfaceGrip) : T.airSteer * bite);
+      this.yawRate = damp(this.yawRate, desired, Math.abs(desired) < Math.abs(this.yawRate) ? T.yawRelease : T.yawResponse, dt);
+      this.heading += this.yawRate * dt;
     }
     if (!this.grounded && this.spinLeft <= 0 && this.speed > 3 && !this.drifting) {
       const steer = this.steer * T.airSteer * dt * 0.65;
@@ -404,7 +462,7 @@ export class Car {
         forward = Math.min(0.1, forward + T.brake * input.throttle * dt);
       } else if (input.throttle > 0 && speed < top) {
         const push = T.acceleration * stats.acceleration * (1 - (speed / top) ** T.accelerationCurve);
-        forward += push * input.throttle * dt;
+        forward += push * this.powerPedal * (this.shiftLeft > 0 ? 0.72 : 1) * dt;
       } else if (input.throttle === 0) {
         forward = approach(forward, 0, T.coast * dt);
       }
@@ -417,6 +475,12 @@ export class Car {
         ? T.driftGrip * lerp(T.driftWide, T.driftTight, this.driftTightness)
         : T.grip * stats.grip;
     }
+    if (this.grounded) {
+      grip *= this.surfaceGrip;
+      if (!this.drifting && this.gripLeft > 0 && this.spinLeft <= 0) {
+        grip = lerp(grip, Math.min(grip, T.driftGrip * 2.2), this.gripLeft / T.gripRecovery);
+      }
+    }
     const before = Math.hypot(forward, sideways);
     sideways *= Math.exp(-grip * dt);
     if (this.grounded && forward > 0 && (this.drifting || this.keepTime > 0)) {
@@ -427,6 +491,7 @@ export class Car {
     v.z = cos * forward - sin * sideways;
     this.slip = this.speed > 2 && forward > 0 ? wrapAngle(this.heading - Math.atan2(v.x, v.z)) : 0;
     this.forwardSpeed = forward;
+    this.tyreSlip = damp(this.tyreSlip, this.grounded && this.speed > 3 ? clamp(Math.abs(sideways) / 9 + input.brake * Math.min(0.45, this.speed / 50), 0, 1) : 0, 14, dt);
   }
 
   hitWalls(world) {
@@ -492,7 +557,7 @@ export class CarView {
     for (const part of parts) {
       if (part.name.startsWith('wheel_')) {
         part.rotation.order = 'YXZ';
-        this.wheels.push({ part, front: part.name[6] === 'F', radius: Math.max(0.1, part.position.y) });
+        this.wheels.push({ part, front: part.name[6] === 'F', radius: Math.max(0.1, part.position.y), baseY: part.position.y, travel: 0, corner: (part.position.z >= 0 ? 0 : 2) + (part.position.x >= 0 ? 0 : 1) });
         this.root.add(part);
       } else if (part.name === 'steering_wheel') {
         this.steeringWheel = part;
@@ -510,6 +575,9 @@ export class CarView {
     this.squash = 0;
     this.squashSpeed = 0;
     this.lean = 0;
+    this.pitch = 0;
+    this.recoil = 0;
+    this.recoilSpeed = 0;
     this.time = 0;
     this.spin = 0;      // trick spin left, in turns
     this.cheerLeft = 0;
@@ -523,6 +591,8 @@ export class CarView {
   land(power) { this.squashSpeed = -Math.min(power * 0.35, 4.5); }
   kick(power) { this.squashSpeed = Math.min(1 + power * 0.12, 2.6); } // a boost starting stretches the kart
   hop() { this.squashSpeed = 2.2; }
+  impact(power) { this.recoilSpeed = Math.min(4, power * 0.22); }
+  driftEntry() { this.squashSpeed = -0.85; }
 
   // a little striped hot air balloon that holds the kart while it's carried back after a fall
   makeBalloon() {
@@ -563,14 +633,24 @@ export class CarView {
       this.root.rotateZ((1 - this.spin) * Math.PI * 2 * (this.spinSide ?? 1));
     } else this.spinSide = Math.random() < 0.5 ? 1 : -1;
 
-    this.squashSpeed += (-this.squash * 320 - this.squashSpeed * 16) * dt;
-    this.squash += this.squashSpeed * dt;
+    // Keep the display springs stable even when a frame takes 100 ms.
+    const steps = Math.max(1, Math.ceil(dt * 120)), slice = dt / steps;
+    for (let n = 0; n < steps; n++) {
+      this.squashSpeed += (-this.squash * 320 - this.squashSpeed * 16) * slice;
+      this.squash += this.squashSpeed * slice;
+      this.recoilSpeed += (-this.recoil * 180 - this.recoilSpeed * 16) * slice;
+      this.recoil += this.recoilSpeed * slice;
+    }
     const stretch = 1 + clamp(this.squash, -0.35, 0.25);
     this.chassis.scale.set(1 / Math.sqrt(stretch), stretch, 1 / Math.sqrt(stretch));
 
     const effort = clamp(car.speed / 12, 0, 1);
     this.lean = damp(this.lean, (car.steer + car.drifting * 0.6) * effort, 8, dt);
-    this.chassis.rotation.z = this.lean * 0.07;        // the body rolls outwards
+    const roll = clamp((car.sideLoad ?? 0) * 0.75 + this.lean * 0.45, -1.35, 1.35);
+    this.chassis.rotation.z = roll * 0.13; // weight transfers to the outside tyres
+    this.pitch = damp(this.pitch, (car.longLoad ?? 0) * -0.105, 10, dt);
+    this.chassis.rotation.x = this.pitch + clamp(this.recoil, -0.12, 0.12);
+    this.chassis.position.y = Math.min(0.06, Math.max(-0.13, this.squash * 0.18 - (car.rough ?? 0) * 0.025 * Math.abs(Math.sin(this.time * 28))));
     this.driver.rotation.z = -this.lean * 0.22;        // the driver leans into the turn
     this.driver.rotation.y = this.lean * 0.12;
     // bob over bumps, hop up when cheering, flinch back when hit
@@ -585,7 +665,10 @@ export class CarView {
 
     if (this.steeringWheel) this.steeringWheel.quaternion.setFromAxisAngle(WHEEL_TILT, car.steer * 1.1);
     const wheelTurn = car.drifting ? car.steer * 0.35 - car.slip * 0.6 : car.steer * 0.42;
-    for (const { part, front, radius } of this.wheels) {
+    for (const wheel of this.wheels) {
+      const { part, front, radius, baseY, corner } = wheel;
+      wheel.travel = damp(wheel.travel, car.wheelTravel?.[corner] ?? 0, 18, dt);
+      part.position.y = baseY + wheel.travel;
       part.rotation.x = (part.rotation.x + (car.forwardSpeed ?? 0) / radius * dt) % (Math.PI * 2);
       if (front) part.rotation.y = wheelTurn;
     }

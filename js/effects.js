@@ -76,6 +76,18 @@ export class Particles {
     }
   }
 
+  boostBurst(car, view, power) {
+    const sin = Math.sin(car.heading), cos = Math.cos(car.heading);
+    const color = power >= 13 ? SPARKS[3] : power >= 10 ? SPARKS[2] : SPARKS[1];
+    for (let i = 0; i < 14; i++) {
+      this.point.set(r() * 0.75, 0.35 + r() * 0.3, -1.05);
+      view.root.localToWorld(this.point);
+      this.spawn(this.point, car.velocity.x * 0.2 - sin * (5 + Math.random() * 7) + r() * 3,
+        0.4 + Math.random() * 1.8, car.velocity.z * 0.2 - cos * (5 + Math.random() * 7) + r() * 3,
+        i % 3 ? color : FLAMES[0], 0.09 + Math.random() * 0.09, 0.36, 2);
+    }
+  }
+
   ring(position, palette, amount, speed, size) {
     for (let i = 0; i < amount; i++) {
       const a = i / amount * Math.PI * 2;
@@ -126,8 +138,8 @@ export class Particles {
 }
 
 // Dark tyre marks left on the ground while drifting. They shrink away after a few seconds.
-const MARKS = 700;
-const MARK_LIFE = 4;
+const MARKS = 1300;
+const MARK_LIFE = 7;
 export class SkidMarks {
   constructor() {
     const shape = new THREE.PlaneGeometry(0.26, 0.7).rotateX(-Math.PI / 2);
@@ -144,7 +156,7 @@ export class SkidMarks {
 
   emitFrom(racers) {
     for (const { car, view } of racers) {
-      const sliding = car.grounded && car.speed > 6 && (car.drifting || Math.abs(car.slip) > 0.3) && car.rough < 0.5;
+      const sliding = car.grounded && car.speed > 6 && (car.drifting || Math.abs(car.slip) > 0.26 || car.tyreSlip > 0.48) && car.rough < 0.5;
       for (const wheel of view.wheels) {
         if (wheel.front) continue;
         if (!sliding) { this.last.delete(wheel); continue; }
@@ -154,8 +166,11 @@ export class SkidMarks {
         const before = this.last.get(wheel);
         if (before && before.distanceToSquared(this.point) < 0.3) continue;
         const item = this.items[this.next];
+        const contiguous = before && before.distanceToSquared(this.point) < 4;
         item.position.copy(this.point);
-        item.turn = car.heading - car.slip * 0.5;
+        if (contiguous) item.position.lerp(before, 0.5);
+        item.turn = contiguous ? Math.atan2(this.point.x - before.x, this.point.z - before.z) : car.heading - car.slip;
+        item.length = contiguous ? Math.max(0.7, Math.min(1.8, before.distanceTo(this.point))) : 0.7;
         item.life = MARK_LIFE;
         this.next = (this.next + 1) % MARKS;
         this.last.set(wheel, this.point.clone());
@@ -168,7 +183,8 @@ export class SkidMarks {
       if (m.life > 0) m.life -= dt;
       this.dummy.position.copy(m.position);
       this.dummy.rotation.set(0, m.turn, 0);
-      this.dummy.scale.setScalar(Math.min(1, Math.max(0, m.life) / 1.2));
+      const fade = Math.min(1, Math.max(0, m.life) / 1.2);
+      this.dummy.scale.set(fade, fade, fade * (m.length ?? 0.7) / 0.7);
       this.dummy.updateMatrix();
       this.mesh.setMatrixAt(i, this.dummy.matrix);
     });
@@ -255,3 +271,4 @@ export class Haze {
     renderer.render(this.scene, this.camera);
   }
 }
+

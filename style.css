@@ -219,3 +219,23 @@ table.controls td { padding: 4px 12px; }
 .mastery-track small { font-weight:500; font-size:12px; margin:4px 0; }
 .mastery-medal { font-size:12px;color:#b5abae; }.medal-1{color:#e5a375}.medal-2{color:#d8e1ee}.medal-3{color:var(--yellow)}
 @media(max-width:650px) {#career-tracks{grid-template-columns:repeat(2,minmax(0,1fr));}}
+
+#gear-row { display:flex; justify-content:flex-end; align-items:center; gap:8px; margin-bottom:3px; }
+#gear { display:grid; place-items:center; width:29px; height:28px; font-size:21px; background:#2f2836c7; border:2px solid #fff8e885; border-radius:6px; }
+#rev-track { width:90px; height:7px; border-radius:5px; border:2px solid #2f2836; background:#2f2836b5; overflow:hidden; }
+#rev-fill { display:block; height:100%; background:#86d6bd; }
+
+#trial-board-name { font-size:25px; display:block; }
+#trial-board-count { display:block; font-size:13px; font-weight:500; opacity:.85; }
+#trial-board-table { width:min(760px,100%); font-variant-numeric:tabular-nums; }
+#trial-board-legacy { font-size:14px; color:var(--yellow); }
+#trial-board-legacy:empty { display:none; }
+#trialboard { background:#2f2836ed; }
+@media(max-width:650px){ #trial-board-table td,#trial-board-table th{font-size:12px;padding:5px 4px;} }
+
+#world-name-panel { width:min(650px,100%); background:#fff8e80c; border:1px solid #fff8e82b; border-radius:12px; padding:12px; box-sizing:border-box; }
+#world-name-panel label{display:block;margin-bottom:6px;} #world-name-panel small{display:block;font-weight:500;margin:8px auto;font-size:13px;}
+#world-name-panel input{min-width:0;width:160px;padding:8px 10px;border:2px solid var(--ink);border-radius:10px;font:inherit;}
+#world-name-panel .row{justify-content:center; flex-wrap:wrap;} #world-name-panel button{font-size:15px;padding:6px 12px;}
+#world-profile-status,#results-world{font-size:14px;color:var(--yellow);margin:6px 0;}
+#trial-board-world[aria-pressed=true],#trial-board-local[aria-pressed=true]{background:var(--teal);color:var(--ink);}

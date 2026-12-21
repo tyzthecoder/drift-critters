@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { damp, wrapAngle } from './car.js';
 
 export const CAMERA = {
-  distance: 4.8,      // metres behind the car
-  height: 2.3,
+  distance: 4.6,      // metres behind the car
+  height: 2.05,
   lookAhead: 3,       // looks at a point this far in front of the car
   lookHeight: 0.9,
-  followTurn: 6,      // how quickly it swings round behind you: lower = lazier
+  followTurn: 7.5,      // how quickly it swings round behind you: lower = lazier
   followMove: 14,
   driftSwing: 0.6,    // share of the slide angle that stays visible in a drift
   fov: 62,
@@ -14,12 +14,14 @@ export const CAMERA = {
   fovBoost: 16,       // extra during a boost
   fovPunch: 0.7,      // degrees of instant kick per metre/second of boost, then it settles
 
-  boostBack: 1.1,     // metres the camera drops back during a boost, so you feel the kick
+  boostBack: 1.3,     // metres the camera drops back during a boost, so you feel the kick
   speedBack: 0.8,     // and a little more at top speed
   roll: 0.045,        // tilts the view into turns and drifts
   maxWide: 100,
   roughShake: 0.06,   // camera wobble on grass, sand and stairs       // degrees: very wide windows get less tall view instead of stretching at the edges
 };
+
+const clampLoad = (value) => THREE.MathUtils.clamp(value ?? 0, -1, 1);
 
 export class ChaseCamera {
   constructor(camera) {
@@ -46,14 +48,19 @@ export class ChaseCamera {
     this.drivingYaw = drivingYaw;
     const rear = !orbit && !!options.lookBack;
     const calm = !!options.reducedMotion;
-    const yaw = drivingYaw + this.orbit + (rear ? Math.PI : 0);
+    const mode = orbit || rear ? 'chase' : options.view ?? 'chase';
+    const bumper = mode === 'bumper', close = mode === 'close';
+    const yaw = (bumper ? (car.spinLeft > 0 ? drivingYaw : car.heading) : drivingYaw) + this.orbit + (rear ? Math.PI : 0);
+    const distance = C.distance * (close ? 0.76 : 1);
+    if (mode !== this.mode) { this.fresh = true; this.mode = mode; }
     const pace = Math.min(1, car.speed / car.topSpeed);
     if (this.fresh) {
       this.yaw = yaw;
       this.position.copy(carPosition);
       this.camera.fov = this.smoothFov = C.fov;
       this.punchFov = 0;
-      this.back = C.distance;
+      this.back = distance;
+      this.kick = 0;
       this.fresh = false;
     }
     if (rear !== this.rear) this.yaw = yaw;
@@ -69,15 +76,22 @@ export class ChaseCamera {
     // stay on the car's side of low barriers: come closer and look down from higher up
     this.ray.ray.origin.set(this.position.x, this.position.y + 0.6, this.position.z);
     this.ray.ray.direction.set(-sin, 0, -cos);
-    this.ray.far = C.distance + 0.6;
+    this.ray.far = distance + 0.6;
     const barrier = this.ray.intersectObjects(world.barriers, false)[0];
     this.kick = damp(this.kick ?? 0, (car.boostLeft > 0 ? C.boostBack : 0) + C.speedBack * pace * pace, car.boostLeft > 0 ? 6 : 2.5, dt);
-    const back = barrier ? Math.max(0.5, barrier.distance - 0.6) : C.distance + this.kick;
+    const load = calm ? 0 : clampLoad(car.longLoad) * 0.22;
+    const back = barrier ? Math.max(0.5, barrier.distance - 0.6) : distance + (calm ? 0 : this.kick + load);
     this.back = damp(this.back, back, back < this.back ? 25 : 3, dt);
-    const height = C.height + Math.max(0, 1 - this.back / C.distance) * 1.6;
+    const height = C.height * (close ? 0.82 : 1) + Math.max(0, 1 - this.back / distance) * 1.6;
     this.eye.set(this.position.x - sin * this.back, this.position.y + height, this.position.z - cos * this.back);
-    const ahead = C.lookAhead * this.back / C.distance;
+    const ahead = C.lookAhead * this.back / distance;
     this.target.set(this.position.x + sin * ahead, this.position.y + C.lookHeight, this.position.z + cos * ahead);
+
+    if (bumper) {
+      // Forward-facing low view, in front of the nose; collision checks below still apply.
+      this.eye.set(carPosition.x + sin * 1.7, carPosition.y + 1.0, carPosition.z + cos * 1.7);
+      this.target.set(this.eye.x + sin * 18, this.eye.y + 0.4, this.eye.z + cos * 18);
+    }
 
     // pull in if anything taller is between the car and the camera
     const head = this.ray.ray.origin.set(this.position.x, this.position.y + 1.1, this.position.z);
@@ -101,9 +115,9 @@ export class ChaseCamera {
 
     this.camera.position.copy(this.eye);
     this.camera.lookAt(this.target);
-    this.tilt = damp(this.tilt ?? 0, (car.steer * 0.6 + car.drifting * 0.8) * pace, 4, dt);
+    this.tilt = damp(this.tilt ?? 0, (car.steer * 0.25 + car.drifting * 0.5 + (car.sideLoad ?? 0) * 0.4) * pace, 6, dt);
     this.camera.rotateZ(-this.tilt * C.roll * (orbit || calm || rear ? 0 : 1));
-    let fov = C.fov + (calm ? 0 : C.fovSpeed * pace * pace + (car.boostLeft > 0 ? C.fovBoost : 0));
+    let fov = C.fov + (bumper ? 6 : 0) + (calm ? 0 : C.fovSpeed * pace * pace + (car.boostLeft > 0 ? C.fovBoost : 0));
     const tallest = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(C.maxWide) / 2) / this.camera.aspect));
     fov = Math.min(fov, Math.max(tallest, 30));
     this.punchFov = damp(this.punchFov ?? 0, 0, 5, dt);

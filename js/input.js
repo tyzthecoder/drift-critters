@@ -6,14 +6,15 @@ const KEYS = {
   drift: ['ShiftLeft', 'ShiftRight', 'Space'],
   lookBack: ['KeyC'],
 };
-const ACTIONS = { KeyR: 'reset', Escape: 'pause', KeyP: 'pixels', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
-const PAD_ACTIONS = { 0: 'accept', 1: 'back', 3: 'reset', 9: 'pause', 12: 'up', 13: 'down', 14: 'left', 15: 'right' }; // A, B, Y, Start, d-pad
+const ACTIONS = { KeyR: 'reset', Escape: 'pause', KeyP: 'pixels', KeyV: 'camera', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+const PAD_ACTIONS = { 0: 'accept', 1: 'back', 3: 'reset', 9: 'pause', 11: 'camera', 12: 'up', 13: 'down', 14: 'left', 15: 'right' }; // A, B, Y, Start, d-pad
 
 // onAction(name) is called once per press: the actions above.
 // inMenu() tells whether the keys belong to the menu right now, then Space presses buttons as usual.
 export function listen(onAction, inMenu) {
   const held = new Set();
   addEventListener('keydown', (e) => {
+    if (e.target?.matches?.('input, textarea, select')) return;
     if (e.code.startsWith('Arrow') || (e.code === 'Space' && !inMenu())) e.preventDefault();
     held.add(e.code);
     if (!e.repeat && ACTIONS[e.code]) onAction(ACTIONS[e.code]);

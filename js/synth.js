@@ -27,6 +27,11 @@ export const RECIPES = {
   smash: () => lowPass(make(0.4, (t, u) => (noise() * (1 - u) ** 3 + Math.sign(Math.sin(TAU * (180 - 120 * u) * t)) * 0.4 * (1 - u) ** 5) * Math.min(1, u / 0.003)), 0.55),
   // a long rolling rumble after the lightning
   thunder: () => lowPass(make(2.6, (t, u) => noise() * (Math.min(1, u / 0.03) * (1 - u) ** 1.5) * (0.6 + 0.4 * Math.sin(TAU * 3 * t) ** 2)), 0.05),
+  // Seamless, short synthesized loops add low mechanical harmonics and tyre-surface texture.
+  motor: () => make(1, t => 0.55 * Math.sin(TAU * 48 * t) + 0.24 * Math.sin(TAU * 96 * t) + 0.13 * Math.sin(TAU * 144 * t + 0.8 * Math.sin(TAU * 24 * t)) + 0.08 * Math.sin(TAU * 240 * t)),
+  gravel: () => lowPass(make(1, (t) => noise() * (0.55 + 0.45 * Math.sin(TAU * 47 * t) ** 4)), 0.42),
+  roadroll: () => lowPass(make(1, t => noise() * 0.5 + Math.sin(TAU * 67 * t) * 0.18), 0.13),
+  gear: () => make(0.12, (t, u) => (noise() * 0.35 + Math.sin(TAU * (145 - 85 * u) * t) * 0.65) * env(u, 0.01, 3)),
   // fallbacks for the files in /sounds
   beep: () => make(0.25, (t, u) => Math.sign(Math.sin(TAU * 660 * t)) * 0.4 * env(u, 0.005, 1)),
   go: () => make(0.6, (t, u) => Math.sign(Math.sin(TAU * 990 * t)) * 0.4 * env(u, 0.005, 1)),
@@ -53,3 +58,4 @@ export function synthesize(ctx, name) {
   buffer.getChannelData(0).set(samples.map((v) => v / peak * 0.8));
   return buffer;
 }
+

@@ -5,6 +5,8 @@ import { LAPS, POINTS } from './race.js';
 import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js';
 import { DIFFICULTIES, DRIVERS, statBars, teamOf, VEHICLES } from './roster.js';
 import { CUPS, TRACKS } from './tracks.js';
+import * as worldTrials from './world-trials.js';
+import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js';
 import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js';
 
 const $ = (id) => document.getElementById(id);
@@ -106,12 +108,20 @@ export function submitRace(track, seconds) {
   return true;
 }
 // Solo time trials are a separate record from races with boosts from other racers.
-const trials = read('best-trials', {});
-export const bestTrial = (track) => trials[track] ?? loadGhost(track)?.time;
+const legacyTrials = read('best-trials', {});
+const trials = read('best-trials-v2', {});
+let trialBoard = loadTrialBoard();
+export const bestTrial = (track) => trials[track] ?? trialBoard[track]?.[0]?.time;
+const legacyTrial = track => legacyTrials[track] ?? read(`ghost-${track}`, {})?.time;
+export function submitTrialRun(track, run) {
+  const result = rankTrial(trialBoard, track, run);
+  trialBoard = result.board; saveTrialBoard(trialBoard);
+  return result.rank;
+}
 export function submitTrial(track, seconds) {
   if (bestTrial(track) <= seconds) return false;
   trials[track] = seconds;
-  write('best-trials', trials);
+  write('best-trials-v2', trials);
   return true;
 }
 const driftRecords = read('best-drifts', {});
@@ -123,8 +133,77 @@ export function submitDrift(track, points) {
   return true;
 }
 // the time trial ghost: one recorded drive per track, saved only when it beats the last one
-export const loadGhost = (track) => read(`ghost-${track}`, null);
-export const saveGhost = (track, ghost) => write(`ghost-${track}`, ghost);
+export const loadGhost = (track) => {
+  const fresh = read(`ghost-v2-${track}`, {});
+  return fresh.frames?.length ? fresh : read(`ghost-${track}`, {});
+};
+export const saveGhost = (track, ghost) => write(`ghost-v2-${track}`, ghost);
+
+let boardTrack = null, boardScope = 'world', boardRequest = 0;
+export function refreshTrialBoard(track = boardTrack ?? settings.track) {
+  const plan = TRACKS.find(t => t.id === track) ?? TRACKS[0];
+  boardTrack = plan.id;
+  $('trial-board-name').textContent = plan.name;
+  $('trial-board-count').textContent = `${TRACKS.indexOf(plan)+1} / ${TRACKS.length} tracks`;
+  const request = ++boardRequest;
+  const world = boardScope === 'world';
+  $('trial-board-world').setAttribute('aria-pressed', String(world));
+  $('trial-board-local').setAttribute('aria-pressed', String(!world));
+  $('world-name-panel').hidden = !world;
+  $('trial-board-description').textContent = world ? 'Worldwide · best three-lap time per racing profile' : 'Personal · top 10 three-lap runs on this device';
+  $('trial-board-name-head').hidden = !world;
+  $('trial-board-table').hidden = true;
+  const render = rows => {
+    $('trial-board-empty').hidden = rows.length > 0;
+    $('trial-board-empty').textContent = world ? 'No worldwide times yet. Set the first record!' : 'No recorded runs with the new handling yet. Set your first time!';
+    $('trial-board-table').hidden = !rows.length;
+    $('trial-board-rows').replaceChildren(...rows.map((r,i) => {
+      const row = make('tr', i === 0 ? 'you' : '');
+      row.append(make('td','',String(i+1)));
+      if (world) row.append(make('td','',r.nickname));
+      row.append(make('td','',clock(world ? r.time_ms/1000 : r.time)), make('td','',clock(world ? r.lap_ms/1000 : r.lap)),
+        make('td','',DRIVERS.find(d => d.id === r.driver)?.name ?? r.driver), make('td','',VEHICLES.find(v => v.id === r.vehicle)?.name ?? r.vehicle),
+        make('td','',String(r.rescues)));
+      return row;
+    }));
+  };
+  if (world) {
+    $('trial-board-empty').hidden = false; $('trial-board-empty').textContent = 'Loading worldwide records…';
+    worldTrials.fetchWorldTimes(plan.id).then(data => {
+      if(request!==boardRequest)return;
+      if(!Array.isArray(data.rows))throw Error('Invalid leaderboard response');
+      render(data.rows);
+    }).catch(() => { if(request===boardRequest) $('trial-board-empty').textContent = 'Worldwide records are unavailable right now. Personal records still work.'; });
+  } else render(trialBoard[plan.id] ?? []);
+  const legacy = legacyTrial(plan.id);
+  $('trial-board-legacy').textContent = !world && legacy ? `Previous handling version: ${clock(legacy)} (archived personal best)` : '';
+}
+export function stepTrialBoard(amount) {
+  const at = TRACKS.findIndex(t => t.id === boardTrack);
+  refreshTrialBoard(TRACKS[(at + amount + TRACKS.length) % TRACKS.length].id);
+}
+export function scopeTrialBoard(scope) { boardScope = scope; refreshTrialBoard(); }
+export const selectedBoardTrack = () => boardTrack ?? settings.track;
+export function refreshWorldProfile() {
+  $('world-nickname').value = worldTrials.racingNickname();
+  $('world-profile-status').textContent = worldTrials.worldEnabled() ? `Publishing enabled as ${worldTrials.racingNickname()}` : 'Publishing off · save a nickname before racing';
+  $('world-disable').disabled = !worldTrials.worldEnabled();
+  $('world-delete').disabled = !worldTrials.racingNickname();
+}
+export async function worldProfileAction(action) {
+  try {
+    if(action==='worldsave') worldTrials.setRacingNickname($('world-nickname').value);
+    else if(action==='worlddisable') worldTrials.disableWorld();
+    else if(action==='worlddelete') {
+      if (!confirm('Remove all worldwide times submitted by this browser? Personal records stay saved.')) return;
+      await worldTrials.deleteWorldRecords();
+    }
+    refreshWorldProfile(); refreshTrialBoard();
+  } catch(error) { $('world-profile-status').textContent = error.message ?? 'Could not update profile'; }
+}
+export const worldEnabled = worldTrials.worldEnabled;
+export const beginWorldTrial = worldTrials.beginWorldTrial;
+export const submitWorldTrial = worldTrials.submitWorldTrial;
 // best Grand Prix finish per cup and difficulty, for the trophy on each cup card
 const trophies = read('trophies', {});
 export const trophyFor = (cup, level) => trophies[`${cup}-${level}`];
@@ -185,7 +264,7 @@ export function show(name) {
 
 // arrow keys and the d-pad: go to the closest button in that direction
 export function moveFocus(direction) {
-  const buttons = [...$(current).querySelectorAll('button')].filter((b) => b.offsetParent);
+  const buttons = [...$(current).querySelectorAll('button')].filter((b) => b.offsetParent && !b.disabled);
   const from = buttons.includes(document.activeElement) ? document.activeElement : null;
   if (!from) { buttons[0]?.focus({ focusVisible: true }); return; }
   const center = (b) => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
@@ -400,6 +479,9 @@ export function updateHud(race) {
     $('drift-target').textContent = next ? `${['Bronze', 'Silver', 'Gold'][targets.indexOf(next)]} at ${next.toLocaleString()}` : 'Gold target reached!';
     $('drift-grace').style.width = `${drift.pending > 0 ? 100 * (1 - drift.idle / DRIFT_RULES.grace) : 0}%`;
   }
+  $('gear').textContent = car.forwardSpeed < -0.5 ? 'R' : String(car.gear ?? 1);
+  $('rev-fill').style.width = `${Math.min(1, car.rpm ?? 0.22) * 100}%`;
+  $('rev-fill').style.background = car.rpm > 0.88 ? '#ffb16b' : '#86d6bd';
   $('speed').textContent = Math.round(car.speed * (settings.mph ? 2.237 : 3.6)); // metres a second to mph or km/h
   $('speed-unit').textContent = settings.mph ? 'mph' : 'km/h';
   const drafting = !car.drifting && car.draft > 0.1 && car.boostLeft <= 0 && car.spinLeft <= 0;
@@ -422,13 +504,14 @@ export function updateHud(race) {
 }
 
 // gp: { number, of, totals: Map(driver id -> points before this race) } during a Grand Prix
-export function fillResults(race, newRecord, { mode = 'single', gp = null, newRace = false, unlocks = [] } = {}) {
+export function fillResults(race, newRecord, { mode = 'single', gp = null, newRace = false, unlocks = [], trialRank = null } = {}) {
   const you = race.player;
   const section = $('results');
   const stats = race.stats;
   $('results-stats').textContent = stats ? `${stats.driftBoosts} drift boosts · ${stats.tricks} tricks · ${stats.rescues} rescues · ${Math.round(stats.topSpeed * (settings.mph ? 2.237 : 3.6))} ${settings.mph ? 'mph' : 'km/h'} top speed` : '';
   $('results-unlocks').textContent = unlocks.length ? `Paint unlocked: ${unlocks.map(m => m.paint).join(', ')} · Equip on the ride screen` : '';
   section.dataset.mode = mode;
+  $('results-world').hidden = mode !== 'trial';
   const head = $('results-head');
   if (mode === 'drift') {
     const drift = race.driftScore, targets = driftTargets(race.track.length, LAPS);
@@ -454,6 +537,7 @@ export function fillResults(race, newRecord, { mode = 'single', gp = null, newRa
     }), (() => { const row = make('tr'); row.append(make('td', '', ''), make('td', '', 'Total'), make('td', '', clock(total))); return row; })());
     const record = bestTrial(race.track.id);
     $('results-note').textContent = newRace ? `Your ghost will race this run next time.` : record ? `Record: ${clock(record)} (${total > record ? '+' : ''}${(total - record).toFixed(2)}s)` : '';
+    if (trialRank) $('results-note').textContent += ` · Personal leaderboard #${trialRank}`;
     $('results-again').textContent = 'Try again';
     return;
   }

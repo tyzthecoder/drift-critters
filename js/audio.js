@@ -3,7 +3,7 @@
 import { makeMusic } from './music.js';
 import { synthesize } from './synth.js';
 
-const MADE = ['ting', 'whoosh', 'land', 'wall', 'trick', 'thunder', 'smash']; // always made in code
+const MADE = ['ting', 'whoosh', 'land', 'wall', 'trick', 'thunder', 'smash', 'motor', 'roadroll', 'gravel', 'gear']; // always made in code
 const FILES = ['engine', 'screech', 'boost', 'thud', 'splash', 'hop', 'click', 'charge', 'beep', 'go', 'lap', 'finish', 'music'];
 export const VOLUME = { engine: 0.16, screech: 0.2, music: 0.34, effects: 0.6 };
 
@@ -37,6 +37,9 @@ export class Sound {
     for (const name of MADE) this.buffers[name] = synthesize(ctx, name);
     this.engine = this.loop('engine', 0);
     this.screech = this.loop('screech', 0);
+    this.motor = this.loop('motor', 0);
+    this.roadroll = this.loop('roadroll', 0);
+    this.gravel = this.loop('gravel', 0);
     if (this.song) this.setSong(this.song);
     else this.music = this.loop('music', VOLUME.music);
     this.setMood(this.mood ?? 1);
@@ -118,13 +121,32 @@ export class Sound {
     if (!car) {
       set(this.engine.gain, 0);
       set(this.screech.gain, 0);
+      for (const loop of [this.motor, this.roadroll, this.gravel]) if (loop) set(loop.gain, 0);
       return;
     }
-    const pace = car.speed / car.topSpeed;
-    set(this.engine.rate, 0.6 + pace * 1.15 + (car.grounded ? 0 : 0.25) + throttle * 0.08);
-    set(this.engine.gain, VOLUME.engine * (0.55 + 0.45 * throttle));
-    const sliding = car.grounded && car.speed > 6 && car.rough < 0.5 ? Math.min(1, Math.abs(car.slip) / 0.5) : 0;
-    set(this.screech.gain, car.drifting || sliding > 0.45 ? VOLUME.screech * sliding : 0, 0.04);
+    const pace = Math.min(1.5, car.speed / car.topSpeed);
+    const rpm = Math.max(car.rpm ?? 0.22, car.speed < 1 ? 0.22 + throttle * 0.32 : 0);
+    const load = 0.48 + throttle * 0.52;
+    const shift = car.shiftLeft > 0 ? 0.65 : 1;
+    const weight = Math.min(2, Math.max(0.65, car.stats.weight));
+    set(this.engine.rate, (0.65 + rpm * 0.95) / Math.sqrt(weight));
+    set(this.engine.gain, VOLUME.engine * load * shift);
+    if (this.motor) {
+      set(this.motor.rate, (0.68 + rpm * 1.35) / Math.sqrt(weight), 0.035);
+      set(this.motor.gain, 0.13 * load * shift * (car.boostLeft > 0 ? 1.2 : 1), 0.035);
+    }
+    if (this.roadroll) {
+      set(this.roadroll.rate, 0.7 + pace * 0.7);
+      set(this.roadroll.gain, car.grounded ? 0.11 * pace * (1 - car.rough * 0.45) : 0);
+    }
+    const grit = car.surface === 'road' ? 0 : car.surface === 'pavement' ? 0.25 : car.surface === 'snow' ? 0.45 : 1;
+    if (this.gravel) {
+      set(this.gravel.rate, 0.7 + pace * 0.7);
+      set(this.gravel.gain, car.grounded ? 0.15 * grit * pace : 0);
+    }
+    const sliding = car.grounded && car.speed > 6 && car.rough < 0.5 ? Math.min(1, Math.max(car.tyreSlip ?? 0, Math.abs(car.slip) / 0.65)) : 0;
+    set(this.screech.gain, VOLUME.screech * Math.max(0, sliding - (car.drifting ? 0 : 0.18)), 0.04);
     set(this.screech.rate, 0.85 + pace * 0.3);
   }
 }
+
