@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Builder, COLORED, onMap } from '../builder.js';
+import * as S from '../shapes.js';
 
 // Outback Oasis and the other desert tracks: a step pyramid full of treasure (and mummies),
 // ancient towers, palms round the oasis, cacti, and sand pits that suck you in.
@@ -69,18 +70,21 @@ function cactus(build, x, y, z, size, random, look) {
 }
 
 // a cute mummy, about 1.7 m tall, facing +Z
-function mummyGeometry() {
+export function mummyGeometry() {
   const b = new Builder();
-  const box = (x0, x1, y0, y1, z0, z1, color) => b.box(
-    [v(x0, y0, z0), v(x1, y0, z0), v(x1, y0, z1), v(x0, y0, z1)], [v(x0, y1, z0), v(x1, y1, z0), v(x1, y1, z1), v(x0, y1, z1)], color);
-  const wraps = ['#efe4c8', '#ddd0b0'];
-  for (let k = 0; k < 6; k++) box(-0.36, 0.36, k * 0.18, k * 0.18 + 0.18, -0.26, 0.26, wraps[k % 2]); // wrapped body
-  box(-0.32, 0.32, 1.08, 1.62, -0.3, 0.3, wraps[0]);                                                  // big round-ish head
-  box(-0.2, -0.06, 1.3, 1.44, 0.3, 0.33, '#2f2836');                                                  // sleepy eyes
-  box(0.06, 0.2, 1.3, 1.44, 0.3, 0.33, '#2f2836');
-  box(-0.52, -0.36, 0.72, 0.9, -0.05, 0.55, wraps[1]);                                                // arms out in front
-  box(0.36, 0.52, 0.72, 0.9, -0.05, 0.55, wraps[1]);
-  box(0.12, 0.3, 1.5, 1.56, -0.31, 0.31, '#cbbd99');                                                  // loose bandage
+  const wraps = ['#efe4c8', '#ddd0b0', '#e6d9bb'], ink = '#2f2836', loose = '#cbbd99';
+  const band = (i, j) => wraps[(i + (j > 4 ? 1 : 0)) % 3];                                      // bandages wound round in strips
+  S.lathe(b, [[0.16, 0], [0.26, 0.08], [0.3, 0.35], [0.33, 0.6], [0.36, 0.85], [0.34, 1.05], [0.22, 1.14]], band, { sides: 9, squash: 0.8 });
+  for (const s of [-1, 1]) S.block(b, s * 0.15 - 0.12, s * 0.15 + 0.12, 0, 0.1, -0.12, 0.2, wraps[1], 0.04); // feet poking out
+  S.ball(b, v(0, 1.36, 0.02), [0.3, 0.3, 0.28], (i) => wraps[i % 3], { sides: 9, rings: 6 });   // big round head
+  S.block(b, -0.17, 0.17, 1.33, 1.43, 0.2, 0.29, ink, 0.03);                                   // a dark gap in the wraps...
+  for (const s of [-1, 1]) {
+    S.ball(b, v(s * 0.1, 1.38, 0.27), [0.065, 0.065, 0.03], '#ffe29a', { sides: 6, rings: 3 }); // ...with glowing eyes
+    S.tube(b, [[s * 0.3, 0.95, 0.0, 0.1], [s * 0.34, 0.88, 0.3, 0.09], [s * 0.33, 0.86, 0.55, 0.085]], (i) => wraps[i % 3], 6); // arms out in front
+    S.ball(b, v(s * 0.33, 0.86, 0.6), [0.09, 0.08, 0.08], wraps[2], { sides: 6, rings: 3 });     // hands
+  }
+  S.tube(b, [[0.18, 1.55, 0.12, 0.03], [0.32, 1.45, -0.05, 0.03], [0.38, 1.1, -0.22, 0.025], [0.36, 0.8, -0.3, 0.02]], loose, 4); // a loose bandage trailing behind
+  S.tube(b, [[-0.33, 0.86, 0.5, 0.02], [-0.4, 0.7, 0.42, 0.02], [-0.42, 0.55, 0.45, 0.015]], loose, 4); // and one dangling off an arm
   return b.mesh(COLORED).geometry;
 }
 

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Builder, COLORED } from '../builder.js';
+import * as S from '../shapes.js';
 
 // Moving things and toys that any track can ask for, whatever its theme:
 //   crossers:  [{ kind, at: [right, up] | point, count, speed, gap }]  animals or traffic going back and forth across the road
@@ -29,60 +30,113 @@ function block(b, x0, x1, y0, y1, z0, z1, color) {
 }
 // all of these face +Z and stand on y = 0
 export function cow(b) {
-  block(b, -0.55, 0.55, 0.7, 1.5, -1.1, 0.9, '#f7efdf');      // body
-  block(b, -0.56, 0.1, 0.9, 1.51, -0.6, 0.2, '#2f2836');      // a black patch
-  block(b, 0.2, 0.57, 0.8, 1.3, 0.3, 0.8, '#2f2836');
-  block(b, -0.4, 0.4, 1.1, 1.75, 0.9, 1.6, '#f7efdf');        // head
-  block(b, -0.38, 0.38, 1.1, 1.35, 1.6, 1.75, '#e5959e');     // pink nose
-  block(b, -0.6, -0.4, 1.6, 1.75, 1.1, 1.25, '#e8d8b8');      // horns
-  block(b, 0.4, 0.6, 1.6, 1.75, 1.1, 1.25, '#e8d8b8');
-  block(b, -0.25, -0.1, 1.45, 1.6, 1.6, 1.62, '#2f2836');     // eyes
-  block(b, 0.1, 0.25, 1.45, 1.6, 1.6, 1.62, '#2f2836');
-  for (const [x, z] of [[-0.4, -0.9], [0.4, -0.9], [-0.4, 0.7], [0.4, 0.7]]) block(b, x - 0.13, x + 0.13, 0, 0.75, z - 0.13, z + 0.13, '#e8dcc6');
+  const white = '#f7efdf', black = '#2f2836', pink = '#e5959e', horn = '#e8d8b8';
+  S.ball(b, v(0, 1.12, -0.1), [0.6, 0.48, 1.0], white, { sides: 10, rings: 6 });                // body
+  for (const [x, y, z, r] of [[0.42, 1.25, -0.35, 0.36], [-0.35, 1.32, 0.3, 0.3], [0.1, 1.55, -0.7, 0.28]]) // black patches
+    S.ball(b, v(x, y, z), [r * (Math.abs(x) > 0.2 ? 0.55 : 1), r * 0.8, r], black, { sides: 7, rings: 3 });
+  S.ball(b, v(0, 0.72, -0.55), [0.22, 0.12, 0.2], pink, { sides: 7, rings: 3 });              // udder
+  S.tube(b, [[0, 1.3, 0.55, 0.28], [0, 1.42, 0.85, 0.24]], white, 8);                           // neck
+  S.block(b, -0.32, 0.32, 1.15, 1.82, 0.75, 1.42, white, 0.12);                                 // head
+  S.block(b, -0.3, 0.3, 1.08, 1.4, 1.3, 1.66, pink, 0.1);                                       // muzzle
+  for (const x of [-0.12, 0.12]) S.block(b, x - 0.04, x + 0.04, 1.26, 1.32, 1.65, 1.67, '#b86f78', 0.01); // nostrils
+  for (const x of [-0.16, 0.16]) {                                                              // eyes
+    S.block(b, x - 0.07, x + 0.07, 1.55, 1.69, 1.41, 1.43, white, 0.01);
+    S.block(b, x - 0.04, x + 0.04, 1.56, 1.66, 1.42, 1.44, black, 0.01);
+  }
+  for (const s of [-1, 1]) {
+    S.tube(b, [[s * 0.28, 1.76, 1.05, 0.06], [s * 0.45, 1.84, 1.02, 0.05], [s * 0.52, 1.98, 1.0, 0.02]], horn, 5); // horns
+    S.ball(b, v(s * 0.42, 1.66, 0.92), [0.16, 0.07, 0.1], white, { sides: 6, rings: 3 });         // ears
+  }
+  for (const [x, z] of [[-0.34, -0.75], [0.34, -0.75], [-0.34, 0.55], [0.34, 0.55]]) {           // legs and hooves
+    S.tube(b, [[x, 0.9, z, 0.15], [x * 1.05, 0.45, z, 0.12], [x * 1.05, 0.12, z, 0.11]], white, 6);
+    S.block(b, x - 0.13, x + 0.13, 0, 0.14, z - 0.13, z + 0.13, black, 0.03);
+  }
+  S.tube(b, [[0, 1.4, -1.08, 0.05], [0, 1.15, -1.2, 0.04], [0, 0.75, -1.22, 0.03]], white, 5);   // tail with a tuft
+  S.ball(b, v(0, 0.66, -1.22), [0.08, 0.13, 0.08], black, { sides: 5, rings: 3 });
+  S.lathe(b, [[0.05, 1.18], [0.12, 1.12], [0.12, 1.02], [0.05, 0.98]], '#e8bd66', { sides: 6, at: v(0, 0, 1.0) }); // a little bell
 }
 export function sheep(b) {
-  block(b, -0.5, 0.5, 0.45, 1.2, -0.7, 0.6, '#fbf6ec');
-  block(b, -0.25, 0.25, 0.75, 1.2, 0.6, 1.0, '#2f2836');
-  block(b, -0.18, -0.06, 0.98, 1.06, 1.0, 1.02, '#fbf6ec');
-  block(b, 0.06, 0.18, 0.98, 1.06, 1.0, 1.02, '#fbf6ec');
-  for (const [x, z] of [[-0.3, -0.5], [0.3, -0.5], [-0.3, 0.4], [0.3, 0.4]]) block(b, x - 0.08, x + 0.08, 0, 0.5, z - 0.08, z + 0.08, '#2f2836');
-}
-function bus(b) {
-  block(b, -1.25, 1.25, 0.5, 3.1, -3.6, 3.6, '#e8bd66');      // a long yellow bus
-  block(b, -1.27, 1.27, 1.7, 2.5, -3.3, 3.0, '#7fb2cc');      // windows all along
-  block(b, -1.1, 1.1, 1.6, 2.6, 3.6, 3.62, '#7fb2cc');        // windscreen
-  block(b, -1.27, 1.27, 0.5, 0.9, -3.62, 3.62, '#d66a60');    // red stripe
-  block(b, -1.0, 1.0, 3.1, 3.3, -3.0, 3.0, '#f7efdf');        // roof
-  for (const [x, z] of [[-1.1, -2.4], [1.1, -2.4], [-1.1, 2.4], [1.1, 2.4]]) block(b, x - 0.25, x + 0.25, 0, 0.9, z - 0.45, z + 0.45, '#2f2836');
-}
-function tumbleweed(b) {
-  const colors = ['#b08f63', '#c9a878', '#8f7250'];
-  for (let k = 0; k < 9; k++) { // a tangle of twigs
-    const a = k * 2.4, t = k * 1.3, r = 0.75;
-    const dir = v(Math.cos(a) * Math.sin(t), Math.cos(t), Math.sin(a) * Math.sin(t)).multiplyScalar(r);
-    const side = v(0, 1, 0).cross(dir).normalize().multiplyScalar(0.09);
-    if (side.lengthSq() < 1e-4) side.set(0.09, 0, 0);
-    const up = dir.clone().cross(side).normalize().multiplyScalar(0.09);
-    const c = v(0, 0.85, 0);
-    const ends = [c.clone().sub(dir), c.clone().add(dir)];
-    b.box([0, 1, 2, 3].map((i) => ends[0].clone().addScaledVector(side, i < 2 ? -1 : 1).addScaledVector(up, i % 3 ? 1 : -1)),
-      [0, 1, 2, 3].map((i) => ends[1].clone().addScaledVector(side, i < 2 ? -1 : 1).addScaledVector(up, i % 3 ? 1 : -1)), colors[k % 3]);
+  const wool = ['#fbf6ec', '#efe7d8'], face = '#2f2836';
+  for (const [x, y, z, r] of [[0, 0.82, -0.1, 0.5], [0.28, 0.9, 0.25, 0.32], [-0.28, 0.9, 0.25, 0.32], [0.3, 0.88, -0.45, 0.32], [-0.3, 0.88, -0.45, 0.32],
+    [0, 1.1, 0.1, 0.34], [0, 1.08, -0.4, 0.32], [0, 0.82, 0.42, 0.3], [0, 0.85, -0.68, 0.26]]) // a cloud of wool
+    S.ball(b, v(x, y, z), [r, r * 0.9, r], wool[(x + z > 0) ? 0 : 1], { sides: 8, rings: 4 });
+  S.ball(b, v(0, 0.98, 0.72), [0.2, 0.24, 0.22], face, { sides: 8, rings: 4 });                 // face
+  S.ball(b, v(0, 1.2, 0.66), [0.2, 0.12, 0.18], wool[0], { sides: 7, rings: 3 });               // a fluffy fringe
+  for (const s of [-1, 1]) {
+    S.ball(b, v(s * 0.24, 1.06, 0.66), [0.13, 0.05, 0.07], face, { sides: 6, rings: 3 });       // ears
+    S.block(b, s * 0.08 - 0.04, s * 0.08 + 0.04, 1.0, 1.08, 0.91, 0.93, '#fbf6ec', 0.01);       // eyes
   }
+  for (const [x, z] of [[-0.24, -0.4], [0.24, -0.4], [-0.24, 0.32], [0.24, 0.32]]) S.tube(b, [[x, 0.55, z, 0.07], [x, 0.25, z, 0.065], [x, 0.02, z, 0.07]], face, 5);
 }
-function boulder(b) {
-  const g = new THREE.IcosahedronGeometry(1.5, 0).toNonIndexed(), p = g.attributes.position;
+export function bus(b) {
+  const yellow = '#e8bd66', glass = '#7fb2cc', dark = '#2f2836', red = '#d66a60', cream = '#f7efdf';
+  S.block(b, -1.25, 1.25, 0.45, 3.05, -3.6, 3.6, yellow, 0.18);                                  // a long yellow bus
+  S.block(b, -1.15, 1.15, 3.0, 3.25, -3.3, 3.2, cream, 0.1);                                     // roof
+  S.block(b, -1.27, 1.27, 0.5, 0.95, -3.62, 3.62, red, 0.06);                                    // red stripe
+  for (let k = 0; k < 6; k++) { const z = -3.0 + k * 1.05; for (const s of [-1, 1]) S.block(b, s * 1.255 - 0.02, s * 1.255 + 0.02, 1.7, 2.6, z, z + 0.85, glass, 0.03); } // windows
+  S.block(b, -1.08, 1.08, 1.55, 2.75, 3.59, 3.63, glass, 0.04);                                  // windscreen and back window
+  S.block(b, -1.0, 1.0, 1.85, 2.7, -3.63, -3.59, glass, 0.04);
+  S.block(b, -0.9, 0.9, 2.8, 3.0, 3.6, 3.64, dark, 0.02);                                         // destination board...
+  S.block(b, -0.7, 0.7, 2.84, 2.96, 3.63, 3.65, '#ffe29a', 0.01);
+  S.block(b, 1.24, 1.29, 0.9, 2.65, 2.0, 2.9, glass, 0.02);                                        // the door, on the kerb side
+  S.block(b, 1.27, 1.3, 0.9, 2.65, 2.43, 2.47, dark, 0.005);
+  for (const s of [-1, 1]) {
+    S.block(b, s * 0.85 - 0.22, s * 0.85 + 0.22, 0.9, 1.15, 3.6, 3.66, '#fff3d6', 0.04);          // headlights
+    S.block(b, s * 0.95 - 0.15, s * 0.95 + 0.15, 0.9, 1.2, -3.66, -3.6, red, 0.04);                 // tail lights
+    S.tube(b, [[s * 1.25, 2.4, 3.3, 0.04], [s * 1.5, 2.4, 3.45, 0.04], [s * 1.55, 2.1, 3.45, 0.04]], dark, 4); // mirrors
+    S.block(b, s * 1.48, s * 1.62, 1.85, 2.15, 3.4, 3.5, dark, 0.02);
+  }
+  S.block(b, -1.2, 1.2, 0.35, 0.6, 3.55, 3.75, '#6e7486', 0.06);                                 // bumpers
+  S.block(b, -1.2, 1.2, 0.35, 0.6, -3.75, -3.55, '#6e7486', 0.06);
+  for (const [x, z] of [[-1.05, -2.3], [1.05, -2.3], [-1.05, 2.3], [1.05, 2.3]]) S.wheel(b, x, 0.55, z, 0.55, 0.45);
+}
+export function tumbleweed(b) {
+  const colors = ['#b08f63', '#c9a878', '#8f7250'], random = S.seededRandom(11);
+  for (let k = 0; k < 26; k++) { // curly twigs wound round a ball, like a ball of string
+    const n = v(random() - 0.5, random() - 0.5, random() - 0.5).normalize();     // the axis this twig winds about
+    const e1 = v(n.y, -n.x, 0.3).cross(n).normalize(), e2 = n.clone().cross(e1);
+    const r = 0.62 + random() * 0.2, from = random() * Math.PI * 2, wobble = (random() - 0.5) * 0.3;
+    const points = [];
+    for (let i = 0; i <= 5; i++) {
+      const a = from + i * 0.5, rr = r * (1 + Math.sin(i * 1.7 + k) * 0.08);
+      const p = v(0, 0.85, 0).addScaledVector(e1, Math.cos(a) * rr).addScaledVector(e2, Math.sin(a) * rr).addScaledVector(n, wobble * rr);
+      points.push([p.x, p.y, p.z, i === 0 || i === 5 ? 0.025 : 0.04]);
+    }
+    S.tube(b, points, colors[k % 3], 4);
+  }
+  S.ball(b, v(0, 0.85, 0), 0.35, '#8f7250', { sides: 6, rings: 3 }); // a dense middle
+}
+export function boulder(b) {
+  const random = S.seededRandom(5);
+  const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, seen = new Map();
+  const lump = (x, y, z) => { // the same lump for the same corner, so it stays one closed rock
+    const key = `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`;
+    if (!seen.has(key)) seen.set(key, 1 + (random() - 0.5) * 0.28);
+    const k = seen.get(key);
+    return v(x * 1.6 * k, Math.max(y * 1.35 * k, -1.2) + 1.42, z * 1.5 * k); // flattened underneath so it sits on the road
+  };
+  const colors = ['#b8935c', '#a6834f', '#c9a36b', '#9a7646'];
   for (let i = 0; i < p.count; i += 3) {
-    const color = ['#b8935c', '#a6834f', '#c9a36b'][(i / 3) % 3];
-    b.tri(v(p.getX(i), p.getY(i) + 1.5, p.getZ(i)), v(p.getX(i + 1), p.getY(i + 1) + 1.5, p.getZ(i + 1)), v(p.getX(i + 2), p.getY(i + 2) + 1.5, p.getZ(i + 2)), color);
+    const [a, c, d] = [0, 1, 2].map((k) => lump(p.getX(i + k), p.getY(i + k), p.getZ(i + k)));
+    S.tri(b, a, c, d, colors[(i / 3) % 4], a.clone().add(c).add(d).divideScalar(3).sub(v(0, 1.42, 0)));
   }
+  S.ball(b, v(0.9, 2.35, 0.4), [0.35, 0.12, 0.3], '#8fae6a', { sides: 6, rings: 3 }); // a bit of moss
 }
-function crab(b) {
-  block(b, -0.6, 0.6, 0.25, 0.65, -0.4, 0.4, '#e2654f');
-  block(b, -0.3, -0.15, 0.65, 0.95, 0.2, 0.3, '#f7efdf');
-  block(b, 0.15, 0.3, 0.65, 0.95, 0.2, 0.3, '#f7efdf');
-  block(b, -1.0, -0.6, 0.4, 0.7, 0.1, 0.6, '#e2654f');        // claws
-  block(b, 0.6, 1.0, 0.4, 0.7, 0.1, 0.6, '#e2654f');
-  for (const x of [-0.7, -0.5, 0.5, 0.7]) block(b, x - 0.05, x + 0.05, 0, 0.3, -0.3, 0.2, '#c24f3c');
+export function crab(b) {
+  const red = '#e2654f', dark = '#c24f3c', light = '#f2a08a';
+  S.ball(b, v(0, 0.45, 0), [0.62, 0.26, 0.42], (i) => (i < 2 ? red : i === 2 ? red : light), { sides: 12, rings: 5 }); // shell, pale belly
+  for (const s of [-1, 1]) {
+    S.tube(b, [[s * 0.18, 0.6, 0.25, 0.05], [s * 0.22, 0.9, 0.3, 0.04]], dark, 5);                  // eye stalks...
+    S.ball(b, v(s * 0.22, 0.95, 0.3), 0.1, '#f7efdf', { sides: 6, rings: 3 });                       // ...and eyes
+    S.ball(b, v(s * 0.22, 0.97, 0.38), 0.05, '#2f2836', { sides: 5, rings: 3 });
+    S.tube(b, [[s * 0.5, 0.45, 0.2, 0.09], [s * 0.82, 0.52, 0.4, 0.08], [s * 0.9, 0.55, 0.62, 0.08]], red, 6); // arms
+    S.ball(b, v(s * 0.92, 0.6, 0.78), [0.2, 0.17, 0.22], red, { sides: 8, rings: 4 });               // big claws
+    S.tube(b, [[s * 0.86, 0.68, 0.9, 0.06], [s * 0.82, 0.72, 1.08, 0.03]], dark, 5);                // pincers, open
+    S.tube(b, [[s * 0.98, 0.55, 0.9, 0.06], [s * 1.0, 0.5, 1.06, 0.03]], dark, 5);
+    for (const [z, k] of [[0.12, 0], [-0.08, 1], [-0.26, 2]]) {                                      // three legs a side
+      S.tube(b, [[s * 0.5, 0.4, z, 0.05], [s * (0.85 + k * 0.03), 0.48, z - k * 0.05, 0.045], [s * (1.0 + k * 0.04), 0.02, z - k * 0.1, 0.03]], dark, 5);
+    }
+  }
 }
 
 export function buildGimmicks(track) {

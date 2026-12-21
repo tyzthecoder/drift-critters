@@ -455,7 +455,30 @@ def build_skeleton():
     for x, y in ((100, 112), (101, 111), (101, 110), (102, 109), (101, 108), (102, 107), (103, 106), (44, 111), (45, 110), (45, 109)):
         c.rect(x, y, 1, 1, "bone_dark")                       # cracks
     b = Solid(c)
-    critter_body(b, "grape", "bone", "grape", "bone", "bone", sleeve="bone", thin=.62)
+    # a dark hollow inside an open ribcage, so the ribs read from the chase camera and from the side
+    core = [(.08, .08, .09), (.16, .12, .12), (.26, .12, .12), (.36, .11, .1), (.42, .08, .07)]
+    b.loft([[(x, y + .03, z) for x, y in superellipse(w, d, 2.2, 6)] for z, w, d in core], "ink")
+    for k, z in enumerate((.35, .28, .21)):               # three ribs, shorter towards the bottom
+        w = .175 - k * .01
+        b.tube([(-w * .6, .13, z + .03, .02), (-w, .02, z, .024), (-w * .78, -.12, z - .025, .024), (0, -.165, z - .035, .022),
+                (w * .78, -.12, z - .025, .024), (w, .02, z, .024), (w * .6, .13, z + .03, .02)], "bone", 4, 1)
+    b.tube([(0, -.15, .39, .035), (0, -.175, .3, .032), (0, -.165, .19, .026)], "bone", 4, 1)          # breastbone
+    b.tube([(0, .12, .06, .045), (0, .16, .2, .045), (0, .14, .33, .042), (0, .06, .44, .04)],
+           lambda i, j: "bone_dark" if i % 2 else "bone", 5, 1)                                         # knobbly spine
+    b.ball((0, .02, .09), (.15, .14, .07), "bone", 6, 3)                                                # pelvis
+    for s in (1, -1):
+        # thin bony arms with elbow and wrist knobs, reaching for the steering wheel
+        b.tube([(s * .12, .0, .36, .032), (s * .215, -.1, .25, .028), (s * .18, -.29, .295, .024)], "bone", 4, 1)
+        b.ball((s * .215, -.1, .25), (.045, .045, .045), "bone_dark", 5, 3)
+        b.ball((s * .165, -.32, .31), (.05, .055, .045), "bone", 6, 3)                                 # palm
+        b.tube([(s * .165, -.34, .325, .02), (s * .165, -.385, .31, .018), (s * .165, -.385, .27, .015)], "bone", 4, 1)  # bony fingers round the wheel
+        # bony legs with knees, and big boots so it still sits right in every vehicle
+        b.tube([(s * .08, -.02, .08, .036), (s * .14, -.22, .1, .03), (s * .152, -.36, .085, .028)], "bone", 4, 1)
+        b.ball((s * .14, -.22, .1), (.05, .05, .05), "bone_dark", 5, 3)
+        b.ball((s * .155, -.4, .095), (.075, .1, .06), "ink", 5, 3)
+    # a grape scarf round the neck bones, its end flapping out behind
+    b.lathe([(.08, .38), (.13, .395), (.135, .44), (.1, .46), (.06, .46)], "grape", 8)
+    b.tube([(.05, .11, .43, .04), (.1, .2, .38, .035), (.13, .26, .3, .03), (.14, .28, .22, .022)], "grape", 5, 1)
     head_ball(b, HEAD, (.3, .27, .27), 10, 7, skull)
     head_ball(b, (0, -.12, .05), (.185, .175, .11), 8, 4)     # jaw
     b.build("body", root, c.material())
@@ -879,6 +902,8 @@ def pixel_render(name, eye, target, scale=4):
 
 DRIVERS = {"cat": build_cat, "dog": build_dog, "frog": build_frog, "skeleton": build_skeleton,
            "elf": build_elf, "toucan": build_toucan, "sloth": build_sloth, "otter": build_otter}
+# the skeleton is all thin bones and an open ribcage, which cost more triangles than a jumper
+DRIVER_BUDGET = {"skeleton": (700, 1700)}
 VEHICLES = {"kart": build_kart, "car": build_car, "truck": build_truck}
 
 SCENE = studio()
@@ -892,7 +917,7 @@ for i, (name, make) in enumerate(VEHICLES.items()):
     root.location = (i * 2.4, 0, 0)
 for i, (name, make) in enumerate(DRIVERS.items()):
     root = make()
-    export(root, "drivers", (700, 1150))
+    export(root, "drivers", DRIVER_BUDGET.get(name, (700, 1150)))
     root.location = (i * 1.0 - .3, 8, 0)
 props = Canvas("dc_props", 64)
 prop_material = props.material()

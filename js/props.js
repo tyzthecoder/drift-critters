@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Builder, COLORED } from './builder.js';
+import * as S from './shapes.js';
 
 // Small props made in code instead of Blender: smashable bits to put beside the road.
 // Each returns one geometry with colours, standing on y = 0, about a metre big.
@@ -18,44 +19,65 @@ function round(b, r0, r1, y0, y1, color, sides = 8, lid = true) {
 const geometry = (draw) => () => { const b = new Builder(); draw(b); return b.mesh(COLORED).geometry; };
 
 export const PROPS = {
+  // a wooden crate: light boards in a dark frame, a cross brace on every side
   crate: geometry((b) => {
-    box(b, -0.5, 0.5, 0, 1, -0.5, 0.5, '#c9975f');
-    for (const y of [0.02, 0.86]) box(b, -0.52, 0.52, y, y + 0.14, -0.52, 0.52, '#9c6a3c');
-    for (const x of [-0.5, 0.36]) box(b, x - 0.02, x + 0.16, 0, 1, -0.52, 0.52, '#9c6a3c');
+    const light = '#d0a067', dark = '#8f5f36', seam = '#b07f4d';
+    S.block(b, -0.48, 0.48, 0.02, 0.98, -0.48, 0.48, (i, j) => (j % 2 ? light : '#c89660'), 0.02);
+    for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) S.block(b, x * 0.5 - 0.07, x * 0.5 + 0.07, 0, 1, z * 0.5 - 0.07, z * 0.5 + 0.07, dark, 0.02); // corner posts
+    for (const y of [0, 0.88]) {
+      S.block(b, -0.5, 0.5, y, y + 0.12, -0.52, -0.42, dark, 0.02); S.block(b, -0.5, 0.5, y, y + 0.12, 0.42, 0.52, dark, 0.02);
+      S.block(b, -0.52, -0.42, y, y + 0.12, -0.5, 0.5, dark, 0.02); S.block(b, 0.42, 0.52, y, y + 0.12, -0.5, 0.5, dark, 0.02);
+    }
+    // braces corner to corner, and board seams, laid just on each face
+    const face = (o, ax, bx) => (u, w) => o.clone().addScaledVector(ax, u).addScaledVector(bx, w);
+    for (const [o, ax, bx, n] of [[v(0, 0.5, 0.505), v(1, 0, 0), v(0, 1, 0), v(0, 0, 1)], [v(0, 0.5, -0.505), v(-1, 0, 0), v(0, 1, 0), v(0, 0, -1)],
+      [v(0.505, 0.5, 0), v(0, 0, -1), v(0, 1, 0), v(1, 0, 0)], [v(-0.505, 0.5, 0), v(0, 0, 1), v(0, 1, 0), v(-1, 0, 0)]]) {
+      const at = face(o, ax, bx);
+      b.quad(at(-0.4, -0.3), at(-0.3, -0.38), at(0.4, 0.3), at(0.3, 0.38), dark, n);
+      for (const u of [-0.14, 0.14]) b.quad(at(u - 0.008, -0.38), at(u + 0.008, -0.38), at(u + 0.008, 0.38), at(u - 0.008, 0.38), seam, n);
+    }
+    for (const x of [-0.2, 0, 0.2]) b.quad(v(x - 0.008, 1.005, -0.42), v(x + 0.008, 1.005, -0.42), v(x + 0.008, 1.005, 0.42), v(x - 0.008, 1.005, 0.42), seam);
   }),
+  // an oak barrel: bulging staves, iron hoops, a lid with a bung
   barrel: geometry((b) => {
-    round(b, 0.38, 0.45, 0, 0.5, '#b07a4a');
-    round(b, 0.45, 0.38, 0.5, 1.0, '#b07a4a');
-    for (const y of [0.15, 0.78]) round(b, 0.44, 0.45, y, y + 0.08, '#5e5652', 8, false);
+    const staves = (i, j) => (j % 2 ? '#b98352' : '#a87244');
+    S.lathe(b, [[0.36, 0], [0.42, 0.12], [0.46, 0.3], [0.48, 0.5], [0.46, 0.7], [0.42, 0.88], [0.36, 1.0]], staves, { sides: 14 });
+    for (const [y, r] of [[0.08, 0.41], [0.3, 0.468], [0.66, 0.468], [0.88, 0.43]]) S.lathe(b, [[r + 0.012, y], [r + 0.022, y + 0.035], [r + 0.012, y + 0.07]], '#55505a', { sides: 14 });
+    S.lathe(b, [[0.33, 0.985], [0.33, 1.01]], '#8f5f36', { sides: 14 });
+    S.lathe(b, [[0.06, 1.0], [0.05, 1.03]], '#5e3f26', { sides: 6, at: v(0.15, 0, 0.05) });
   }),
-  bin: geometry((b) => { // a city rubbish bin
-    round(b, 0.3, 0.34, 0, 0.85, '#4f8f6a', 8, false);
-    round(b, 0.37, 0.37, 0.85, 0.95, '#3d7356');
+  // a wheelie bin: tapered tub, ridges, a lid with a handle, two little wheels at the back
+  bin: geometry((b) => {
+    const green = '#4f8f6a', dark = '#3d7356';
+    S.lathe(b, [[0.26, 0.04], [0.3, 0.3], [0.33, 0.82]], (i) => green, { sides: 12, squash: 0.85 });
+    for (const y of [0.3, 0.55]) S.lathe(b, [[0.3 + y * 0.06, y], [0.315 + y * 0.06, y + 0.03], [0.3 + y * 0.06, y + 0.06]], dark, { sides: 12, squash: 0.85 });
+    S.lathe(b, [[0.36, 0.82], [0.37, 0.86], [0.34, 0.92], [0.2, 0.95]], dark, { sides: 12, squash: 0.85 });
+    S.tube(b, [[-0.16, 0.86, -0.27, 0.025], [-0.16, 0.9, -0.34, 0.025], [0.16, 0.9, -0.34, 0.025], [0.16, 0.86, -0.27, 0.025]], '#2f2836', 5);
+    for (const x of [-0.2, 0.2]) S.wheel(b, x, 0.09, -0.26, 0.09, 0.06);
   }),
-  pot: geometry((b) => { // a clay pot
-    round(b, 0.2, 0.42, 0, 0.45, '#c9774a', 7, false);
-    round(b, 0.42, 0.22, 0.45, 0.85, '#c9774a', 7, false);
-    round(b, 0.26, 0.28, 0.85, 1.0, '#a85f38');
+  // a clay pot with a rim and a painted band
+  pot: geometry((b) => {
+    S.lathe(b, [[0.18, 0], [0.32, 0.14], [0.42, 0.42], [0.38, 0.66], [0.24, 0.82], [0.22, 0.9], [0.29, 0.95], [0.29, 1.0], [0.2, 1.0]],
+      (i) => (i === 2 ? '#e8bd66' : i === 3 ? '#a85f38' : i >= 5 ? '#b5653d' : '#c9774a'), { sides: 12 });
   }),
-  hay: geometry((b) => { // a round hay bale on its side
-    for (let k = 0; k < 8; k++) {
-      const a0 = k / 8 * Math.PI * 2, a1 = (k + 1) / 8 * Math.PI * 2, r = 0.6;
-      const p = (a, x) => v(x, 0.6 + Math.cos(a) * r, Math.sin(a) * r);
-      b.quad(p(a0, -0.6), p(a1, -0.6), p(a1, 0.6), p(a0, 0.6), k % 2 ? '#e8c46a' : '#d9b257', v(0, Math.cos(a0 + 0.4), Math.sin(a0 + 0.4)));
-      b.tri(v(0.6, 0.6, 0), p(a1, 0.6), p(a0, 0.6), '#c9a24a');
-      b.tri(v(-0.6, 0.6, 0), p(a0, -0.6), p(a1, -0.6), '#c9a24a');
+  // a round hay bale on its side, wrapped in two green straps, a swirl on each end
+  hay: geometry((b) => {
+    const sides = 14, ring = (x, r) => Array.from({ length: sides }, (_, j) => { const a = (j + 0.5) / sides * Math.PI * 2; return v(x, 0.6 + Math.cos(a) * r, Math.sin(a) * r); });
+    const xs = [-0.62, -0.6, -0.36, -0.3, 0.3, 0.36, 0.6, 0.62], straps = [2, 4];
+    S.loft(b, xs.map((x, i) => ring(x, i === 0 || i === xs.length - 1 ? 0.54 : 0.6)), (i, j) => (straps.includes(i) ? '#5d9b4f' : j % 2 ? '#e8c46a' : '#dcb658'));
+    for (const s of [-1, 1]) for (const [r, color, out] of [[0.42, '#c9a24a', 0.006], [0.24, '#b8913f', 0.012]]) S.loft(b, [ring(s * (0.62 + out), r), ring(s * (0.626 + out), r * 0.92)], color);
+  }),
+  // a stack of three old tyres with a painted band, at the apex of a big corner
+  tyres: geometry((b) => {
+    for (let t = 0; t < 3; t++) {
+      const y = t * 0.3, turn = t * 0.4;
+      S.lathe(b, [[0.3, y], [0.4, y + 0.02], [0.44, y + 0.14], [0.4, y + 0.27], [0.3, y + 0.29]], (i) => (t === 1 && i === 1 || t === 1 && i === 2 ? '#d66a60' : '#2f2836'), { sides: 12, turn });
+      S.lathe(b, [[0.23, y + 0.291], [0.0, y + 0.292]], '#17131c', { sides: 12 });
     }
   }),
   // corner signs: a red board on two legs with three white chevrons pointing the way round (left or right as you look at it)
   chevron_l: geometry((b) => chevron(b, -1)),
   chevron_r: geometry((b) => chevron(b, 1)),
-  // a stack of three old tyres with a painted band, at the apex of a big corner
-  tyres: geometry((b) => {
-    for (let t = 0; t < 3; t++) {
-      round(b, 0.42, 0.42, t * 0.3, t * 0.3 + 0.28, t === 1 ? '#d66a60' : '#2f2836', 9, false);
-      round(b, 0.2, 0.2, t * 0.3 + 0.27, t * 0.3 + 0.29, '#4a4452', 9);
-    }
-  }),
   // the sign before a shortcut: a big arrow pointing to it
   arrow_l: geometry((b) => arrowSign(b, -1)),
   arrow_r: geometry((b) => arrowSign(b, 1)),

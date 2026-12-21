@@ -138,3 +138,12 @@ test.html also runs in Node with a tiny fake `document`.
 - Console players must send one real controller or driving-key input before entering Play, joining a lobby or starting a race. The game resumes automatically: no race countdown or worldwide trial ticket starts during the wait. Browser-managed game controls still need to be enabled in the browser if prompted.
 - Gamepad polling handles unavailable/denied APIs without breaking keyboard input; disconnection resets the controller state and reconnection restores it. No change to race physics or online countdown synchronization.
 - Run `node --test tests/input.test.mjs` for automated controller/input regression checks.
+
+## Model pass: skeleton and obstacles
+- New `js/shapes.js`: small helpers (loft, lathe, ball, tube, chamfered block, wheel) for code-made models.
+- Smashables in `props.js` remade: framed crate with braces, bulging barrel with hoops, wheelie bin, clay pot,
+  round hay bale (was inside-out), stacked tyres. Same sizes, so collisions are unchanged.
+- Crossers in `themes/gimmicks.js` remade: cow (patches, horns, bell), woolly sheep, bus with windows/door/lights,
+  curly tumbleweed, lumpy boulder, crab with eye stalks and claws. Mummy in `themes/desert.js` remade too.
+- Skeleton driver (blender/models.py): open ribcage over a dark core, knobbly spine, thin bones with knees and
+  elbows, bony hands, boots and a grape scarf. It has its own triangle budget (`DRIVER_BUDGET`, up to 1700).
