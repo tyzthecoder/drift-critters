@@ -101,3 +101,14 @@ i.team { display: inline-block; font-style: normal; font-size: .75em; width: 1.5
 #driver-about { background: #2f2836aa; border-radius: 16px; padding: 8px 14px; font-weight: 500; font-size: 16px; text-align: left; }
 #driver-about b { display: block; font-size: 19px; }
 #tip { max-width: 520px; font-size: 20px; opacity: .9; }
+
+/* ---- game modes */
+#track.trial .level { display: none; }
+#results[data-mode=gp] #results-again, #results:not([data-mode=gp]) #results-next { display: none; }
+#results[data-mode=trial] #results-teams, #results[data-mode=trial] #results-teams-title { display: none; }
+#mode-cards { display: flex; flex-direction: column; gap: 8px; }
+#cup-cards { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+#cup-cards .card { width: 240px; }
+#cup-cards .badge { display: block; font-size: 42px; line-height: 1.1; }
+#podium { background: #2f2836aa; }
+#podium table { font-size: 19px; }

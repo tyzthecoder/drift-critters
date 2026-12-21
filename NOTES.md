@@ -43,3 +43,11 @@ Branch: `phase1-wip`. Never push to `main` until it's tested.
 - Camera: `CAMERA` in camera.js. Shadows: `SHADOWS` in sky.js. Bots: `BOTS` in bots.js.
 - City: `CITY` in themes/city.js. Desert pit and mummies: `DESERT` in themes/desert.js. Sky clouds, storm, push panels: `SKY` in themes/sky.js.
 - Smashables: `BREAKABLE` and `SMASH` in track.js.
+
+
+## Phase 6: game modes (done)
+- Play → pick a mode: **Grand Prix**, **Single Race** or **Time Trial**.
+- Grand Prix: 3 cups (City, Sand Desert, Grasslands) of 4 races, in `CUPS` in js/tracks.js. Until Phase 7 adds their own tracks, each cup uses the classic tracks plus its new track as the last race.
+  Points 15/12/10/8/6/4/2/1, same 8 racers every race, the leader starts at the front, results show + points and totals plus team standings, then a 3D podium with the top 3 and a spinning gold cup. Best trophy per cup and difficulty is saved and shown on the cup card.
+- Time Trial: just you. Your run is recorded (20 snapshots a second) and saved as a see-through ghost when it beats your record. Best whole-race times are saved per track and shown on track cards.
+- Tuning: `GHOST` and `PODIUM` in js/main.js.

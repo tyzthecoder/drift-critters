@@ -6,9 +6,10 @@ import { CAMERA, ChaseCamera } from './camera.js';
 import { Haze, Particles, SkidMarks, SpeedLines } from './effects.js';
 import { listen } from './input.js';
 import { loadModel } from './models.js';
-import { LAPS, Race } from './race.js';
+import { LAPS, POINTS, Race } from './race.js';
 import { combine, DIFFICULTIES, DRIVERS, TEAMS, VEHICLES } from './roster.js';
 import { Sky } from './sky.js';
+import { CUPS } from './tracks.js';
 import { loadTrack } from './track.js';
 import * as ui from './ui.js';
 
@@ -47,7 +48,11 @@ let busy = false;
 
 // Everybody races with their teammate: four teams of two, teammates side by side on the grid, the player at the back.
 // The bots are every other driver, each in a random vehicle.
-function lineUp(player) {
+function lineUp(player, alone = false) {
+  if (alone) {
+    const team = TEAMS.find((t) => t.id === player.driver.team);
+    return [{ name: player.driver.name, ride: player.vehicle.name, stats: combine(player.driver, player.vehicle), player: true, driver: player.driver, vehicle: player.vehicle, team, paint: player.vehicle.paint[0] }];
+  }
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
   const teams = [...TEAMS].sort(() => Math.random() - 0.5);
   if (player) teams.push(...teams.splice(teams.findIndex((t) => t.id === player.driver.team), 1)); // your team starts last
@@ -72,13 +77,13 @@ async function makeView({ driver, vehicle, paint }) {
 }
 
 // player = null: only bots, as a moving picture behind the title
-async function startRace(trackId, player, level) {
+// entries: a fixed line-up (a Grand Prix keeps the same racers), otherwise a new one is drawn
+async function startRace(trackId, player, level, entries = lineUp(player, ui.settings.mode === 'trial' && !!player)) {
   if (busy) return;
   busy = true;
   ui.show('loading');
   sound.follow(null);
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r))); // let "Loading" appear first
-  const entries = lineUp(player);
   const [track, ...views] = await Promise.all([loadTrack(trackId), ...entries.map(makeView)]);
   if (game) {
     if (game.track !== track) game.track.dispose();
@@ -101,7 +106,11 @@ async function startRace(trackId, player, level) {
     sand: [pale(look.sand ?? '#e6c98f', 0.15), pale(look.sand ?? '#e6c98f', 0.35)],
     snow: [pale('#ffffff', 0), pale('#dfe8f2', 0)],
   };
-  game = { race, track, scene, sky, particles, skids, dust, subject: race.player ?? race.racers[2], tier: 0 };
+  game = { race, track, scene, sky, particles, skids, dust, subject: race.player ?? race.racers[2], tier: 0, entries, newRace: false };
+  // time trial: record this run, and race the saved best one as a see-through ghost
+  game.recording = player && race.racers.length === 1 ? { driver: player.driver.id, vehicle: player.vehicle.id, frames: [] } : null;
+  game.ghost = game.recording ? await makeGhost(trackId) : null;
+  if (game.ghost) scene.add(game.ghost.view.root);
   Object.assign(window.game, game);
   sound.setSong(track.look.music ?? {});
   sound.setMood(1);
@@ -113,7 +122,173 @@ async function startRace(trackId, player, level) {
   busy = false;
   ui.show(player ? null : 'title');
 }
-const startChosen = () => startRace(ui.settings.track, ui.chosen(), ui.chosen().level);
+// ---------------------------------------------------------------- game modes
+
+let gp = null; // a Grand Prix: { cup, index, entries, totals: Map(driver id -> points) }
+function startChosen() {
+  const { level } = ui.chosen();
+  if (ui.settings.mode !== 'gp') { gp = null; startRace(ui.settings.track, ui.chosen(), level); return; }
+  const cup = CUPS.find((c) => c.id === ui.settings.cup) ?? CUPS[0];
+  gp = { cup, index: 0, level, entries: lineUp(ui.chosen()), totals: new Map() };
+  startRace(cup.tracks[0], ui.chosen(), level, gp.entries);
+}
+const restart = () => (gp ? startRace(gp.cup.tracks[gp.index], ui.chosen(), gp.level, gp.entries) : startChosen());
+// the points of the race just run go on the table, then on to the next track, or the podium after the last one
+function nextRace() {
+  const { race } = game;
+  for (const r of race.order) gp.totals.set(r.driver.id, (gp.totals.get(r.driver.id) ?? 0) + (POINTS[r.place - 1] ?? 0));
+  const standings = gp.entries.map((entry) => ({ entry, points: gp.totals.get(entry.driver.id) ?? 0 })).sort((a, b) => b.points - a.points);
+  gp.index++;
+  if (gp.index < gp.cup.tracks.length) {
+    // the leader starts at the front, last place at the back
+    startRace(gp.cup.tracks[gp.index], ui.chosen(), gp.level, standings.map((s) => s.entry));
+    return;
+  }
+  const you = gp.entries.find((e) => e.player);
+  ui.submitTrophy(gp.cup.id, gp.level.id, standings.findIndex((s) => s.entry === you) + 1);
+  ui.refreshRecords();
+  showPodium(gp.cup, standings, you, gp.level);
+  gp = null;
+}
+
+// ---------------------------------------------------------------- the time trial ghost
+
+const GHOST = {
+  rate: 20,        // snapshots per second that are recorded
+  opacity: 0.4,    // how see-through it is
+};
+async function makeGhost(trackId) {
+  const saved = ui.loadGhost(trackId);
+  if (!saved?.frames?.length) return null;
+  const driver = DRIVERS.find((d) => d.id === saved.driver) ?? DRIVERS[0], vehicle = VEHICLES.find((v) => v.id === saved.vehicle) ?? VEHICLES[0];
+  const view = await makeView({ driver, vehicle, paint: vehicle.paint[0] });
+  view.root.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = false;
+    o.material = [o.material].flat().map((m) => Object.assign(m.clone(), { transparent: true, opacity: GHOST.opacity, depthWrite: false }));
+    if (o.material.length === 1) o.material = o.material[0];
+  });
+  const car = { previousPosition: new THREE.Vector3(), position: new THREE.Vector3(), previousQuaternion: new THREE.Quaternion(), quaternion: new THREE.Quaternion(), speed: 0, steer: 0, drifting: 0, slip: 0, forwardSpeed: 0 };
+  return { view, car, frames: saved.frames, time: saved.time };
+}
+function record(race) {
+  const rec = game.recording;
+  if (!rec || race.time < 0 || race.player.finished !== null) return;
+  if (race.time * GHOST.rate < rec.frames.length) return;
+  const { position: p, quaternion: q, steer, speed, drifting } = race.player.car;
+  const r = (v, k = 100) => Math.round(v * k) / k;
+  rec.frames.push([r(p.x), r(p.y), r(p.z), r(q.x, 1000), r(q.y, 1000), r(q.z, 1000), r(q.w, 1000), r(steer), r(speed, 10), drifting ? 1 : 0]);
+}
+function moveGhost(race, dt) {
+  const ghost = game.ghost;
+  if (!ghost) return;
+  const at = Math.max(0, race.time) * GHOST.rate, i = Math.min(Math.floor(at), ghost.frames.length - 1), j = Math.min(i + 1, ghost.frames.length - 1);
+  const [a, b] = [ghost.frames[i], ghost.frames[j]], { car } = ghost;
+  car.previousPosition.set(a[0], a[1], a[2]);
+  car.position.set(b[0], b[1], b[2]);
+  car.previousQuaternion.set(a[3], a[4], a[5], a[6]).normalize();
+  car.quaternion.set(b[3], b[4], b[5], b[6]).normalize();
+  Object.assign(car, { steer: b[7], speed: b[8], forwardSpeed: b[8], drifting: b[9] });
+  ghost.view.update(car, Math.min(1, at - i), dt);
+  ghost.view.root.visible = race.time < ghost.time + 2; // gone a moment after its finish
+}
+
+// ---------------------------------------------------------------- the podium at the end of a Grand Prix
+
+const PODIUM = {
+  steps: [{ x: 0, height: 1.6, color: '#e8bd66' }, { x: -3.4, height: 1.1, color: '#c9d3dc' }, { x: 3.4, height: 0.7, color: '#c98a5a' }],
+  distance: 16, height: 5.5, lookAt: 2.2, fov: 30, fit: 11, spin: 0.25, sway: 0.5, // camera: metres away, up, aimed at; fit = metres across always in view
+};
+const podium = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(PODIUM.fov, 1, 0.1, 100), particles: null, views: [] };
+{
+  const { scene } = podium;
+  scene.background = new THREE.Color('#a9cdd0');
+  scene.fog = new THREE.Fog('#a9cdd0', 25, 60);
+  scene.add(new THREE.AmbientLight(new THREE.Color().setRGB(0.62, 0.74, 0.82), 2.2));
+  const sun = new THREE.DirectionalLight('#fff3df', 2.3);
+  sun.position.set(5, 9, 7);
+  sun.castShadow = true;
+  Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.radius = 3;
+  const paint = (color) => new THREE.MeshLambertMaterial({ color, flatShading: true });
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 28).rotateX(-Math.PI / 2), paint('#8fbc7a'));
+  floor.receiveShadow = true;
+  scene.add(sun, floor);
+  PODIUM.steps.forEach(({ x, height, color }, i) => {
+    const step = new THREE.Mesh(new THREE.BoxGeometry(3.2, height, 3.2), paint(color));
+    step.position.set(x, height / 2, 0);
+    step.castShadow = step.receiveShadow = true;
+    // the place number on the front, as a little block
+    const label = document.createElement('canvas');
+    label.width = label.height = 64;
+    const pen = label.getContext('2d');
+    Object.assign(pen, { fillStyle: '#2f2836', font: 'bold 52px Fredoka, sans-serif', textAlign: 'center', textBaseline: 'middle' });
+    pen.fillText(i + 1, 32, 36);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(label), transparent: true }));
+    sign.position.set(x, height / 2, 1.61);
+    scene.add(step, sign);
+  });
+  // a gold cup over the winner
+  const outline = [[0, 0], [0.5, 0], [0.5, 0.1], [0.14, 0.2], [0.1, 0.55], [0.2, 0.7], [0.55, 1.0], [0.62, 1.45], [0.55, 1.5]].map(([x, y]) => new THREE.Vector2(x, y));
+  const trophy = new THREE.Group();
+  const gold = new THREE.MeshLambertMaterial({ color: '#f2c94c', emissive: '#6b4a10', flatShading: true, side: THREE.DoubleSide });
+  trophy.add(new THREE.Mesh(new THREE.LatheGeometry(outline, 10), gold));
+  for (const side of [-1, 1]) {
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.06, 5, 10, Math.PI), gold);
+    handle.rotation.z = side * Math.PI / 2;
+    handle.position.set(side * 0.6, 1.1, 0);
+    trophy.add(handle);
+  }
+  trophy.traverse((o) => { o.castShadow = true; });
+  trophy.position.set(0, PODIUM.steps[0].height + 2.5, 0);
+  podium.trophy = trophy;
+  scene.add(trophy);
+}
+async function showPodium(cup, standings, you, level) {
+  busy = true;
+  ui.show('loading');
+  const top = standings.slice(0, 3);
+  const views = await Promise.all(top.map(({ entry }) => makeView(entry)));
+  for (const view of podium.views) podium.scene.remove(view.root);
+  podium.particles?.mesh.dispose();
+  podium.particles = new Particles();
+  podium.scene.add(podium.particles.mesh);
+  podium.views = views;
+  views.forEach((view, i) => {
+    view.root.position.set(PODIUM.steps[i].x, PODIUM.steps[i].height, 0);
+    view.root.rotation.y = 0; // facing the camera
+    podium.scene.add(view.root);
+  });
+  podium.time = 0;
+  podium.cheerAt = 0;
+  ui.fillPodium(cup, standings, you, level);
+  sound.follow(null);
+  busy = false;
+  ui.show('podium');
+  sound.play('finish');
+}
+function drawPodium(dt) {
+  const { scene, camera: eye, particles, views, trophy } = podium;
+  podium.time += dt;
+  trophy.rotation.y = podium.time * 1.4;
+  trophy.position.y = PODIUM.steps[0].height + 2.5 + Math.sin(podium.time * 2) * 0.12;
+  if (podium.time > podium.cheerAt) { // everybody bounces now and then, the winner most
+    podium.cheerAt = podium.time + 1.2;
+    views.forEach((view, i) => { if (Math.random() < 1 - i * 0.3) { view.cheer(); view.hop(); } });
+    particles.confetti(new THREE.Vector3((Math.random() - 0.5) * 6, 2, 0));
+  }
+  for (const view of views) {
+    const at = view.root.position.clone(), turn = view.root.quaternion.clone();
+    view.update({ ...PARKED, previousPosition: at, position: at, previousQuaternion: turn, quaternion: turn }, 1, dt);
+  }
+  particles.update(dt);
+  const angle = Math.sin(podium.time * PODIUM.spin) * PODIUM.sway;
+  sideView(scene, eye, PODIUM.fov, PODIUM.distance, PODIUM.fit, () => {
+    eye.position.set(Math.sin(angle) * PODIUM.distance, PODIUM.height, Math.cos(angle) * PODIUM.distance);
+    eye.lookAt(0, PODIUM.lookAt, 0);
+  });
+}
 const startDemo = () => startRace('lakeside', null, DIFFICULTIES[1]);
 
 function react() {
@@ -193,6 +368,8 @@ function react() {
         ui.message('Finish!', 2.5, true);
         particles.confetti(you.car.position);
         resultsAt = race.time + 2.6;
+        game.newRace = ui.submitRace(race.track.id, you.finished);
+        if (game.newRace && game.recording) ui.saveGhost(race.track.id, { ...game.recording, time: you.finished });
         ui.refreshRecords();
       }
     }
@@ -205,7 +382,10 @@ function react() {
   if (race.time > resultsAt && !['results', 'loading'].includes(ui.screen())) ui.show('results');
   if (ui.screen() === 'results') { // the others may still be crossing the line
     const table = race.order.map((r) => r.name + r.ride + r.finished).join();
-    if (table !== game.table) ui.fillResults(race, newRecord);
+    if (table !== game.table) {
+      ui.fillResults(race, newRecord, { mode: game.recording ? 'trial' : gp ? 'gp' : 'single', newRace: game.newRace,
+        gp: gp && { number: gp.index + 1, of: gp.cup.tracks.length, totals: gp.totals } });
+    }
     game.table = table;
   }
 }
@@ -259,7 +439,15 @@ function drawStudio(dt, time) {
   const { scene, spot, camera: eye, view } = studio;
   spot.rotation.y = 0.5 + time * STUDIO.spin;
   view?.update(PARKED, 1, dt);
-  // draw only into the part of the canvas that the menu doesn't cover, with that part's own shape, so nothing stretches
+  sideView(scene, eye, STUDIO.fov, STUDIO.distance, STUDIO.fit, () => {
+    eye.position.set(0, STUDIO.height, STUDIO.distance);
+    eye.lookAt(0, STUDIO.lookAt, 0);
+  });
+}
+
+// Draws a scene only into the part of the canvas that the menu doesn't cover, with that part's own shape, so nothing stretches.
+// fit: metres across that must stay visible, so narrow spaces zoom out instead of cutting things off
+function sideView(scene, eye, fov, distance, fit, aim) {
   renderer.getSize(studioSize);
   const { x: w, y: h } = studioSize;
   const menu = document.querySelector('.screen:not([hidden])')?.getBoundingClientRect().width ?? 0;
@@ -272,11 +460,10 @@ function drawStudio(dt, time) {
   renderer.setScissor(left, 0, free, h);
   renderer.setScissorTest(true);
   eye.aspect = free / h;
-  const needed = 2 * THREE.MathUtils.radToDeg(Math.atan(STUDIO.fit / 2 / STUDIO.distance / eye.aspect));
-  eye.fov = Math.max(STUDIO.fov, needed);
+  const needed = 2 * THREE.MathUtils.radToDeg(Math.atan(fit / 2 / distance / eye.aspect));
+  eye.fov = Math.max(fov, needed);
   eye.clearViewOffset();
-  eye.position.set(0, STUDIO.height, STUDIO.distance);
-  eye.lookAt(0, STUDIO.lookAt, 0);
+  aim();
   eye.updateProjectionMatrix();
   renderer.render(scene, eye);
   renderer.setScissorTest(false);
@@ -285,7 +472,8 @@ function drawStudio(dt, time) {
 
 // ---------------------------------------------------------------- buttons and keys
 
-const STEPS = ['title', 'driver', 'vehicle', 'track'];
+// the menus in order, which depend on the mode: a Grand Prix picks a cup, the others a track
+const steps = () => ['title', 'mode', 'driver', 'vehicle', ui.settings.mode === 'gp' ? 'cup' : 'track'];
 function toggle(setting) {
   if (setting === 'pixelsize') ui.settings.pixelSize = ((ui.settings.pixelSize ?? 1) + 1) % ui.PIXEL_SIZES.length;
   else ui.settings[setting] = !ui.settings[setting];
@@ -298,13 +486,14 @@ function toggle(setting) {
 
 function act(what) {
   if (busy) return;
-  const at = STEPS.indexOf(ui.screen());
+  const at = steps().indexOf(ui.screen());
   sound.play('click', 0.6);
-  if (what === 'play') ui.show('driver');
-  else if (what === 'next') { if (at === 3) startChosen(); else ui.show(STEPS[at + 1]); }
-  else if (what === 'back') ui.show(STEPS[at - 1]);
-  else if (what === 'restart') startChosen();
-  else if (what === 'quit') startDemo();
+  if (what === 'play') ui.show('mode');
+  else if (what === 'next') { if (at === steps().length - 1) startChosen(); else ui.show(steps()[at + 1]); }
+  else if (what === 'back') ui.show(steps()[at - 1]);
+  else if (what === 'restart') restart();
+  else if (what === 'nextrace' && gp) nextRace();
+  else if (what === 'quit') { gp = null; startDemo(); }
   else if (what === 'resume') setPaused(false);
   else toggle(what);
 }
@@ -329,7 +518,7 @@ const readInput = listen((action) => {
   else if (action === 'accept') document.activeElement?.click?.();
   else if (action === 'back' || action === 'pause') {
     if (menu === 'pause') setPaused(false);
-    else if (STEPS.indexOf(menu) > 0) act('back');
+    else if (steps().indexOf(menu) > 0) act('back');
   }
 }, () => ui.screen() !== null);
 document.addEventListener('visibilitychange', () => {
@@ -345,6 +534,12 @@ function frame(now, draw = true) {
   last = now;
   const input = window.game.forceInput ?? readInput(); // also in menus, so a gamepad can use them (tests can force one)
   if (busy || !game) return;
+  if (ui.screen() === 'podium') {
+    ui.updateHud(null);
+    lines.draw(0, '#fff', dt);
+    if (draw) drawPodium(dt);
+    return;
+  }
   if (['driver', 'vehicle'].includes(ui.screen())) {
     ui.updateHud(null);
     lines.draw(0, '#fff', dt);
@@ -353,8 +548,9 @@ function frame(now, draw = true) {
   }
   const { race, track, sky, scene, particles, subject } = game;
   if (!paused) {
-    for (owed += dt; owed >= STEP; owed -= STEP) race.step(input, STEP);
+    for (owed += dt; owed >= STEP; owed -= STEP) { race.step(input, STEP); record(race); }
     react();
+    moveGhost(race, dt);
     for (const { car, view } of race.racers) {
       view.update(car, owed / STEP, dt);
       view.root.updateMatrixWorld();

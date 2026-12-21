@@ -268,3 +268,10 @@ const AVIATOR_DANGER = {
 };
 
 TRACKS.push(AVIATOR_DANGER);
+
+// Grand Prix cups: four races each, run in this order. Classic tracks fill the gaps until each cup has its own four.
+export const CUPS = [
+  { id: 'city', name: 'City Cup', badge: '🏙', tracks: ['lakeside', 'graveyard', 'autumn', 'city'] },
+  { id: 'desert', name: 'Sand Desert Cup', badge: '🏜', tracks: ['autumn', 'lakeside', 'graveyard', 'oasis'] },
+  { id: 'grass', name: 'Grasslands Cup', badge: '🌿', tracks: ['graveyard', 'autumn', 'lakeside', 'aviator'] },
+];

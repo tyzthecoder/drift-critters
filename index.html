@@ -30,10 +30,16 @@
 
 <section class="screen" id="title" hidden>
   <h1>Drift<br>Critters</h1>
-  <button class="go" data-do="play">Race!</button>
+  <button class="go" data-do="play">Play!</button>
   <div class="row"><button data-do="pixels"></button><button data-do="pixelsize"></button><button data-do="sound"></button><button data-do="music"></button></div>
   <p class="keys"><b>WASD</b> or arrows to drive, hold <b>Space</b> or <b>Shift</b> while turning to drift, let go to boost<br>
     <b>R</b> back on the road, <b>Esc</b> pause. A gamepad works too.</p>
+</section>
+
+<section class="screen pick" id="mode" hidden>
+  <h2>How do you want to race?</h2>
+  <div class="cards" id="mode-cards"></div>
+  <div class="row"><button data-do="back">Back</button><button class="go" data-do="next">Next</button></div>
 </section>
 
 <section class="screen pick" id="driver" hidden>
@@ -54,9 +60,17 @@
 <section class="screen wide" id="track" hidden>
   <h2>Where to?</h2>
   <div class="cards" id="track-cards"></div>
-  <h3>How tough are the others?</h3>
-  <div class="cards" id="level-cards"></div>
+  <div class="level"><h3>How tough are the others?</h3>
+  <div class="cards" id="level-cards"></div></div>
   <div class="row"><button data-do="back">Back</button><button class="go" data-do="next">Start race</button></div>
+</section>
+
+<section class="screen wide" id="cup" hidden>
+  <h2>Pick a cup</h2>
+  <div class="cards" id="cup-cards"></div>
+  <h3>How tough are the others?</h3>
+  <div class="cards" id="cup-level-cards"></div>
+  <div class="row"><button data-do="back">Back</button><button class="go" data-do="next">Start Grand Prix</button></div>
 </section>
 
 <section class="screen" id="pause" hidden>
@@ -69,11 +83,18 @@
 
 <section class="screen wide" id="results" hidden>
   <h2 id="results-title"></h2>
-  <table><thead><tr><th></th><th>Racer</th><th>Time</th><th>Best lap</th></tr></thead><tbody id="results-rows"></tbody></table>
+  <table><thead><tr id="results-head"></tr></thead><tbody id="results-rows"></tbody></table>
   <p id="results-note"></p>
-  <h3>Team score</h3>
+  <h3 id="results-teams-title">Team score</h3>
   <div id="results-teams"></div>
-  <div class="row"><button class="go" data-do="restart">Race again</button><button data-do="quit">Menu</button></div>
+  <div class="row"><button class="go" id="results-next" data-do="nextrace">Next race</button><button class="go" id="results-again" data-do="restart">Race again</button><button data-do="quit">Menu</button></div>
+</section>
+
+<section class="screen pick" id="podium" hidden>
+  <h2 id="podium-title"></h2>
+  <p id="podium-cup"></p>
+  <table><tbody id="podium-rows"></tbody></table>
+  <div class="row"><button class="go" data-do="quit">Menu</button></div>
 </section>
 
 <section class="screen" id="loading"><h2>Loading...</h2><p id="tip"></p></section>

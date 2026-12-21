@@ -3,7 +3,7 @@ import { TUNING } from './car.js';
 import { TIER_COLORS } from './effects.js';
 import { LAPS, POINTS } from './race.js';
 import { DIFFICULTIES, DRIVERS, statBars, teamOf, VEHICLES } from './roster.js';
-import { TRACKS } from './tracks.js';
+import { CUPS, TRACKS } from './tracks.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -21,7 +21,7 @@ const read = (key, fallback) => {
 const write = (key, value) => {
   try { localStorage.setItem(`drift-critters-${key}`, JSON.stringify(value)); } catch { /* private window: just don't remember */ }
 };
-export const settings = read('settings', { pixels: true, pixelSize: 1, sound: true, music: true, driver: 'cat', vehicle: 'kart', track: 'lakeside', level: 'normal' });
+export const settings = read('settings', { pixels: true, pixelSize: 1, sound: true, music: true, driver: 'cat', vehicle: 'kart', track: 'lakeside', level: 'normal', mode: 'single', cup: 'city' });
 // how many rows of pixels the game is drawn with when the pixel look is on
 export const PIXEL_SIZES = [{ name: 'chunky', lines: 240 }, { name: 'medium', lines: 320 }, { name: 'fine', lines: 440 }];
 export const saveSettings = () => write('settings', settings);
@@ -33,6 +33,33 @@ export function submitLap(track, seconds) {
   write('best-laps', records);
   return true;
 }
+// best whole race (all laps) per track, from any mode
+const raceRecords = read('best-races', {});
+export const bestRace = (track) => raceRecords[track];
+export function submitRace(track, seconds) {
+  if (raceRecords[track] <= seconds) return false;
+  raceRecords[track] = seconds;
+  write('best-races', raceRecords);
+  return true;
+}
+// the time trial ghost: one recorded drive per track, saved only when it beats the last one
+export const loadGhost = (track) => read(`ghost-${track}`, null);
+export const saveGhost = (track, ghost) => write(`ghost-${track}`, ghost);
+// best Grand Prix finish per cup and difficulty, for the trophy on each cup card
+const trophies = read('trophies', {});
+export const trophyFor = (cup, level) => trophies[`${cup}-${level}`];
+export function submitTrophy(cup, level, place) {
+  const key = `${cup}-${level}`;
+  if (trophies[key] <= place) return;
+  trophies[key] = place;
+  write('trophies', trophies);
+}
+export const TROPHY = ['🏆 Gold', '🥈 Silver', '🥉 Bronze'];
+export const MODES = [
+  { id: 'gp', name: 'Grand Prix', about: 'Four races in a row. Points for every finish, a trophy at the end.' },
+  { id: 'single', name: 'Single Race', about: 'One race on any track against seven others.' },
+  { id: 'trial', name: 'Time Trial', about: 'Just you and the clock. Race your best run\'s ghost.' },
+];
 
 // ---------------------------------------------------------------- menus
 
@@ -57,6 +84,14 @@ export function show(name) {
   document.activeElement?.blur();
   if (!name) return;
   const section = $(name);
+  for (const box of section.querySelectorAll('.cards[data-key]')) { // two lists can share a setting (difficulty)
+    for (const card of box.children) card.setAttribute('aria-pressed', card.dataset.value === settings[box.dataset.key]);
+  }
+  if (name === 'track') {
+    const trial = settings.mode === 'trial';
+    section.classList.toggle('trial', trial);
+    section.querySelector('.go').textContent = trial ? 'Start time trial' : 'Start race';
+  }
   (section.querySelector('[aria-pressed=true]') ?? section.querySelector('.go'))?.focus({ focusVisible: true });
 }
 
@@ -91,6 +126,7 @@ function trackPicture(plan) {
 // A row of cards where one is chosen. Focusing a card chooses it, Enter on it goes on.
 function cards(id, key, list, fill, onChange, onNext) {
   const box = $(id);
+  box.dataset.key = key;
   const choose = (value) => {
     settings[key] = value;
     for (const card of box.children) card.setAttribute('aria-pressed', card.dataset.value === value);
@@ -123,8 +159,12 @@ export function refreshToggles() {
 
 export function refreshRecords() {
   for (const card of $('track-cards').children) {
-    const time = bestLap(card.dataset.value);
-    card.querySelector('.record').textContent = time ? `Best lap ${clock(time)}` : 'No lap time yet';
+    const lap = bestLap(card.dataset.value), race = bestRace(card.dataset.value);
+    card.querySelector('.record').textContent = lap ? `Best lap ${clock(lap)}${race ? ` · race ${clock(race)}` : ''}` : 'No lap time yet';
+  }
+  for (const card of $('cup-cards').children) {
+    const place = trophyFor(card.dataset.value, settings.level);
+    card.querySelector('.record').textContent = place ? `${TROPHY[place - 1] ?? `Best: ${place}${ordinal(place)}`} on ${settings.level}` : 'No trophy yet';
   }
 }
 
@@ -151,13 +191,18 @@ export function buildMenus(onDo, onChoice) {
   const next = () => onDo('next');
   cards('driver-cards', 'driver', DRIVERS, (b, d) => { b.append(teamChip(teamOf(d)), d.name, make('small', '', teamOf(d).name)); }, changed, next);
   cards('vehicle-cards', 'vehicle', VEHICLES, card, changed, next);
-  const CUPS = { city: 'City Cup', desert: 'Sand Desert Cup', grass: 'Grasslands Cup' };
   cards('track-cards', 'track', TRACKS, (b, plan) => {
-    b.append(make('small', 'cup', CUPS[plan.cup] ?? 'Classic'), plan.name);
+    b.append(make('small', 'cup', CUPS.find((c) => c.id === plan.cup)?.name ?? 'Classic'), plan.name);
     b.insertAdjacentHTML('beforeend', trackPicture(plan));
     b.append(make('small', '', plan.blurb), make('small', 'record'));
   }, saveSettings, next);
   cards('level-cards', 'level', DIFFICULTIES, (b, { name }) => b.append(name), saveSettings, next);
+  cards('mode-cards', 'mode', MODES, card, saveSettings, next);
+  const trackName = (id) => TRACKS.find((t) => t.id === id)?.name ?? id;
+  cards('cup-cards', 'cup', CUPS, (b, cup) => {
+    b.append(make('span', 'badge', cup.badge), cup.name, make('small', '', cup.tracks.map(trackName).join(' · ')), make('small', 'record'));
+  }, saveSettings, next);
+  cards('cup-level-cards', 'level', DIFFICULTIES, (b, { name }) => b.append(name), () => { saveSettings(); refreshRecords(); }, next);
   for (const b of document.querySelectorAll('[data-do]')) b.onclick = () => onDo(b.dataset.do);
   refreshToggles();
   refreshRecords();
@@ -214,12 +259,14 @@ export function updateHud(race) {
   $('hud').hidden = !racer || current === 'results' || current === 'loading';
   if (!racer) return;
   const { car } = racer;
+  const alone = race.racers.length === 1; // time trial
+  $('place').hidden = alone;
   $('place-number').textContent = racer.place;
   $('place-rest').textContent = `${ordinal(racer.place)} / ${race.racers.length}`;
   $('lap').textContent = `${race.lapOf(racer)}/${LAPS}`;
   $('timer').textContent = clock(Math.max(0, racer.finished ?? race.time), 1);
-  const best = bestLap(race.track.id);
-  $('best').textContent = best ? `Best lap ${clock(best)}` : '';
+  const best = alone ? bestRace(race.track.id) : bestLap(race.track.id);
+  $('best').textContent = best ? `${alone ? 'Record' : 'Best lap'} ${clock(best)}` : '';
   $('speed').textContent = Math.round(car.speed * 3.6);
   $('charge').style.width = `${Math.min(1, car.charge / TUNING.boostCharge.at(-1)) * 100}%`;
   $('charge').style.background = TIER_COLORS[car.tier];
@@ -237,27 +284,69 @@ export function updateHud(race) {
   }
 }
 
-export function fillResults(race, newRecord) {
+// gp: { number, of, totals: Map(driver id -> points before this race) } during a Grand Prix
+export function fillResults(race, newRecord, { mode = 'single', gp = null, newRace = false } = {}) {
   const you = race.player;
-  $('results-title').textContent = you.place === 1 ? 'You won!' : you.place <= 3 ? `${you.place}${ordinal(you.place)} place, nice!` : `${you.place}${ordinal(you.place)} place`;
+  const section = $('results');
+  section.dataset.mode = mode;
+  const head = $('results-head');
+  if (mode === 'trial') {
+    // just you: every lap, then the whole run
+    const total = you.finished ?? race.time;
+    $('results-title').textContent = newRace ? 'New record!' : 'Time trial';
+    head.replaceChildren(...['', 'Lap', 'Time'].map((t) => make('th', '', t)));
+    const best = Math.min(...you.laps);
+    $('results-rows').replaceChildren(...you.laps.map((t, i) => {
+      const row = make('tr', t === best ? 'you' : '');
+      row.append(make('td', '', i + 1), make('td', '', t === best ? 'Lap (best)' : 'Lap'), make('td', '', clock(t)));
+      return row;
+    }), (() => { const row = make('tr'); row.append(make('td', '', ''), make('td', '', 'Total'), make('td', '', clock(total))); return row; })());
+    const record = bestRace(race.track.id);
+    $('results-note').textContent = newRace ? `Your ghost will race this run next time.` : record ? `Record: ${clock(record)} (${total > record ? '+' : ''}${(total - record).toFixed(2)}s)` : '';
+    $('results-again').textContent = 'Try again';
+    return;
+  }
+  $('results-title').textContent = (gp ? `Race ${gp.number} of ${gp.of}: ` : '') +
+    (you.place === 1 ? 'You won!' : you.place <= 3 ? `${you.place}${ordinal(you.place)} place, nice!` : `${you.place}${ordinal(you.place)} place`);
+  head.replaceChildren(...(gp ? ['', 'Racer', 'Time', '+', 'Total'] : ['', 'Racer', 'Time', 'Best lap']).map((t) => make('th', '', t)));
   $('results-rows').replaceChildren(...race.order.map((r) => {
     const row = make('tr', r === you ? 'you' : '');
     const name = make('td', '', r === you ? `${r.name} (you)` : r.name);
     if (r.team) name.prepend(teamChip(r.team));
     name.append(make('small', '', `  ${r.ride}`));
-    row.append(make('td', '', r.place), name, make('td', '', r.finished === null ? 'still racing' : clock(r.finished)),
-      make('td', '', r.laps.length ? clock(Math.min(...r.laps)) : ''));
+    row.append(make('td', '', r.place), name, make('td', '', r.finished === null ? 'still racing' : clock(r.finished)));
+    if (gp) {
+      const earned = POINTS[r.place - 1] ?? 0;
+      row.append(make('td', '', `+${earned}`), make('td', '', (gp.totals.get(r.driver.id) ?? 0) + earned));
+    } else row.append(make('td', '', r.laps.length ? clock(Math.min(...r.laps)) : ''));
     return row;
   }));
-  $('results-note').textContent = newRecord ? `New best lap: ${clock(bestLap(race.track.id))}!` : '';
-  // team score: both teammates' points added up
+  $('results-note').textContent = [newRecord ? `New best lap: ${clock(bestLap(race.track.id))}!` : '', newRace ? `New best race: ${clock(bestRace(race.track.id))}!` : ''].filter(Boolean).join('  ');
+  // team score: both teammates' points added up (over the whole cup in a Grand Prix)
   const teams = new Map();
-  for (const r of race.order) if (r.team) teams.set(r.team, (teams.get(r.team) ?? 0) + (POINTS[r.place - 1] ?? 0));
+  for (const r of race.order) if (r.team) teams.set(r.team, (teams.get(r.team) ?? 0) + (POINTS[r.place - 1] ?? 0) + (gp?.totals.get(r.driver.id) ?? 0));
+  $('results-teams-title').textContent = gp ? 'Team standings' : 'Team score';
   const box = $('results-teams');
   box.replaceChildren(...[...teams].sort((a, b) => b[1] - a[1]).map(([team, points], i) => {
     const item = make('div', team === you.team ? 'mine' : '');
     item.append(make('b', '', `${i + 1}`), teamChip(team), make('span', '', team.name), make('em', '', `${points} pts`));
     return item;
+  }));
+  $('results-next').textContent = gp && gp.number === gp.of ? 'Trophies!' : 'Next race';
+  $('results-again').textContent = 'Race again';
+}
+
+// the end of a Grand Prix: final standings next to the podium
+export function fillPodium(cup, standings, you, level) {
+  const place = standings.findIndex((s) => s.entry === you) + 1;
+  $('podium-title').textContent = place <= 3 ? `${TROPHY[place - 1]} trophy!` : `You came ${place}${ordinal(place)}`;
+  $('podium-cup').textContent = `${cup.name} · ${level.name}`;
+  $('podium-rows').replaceChildren(...standings.map(({ entry, points }, i) => {
+    const row = make('tr', entry === you ? 'you' : '');
+    const name = make('td', '', entry === you ? `${entry.name} (you)` : entry.name);
+    name.prepend(teamChip(entry.team));
+    row.append(make('td', '', i + 1), name, make('td', '', `${points} pts`));
+    return row;
   }));
 }
 
