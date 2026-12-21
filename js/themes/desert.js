@@ -69,22 +69,66 @@ function cactus(build, x, y, z, size, random, look) {
   }
 }
 
-// a cute mummy, about 1.7 m tall, facing +Z
+// a cute mummy, about 1.7 m tall, facing +Z: wound in ridged bandages, arms out, one bandage come loose
 export function mummyGeometry() {
   const b = new Builder();
-  const wraps = ['#efe4c8', '#ddd0b0', '#e6d9bb'], ink = '#2f2836', loose = '#cbbd99';
-  const band = (i, j) => wraps[(i + (j > 4 ? 1 : 0)) % 3];                                      // bandages wound round in strips
-  S.lathe(b, [[0.16, 0], [0.26, 0.08], [0.3, 0.35], [0.33, 0.6], [0.36, 0.85], [0.34, 1.05], [0.22, 1.14]], band, { sides: 9, squash: 0.8 });
-  for (const s of [-1, 1]) S.block(b, s * 0.15 - 0.12, s * 0.15 + 0.12, 0, 0.1, -0.12, 0.2, wraps[1], 0.04); // feet poking out
-  S.ball(b, v(0, 1.36, 0.02), [0.3, 0.3, 0.28], (i) => wraps[i % 3], { sides: 9, rings: 6 });   // big round head
-  S.block(b, -0.17, 0.17, 1.33, 1.43, 0.2, 0.29, ink, 0.03);                                   // a dark gap in the wraps...
-  for (const s of [-1, 1]) {
-    S.ball(b, v(s * 0.1, 1.38, 0.27), [0.065, 0.065, 0.03], '#ffe29a', { sides: 6, rings: 3 }); // ...with glowing eyes
-    S.tube(b, [[s * 0.3, 0.95, 0.0, 0.1], [s * 0.34, 0.88, 0.3, 0.09], [s * 0.33, 0.86, 0.55, 0.085]], (i) => wraps[i % 3], 6); // arms out in front
-    S.ball(b, v(s * 0.33, 0.86, 0.6), [0.09, 0.08, 0.08], wraps[2], { sides: 6, rings: 3 });     // hands
+  const wraps = ['#efe4c8', '#d9cba8', '#e6d9bb'], gap = '#b8a888', ink = '#2f2836', loose = '#cbbd99';
+  const band = (i) => (i % 2 ? gap : wraps[(i >> 1) % 3]);  // a raised strip, then the dark seam under the next one
+  const ridged = (from, to, r0, r1, n) => {                // a profile that bulges for each strip of bandage
+    const out = [];
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, y = from + (to - from) * t, r = r0 + (r1 - r0) * Math.sin(t * Math.PI * 0.9 + 0.15);
+      out.push([r * 0.94, y], [r, y + (to - from) / n * 0.45]);
+    }
+    return out;
+  };
+  for (const s of [-1, 1]) {                                                                   // two stiff legs
+    S.lathe(b, ridged(0.02, 0.62, 0.11, 0.13, 4), band, { sides: 7, at: v(s * 0.13, 0, 0) });
+    S.block(b, s * 0.13 - 0.11, s * 0.13 + 0.11, 0, 0.1, -0.1, 0.17, wraps[1], 0.04);          // feet
   }
-  S.tube(b, [[0.18, 1.55, 0.12, 0.03], [0.32, 1.45, -0.05, 0.03], [0.38, 1.1, -0.22, 0.025], [0.36, 0.8, -0.3, 0.02]], loose, 4); // a loose bandage trailing behind
-  S.tube(b, [[-0.33, 0.86, 0.5, 0.02], [-0.4, 0.7, 0.42, 0.02], [-0.42, 0.55, 0.45, 0.015]], loose, 4); // and one dangling off an arm
+  S.lathe(b, [[0.2, 0.55], ...ridged(0.6, 1.12, 0.27, 0.33, 6), [0.2, 1.2]], band, { sides: 9, squash: 0.78 }); // body, a bit hunched
+  S.ball(b, v(0, 1.4, 0.05), [0.29, 0.28, 0.27], (i) => band(i + 1), { sides: 9, rings: 7 });  // head, wrapped in strips
+  S.ball(b, v(0, 1.4, 0.09), [0.25, 0.06, 0.25], ink, { sides: 9, rings: 3 });                 // a dark gap across the face...
+  for (const s of [-1, 1]) {
+    S.ball(b, v(s * 0.09, 1.405, 0.335), [0.05, 0.035, 0.02], '#ffe29a', { sides: 6, rings: 3 }); // ...and two glowing eyes in it
+    const arm = [[s * 0.28, 1.02, 0.0, 0.095], [s * 0.33, 0.98, 0.28, 0.085], [s * 0.3, 0.98, 0.56, 0.075]];
+    S.tube(b, arm, (i) => band(i + (s > 0 ? 1 : 0)), 6);                                        // arms reaching out
+    S.ball(b, v(s * 0.29, 0.97, 0.63), [0.08, 0.07, 0.09], wraps[0], { sides: 6, rings: 3 });  // hands
+  }
+  S.tube(b, [[0.12, 1.62, 0.12, 0.03], [0.3, 1.5, -0.08, 0.03], [0.36, 1.2, -0.24, 0.025], [0.34, 0.85, -0.32, 0.02]], loose, 4); // a bandage come loose behind
+  S.tube(b, [[-0.3, 0.92, 0.5, 0.022], [-0.36, 0.76, 0.46, 0.02], [-0.38, 0.6, 0.5, 0.015]], loose, 4); // and one dangling off an arm
+  return b.mesh(COLORED).geometry;
+}
+
+// a skeleton that shuffles about with the mummies, about 1.7 m tall, facing +Z
+export function skeletonGeometry() {
+  const b = new Builder();
+  const bone = '#eee7d3', shade = '#c9bda4', ink = '#2f2836', glow = '#ffe29a';
+  S.ball(b, v(0, 1.45, 0.02), [0.25, 0.24, 0.24], bone, { sides: 9, rings: 6 });                // skull
+  S.ball(b, v(0, 1.3, 0.1), [0.17, 0.1, 0.15], shade, { sides: 8, rings: 3 });                  // jaw
+  for (const s of [-1, 1]) {
+    S.ball(b, v(s * 0.1, 1.47, 0.2), [0.075, 0.075, 0.05], ink, { sides: 7, rings: 3 });       // deep eye sockets...
+    S.ball(b, v(s * 0.1, 1.47, 0.245), [0.03, 0.03, 0.015], glow, { sides: 5, rings: 3 });     // ...with a glint in each
+  }
+  S.tri(b, v(-0.03, 1.37, 0.255), v(0.03, 1.37, 0.255), v(0, 1.42, 0.255), ink, v(0, 0, 1));     // nose hole
+  for (let k = -2; k <= 2; k++) S.block(b, k * 0.045 - 0.016, k * 0.045 + 0.016, 1.3, 1.36, 0.2, 0.25, '#fbf6ec', 0.01); // teeth
+  S.tube(b, [[0, 1.3, -0.03, 0.04], [0, 1.1, -0.06, 0.045], [0, 0.85, -0.05, 0.045], [0, 0.62, 0, 0.045]], (i) => (i % 2 ? shade : bone), 5); // spine
+  for (const [y, w] of [[1.12, 0.22], [1.02, 0.21], [0.92, 0.19], [0.82, 0.16]]) {              // ribs round the front
+    S.tube(b, [[-w * 0.6, y + 0.03, -0.06, 0.022], [-w, y, 0.04, 0.025], [-w * 0.7, y - 0.03, 0.15, 0.025], [0, y - 0.04, 0.19, 0.022],
+      [w * 0.7, y - 0.03, 0.15, 0.025], [w, y, 0.04, 0.025], [w * 0.6, y + 0.03, -0.06, 0.022]], bone, 4);
+  }
+  S.tube(b, [[0, 1.15, 0.17, 0.03], [0, 0.88, 0.2, 0.025]], bone, 4);                           // breastbone
+  S.ball(b, v(0, 0.62, 0.0), [0.2, 0.1, 0.13], bone, { sides: 8, rings: 3 });                   // pelvis
+  S.tube(b, [[-0.26, 1.18, -0.02, 0.03], [0.26, 1.18, -0.02, 0.03]], bone, 4);                  // collarbones
+  for (const s of [-1, 1]) {
+    S.tube(b, [[s * 0.28, 1.17, -0.02, 0.035], [s * 0.32, 0.97, 0.2, 0.03], [s * 0.3, 0.98, 0.48, 0.026]], bone, 5); // arms reaching out
+    S.ball(b, v(s * 0.32, 0.97, 0.2), 0.045, shade, { sides: 5, rings: 3 });                     // elbows
+    S.ball(b, v(s * 0.3, 0.97, 0.53), [0.06, 0.035, 0.07], bone, { sides: 6, rings: 3 });        // hands...
+    for (const f of [-1, 0, 1]) S.tube(b, [[s * 0.3 + f * 0.03, 0.97, 0.58, 0.012], [s * 0.3 + f * 0.035, 0.94, 0.66, 0.01]], bone, 4); // ...with bony fingers
+    S.tube(b, [[s * 0.12, 0.6, 0, 0.04], [s * 0.13, 0.32, 0.03, 0.035], [s * 0.13, 0.06, 0, 0.03]], bone, 5); // legs
+    S.ball(b, v(s * 0.13, 0.32, 0.03), 0.05, shade, { sides: 5, rings: 3 });                     // knees
+    S.block(b, s * 0.13 - 0.07, s * 0.13 + 0.07, 0, 0.06, -0.06, 0.16, bone, 0.02);             // feet
+  }
   return b.mesh(COLORED).geometry;
 }
 
@@ -275,26 +319,33 @@ export function buildDesert(track) {
   for (let i = 0; i < main.segments; i++) if (main.samples[i].tunnel && i % 9 === 4) spots.push(i * main.step);
   const mummies = spots.slice(0, plan.mummies ?? 6).map((s, k) => ({ s, phase: k * 1.7 + random() * 2, at: new THREE.Vector3(), turn: 0 }));
   if (mummies.length) {
-    const geometry = mummyGeometry();
-    const crowd = new THREE.InstancedMesh(geometry, COLORED, mummies.length);
-    crowd.castShadow = true;
-    crowd.frustumCulled = false;
-    track.group.add(crowd);
+    // every third one is a skeleton instead of a mummy
+    const kinds = [mummyGeometry(), skeletonGeometry()].map((geometry, kind) => {
+      const list = mummies.filter((_, i) => (i % 3 === 2 ? 1 : 0) === kind);
+      const crowd = new THREE.InstancedMesh(geometry, COLORED, Math.max(1, list.length));
+      crowd.count = list.length;
+      crowd.castShadow = true;
+      crowd.frustumCulled = false;
+      track.group.add(crowd);
+      return { crowd, list };
+    });
     const dummy = new THREE.Object3D();
     const place = (time) => {
-      mummies.forEach((m, i) => {
-        const swing = Math.sin(time * DESERT.mummySpeed + m.phase); // shuffle from side to side
-        main.point(m.s, swing * (main.half - 1.5), 0, m.at);
-        const here = main.sample(m.s);
-        m.turn = here.heading + Math.PI / 2 * Math.sign(Math.cos(time * DESERT.mummySpeed + m.phase));
-        dummy.position.copy(m.at);
-        dummy.rotation.set(0, m.turn, Math.sin(time * 6 + m.phase) * 0.12); // waddle
-        dummy.position.y += Math.abs(Math.sin(time * 6 + m.phase)) * 0.08;
-        dummy.scale.setScalar(1.25);
-        dummy.updateMatrix();
-        crowd.setMatrixAt(i, dummy.matrix);
-      });
-      crowd.instanceMatrix.needsUpdate = true;
+      for (const { crowd, list } of kinds) {
+        list.forEach((m, i) => {
+          const swing = Math.sin(time * DESERT.mummySpeed + m.phase); // shuffle from side to side
+          main.point(m.s, swing * (main.half - 1.5), 0, m.at);
+          const here = main.sample(m.s);
+          m.turn = here.heading + Math.PI / 2 * Math.sign(Math.cos(time * DESERT.mummySpeed + m.phase));
+          dummy.position.copy(m.at);
+          dummy.rotation.set(Math.sin(time * 3 + m.phase) * 0.06, m.turn, Math.sin(time * 6 + m.phase) * 0.12); // waddle and lurch
+          dummy.position.y += Math.abs(Math.sin(time * 6 + m.phase)) * 0.08;
+          dummy.scale.setScalar(1.25);
+          dummy.updateMatrix();
+          crowd.setMatrixAt(i, dummy.matrix);
+        });
+        crowd.instanceMatrix.needsUpdate = true;
+      }
     };
     track.physicsAnimations.push(place);
     place(0);

@@ -144,6 +144,7 @@ test.html also runs in Node with a tiny fake `document`.
 - Smashables in `props.js` remade: framed crate with braces, bulging barrel with hoops, wheelie bin, clay pot,
   round hay bale (was inside-out), stacked tyres. Same sizes, so collisions are unchanged.
 - Crossers in `themes/gimmicks.js` remade: cow (patches, horns, bell), woolly sheep, bus with windows/door/lights,
-  curly tumbleweed, lumpy boulder, crab with eye stalks and claws. Mummy in `themes/desert.js` remade too.
+  curly tumbleweed, lumpy boulder, crab with eye stalks and claws. Mummy in `themes/desert.js` remade (ridged bandages, legs, glowing eyes), and every third
+  walker in the pyramid is now a skeleton (`skeletonGeometry`) - same hit size as a mummy.
 - Skeleton driver (blender/models.py): open ribcage over a dark core, knobbly spine, thin bones with knees and
   elbows, bony hands, boots and a grape scarf. It has its own triangle budget (`DRIVER_BUDGET`, up to 1700).
