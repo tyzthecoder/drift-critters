@@ -10,14 +10,14 @@ import { CarView, TUNING } from './car.js';
 import { CAMERA, ChaseCamera } from './camera.js';
 import { Haze, Particles, SkidMarks, SpeedLines } from './effects.js';
 import { listen } from './input.js?v=20261221-controls';
-import { loadModel } from './models.js';
+import { loadModel } from './models.js?v=20261221-fitted-cap';
 import { LAPS, POINTS, Race } from './race.js';
 import { combine, DIFFICULTIES, DRIVERS, VEHICLES } from './roster.js';
 import { Lobby } from './online.js';
 import { Sky } from './sky.js';
 import { CUPS, TRACKS } from './tracks.js';
 import { loadTrack } from './track.js';
-import * as ui from './ui.js';
+import * as ui from './ui.js?v=20261221-fitted-cap';
 
 const STEP = 1 / 60;
 const RACERS = 8;

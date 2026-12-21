@@ -633,32 +633,95 @@ def build_chad():
     b.build("body",root,c.material())
     return root
 
+def skate_headwear_profile(a, z, padding):
+    """Shared skull envelope for hair and cap; all coordinates are head-local."""
+    r = math.sqrt(max(.015, 1 - ((z - .23) / .264) ** 2))
+    return (math.sin(a) * (.217 * r + padding),
+            -math.cos(a) * (.22 * r + padding) - .02, z)
+
+
+def skate_cap_edge(a):
+    # Backwards baseball cap: raised above the fringe, low over the nape.
+    return .365 + .042 * math.cos(a)
+
+
 def skate_hair(b):
-    """One continuous angular hairstyle around the head, with jagged fringe and nape."""
-    # Front at index zero, then around the right ear, back and left ear.
-    # Alternating long tips and short valleys give a spiky silhouette, rather
-    # than individual tubes or disconnected strands.
-    edge_z = [.248,.375,.293,.366,.245,.320,.185,.251,.149,.217,.108,.193,.132,.201,.093,.202,.121,.197,.107,.208,.139,.230,.16,.273,.238,.346,.276,.381]
+    """Connected, angular layers with swept fringe and full nape coverage."""
+    edge_z = [.243,.365,.290,.357,.238,.318,.180,.249,.148,.215,
+              .107,.193,.130,.201,.092,.202,.120,.196,.106,.208,
+              .139,.230,.158,.273,.237,.345,.275,.379]
     n=len(edge_z)
     inner=[]; edge=[]; middle=[]; shoulder=[]; top=[]
-    # A few uneven crown points peek out around the backwards cap.
-    crown_spikes={2:(.045,.060),5:(.065,.037),9:(.036,.036),19:(.043,.037),23:(.064,.045),26:(.042,.065)}
     for i,z in enumerate(edge_z):
         a=math.tau*i/n
-        x,y=math.sin(a),-math.cos(a)
-        skull=math.sqrt(max(.15,1-((z-.23)/.264)**2))
-        # Fit the lower edge to the head; longer points at ears and neck.
-        rx=.217*skull+.036; ry=.22*skull+.033
-        if z<.20: rx+=.008; ry+=.012
-        inner.append(head_point((x*rx*.74,y*ry*.74-.02,z+.024)))
-        edge.append(head_point((x*rx,y*ry-.02,z)))
-        midz=.40 if abs(y)>.6 else .362
-        midr=math.sqrt(max(.2,1-((midz-.23)/.264)**2))
-        middle.append(head_point((x*(.217*midr+.045),y*(.22*midr+.049)-.02,midz)))
-        extra,up=crown_spikes.get(i,(0,0))
-        shoulder.append(head_point((x*(.194+extra),y*(.187+extra)-.016,.447+up)))
-        top.append(head_point((x*.072,y*.063-.015,.518)))
-    b.loft([inner,edge,middle,shoulder,top],lambda band,j:"tan" if band==0 else "yellow")
+        seam=skate_cap_edge(a)
+        # Keep every upper hair vertex inside the hat's shared envelope.
+        # The tips sweep slightly sideways and out, like cut layers.
+        az=a+(.055 if i%2==0 else -.012)
+        x,y,_=skate_headwear_profile(az,z,.032 if i%2==0 else .016)
+        inner.append(head_point((x*.78,(y+.02)*.78-.02,z+.025)))
+        edge.append(head_point((x,y,z)))
+        midz=z+(seam-z)*.57
+        middle.append(head_point(skate_headwear_profile(a,midz,.030)))
+        shoulder.append(head_point(skate_headwear_profile(a,seam+.012,.025)))
+        top.append(head_point(skate_headwear_profile(a,.475,.014)))
+    b.loft([inner,edge,middle,shoulder,top],
+           lambda band,j:"tan" if band==0 else "yellow")
+
+
+def skate_cap(c, root, material):
+    """A fitted low-poly baseball cap, with the bill following the back band."""
+    n=28
+    angles=[math.tau*i/n for i in range(n)]
+    crown=Solid(c)
+    rings=[]
+    for band in range(6):
+        ring=[]
+        for a in angles:
+            z=skate_cap_edge(a)
+            if band==0:
+                p=skate_headwear_profile(a,z+.008,.024)
+            elif band==1:
+                p=skate_headwear_profile(a,z,.046)
+            elif band==2:
+                p=skate_headwear_profile(a,z+.030,.052)
+            elif band==3:
+                p=skate_headwear_profile(a,.465,.065)
+            elif band==4:
+                p=(math.sin(a)*.132,-math.cos(a)*.136-.02,.512)
+            else:
+                p=(math.sin(a)*.055,-math.cos(a)*.055-.02,.537)
+            ring.append(head_point(p))
+        rings.append(ring)
+    crown.loft(rings,lambda band,j: "feather" if band==1 else "ink")
+    crown.build("cap",root,material)
+    # Bill follows the actual rear rim, overlapping it slightly at the root.
+    # One closed piece, rounded across its width, with a subtly downturned tip.
+    bill=Solid(c)
+    inner=[];outer=[]
+    for i in range(11):
+        t=-1+2*i/10
+        a=math.pi-t*1.02
+        z=skate_cap_edge(a)+.012
+        x,y,_=skate_headwear_profile(a,z,.039)
+        inner.append((x,y,z))
+        outer.append((x*1.08,y+.156*(1-.34*abs(t)**2),z-.018-.012*(1-t*t)))
+    outline=inner+outer[::-1]
+    bill.loft([[head_point((x,y,z+dz)) for x,y,z in outline] for dz in (-.013,.006)],
+              "feather")
+    bill.build("bill",root,material)
+    strap=Solid(c)
+    # Curved adjustable band on the forehead side of the cap.
+    # Subtle lighter buckle in the centre, not a large logo.
+    rings=[]
+    for i in range(9):
+        a=-.62+1.24*i/8
+        z=skate_cap_edge(a)+.009
+        rings.append([head_point(skate_headwear_profile(a,z+dz,pad))
+                      for dz,pad in ((-.012,.041),(-.012,.052),(.009,.052),(.009,.041))])
+    strap.loft(rings,lambda band,j:"metal_dark" if band in (3,4) else "iron")
+    strap.build("strap",root,material)
+
 
 def build_skate():
     root = new_root("toucan")
@@ -667,15 +730,12 @@ def build_skate():
     b=Solid(c)
     critter_body(b,"ink","ink","metal","seat","skin",sleeve="metal",thin=1.08,baggy=True,foot="ink",layered=True)
     human_head(b,.217,.264,.79)
-    # A smaller cap set further back so the crown and fringe remain visible.
-    b.ball(head_point((0,.115,.441)),(.188,.165,.099),"ink",12,5)
-    b.hull([(.148,.158,.733,.777),(.215,.166,.730,.773),(.292,.140,.724,.755),(.346,.086,.727,.750)],
-           "iron",8,2.6)
     material=c.material()
     b.build("body",root,material)
     hair=Solid(c)
     skate_hair(hair)
     hair.build("hair",root,material)
+    skate_cap(c,root,material)
     return root
 
 def build_rivet():
