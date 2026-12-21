@@ -93,6 +93,10 @@ const SHOULDER_DROP = 0.22;    // metres down per metre out
 const REACH = 30;              // further than this from any road counts as off the map
 const CHECKPOINT_GAP = 30;     // metres between checkpoints
 const SOLID_CLEAR = 4.5;       // trees and rocks with trunks stay this far from the road edge (barriers stand at 1.6)
+// automatic boost pads: corners tighter than 1/corner metres that turn more than `turn` radians, followed by at least
+// `straight` metres of straight road, get a pad `after` metres past their exit, `side` metres towards the outside;
+// at most `count` pads per lap, `apart` metres apart; pads in the plan within `launch` metres of a ramp or gap always stay
+const PADS = { corner: 1 / 45, calm: 1 / 60, turn: 1.0, straight: 26, after: 6, side: 2.5, count: 4, apart: 110, launch: 45, grid: 45 }; // grid: metres behind the start line kept free
 const MOUTH = { reach: 2.5, grow: 2 }; // barrier gap where a shortcut meets the road: metres past its edge, and extra pieces each side
 const RAMP_FENCE = 0.35;       // flat tracks: road this high above the ground gets rails on both sides
 const RAIL_REACH = 1.6;        // metres of invisible wall above every barrier and rail
@@ -613,8 +617,8 @@ export class Track extends World {
       this.solids.push(mesh);
     }
 
-    this.pads = this.plan.pads.map((pad) => {
-      const side = pad.side ?? 0, s = this.along(pad), p = main.point(s, side, 0.01), here = main.sample(s + 0.01);
+    this.pads = this.padSpots().map(({ s, side }) => {
+      const p = main.point(s, side, 0.01), here = main.sample(s + 0.01);
       const normal = new THREE.Vector3(-here.tx * here.slope + here.tz * here.bank, 1, -here.tz * here.slope - here.tx * here.bank).normalize();
       this.put('boost_pad', p.x, p.y, p.z, here.heading, 1, normal);
       return { x: p.x, y: p.y, z: p.z, s, side, sin: Math.sin(here.heading), cos: Math.cos(here.heading) };
@@ -624,6 +628,41 @@ export class Track extends World {
   // is (x, z) closer than `room` metres to the edge of any road at all, raised ones and bridges included?
   nearAnyRoad(x, z, room) {
     return this.ribbons.some((r) => r.samples.some((p) => !p.gap && (p.x - x) ** 2 + (p.z - z) ** 2 < (r.edge + room) ** 2));
+  }
+
+  // Where the boost pads go: the plan's pads that launch you at a ramp or a gap stay where they are, and the rest go
+  // where they're most fun, coming out of the big drift corners onto the longest straights, on the line you leave the corner on.
+  padSpots() {
+    const { main } = this, n = main.segments, P = PADS;
+    const planned = this.plan.pads.map((pad) => ({ s: this.along(pad), side: pad.side ?? 0 }));
+    const launch = planned.filter(({ s }) => this.ramps.some((r) => this.gap(s, r.from) > 0 && this.gap(s, r.from) < P.launch)
+      || [...Array(Math.round(P.launch / main.step))].some((_, k) => main.sample(s + k * main.step).gap));
+    if (this.plan.padsAsDrawn) return planned;
+    const usable = (s) => {
+      const p = main.sample(s), grid = this.gap(0, s) > -P.grid && this.gap(0, s) < 15; // never under the starting grid
+      return !grid && !p.gap && !p.stairs && !p.open && !this.ramps.some((r) => s > r.from - 6 && s < r.to + 4);
+    };
+    const exits = [];
+    for (let i = 0; i < n;) {
+      if (Math.abs(main.samples[i].curve) < P.corner) { i++; continue; }
+      const side = Math.sign(main.samples[i].curve);
+      let j = i;
+      while (j < i + n && Math.abs(main.samples[j % n].curve) >= P.corner * 0.5 && Math.sign(main.samples[j % n].curve) === side) j++;
+      const turn = Math.abs(main.samples.slice(i, j).reduce((a, p) => a + p.curve * main.step, 0));
+      let straight = 0; // metres of nearly straight road after it
+      while (straight < 200 && Math.abs(main.sample(j * main.step + straight).curve) < P.calm) straight += main.step;
+      const s = (j * main.step + P.after) % this.length;
+      // big corners onto long straights first, then any decent corner with a bit of straight after it
+      if (turn > P.turn * 0.5 && straight > P.straight * 0.5 && usable(s)) exits.push({ s, side: -side * P.side, score: turn * 20 + straight + (turn > P.turn && straight > P.straight ? 1000 : 0) });
+      i = Math.max(j, i + 1);
+    }
+    const chosen = [...launch];
+    // the automatic ones first, then the plan's own fill any places left
+    for (const pad of [...exits.sort((a, b) => b.score - a.score), ...planned.filter((p) => usable(p.s))]) {
+      if (chosen.length >= (this.plan.padCount ?? P.count)) break;
+      if (chosen.every((c) => Math.abs(this.gap(c.s, pad.s)) > P.apart)) chosen.push(pad);
+    }
+    return chosen;
   }
 
   // is there any road under (x, z) lower than y? Pillars must not stand on it

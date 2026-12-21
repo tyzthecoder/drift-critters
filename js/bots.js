@@ -23,6 +23,7 @@ export const BOTS = {
   pitRoom: 3,            // metres of clearance bots keep from the middle of a sand pit
   dodgeAhead: 32,        // metres ahead that bots start steering round animals and buses on the road
   dodgeRoom: 1.6,        // metres they leave between their kart and them
+  boostLift: 9,          // m/s too fast for a corner coming up before a bot gives up its boost to brake
 };
 
 export class Bot {
@@ -185,7 +186,8 @@ export class Bot {
       const limit = Math.max(11, radius * 1.75 * B.brakeMargin * (this.driftSide ? 1.1 : 1) * (open ? B.openCare : 1));
       if (car.speed > Math.sqrt(limit * limit + 2 * 18 * way)) {
         input.brake = 0.8; input.throttle = 0;
-        if (ribbon === this.track.shortcut) car.boostLeft = 0; // a narrow shortcut: lift off a boost rather than fly off it
+        // a narrow shortcut, or far too fast for what's coming: lift off a boost rather than fly off the road
+        if (ribbon === this.track.shortcut || car.speed > Math.sqrt(limit * limit + 2 * 18 * way) + B.boostLift) car.boostLeft = 0;
         break;
       }
       if (way < 12 && car.speed > limit + 1) input.throttle = 0;
