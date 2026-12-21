@@ -1,3 +1,4 @@
+import { DriverPose } from './driver-pose.js';
 import * as THREE from 'three';
 
 // Every driving number lives here. Units are metres, seconds and radians.
@@ -572,6 +573,7 @@ export class CarView {
     this.driverSeat = this.driver.position.clone();
     this.driver.add(driver);
     this.chassis.add(this.driver);
+    this.pose = new DriverPose(driver, this.steeringWheel, this.driverSeat);
     this.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     this.squash = 0;
     this.squashSpeed = 0;
@@ -667,12 +669,13 @@ export class CarView {
     const cheer = Math.sin(this.cheerLeft / 0.6 * Math.PI);
     const flinch = Math.sin(this.flinchLeft / 0.4 * Math.PI);
     this.driver.position.copy(this.driverSeat);
-    this.driverRoll = damp(this.driverRoll, clamp(-this.lean * 0.12 - this.bodyRoll * 0.4, -0.18, 0.18), 9, dt);
+    this.driverRoll = damp(this.driverRoll, clamp(-this.lean * 0.22 - this.bodyRoll * 0.4, -0.28, 0.28), 7, dt);
     this.driverPitch = damp(this.driverPitch, clamp((car.longLoad ?? 0) * 0.045 - flinch * 0.16 + cheer * 0.09 - this.squash * 0.7, -0.18, 0.18), 11, dt);
-    this.driver.rotation.set(this.driverPitch, this.lean * 0.065, this.driverRoll);
+    this.driver.rotation.set(this.driverPitch, this.lean * 0.10, this.driverRoll);
 
     this.wheelTurn = damp(this.wheelTurn, clamp(car.drifting ? car.steer * 0.35 - car.slip * 0.6 : car.steer * 0.42, -0.65, 0.65), 14, dt);
     if (this.steeringWheel) this.steeringWheel.quaternion.setFromAxisAngle(WHEEL_TILT, this.wheelTurn * 2.2);
+    this.pose.update(this.driver.quaternion);
     for (const wheel of this.wheels) {
       const { part, front, radius, baseY, corner } = wheel;
       wheel.travel = damp(wheel.travel, car.wheelTravel?.[corner] ?? 0, 18, dt);

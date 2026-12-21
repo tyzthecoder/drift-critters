@@ -1,6 +1,8 @@
 import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js';
 import * as THREE from 'three';
 import { Sound } from './audio.js';
+import { MENU_MUSIC } from './music.js';
+import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js';
 import { driftTargets } from './drift-score.js';
 import { BOTS } from './bots.js';
 import { CarView, TUNING } from './car.js';
@@ -9,7 +11,7 @@ import { Haze, Particles, SkidMarks, SpeedLines } from './effects.js';
 import { listen } from './input.js?v=20261221-controls';
 import { loadModel } from './models.js';
 import { LAPS, POINTS, Race } from './race.js';
-import { combine, DIFFICULTIES, DRIVERS, TEAMS, VEHICLES } from './roster.js';
+import { combine, DIFFICULTIES, DRIVERS, VEHICLES } from './roster.js';
 import { Lobby } from './online.js';
 import { Sky } from './sky.js';
 import { CUPS, TRACKS } from './tracks.js';
@@ -17,7 +19,7 @@ import { loadTrack } from './track.js';
 import * as ui from './ui.js';
 
 const STEP = 1 / 60;
-const RACERS = 8; // four teams of two
+const RACERS = 8;
 
 const canvas = document.getElementById('game');
 let renderer;
@@ -59,37 +61,11 @@ let newRecord = false;
 let resultsAt = Infinity;
 let busy = false;
 
-// Everybody races with their teammate: four teams of two, teammates side by side on the grid, the player at the back.
-// The bots are every other driver, each in a random vehicle.
-function lineUp(player, alone = false) {
-  if (alone) {
-    const team = TEAMS.find((t) => t.id === player.driver.team);
-    return [{ name: player.driver.name, ride: player.vehicle.name, stats: combine(player.driver, player.vehicle), player: true, driver: player.driver, vehicle: player.vehicle, team, paint: player.paint }];
-  }
-  const pick = (list) => list[Math.floor(Math.random() * list.length)];
-  const teams = [...TEAMS].sort(() => Math.random() - 0.5);
-  if (player) teams.push(...teams.splice(teams.findIndex((t) => t.id === player.driver.team), 1)); // your team starts last
-  const painted = new Map(player ? [[player.vehicle, 1]] : []);
-  const entries = [];
-  for (const team of teams) {
-    const pair = DRIVERS.filter((d) => d.team === team.id).sort((a) => (player && a === player.driver ? 1 : -1));
-    for (const driver of pair) {
-      const you = player && driver === player.driver;
-      const vehicle = you ? player.vehicle : pick(VEHICLES);
-      const n = you ? 0 : painted.get(vehicle) ?? 0;
-      if (!you) painted.set(vehicle, n + 1);
-      entries.push({ name: driver.name, ride: vehicle.name, stats: combine(driver, vehicle), player: you || undefined, driver, vehicle, team,
-        paint: you ? player.paint : vehicle.paint[n % vehicle.paint.length] });
-    }
-  }
-  return entries.slice(-RACERS);
-}
-
 // a little floating label with a player's name, always facing the camera
 const NAMETAG = { height: 2.7, size: 0.5 }; // metres above the kart, metres tall
 function nameTag(text, color = '#d66a60') {
   const canvas = document.createElement('canvas'), pen = canvas.getContext('2d');
-  const font = 'bold 44px Fredoka, sans-serif';
+  const font = 'bold 44px sans-serif';
   pen.font = font;
   const w = Math.ceil(pen.measureText(text).width) + 40;
   canvas.width = w;
@@ -130,6 +106,8 @@ async function startRace(trackId, player, level, entries = lineUp(player, ['tria
   if (game) {
     if (game.track !== track) game.track.dispose();
     game.sky.dispose();
+    for (const racer of game.race.racers) racer.view.pose.dispose();
+    game.ghost?.view.pose.dispose();
     game.particles.mesh.dispose();
     game.skids.mesh.dispose();
   }
@@ -142,7 +120,7 @@ async function startRace(trackId, player, level, entries = lineUp(player, ['tria
   const scene = new THREE.Scene(), particles = new Particles(), skids = new SkidMarks(), sky = new Sky(track.look, track.lamps);
   race.racers.forEach((racer, i) => {
     racer.view = views[i];
-    if (racer.human && !racer.player) racer.view.root.add(nameTag(racer.name, racer.team?.color)); // your friends, online
+    if (racer.human && !racer.player) racer.view.root.add(nameTag(racer.name)); // your friends, online
   });
   scene.fog = sky.fog;
   scene.add(track.group, sky.group, particles.mesh, skids.mesh, ...views.map((v) => v.root));
@@ -172,7 +150,7 @@ async function startRace(trackId, player, level, entries = lineUp(player, ['tria
     }
   }
   Object.assign(window.game, game);
-  sound.setSong(track.look.music ?? {});
+  sound.setSong(player ? track.look.music ?? {} : MENU_MUSIC);
   sound.setEnvironment(track.plan);
   sound.setMood(1);
   ui.prepareHud(track);
@@ -314,7 +292,7 @@ async function showPodium(cup, standings, you, level) {
   ui.show('loading');
   const top = standings.slice(0, 3);
   const views = await Promise.all(top.map(({ entry }) => makeView(entry)));
-  for (const view of podium.views) podium.scene.remove(view.root);
+  for (const view of podium.views) { podium.scene.remove(view.root); view.pose.dispose(); }
   podium.particles?.mesh.dispose();
   podium.particles = new Particles();
   podium.scene.add(podium.particles.mesh);
@@ -354,6 +332,28 @@ function drawPodium(dt) {
   });
 }
 const startDemo = () => startRace('lakeside', null, DIFFICULTIES[1]);
+
+function showResults() {
+  resultsAt = Infinity;
+  game.table = null;
+  game.subject = game.race.player;
+  chase.reset();
+  ui.show('results');
+}
+function spectate(delta = 0) {
+  if (!game?.online || game.race.player?.finished == null || game.spectatorEnded) return;
+  const target = chooseSpectator(game.race, game.subject, delta);
+  if (!target) { showResults(); return; }
+  if (game.subject !== target || ui.screen() !== 'spectate') {
+    game.subject = target;
+    chase.reset();
+  }
+  resultsAt = Infinity;
+  if (ui.screen() !== 'spectate') ui.show('spectate');
+}
+function lobbyReady() {
+  return game.spectatorEnded || canReturnToLobby(game.race, online?.players ?? []);
+}
 
 function react() {
   const { race, particles, subject } = game, you = race.player;
@@ -475,7 +475,17 @@ function react() {
   game.tier = you.car.tier;
   if (you.wrongFor > 1 && you.finished === null) ui.message('Wrong way!', 0.3);
   else if (you.lostFor > 0.6) ui.message('Back to the road!', 0.3);
-  if (race.time > resultsAt && !['results', 'loading'].includes(ui.screen())) ui.show('results');
+  if (race.time > resultsAt && !['results', 'loading'].includes(ui.screen())) {
+    if (game.online && spectatorCandidates(race).length) spectate();
+    else showResults();
+  }
+  if (ui.screen() === 'spectate') {
+    if (game.spectatorEnded || !spectatorCandidates(race).length) showResults();
+    else {
+      if (game.subject.finished !== null) spectate();
+      ui.updateSpectator(race, game.subject, spectatorCandidates(race).length);
+    }
+  }
   if (ui.screen() === 'results') { // the others may still be crossing the line
     const table = race.order.map((r) => r.name + r.ride + r.finished).join();
     if (table !== game.table) {
@@ -483,6 +493,10 @@ function react() {
         gp: gp && { number: gp.index + 1, of: gp.cup.tracks.length, totals: gp.totals }, unlocks: game.unlocks, trialRank: game.trialRank });
     }
     game.table = table;
+    $('results-spectate').hidden = !game.online || game.spectatorEnded || !spectatorCandidates(race).length;
+    $('results-lobby').disabled = !!game.online && !lobbyReady();
+    if (game.spectatorEnded) for (const r of $('results-rows').querySelectorAll('td')) if (r.textContent === 'still racing') r.textContent = 'Unfinished';
+    if (game.online) $('results-note').textContent = lobbyReady() ? 'All connected players have finished.' : 'Waiting for other players to finish.';
     if (game.recording) document.getElementById('results-world').textContent = game.worldStatus ?? '';
   }
 }
@@ -514,7 +528,8 @@ async function showChoice() {
   if (!driver || !vehicle) return;
   const wanted = studio.wanted = Symbol('preview');
   const view = await makeView({ driver, vehicle, paint: ui.screen() === 'online' ? vehicle.paint[0] : paint });
-  if (studio.wanted !== wanted) return; // somebody already picked something else
+  if (studio.wanted !== wanted) { view.pose.dispose(); return; } // somebody already picked something else
+  studio.view?.pose.dispose();
   studio.spot.clear();
   studio.spot.add(view.root);
   studio.view = view;
@@ -601,22 +616,20 @@ function showLobby() {
   $('online-track-name').textContent = plan.name;
   $('online-blurb').textContent = plan.blurb;
   $('online-wait').textContent = 'Waiting for the host to start...';
-  // everybody in the lobby: name, driver, vehicle, team colour and their stats
+  // everybody in the lobby: name, driver, vehicle and their stats
   $('online-players').replaceChildren(...online.players.map((p) => {
     const driver = DRIVERS.find((d) => d.id === p.driver) ?? DRIVERS[0], vehicle = VEHICLES.find((v) => v.id === p.vehicle) ?? VEHICLES[0];
-    const team = TEAMS.find((t) => t.id === driver.team);
     const item = document.createElement('li');
     item.className = p.id === online.id ? 'you' : '';
-    item.style.setProperty('--team', team.color);
     const who = document.createElement('span');
     who.className = 'who';
-    who.append(ui.teamChip(team), p.name);
+    who.append(p.name);
     const tag = document.createElement('small');
     tag.textContent = p.id === online.id ? '(you)' : p.id === 'host' ? '(host)' : '';
     who.append(tag);
     const ride = document.createElement('span');
     ride.className = 'ride';
-    ride.textContent = `${driver.name} · ${vehicle.name} · ${team.name}`;
+    ride.textContent = `${driver.name} · ${vehicle.name}`;
     item.append(who, ui.miniStats(driver, vehicle), ride);
     return item;
   }));
@@ -643,7 +656,7 @@ function entriesFrom(setup) {
   return setup.entries.map(({ driver: d, vehicle: v, paint, owner, nick }) => {
     const driver = DRIVERS.find((x) => x.id === d) ?? DRIVERS[0], vehicle = VEHICLES.find((x) => x.id === v) ?? VEHICLES[0];
     return { name: owner === 'bot' ? driver.name : nick || driver.name, ride: vehicle.name, stats: combine(driver, vehicle), driver, vehicle, owner, human: owner !== 'bot',
-      team: TEAMS.find((t) => t.id === driver.team), paint: vehicle.paint[paint % vehicle.paint.length], player: owner === online.id || undefined };
+      paint: vehicle.paint[paint % vehicle.paint.length], player: owner === online.id || undefined };
   });
 }
 async function onlineAct(what) {
@@ -651,6 +664,7 @@ async function onlineAct(what) {
   try {
     if (what === 'online' || what === 'lobby') {
       if (what === 'lobby') {
+        if (game?.online && !lobbyReady()) return;
         online?.finished();
         // stop the finished race behind the menu: no more results popping back up, no more sending, less work for the computer
         resultsAt = Infinity;
@@ -674,6 +688,7 @@ async function onlineAct(what) {
         change: showLobby,
         start: (setup) => { gp = null; startRace(setup.track, ui.chosen(), DIFFICULTIES[1], entriesFrom(setup)); },
         go: () => { if (game?.online) { game.waiting = false; ui.message('', 0); } },
+        ended: () => { if (game?.online) { game.spectatorEnded = true; showResults(); react(); paused = true; } },
         left: (reason) => { leaveOnline(); startDemo().then(() => { ui.show('online'); showLobby(); $('online-error').textContent = reason; }); },
       });
       if (what === 'host') { online.track = ui.settings.track; await online.host(); } else await online.join(code);
@@ -742,6 +757,9 @@ function act(what) {
   else if (what === 'nextrace' && gp) nextRace();
   else if (what === 'quit') { gp = null; leaveOnline(); startDemo(); }
   else if (['online', 'host', 'join', 'startonline', 'lobby', 'leave', 'trackprev', 'tracknext'].includes(what)) onlineAct(what);
+  else if (what === 'spectate') spectate();
+  else if (what === 'spectateprev' || what === 'spectatenext') spectate(what === 'spectateprev' ? -1 : 1);
+  else if (what === 'spectateresults') showResults();
   else if (what === 'resume') setPaused(false);
   else if (what === 'settings') { settingsFrom = ui.screen(); ui.show('settings'); }
   else if (what === 'done') ui.show(settingsFrom ?? 'title');
@@ -761,7 +779,7 @@ $('save-file').onchange = async e => {
 };
 let settingsFrom = null; // the screen Settings was opened from, to go back to
 function setPaused(on) {
-  paused = on;
+  paused = on && !game?.online;
   ui.show(on ? 'pause' : null);
   if (on) sound.follow(null);
 }
@@ -772,6 +790,9 @@ const readInput = listen((action) => {
   if (action === 'pixels') {
     toggle('pixels');
     ui.message(`Pixel look ${ui.settings.pixels ? 'on' : 'off'}`, 1.2);
+  } else if (menu === 'spectate' && ['left','right','back','pause'].includes(action)) {
+    if (action === 'left' || action === 'right') spectate(action === 'left' ? -1 : 1);
+    else showResults();
   } else if (!menu) {
     const { race } = game;
     if (action === 'pause') setPaused(true);
@@ -818,12 +839,13 @@ function frame(now, draw = true) {
     if (draw) drawStudio(dt, now / 1000);
     return;
   }
-  const { race, track, sky, scene, particles, subject } = game;
+  const { race, track, sky, scene, particles } = game;
   if (!paused) {
     if (game.waiting) owed = 0; // online: everybody starts the countdown together
     for (owed += game.waiting ? 0 : dt; owed >= STEP; owed -= STEP) { race.step(input, STEP); record(race); }
     if (game.online) online?.tick(dt);
     react();
+    const subject = game.subject;
     moveGhost(race, dt);
     for (const { car, view } of race.racers) {
       view.update(car, owed / STEP, dt);
@@ -834,11 +856,12 @@ function frame(now, draw = true) {
     game.skids.emitFrom(race.racers);
     game.skids.update(dt);
     track.update(race.time, dt, race.cars);
-    chase.update(subject.car, subject.view.root.position, track, dt, !race.player || race.player.finished !== null, { lookBack: !ui.screen() && input.lookBack, reducedMotion: ui.settings.reducedMotion, view: ui.settings.cameraView, cinematic: ui.screen() === "title" && !race.player });
+    chase.update(subject.car, subject.view.root.position, track, dt, !race.player || (race.player.finished !== null && ui.screen() !== "spectate"), { lookBack: !ui.screen() && input.lookBack, reducedMotion: ui.settings.reducedMotion, view: ui.settings.cameraView, cinematic: ui.screen() === "title" && !race.player });
     sky.update(camera, subject.view, race.time);
     track.weather?.(camera, sky, race.time, dt);
     if (track.thunder) { if (race.player) sound.play('thunder', track.thunder); track.thunder = 0; }
-    if (race.player) sound.follow(race.player.car, race.player.autopilot ? 0.6 : race.time < 0 ? input.throttle * 0.8 : input.throttle);
+    if (ui.screen() === "spectate") sound.follow(subject.car, 0.55);
+    else if (race.player) sound.follow(race.player.car, race.player.autopilot ? 0.6 : race.time < 0 ? input.throttle * 0.8 : input.throttle);
     else sound.follow(null);
   }
   ui.updateHud(race);

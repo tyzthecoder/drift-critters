@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Drift Critters</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
-<link rel="stylesheet" href="style.css?v=20261221-wordmark">
+<link rel="stylesheet" href="style.css?v=20261221-aero">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
@@ -118,14 +118,20 @@
   <button data-do="quit">Quit to menu</button>
 </section>
 
+<section class="screen" id="spectate" hidden>
+  <div class="spectator-card">
+    <small id="spectate-status">Spectating</small>
+    <div class="spectate-watch"><button data-do="spectateprev" aria-label="Previous racer">‹</button><div><b id="spectate-name"></b><small id="spectate-detail"></small></div><button data-do="spectatenext" aria-label="Next racer">›</button></div>
+    <button class="go" data-do="spectateresults">View results</button>
+  </div>
+</section>
+
 <section class="screen wide" id="results" hidden>
   <h2 id="results-title"></h2>
   <table><thead><tr id="results-head"></tr></thead><tbody id="results-rows"></tbody></table>
   <p id="results-note"></p><p id="results-world" role="status" hidden></p>
   <p id="results-stats"></p><p id="results-unlocks" role="status"></p>
-  <h3 id="results-teams-title">Team score</h3>
-  <div id="results-teams"></div>
-  <div class="row"><button class="go" id="results-next" data-do="nextrace">Next race</button><button class="go" id="results-again" data-do="restart">Race again</button><button data-do="quit">Menu</button><button class="go" id="results-lobby" data-do="lobby">Back to lobby</button></div>
+  <div class="row"><button class="go" id="results-next" data-do="nextrace">Next race</button><button class="go" id="results-again" data-do="restart">Race again</button><button data-do="quit">Menu</button><button id="results-spectate" data-do="spectate" hidden>Watch race</button><button class="go" id="results-lobby" data-do="lobby">Back to lobby</button></div>
 </section>
 
 <section class="screen pick" id="podium" hidden>
@@ -188,7 +194,7 @@
 
 <section class="screen" id="loading"><h2>Loading...</h2><p id="tip"></p></section>
 
-<script type="module" src="js/main.js?v=20261221-polish"></script>
+<script type="module" src="js/main.js?v=20261221-aero"></script>
 </body>
 </html>
 

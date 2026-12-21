@@ -212,7 +212,7 @@ class Solid:
             col.objects.link(objs[-1])
         for other in objs[1:]:
             mod = objs[0].modifiers.new("fuse", "BOOLEAN")
-            mod.operation, mod.solver, mod.object = "UNION", "MANIFOLD", other
+            mod.operation, mod.solver, mod.object = "UNION", ("MANIFOLD" if bpy.app.version >= (4, 5, 0) else "EXACT"), other
         mesh = bpy.data.meshes.new_from_object(objs[0].evaluated_get(bpy.context.evaluated_depsgraph_get()))
         for o in objs:
             tmp = o.data
@@ -300,7 +300,7 @@ def export(root, folder, budget):
     bpy.context.view_layer.update()
     for o in bpy.context.view_layer.objects:
         o.select_set(o == root or o in root.children_recursive)
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_yup=True)
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, use_active_scene=True, export_yup=True)
     with open(path, "rb") as f:
         f.seek(12)
         size = int.from_bytes(f.read(4), "little")
@@ -386,7 +386,7 @@ def skull(v):
 
 def build_cat():
     root = new_root("cat")
-    c = cat_texture("derpy")
+    c = cat_texture("smug")
     b = Solid(c)
     critter_body(b, "teal", "cream", "teal_dark", "fur", "cream")
     for s in (1, -1):     # ears: outer cone with a pink inside, both rooted in the skull
@@ -515,7 +515,7 @@ def build_toucan():
     c.ellipse(32, 84, 18, 11, "white")                        # bib under the beak
     for s in (1, -1):
         c.ellipse(32 + s * 11, 108, 8, 8.5, "blue")           # eye rings
-    paint_face(c, 32, 108, "shocked", "feather", nose=None, mouth_drop=14)
+    paint_face(c, 32, 108, "smug", "feather", nose=None, mouth_drop=14)
     b = Solid(c)
     critter_body(b, "feather", "feather", "ink", "feather", "beak")
     b.ball((0, -.1, .27), (.13, .09, .12), "white", 7, 4)     # white chest
@@ -560,7 +560,7 @@ def build_otter():
     c.ellipse(32, 88, 15, 10, "cream")                        # muzzle and cheeks
     c.rect(28, 109, 8, 1, "otter_light")                      # glossy shine
     c.rect(30, 110, 4, 1, "otter_light")
-    paint_face(c, 32, 98, "derpy", "otter_dark", nose=None)
+    paint_face(c, 32, 98, "smug", "otter_dark", nose=None)
     c.ellipse(32, 93, 3, 2, "ink")
     for s in (1, -1):     # whiskers
         for y, dy in ((90, 1), (88, 0), (86, -1)):
@@ -584,7 +584,7 @@ def wheel(canvas, name, parent, material, location, r, w):
     h = w / 2
     s.lathe([(r * .88, -h), (r, -h * .55), (r, h * .55), (r * .88, h), (r * .62, h), (r * .5, h * 1.08),
              (r * .42, h * .8), (r * .24, h * .8), (r * .24, h * 1.12), (r * .12, h * 1.3)],
-            lambda i, j: "tyre" if i < 4 else "cream" if i < 5 else "yellow" if i < 7 else "red_dark", 8,
+            lambda i, j: ("ink" if i == 1 and j % 2 else "tyre") if i < 4 else "cream" if i < 5 else "metal" if i < 7 and j % 2 else "yellow" if i < 7 else "red_dark", 8,
             Matrix.Rotation(math.copysign(math.pi / 2, location[0]), 4, "Y"))
     s.build(name, parent, material, location)
 
@@ -797,6 +797,7 @@ def house(b):
         box(b, x, -2.0, 1.0, 1.05, .2, 1.05, "wood")
         box(b, x, -2.0, 1.1, .85, .26, .85, "glow")
         box(b, x, -2.0, 1.48, .85, .3, .08, "wood")
+        box(b, x, -2.0, 1.1, .075, .3, .85, "wood")
         box(b, x, -2.1, .86, 1.15, .36, .16, "wood_light")
     b.ball((0, -2.45, 3.4), (.36, .06, .36), "glow", 8, 4)
 
@@ -907,24 +908,31 @@ DRIVER_BUDGET = {"skeleton": (700, 1700)}
 VEHICLES = {"kart": build_kart, "car": build_car, "truck": build_truck}
 
 SCENE = studio()
+ONLY = set(os.environ.get("DRIFT_MODEL_EXPORT", "").split(",")) - {""}
 for name in [*DRIVERS, *VEHICLES, *(p.__name__ for p in PROPS), "faces", "line_up"]:
     clear(name)    # all of them first: a run that failed halfway leaves names taken
 
 # export each model at the origin before building the next (see the renaming in export()), then park it
 for i, (name, make) in enumerate(VEHICLES.items()):
+    if ONLY and name not in ONLY: continue
     root = make()
     export(root, "vehicles", (1500, 2600))
     root.location = (i * 2.4, 0, 0)
 for i, (name, make) in enumerate(DRIVERS.items()):
+    if ONLY and name not in ONLY: continue
     root = make()
     export(root, "drivers", DRIVER_BUDGET.get(name, (700, 1150)))
     root.location = (i * 1.0 - .3, 8, 0)
 props = Canvas("dc_props", 64)
 prop_material = props.material()
 for i, make in enumerate(PROPS):
+    if ONLY and make.__name__ not in ONLY: continue
     root = build_prop(make, props, prop_material)
     export(root, "props", (30, 800))
     root.location = (i % 6 * 4 + (3 if i > 5 else 0), 45 + i // 6 * -6, 0)
+
+if ONLY:
+    raise SystemExit(0)
 
 # display only: a driver in every vehicle
 line_up = new_root("line_up")

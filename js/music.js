@@ -1,61 +1,82 @@
-// Little chiptune loops made in code, one per track: a bassline, chords, a bouncy arpeggio and drums.
-// Each track sets look.music, e.g. { bpm: 112, root: 48, scale: 'major', chords: [0, 4, 5, 3] }.
-// root is a MIDI note (48 = C3). chords are scale steps, one per bar.
+// Original soft console-lounge soundtrack. No sampled or borrowed melodies.
+// A rounded electric piano, stereo glass mallets, warm pads and brushed rhythm.
 const RATE = 22050, TAU = Math.PI * 2;
 export const SCALES = {
   major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10],
-  lydian: [0, 2, 4, 6, 7, 9, 11], arabic: [0, 1, 4, 5, 7, 8, 10], pentatonic: [0, 2, 4, 7, 9, 12, 14],
+  lydian: [0, 2, 4, 6, 7, 9, 11], mixolydian: [0, 2, 4, 5, 7, 9, 10], phrygian: [0, 1, 3, 5, 7, 8, 10], arabic: [0, 2, 3, 5, 7, 8, 10], pentatonic: [0, 2, 4, 5, 7, 9, 11],
 };
-export const DEFAULT_MUSIC = { bpm: 112, root: 48, scale: 'major', chords: [0, 4, 5, 3], bars: 8, drums: 1, lead: 1, swing: 0 };
-
-const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
-let seed = 1;
-const noise = () => ((seed = seed * 16807 % 2147483647) / 2147483647) * 2 - 1;
-
+export const DEFAULT_MUSIC = { bpm: 96, root: 48, scale: 'major', chords: [0, 4, 5, 3], bars: 8, drums: .66, lead: 1, swing: .12 };
+export const MENU_MUSIC = { bpm: 84, root: 50, scale: 'lydian', chords: [0, 2, 1, 4, 0, 5, 3, 4], bars: 8, drums: .38, lead: .75, swing: .14 };
+const hz = midi => 440 * 2 ** ((midi - 69) / 12);
+const sin = Math.sin;
+const envelope = (t, d, attack, release) => Math.min(1, t / attack, (d - t) / release);
 export function makeMusic(settings = {}) {
   const m = { ...DEFAULT_MUSIC, ...settings };
+  // Keep the track moods, but soften the fast arcade arrangements.
+  const bpm = Math.max(72, Math.min(106, m.bpm)), beat = 60 / bpm, bar = beat * 4;
+  const bars = Math.max(4, Math.min(16, m.bars)), length = Math.round(bar * bars * RATE);
+  const samples = new Float32Array(length), right = new Float32Array(length);
   const scale = SCALES[m.scale] ?? SCALES.major;
-  const note = (step) => m.root + scale[((step % 7) + 7) % 7] + 12 * Math.floor(step / 7);
-  const beat = 60 / m.bpm, bar = beat * 4, length = Math.round(bar * m.bars * RATE);
-  const out = new Float32Array(length);
-  const add = (start, seconds, voice) => { // voice(t, u) for one note, mixed in at `start` seconds
-    const from = Math.round(start * RATE), n = Math.round(seconds * RATE);
-    for (let i = 0; i < n; i++) out[(from + i) % length] += voice(i / RATE, i / n);
+  const note = step => m.root + scale[((step % 7) + 7) % 7] + 12 * Math.floor(step / 7);
+  const chords = m.chords?.length ? m.chords : DEFAULT_MUSIC.chords;
+  let seed = 3819;
+  const noise = () => ((seed = seed * 16807 % 2147483647) / 2147483647) * 2 - 1;
+  const add = (at, d, pan, voice) => {
+    const start = Math.round(at * RATE), n = Math.round(d * RATE);
+    const l = Math.sqrt((1 - pan) / 2), r = Math.sqrt((1 + pan) / 2);
+    for (let i = 0; i < n; i++) {
+      const k = (start + i) % length, v = voice(i / RATE, d);
+      samples[k] += v * l; right[k] += v * r;
+    }
   };
-  const square = (f, t, width = 0.5) => ((t * f) % 1 < width ? 1 : -1);
-  const tri = (f, t) => 1 - 4 * Math.abs(((t * f + 0.25) % 1) - 0.5);
-  for (let b = 0; b < m.bars; b++) {
-    const chord = m.chords[b % m.chords.length], t0 = b * bar;
-    // bass: root on the beat, fifth on the off-beat
-    for (let k = 0; k < 8; k++) {
-      const f = hz(note(chord + (k % 2 ? 4 : 0)) - 12), at = t0 + k * beat / 2;
-      add(at, beat * 0.45, (t, u) => tri(f, t) * 0.32 * (1 - u) ** 0.6);
+  const piano = (at, step, d, gain, pan) => {
+    const w = TAU * hz(note(step));
+    add(at, d, pan, (t, dur) => gain * envelope(t, dur, .013, .18) * Math.exp(-t * 1.7) *
+      (sin(w*t + .95*Math.exp(-t*6)*sin(w*2*t)) + .18*sin(w*2.001*t)*Math.exp(-t*3)));
+  };
+  const glass = (at, step, gain, pan) => {
+    const w = TAU * hz(note(step) + 12), d = beat * 1.65;
+    const voice = (t, dur) => gain * envelope(t, dur, .012, .28) * Math.exp(-t*2.8) * (sin(w*t) + .24*sin(w*2.01*t)*Math.exp(-t*6));
+    add(at, d, pan, voice);
+    add(at + beat*.75, d, -pan, (t,dur) => voice(t,dur)*.20);
+  };
+  const melody = [
+    [[.5,4],[1.75,6],[3,2]], [[.75,3],[2,1],[3.5,4]],
+    [[0,2],[1.5,4],[2.75,6]], [[1,1],[2.5,0]],
+    [[.5,6],[1.75,4],[3,2]], [[.75,4],[2,2]],
+    [[0,1],[1.5,3],[2.75,4]], [[1,2],[2.5,0]],
+  ];
+  for (let b = 0; b < bars; b++) {
+    const chord = chords[b % chords.length], t0 = b * bar;
+    // Seventh/ninth harmony, voiced above a restrained bass.
+    for (const [i,s] of [2,4,6,9].entries()) {
+      const w = TAU * hz(note(chord+s)), pan = (i-1.5)*.32;
+      add(t0, bar*1.09, pan, (t,d) => .036*envelope(t,d,.36,.55) *
+        (sin(w*t)+.32*sin(w*1.003*t+.4)));
+      piano(t0 + beat*.12 + i*.021, chord+s, beat*2.4, .063, pan);
+      piano(t0 + beat*(2.3 + i*.035), chord+s, beat*1.7, .040, pan);
     }
-    // soft chord: three notes held for the bar, quiet
-    for (const s of [0, 2, 4]) {
-      const f = hz(note(chord + s));
-      add(t0, bar * 0.95, (t, u) => (tri(f, t) * 0.5 + square(f * 1.003, t, 0.3) * 0.08) * 0.07 * Math.min(1, u * 20) * (1 - u) ** 0.3);
+    for (const [at,s,d] of [[0,0,1.7],[2,0,1],[3.25,4,.7]]) {
+      const w = TAU * hz(note(chord+s)-12);
+      add(t0+at*beat, beat*d, 0, (t,dur) => .22*envelope(t,dur,.035,.17)*(sin(w*t)+.16*sin(w*2*t)));
     }
-    // arpeggio lead in sixteenths, an octave up, with a little pattern that changes every other bar
-    if (m.lead) {
-      const pattern = b % 2 ? [0, 2, 4, 7, 4, 2, 4, 9] : [0, 4, 2, 4, 7, 4, 2, 4];
-      for (let k = 0; k < 16; k++) {
-        if (k % 4 === 3 && b % 4 === 3) continue;
-        const f = hz(note(chord + pattern[k % 8]) + 12), at = t0 + k * beat / 4 + (k % 2 ? m.swing * beat / 4 : 0);
-        add(at, beat * 0.22, (t, u) => square(f, t, 0.25) * 0.075 * m.lead * (1 - u) ** 2);
-      }
-    }
-    // drums: kick on 1 and 3, snare on 2 and 4, hats in eighths
-    if (m.drums) {
-      for (let k = 0; k < 4; k++) {
-        const at = t0 + k * beat;
-        if (k % 2 === 0) add(at, 0.18, (t, u) => Math.sin(TAU * (120 - 80 * u) * t) * 0.5 * m.drums * (1 - u) ** 2);
-        else add(at, 0.16, (t, u) => noise() * 0.22 * m.drums * (1 - u) ** 3);
-        for (const h of [0, 0.5]) add(at + h * beat, 0.04, (t, u) => noise() * 0.06 * m.drums * (1 - u) ** 4);
+    for (const [at,s] of melody[b%melody.length]) glass(t0 + beat*at, chord+s, .105*m.lead, b%2 ? .38 : -.36);
+    const drums = Math.min(.82, m.drums);
+    if (drums > 0) {
+      for (const k of [0,2.5]) add(t0+k*beat,.19,0,(t,d) => .22*drums*envelope(t,d,.007,.04)*Math.exp(-t*21)*sin(TAU*(48*t+4*(1-Math.exp(-t*26)))));
+      for (const k of [1,3]) add(t0+k*beat,.13,.16,(t,d) => drums*.10*envelope(t,d,.008,.09)*(noise()*.65+sin(TAU*180*t)*.2));
+      for (let k=0;k<8;k++) {
+        let prev=0;
+        add(t0+beat*(k*.5+(k%2 ? Math.min(.15,m.swing) : 0)),.061,k%2 ? .3 : -.25,(t,d) => {
+          const n=noise(), v=n-prev; prev=n;
+          return v*.024*drums*envelope(t,d,.006,.05);
+        });
       }
     }
   }
-  const peak = out.reduce((p, v) => Math.max(p, Math.abs(v)), 1e-6);
-  for (let i = 0; i < length; i++) out[i] = out[i] / peak * 0.8;
-  return { samples: out, rate: RATE };
+  let peak = .001;
+  for (let i=0;i<length;i++) peak = Math.max(peak,Math.abs(samples[i]),Math.abs(right[i]));
+  const gain = .68 / peak;
+  for (let i=0;i<length;i++) { samples[i]*=gain; right[i]*=gain; }
+  return { samples, right, rate: RATE };
 }

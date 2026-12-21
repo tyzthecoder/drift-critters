@@ -3,7 +3,7 @@ import { Bot } from './bots.js';
 import { DriftScore } from './drift-score.js';
 
 export const LAPS = 3;
-export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1]; // per finishing place, in a Grand Prix and for team scores
+export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1]; // per finishing place, in a Grand Prix
 const COUNTDOWN = 3;        // seconds of 3, 2, 1
 const LOST_TIME = 2;        // seconds off the map (or on the wrong piece of road) before you are put back
 const FALL_DEPTH = 5;       // metres under the road that count as falling off it

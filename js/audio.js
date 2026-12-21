@@ -1,10 +1,10 @@
 // All sound goes through here. Files live in /sounds, see sounds/make_sounds.mjs.
 // Anything without a file is made in code instead (synth.js).
-import { makeMusic } from './music.js';
+import { makeMusic, MENU_MUSIC } from './music.js';
 import { synthesize } from './synth.js';
 
 const MADE = ['ting', 'whoosh', 'land', 'wall', 'trick', 'thunder', 'smash', 'motor', 'roadroll', 'gravel', 'gear', 'wind']; // always made in code
-const FILES = ['engine', 'screech', 'boost', 'thud', 'splash', 'hop', 'click', 'charge', 'beep', 'go', 'lap', 'finish', 'music'];
+const FILES = ['engine', 'screech', 'boost', 'thud', 'splash', 'hop', 'click', 'charge', 'beep', 'go', 'lap', 'finish'];
 export const VOLUME = { engine: 0.16, screech: 0.2, music: 0.34, effects: 0.6 };
 
 export class Sound {
@@ -41,8 +41,7 @@ export class Sound {
     this.roadroll = this.loop('roadroll', 0);
     this.gravel = this.loop('gravel', 0);
     this.wind = this.loop('wind', 0);
-    if (this.song) this.setSong(this.song);
-    else this.music = this.loop('music', VOLUME.music);
+    this.setSong(this.song ?? MENU_MUSIC);
     this.setMood(this.mood ?? 1);
   }
 
@@ -75,10 +74,12 @@ export class Sound {
     const key = JSON.stringify(settings);
     this.songs ??= new Map();
     if (!this.songs.has(key)) {
-      const { samples, rate } = makeMusic(settings);
-      const buffer = this.ctx.createBuffer(1, samples.length, rate);
+      const { samples, right, rate } = makeMusic(settings);
+      const buffer = this.ctx.createBuffer(2, samples.length, rate);
       buffer.getChannelData(0).set(samples);
+      buffer.getChannelData(1).set(right);
       this.songs.set(key, buffer);
+      if (this.songs.size > 4) this.songs.delete(this.songs.keys().next().value);
     }
     if (this.playing === key) return;
     this.playing = key;
@@ -90,6 +91,8 @@ export class Sound {
     gain.gain.value = 0;
     gain.gain.setTargetAtTime(VOLUME.music * (this.musicVolume ?? 1), this.ctx.currentTime + 0.2, 0.3);
     source.connect(gain).connect(this.master);
+    source.onended = () => { source.disconnect(); gain.disconnect(); };
+    source.playbackRate.value = this.mood ?? 1;
     source.start(this.ctx.currentTime + 0.2);
     this.musicSource = source;
     this.musicGain = gain;

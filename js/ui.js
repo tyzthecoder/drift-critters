@@ -3,7 +3,7 @@ import { TUNING } from './car.js';
 import { TIER_COLORS } from './effects.js';
 import { LAPS, POINTS } from './race.js';
 import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js';
-import { DIFFICULTIES, DRIVERS, statBars, teamOf, VEHICLES } from './roster.js';
+import { DIFFICULTIES, DRIVERS, statBars, VEHICLES } from './roster.js';
 import { CUPS, TRACKS } from './tracks.js';
 import * as worldTrials from './world-trials.js';
 import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js';
@@ -247,7 +247,6 @@ const TIPS = [
   'Cones, crates and fences go flying if you hit them, but they slow you down a bit.',
   'In Aviator Danger, the sharp path is faster but has no barriers.',
   'Sand pits pull you in: steer outwards to escape.',
-  'Your teammate\'s points count towards your team score.',
   'Bouncy mushrooms in Mushroom Hollow throw you up and give you a little boost.',
   'Buses, cows and crabs don\'t stop for anybody. Go round them!',
   'In Time Trial your best run comes back as a see-through ghost to race.',
@@ -269,7 +268,7 @@ export function show(name) {
     refreshRecords();
   }
   if (name === 'vehicle') refreshPaints();
-  (section.querySelector('[aria-pressed=true]') ?? section.querySelector('.go'))?.focus({ focusVisible: true });
+  (section.querySelector('[aria-pressed=true]') ?? [...section.querySelectorAll('.go')].find(b => b.offsetParent && !b.disabled) ?? [...section.querySelectorAll('button')].find(b => b.offsetParent && !b.disabled))?.focus({ focusVisible: true });
 }
 
 // arrow keys and the d-pad: go to the closest button in that direction
@@ -361,7 +360,7 @@ export function buildMenus(onDo, onChoice) {
     const { driver, vehicle } = chosen();
     if (!driver || !vehicle) return; // an old saved choice that no longer exists, fixed a moment later
     const about = $('driver-about');
-    about.replaceChildren(make('b', '', `${driver.name} · ${teamOf(driver).name}`), driver.about);
+    about.replaceChildren(make('b', '', `${driver.name}`), driver.about);
     for (const id of ['driver-bars', 'vehicle-bars', 'online-bars']) {
       const bars = $(id);
       if (!bars.children.length) for (const { name } of statBars(driver, vehicle)) {
@@ -374,10 +373,10 @@ export function buildMenus(onDo, onChoice) {
     onChoice();
   };
   const next = () => onDo('next');
-  cards('driver-cards', 'driver', DRIVERS, (b, d) => { b.append(teamChip(teamOf(d)), d.name, make('small', '', teamOf(d).name)); }, changed, next);
+  cards('driver-cards', 'driver', DRIVERS, (b, d) => { b.append(d.name); }, changed, next);
   cards('vehicle-cards', 'vehicle', VEHICLES, card, changed, next);
   // the same pickers in the online lobby (they share the saved choice with the menus above)
-  cards('online-drivers', 'driver', DRIVERS, (b, d) => { b.append(teamChip(teamOf(d)), d.name, make('small', '', teamOf(d).name)); }, changed, () => {});
+  cards('online-drivers', 'driver', DRIVERS, (b, d) => { b.append(d.name); }, changed, () => {});
   cards('online-vehicles', 'vehicle', VEHICLES, (b, { name }) => b.append(name), changed, () => {});
   cards('track-cards', 'track', TRACKS, (b, plan) => {
     b.append(make('small', 'cup', CUPS.find((c) => c.id === plan.cup)?.name ?? 'Classic'), plan.name);
@@ -445,8 +444,8 @@ export function prepareHud(track) {
 export function updateHud(race) {
   if (performance.now() > hideAt || current === 'results') $('message').textContent = '';
   const racer = race?.player;
-  $('hud').hidden = !racer || current === 'results' || current === 'loading';
-  if (!racer) return;
+  $('hud').hidden = !racer || current === 'results' || current === 'loading' || current === 'spectate';
+  if (!racer || current === "spectate") return;
   const { car } = racer;
   const alone = race.racers.length === 1; // time trial
   $('place').hidden = alone;
@@ -503,11 +502,11 @@ export function updateHud(race) {
   const { pen, picture, place } = map;
   pen.clearRect(0, 0, 200, 200);
   pen.drawImage(picture, 0, 0);
-  const dots = race.racers.map((r) => [r, r === racer ? '#ffffff' : r.team?.color ?? '#8573a8']);
+  const dots = race.racers.map((r) => [r, r === racer ? '#ffffff' : r.human ? '#e8bd66' : '#83b6af']);
   for (const [r, color] of dots.sort(([a]) => (a === racer ? 1 : -1))) {
     pen.beginPath();
     pen.arc(...place(r.car.position), r === racer ? 9 : 6, 0, 7);
-    Object.assign(pen, { fillStyle: color, strokeStyle: r === racer ? racer.team?.color ?? '#d66a60' : '#2f2836', lineWidth: r === racer ? 4 : 2 });
+    Object.assign(pen, { fillStyle: color, strokeStyle: r === racer ? '#d66a60' : '#2f2836', lineWidth: r === racer ? 4 : 2 });
     pen.fill();
     pen.stroke();
   }
@@ -557,7 +556,6 @@ export function fillResults(race, newRecord, { mode = 'single', gp = null, newRa
   $('results-rows').replaceChildren(...race.order.map((r) => {
     const row = make('tr', r === you ? 'you' : '');
     const name = make('td', '', r === you ? `${r.name} (you)` : r.name);
-    if (r.team) name.prepend(teamChip(r.team));
     name.append(make('small', '', `  ${r.ride}`));
     row.append(make('td', '', r.place), name, make('td', '', r.finished === null ? 'still racing' : clock(r.finished)));
     if (gp) {
@@ -567,16 +565,6 @@ export function fillResults(race, newRecord, { mode = 'single', gp = null, newRa
     return row;
   }));
   $('results-note').textContent = mode === 'sprint' ? (newRace ? `New sprint record: ${clock(bestSprint(race.track.id))}!` : `Best sprint: ${clock(bestSprint(race.track.id) ?? you.finished)}`) : [newRecord ? `New best lap: ${clock(bestLap(race.track.id))}!` : '', newRace ? `New best race: ${clock(bestRace(race.track.id))}!` : ''].filter(Boolean).join('  ');
-  // team score: both teammates' points added up (over the whole cup in a Grand Prix)
-  const teams = new Map();
-  for (const r of race.order) if (r.team) teams.set(r.team, (teams.get(r.team) ?? 0) + (POINTS[r.place - 1] ?? 0) + (gp?.totals.get(r.driver.id) ?? 0));
-  $('results-teams-title').textContent = gp ? 'Team standings' : 'Team score';
-  const box = $('results-teams');
-  box.replaceChildren(...[...teams].sort((a, b) => b[1] - a[1]).map(([team, points], i) => {
-    const item = make('div', team === you.team ? 'mine' : '');
-    item.append(make('b', '', `${i + 1}`), teamChip(team), make('span', '', team.name), make('em', '', `${points} pts`));
-    return item;
-  }));
   $('results-next').textContent = gp && gp.number === gp.of ? 'Trophies!' : 'Next race';
   $('results-again').textContent = 'Race again';
 }
@@ -589,7 +577,6 @@ export function fillPodium(cup, standings, you, level) {
   $('podium-rows').replaceChildren(...standings.map(({ entry, points }, i) => {
     const row = make('tr', entry === you ? 'you' : '');
     const name = make('td', '', entry === you ? `${entry.name} (you)` : entry.name);
-    name.prepend(teamChip(entry.team));
     row.append(make('td', '', i + 1), name, make('td', '', `${points} pts`));
     return row;
   }));
@@ -607,10 +594,10 @@ export function miniStats(driver, vehicle) {
   return box;
 }
 
-export function teamChip(team) {
-  const chip = make('i', 'team', team.badge);
-  chip.style.background = team.color;
-  chip.title = team.name;
-  return chip;
-}
 
+export function updateSpectator(race, target, remaining) {
+  $('spectate-status').textContent = `Spectating · ${remaining} still racing`;
+  $('spectate-name').textContent = target.name;
+  $('spectate-detail').textContent = `${target.place}${ordinal(target.place)} / ${race.racers.length} · Lap ${race.lapOf(target)}/${race.lapLimit}`;
+  for (const b of $('spectate').querySelectorAll('[data-do=spectateprev], [data-do=spectatenext]')) b.disabled = remaining < 2;
+}

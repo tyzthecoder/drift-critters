@@ -97,7 +97,7 @@ export class Lobby {
     this.links.delete(id);
     this.players = this.players.filter((p) => p.id !== id);
     const racer = this.race?.racers.find((x) => x.owner === id);
-    if (racer) { racer.remote = null; racer.autopilot = true; racer.owner = 'bot'; } // a bot takes over their kart
+    if (racer) { racer.remote = null; racer.autopilot = true; racer.owner = 'bot'; racer.human = false; } // a bot takes over their kart
     this.ready.delete(id);
     this.maybeGo();
     this.share();
@@ -112,7 +112,7 @@ export class Lobby {
 
   setTrack(track) { this.track = track; this.share(); }
 
-  // setup: { track, entries: [{ driver, vehicle, paint, team, owner }] }, the same for everybody
+  // setup: { track, entries: [{ driver, vehicle, paint, owner }] }, the same for everybody
   start(setup) {
     this.ready = new Set();
     this.racing = true;
@@ -141,6 +141,10 @@ export class Lobby {
   }
 
   finished() { // back in the lobby, ready for another race
+    if (this.isHost && this.racing && this.race) {
+      this.send({ type: "cars", cars: this.race.racers.map(pack) });
+      this.send({ type: "race-ended" });
+    }
     this.racing = this.going = false;
     this.race = null;
     if (this.isHost) this.share();
@@ -156,6 +160,7 @@ export class Lobby {
     } else if (m.type === 'full') this.events.left('That lobby is full or already racing');
     else if (m.type === 'start') { this.racing = true; this.going = false; this.events.start(m.setup); }
     else if (m.type === 'go') { this.going = true; this.events.go(); }
+    else if (m.type === 'race-ended' && this.racing) { this.going = false; this.events.ended?.(); }
     else if (m.type === 'cars') for (const car of m.cars) if (car[0] !== this.myIndex) this.apply(car);
   }
 
@@ -192,7 +197,7 @@ export class Lobby {
   apply(packet) {
     if (!Array.isArray(packet) || packet.length !== 17) return;
     const [i, x, y, z, qx, qy, qz, qw, vx, vy, vz, heading, steer, drifting, progress, finished, laps] = packet;
-    if (!Number.isInteger(i) || ![x, y, z, qx, qy, qz, qw, vx, vy, vz, heading, steer, progress].every(Number.isFinite) || !Array.isArray(laps) || laps.some((lap) => !Number.isFinite(lap))) return;
+    if (!Number.isInteger(i) || ![x, y, z, qx, qy, qz, qw, vx, vy, vz, heading, steer, progress].every(Number.isFinite) || (finished !== null && (!Number.isFinite(finished) || finished < 0)) || !Array.isArray(laps) || laps.some((lap) => !Number.isFinite(lap))) return;
     const racer = this.race?.racers[i];
     if (!racer?.remote) return;
     racer.net = { p: new Vector3(x, y, z), q: new Quaternion(qx, qy, qz, qw).normalize(), v: new Vector3(vx, vy, vz), at: performance.now() };
