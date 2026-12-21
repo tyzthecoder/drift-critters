@@ -495,9 +495,12 @@ function act(what) {
   else if (what === 'nextrace' && gp) nextRace();
   else if (what === 'quit') { gp = null; startDemo(); }
   else if (what === 'resume') setPaused(false);
+  else if (what === 'settings') { settingsFrom = ui.screen(); ui.show('settings'); }
+  else if (what === 'done') ui.show(settingsFrom ?? 'title');
   else toggle(what);
 }
 
+let settingsFrom = null; // the screen Settings was opened from, to go back to
 function setPaused(on) {
   paused = on;
   ui.show(on ? 'pause' : null);
@@ -518,6 +521,7 @@ const readInput = listen((action) => {
   else if (action === 'accept') document.activeElement?.click?.();
   else if (action === 'back' || action === 'pause') {
     if (menu === 'pause') setPaused(false);
+    else if (menu === 'settings') act('done');
     else if (steps().indexOf(menu) > 0) act('back');
   }
 }, () => ui.screen() !== null);
@@ -590,6 +594,20 @@ const wish = new URLSearchParams(location.search);
 for (const key of ['driver', 'vehicle', 'level']) if (wish.has(key)) ui.settings[key] = wish.get(key);
 if (wish.has('quick')) ui.settings.track = wish.get('quick');
 ui.buildMenus(act, showChoice);
+// volume sliders: saved with the other settings, 0..100
+for (const [id, key] of [['volume', 'volume'], ['music-volume', 'musicVolume']]) {
+  const slider = document.getElementById(id);
+  slider.value = ui.settings[key] ?? 80;
+  slider.oninput = () => {
+    ui.settings[key] = +slider.value;
+    ui.saveSettings();
+    sound.setOn(ui.settings.sound, (ui.settings.volume ?? 80) / 100);
+    sound.setMusicOn(ui.settings.music !== false, (ui.settings.musicVolume ?? 80) / 100);
+  };
+  slider.onchange = () => sound.play('click', 0.6);
+}
+sound.setOn(ui.settings.sound, (ui.settings.volume ?? 80) / 100);
+sound.setMusicOn(ui.settings.music !== false, (ui.settings.musicVolume ?? 80) / 100);
 resize();
 if (!wish.has('test')) renderer.setAnimationLoop(frame);
 else { last = fakeNow = performance.now(); }

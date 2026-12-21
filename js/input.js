@@ -31,9 +31,10 @@ export function listen(onAction, inMenu) {
     if (!pad) return input;
     const [x, y] = pad.axes;
     if (Math.abs(x) > 0.15) input.steer = -Math.sign(x) * (Math.abs(x) - 0.15) / 0.85;
-    input.throttle = Math.max(input.throttle, pad.buttons[7]?.value ?? 0);
-    input.brake = Math.max(input.brake, pad.buttons[6]?.value ?? 0);
-    input.drift ||= pad.buttons[0]?.pressed ?? false;
+    const b = (i) => pad.buttons[i]?.value ?? 0;
+    input.throttle = Math.max(input.throttle, b(7), b(0));        // RT or A
+    input.brake = Math.max(input.brake, b(6), b(1));              // LT or B
+    input.drift ||= b(5) > 0.5 || b(4) > 0.5 || b(2) > 0.5;       // RB, LB or X
     for (const [button, action] of Object.entries(PAD_ACTIONS)) press(button, pad.buttons[button]?.pressed ?? false, action);
     if (inMenu()) {
       press('stick left', x < -0.6, 'left');

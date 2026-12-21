@@ -22,7 +22,7 @@ export class Sound {
   async start() {
     const ctx = this.ctx = new AudioContext();
     this.master = ctx.createGain();
-    this.master.gain.value = this.on ? 1 : 0;
+    this.master.gain.value = this.on ? (this.level ?? 1) : 0;
     this.master.connect(ctx.destination);
     await Promise.all(FILES.map(async (name) => {
       try {
@@ -97,14 +97,18 @@ export class Sound {
     this.music?.rate.setTargetAtTime(mood, this.ctx.currentTime, 0.4);
   }
 
-  setMusicOn(on) {
-    this.musicVolume = on ? 1 : 0;
+  // on/off from the Music button, times the music slider (0..1)
+  setMusicOn(on, level = this.musicLevel ?? 1) {
+    this.musicLevel = level;
+    this.musicVolume = on ? level : 0;
     this.musicGain?.gain.setTargetAtTime(VOLUME.music * this.musicVolume, this.ctx.currentTime, 0.1);
   }
 
-  setOn(on) {
+  // on/off from the Sound button, times the main volume slider (0..1)
+  setOn(on, level = this.level ?? 1) {
     this.on = on;
-    this.master?.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.02);
+    this.level = level;
+    this.master?.gain.setTargetAtTime(on ? level : 0, this.ctx.currentTime, 0.02);
   }
 
   // engine and tyres follow the car every frame; null = silence

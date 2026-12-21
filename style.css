@@ -112,3 +112,10 @@ i.team { display: inline-block; font-style: normal; font-size: .75em; width: 1.5
 #cup-cards .badge { display: block; font-size: 42px; line-height: 1.1; }
 #podium { background: #2f2836aa; }
 #podium table { font-size: 19px; }
+
+/* ---- settings */
+#settings { background: #2f2836cc; }
+.slider { display: flex; gap: 14px; align-items: center; font-size: 22px; font-weight: 700; }
+.slider input { width: min(320px, 50vw); accent-color: var(--yellow); }
+table.controls { font-size: 16px; }
+table.controls td { padding: 4px 12px; }
