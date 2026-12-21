@@ -6,6 +6,10 @@ import { Builder, COLORED, onMap } from '../builder.js';
 // and a thunderstorm underneath the clouds.
 export const SKY = {
   cloudHeight: 1,     // the top of the cloud sea, in metres
+  clearWidth: 14,     // metres either side of the road kept free of big clouds where it dives through
+  clearHeight: 10,    // ...for road this close in height to the clouds
+  fadeFrom: 6,        // clouds closer to the camera than this are invisible...
+  fadeTo: 30,         // ...and fully solid from this far away
   stormBelow: -3,     // below this the storm is at full strength
   pushPower: 12,      // m/s² that the outside panels on the safe path shove you sideways
   rain: 900,          // raindrops around the camera in the storm
@@ -13,6 +17,22 @@ export const SKY = {
 };
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
+
+// clouds fade away as the camera gets close, instead of filling the whole screen with white
+function fadeNear(material, opacity = 1) {
+  material.transparent = true;
+  material.depthWrite = false;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.fadeFrom = { value: SKY.fadeFrom };
+    shader.uniforms.fadeTo = { value: SKY.fadeTo };
+    shader.uniforms.most = { value: opacity };
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCloudDistance;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvCloudDistance = -mvPosition.z;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCloudDistance;\nuniform float fadeFrom, fadeTo, most;')
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a *= most * smoothstep(fadeFrom, fadeTo, vCloudDistance);');
+  };
+  return material;
+}
 const { smoothstep, lerp } = THREE.MathUtils;
 
 export function buildSky(track) {
@@ -24,28 +44,54 @@ export function buildSky(track) {
   const puff = (x, y, z, r) => new THREE.IcosahedronGeometry(r, 1).scale(1, 0.45, 1).translate(x, y, z);
   const shape = mergeGeometries([puff(0, 0, 0, 9), puff(8, -1, 3, 7), puff(-8, -1.5, -2, 7), puff(2, 1.5, -5, 6), puff(-3, 1, 6, 6)]);
   const count = 150;
-  const clouds = new THREE.InstancedMesh(shape, new THREE.MeshLambertMaterial({ color: look.clouds, emissive: look.clouds, emissiveIntensity: 0.25, flatShading: true }), count);
+  const clouds = new THREE.InstancedMesh(shape, fadeNear(new THREE.MeshLambertMaterial({ color: look.clouds, emissive: look.clouds, emissiveIntensity: 0.25, flatShading: true })), count);
   const dummy = new THREE.Object3D();
   const spread = 220;
-  for (let i = 0; i < count; i++) {
+  // no cloud right on the road where it dives through the cloud sea: you can always see where you're going
+  const roadSamples = track.ribbons.flatMap((r) => r.samples);
+  const inTheWay = (x, z, y, reach) => roadSamples.some((p) => Math.abs(p.y - y) < SKY.clearHeight && (p.x - x) ** 2 + (p.z - z) ** 2 < reach * reach);
+  let placed = 0;
+  for (let tries = 0; placed < count && tries < count * 20; tries++) {
     const x = x0 + nx * size / 2 + (random() - 0.5) * (nx * size + spread), z = z0 + nz * size / 2 + (random() - 0.5) * (nz * size + spread);
-    dummy.position.set(x, SKY.cloudHeight - 4 + random() * 4, z);
+    const y = SKY.cloudHeight - 4 + random() * 4, big = 1 + random() * 1.3;
+    if (inTheWay(x, z, y, SKY.clearWidth + 16 * big)) continue;
+    dummy.position.set(x, y, z);
     dummy.rotation.y = random() * 6.3;
-    dummy.scale.setScalar(1 + random() * 1.3);
+    dummy.scale.setScalar(big);
     dummy.updateMatrix();
-    clouds.setMatrixAt(i, dummy.matrix);
+    clouds.setMatrixAt(placed++, dummy.matrix);
   }
+  clouds.count = placed;
   track.group.add(clouds);
-  // dark storm clouds hanging under the sea, lit from inside by the lightning
-  const stormClouds = new THREE.InstancedMesh(shape, new THREE.MeshLambertMaterial({ color: look.stormClouds, flatShading: true }), 60);
-  for (let i = 0; i < 60; i++) {
-    const x = x0 + nx * size / 2 + (random() - 0.5) * (nx * size + 80), z = z0 + nz * size / 2 + (random() - 0.5) * (nz * size + 80);
-    dummy.position.set(x, SKY.cloudHeight - 12 - random() * 6, z);
+  // thin wisps right where the road passes through, so it still feels like diving into the clouds
+  const wispShape = puff(0, 0, 0, 5);
+  const wisps = new THREE.InstancedMesh(wispShape, fadeNear(new THREE.MeshLambertMaterial({ color: look.clouds, emissive: look.clouds, emissiveIntensity: 0.35, flatShading: true }), 0.55), 40);
+  let w = 0;
+  for (const p of roadSamples) {
+    if (w >= 40 || Math.abs(p.y - SKY.cloudHeight) > 4 || random() < 0.6) continue;
+    const side = random() < 0.5 ? -1 : 1, out = 9 + random() * 8;
+    dummy.position.set(p.x + p.lx * side * out, SKY.cloudHeight - 1 + random() * 2, p.z + p.lz * side * out);
     dummy.rotation.y = random() * 6.3;
-    dummy.scale.set(1.5 + random(), 1 + random(), 1.5 + random());
+    dummy.scale.setScalar(0.8 + random() * 0.8);
     dummy.updateMatrix();
-    stormClouds.setMatrixAt(i, dummy.matrix);
+    wisps.setMatrixAt(w++, dummy.matrix);
   }
+  wisps.count = w;
+  track.group.add(wisps);
+  // dark storm clouds hanging under the sea, lit from inside by the lightning
+  const stormClouds = new THREE.InstancedMesh(shape, fadeNear(new THREE.MeshLambertMaterial({ color: look.stormClouds, flatShading: true })), 60);
+  let stormy = 0;
+  for (let tries = 0; stormy < 60 && tries < 1200; tries++) {
+    const x = x0 + nx * size / 2 + (random() - 0.5) * (nx * size + 80), z = z0 + nz * size / 2 + (random() - 0.5) * (nz * size + 80);
+    const y = SKY.cloudHeight - 12 - random() * 6, big = 1.5 + random();
+    if (inTheWay(x, z, y, SKY.clearWidth + 16 * big)) continue;
+    dummy.position.set(x, y, z);
+    dummy.rotation.y = random() * 6.3;
+    dummy.scale.set(big, 1 + random(), big);
+    dummy.updateMatrix();
+    stormClouds.setMatrixAt(stormy++, dummy.matrix);
+  }
+  stormClouds.count = stormy;
   track.group.add(stormClouds);
   // the sea of storm far below, so the storm has a floor to look at
   const floor = new THREE.Mesh(new THREE.CircleGeometry(600, 24).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: look.stormFloor }));
