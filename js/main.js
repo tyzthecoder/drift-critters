@@ -7,13 +7,13 @@ import { Haze, Particles, SkidMarks, SpeedLines } from './effects.js';
 import { listen } from './input.js';
 import { loadModel } from './models.js';
 import { LAPS, Race } from './race.js';
-import { combine, DIFFICULTIES, DRIVERS, VEHICLES } from './roster.js';
+import { combine, DIFFICULTIES, DRIVERS, TEAMS, VEHICLES } from './roster.js';
 import { Sky } from './sky.js';
 import { loadTrack } from './track.js';
 import * as ui from './ui.js';
 
 const STEP = 1 / 60;
-const RACERS = 6;
+const RACERS = 8; // four teams of two
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
@@ -44,26 +44,26 @@ let newRecord = false;
 let resultsAt = Infinity;
 let busy = false;
 
-// the player starts at the back; the bots are the other drivers and vehicles, all different
+// Everybody races with their teammate: four teams of two, teammates side by side on the grid, the player at the back.
+// The bots are every other driver, each in a random vehicle.
 function lineUp(player) {
-  const pairs = DRIVERS.flatMap((driver, d) => VEHICLES.map((vehicle, v) => ({ driver, vehicle, order: (d + v * 5 + Math.random() * 2) % 12 })))
-    .filter((p) => !player || p.driver !== player.driver || p.vehicle !== player.vehicle)
-    .sort((a, b) => a.order - b.order);
-  const uses = new Map(player ? [[player.driver, 1]] : []); // each driver about equally often
-  const bots = [];
-  for (const most of [1, 2]) {
-    for (const p of pairs) {
-      if (bots.length === RACERS - (player ? 1 : 0) || bots.includes(p) || (uses.get(p.driver) ?? 0) >= most) continue;
-      uses.set(p.driver, (uses.get(p.driver) ?? 0) + 1);
-      bots.push(p);
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  const teams = [...TEAMS].sort(() => Math.random() - 0.5);
+  if (player) teams.push(...teams.splice(teams.findIndex((t) => t.id === player.driver.team), 1)); // your team starts last
+  const painted = new Map(player ? [[player.vehicle, 1]] : []);
+  const entries = [];
+  for (const team of teams) {
+    const pair = DRIVERS.filter((d) => d.team === team.id).sort((a) => (player && a === player.driver ? 1 : -1));
+    for (const driver of pair) {
+      const you = player && driver === player.driver;
+      const vehicle = you ? player.vehicle : pick(VEHICLES);
+      const n = you ? 0 : painted.get(vehicle) ?? 0;
+      if (!you) painted.set(vehicle, n + 1);
+      entries.push({ name: driver.name, ride: vehicle.name, stats: combine(driver, vehicle), player: you || undefined, driver, vehicle, team,
+        paint: vehicle.paint[n % vehicle.paint.length] });
     }
   }
-  const painted = new Map(player ? [[player.vehicle, 1]] : []);
-  return [...bots, ...(player ? [{ ...player, player: true }] : [])].map(({ driver, vehicle, player: you }) => {
-    const n = you ? 0 : painted.get(vehicle) ?? 0;
-    if (!you) painted.set(vehicle, n + 1);
-    return { name: driver.name, ride: vehicle.name, stats: combine(driver, vehicle), player: you, driver, vehicle, paint: vehicle.paint[n % vehicle.paint.length] };
-  });
+  return entries.slice(-RACERS);
 }
 
 async function makeView({ driver, vehicle, paint }) {
@@ -87,7 +87,11 @@ async function startRace(trackId, player, level) {
   }
   const race = new Race(track, entries, level);
   const scene = new THREE.Scene(), particles = new Particles(), skids = new SkidMarks(), sky = new Sky(track.look, track.lamps);
-  race.racers.forEach((racer, i) => { racer.view = views[i]; });
+  race.racers.forEach((racer, i) => {
+    racer.view = views[i];
+    const sign = views[i].root.getObjectByName('placeholder-label'); // only shown on the select screen
+    if (sign) sign.visible = false;
+  });
   scene.fog = sky.fog;
   scene.add(track.group, sky.group, particles.mesh, skids.mesh, ...views.map((v) => v.root));
   // dust kicked up from each kind of ground, in that ground's colours

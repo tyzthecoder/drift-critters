@@ -1,8 +1,8 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
 import { TUNING } from './car.js';
 import { TIER_COLORS } from './effects.js';
-import { LAPS } from './race.js';
-import { DIFFICULTIES, DRIVERS, statBars, VEHICLES } from './roster.js';
+import { LAPS, POINTS } from './race.js';
+import { DIFFICULTIES, DRIVERS, NEEDS_MODEL, statBars, teamOf, VEHICLES } from './roster.js';
 import { TRACKS } from './tracks.js';
 
 const $ = (id) => document.getElementById(id);
@@ -123,6 +123,9 @@ export function buildMenus(onDo, onChoice) {
     saveSettings();
     const { driver, vehicle } = chosen();
     if (!driver || !vehicle) return; // an old saved choice that no longer exists, fixed a moment later
+    const about = $('driver-about');
+    about.replaceChildren(make('b', '', `${driver.name} · ${teamOf(driver).name}`), driver.about);
+    if (NEEDS_MODEL.includes(driver.id)) about.append(make('div', 'temp', 'Placeholder model for now'));
     for (const id of ['driver-bars', 'vehicle-bars']) {
       const bars = $(id);
       if (!bars.children.length) for (const { name } of statBars(driver, vehicle)) {
@@ -135,7 +138,7 @@ export function buildMenus(onDo, onChoice) {
     onChoice();
   };
   const next = () => onDo('next');
-  cards('driver-cards', 'driver', DRIVERS, card, changed, next);
+  cards('driver-cards', 'driver', DRIVERS, (b, d) => { b.append(teamChip(teamOf(d)), d.name, make('small', '', teamOf(d).name)); }, changed, next);
   cards('vehicle-cards', 'vehicle', VEHICLES, card, changed, next);
   cards('track-cards', 'track', TRACKS, (b, plan) => {
     b.append(plan.name);
@@ -193,7 +196,6 @@ export function prepareHud(track) {
   map = { picture, place, pen: $('minimap').getContext('2d') };
 }
 
-const DOTS = ['#8573a8', '#58aea6', '#e8bd66', '#7fb2cc', '#8db96b'];
 export function updateHud(race) {
   if (performance.now() > hideAt) $('message').textContent = '';
   const racer = race?.player;
@@ -213,12 +215,11 @@ export function updateHud(race) {
   const { pen, picture, place } = map;
   pen.clearRect(0, 0, 200, 200);
   pen.drawImage(picture, 0, 0);
-  let k = 0;
-  const dots = race.racers.map((r) => [r, r === racer ? '#d66a60' : DOTS[k++]]);
+  const dots = race.racers.map((r) => [r, r === racer ? '#ffffff' : r.team?.color ?? '#8573a8']);
   for (const [r, color] of dots.sort(([a]) => (a === racer ? 1 : -1))) {
     pen.beginPath();
     pen.arc(...place(r.car.position), r === racer ? 9 : 6, 0, 7);
-    Object.assign(pen, { fillStyle: color, strokeStyle: r === racer ? '#fff8e8' : '#2f2836', lineWidth: r === racer ? 4 : 2 });
+    Object.assign(pen, { fillStyle: color, strokeStyle: r === racer ? racer.team?.color ?? '#d66a60' : '#2f2836', lineWidth: r === racer ? 4 : 2 });
     pen.fill();
     pen.stroke();
   }
@@ -230,10 +231,27 @@ export function fillResults(race, newRecord) {
   $('results-rows').replaceChildren(...race.order.map((r) => {
     const row = make('tr', r === you ? 'you' : '');
     const name = make('td', '', r === you ? `${r.name} (you)` : r.name);
+    if (r.team) name.prepend(teamChip(r.team));
     name.append(make('small', '', `  ${r.ride}`));
     row.append(make('td', '', r.place), name, make('td', '', r.finished === null ? 'still racing' : clock(r.finished)),
       make('td', '', r.laps.length ? clock(Math.min(...r.laps)) : ''));
     return row;
   }));
   $('results-note').textContent = newRecord ? `New best lap: ${clock(bestLap(race.track.id))}!` : '';
+  // team score: both teammates' points added up
+  const teams = new Map();
+  for (const r of race.order) if (r.team) teams.set(r.team, (teams.get(r.team) ?? 0) + (POINTS[r.place - 1] ?? 0));
+  const box = $('results-teams');
+  box.replaceChildren(...[...teams].sort((a, b) => b[1] - a[1]).map(([team, points], i) => {
+    const item = make('div', team === you.team ? 'mine' : '');
+    item.append(make('b', '', `${i + 1}`), teamChip(team), make('span', '', team.name), make('em', '', `${points} pts`));
+    return item;
+  }));
+}
+
+export function teamChip(team) {
+  const chip = make('i', 'team', team.badge);
+  chip.style.background = team.color;
+  chip.title = team.name;
+  return chip;
 }

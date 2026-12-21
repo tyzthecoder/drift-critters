@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { standIn } from './standins.js';
 
 const loader = new GLTFLoader();
 const files = new Map();     // path -> promise, so every file is fetched once
@@ -58,8 +59,10 @@ function placeholder(path) {
 }
 
 // name is 'drivers/cat', 'vehicles/kart', 'props/pine'... Every call returns a fresh copy.
+const missing = new Set(); // asked for once and not there: don't ask the server again
 export async function loadModel(name, paint) {
   const path = `models/${name}.glb`;
+  if (missing.has(path)) return (name.startsWith('drivers/') && standIn(name.slice(8))) || placeholder(path);
   if (!files.has(path)) files.set(path, loader.loadAsync(path));
   try {
     const scene = (await files.get(path)).scene.clone();
@@ -67,6 +70,9 @@ export async function loadModel(name, paint) {
     return scene;
   } catch (error) {
     files.delete(path);
+    missing.add(path);
+    const stand = name.startsWith('drivers/') && standIn(name.slice(8));
+    if (stand) return stand; // a known character without its Blender model yet
     console.error(`Missing model file: ${path}`, error);
     return placeholder(path);
   }

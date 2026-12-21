@@ -1,12 +1,27 @@
 // Who can race and in what. Every stat multiplies a number in TUNING (car.js), 1 = unchanged.
 // drift = how fast a drift charges the boost. weight = who gets pushed in a collision.
 
-export const DRIVERS = [
-  { id: 'cat', name: 'Biscuit', about: 'Good at everything, thinks about nothing', stats: { topSpeed: 1, acceleration: 1, grip: 1, drift: 1, weight: 1 } },
-  { id: 'dog', name: 'Waffles', about: 'Half asleep, hard to push around', stats: { topSpeed: 1.01, acceleration: 0.9, grip: 1.05, drift: 0.92, weight: 1.25 } },
-  { id: 'frog', name: 'Lily', about: 'Springs off the line, easily startled', stats: { topSpeed: 0.99, acceleration: 1.18, grip: 1.08, drift: 1.02, weight: 0.8 } },
-  { id: 'skeleton', name: 'Rattles', about: 'No muscles, all drift', stats: { topSpeed: 1.005, acceleration: 1, grip: 0.88, drift: 1.18, weight: 0.7 } },
+// The eight drivers, in teams of two. Stats fit the animal: 1 = average.
+// Models: models/drivers/<id>.glb. Elf, toucan, sloth and otter use stand-ins from standins.js until theirs exist.
+export const TEAMS = [
+  { id: 'pets', name: 'Pets', color: '#d66a60', badge: '🐾' },
+  { id: 'holiday', name: 'Holiday', color: '#8573a8', badge: '🎃' },
+  { id: 'rainforest', name: 'Rainforest', color: '#5d9b4f', badge: '🌴' },
+  { id: 'riverside', name: 'Riverside', color: '#4f8fbf', badge: '🌊' },
 ];
+
+export const DRIVERS = [
+  { id: 'cat', team: 'pets', name: 'Biscuit', about: 'Good at everything, thinks about nothing', stats: { topSpeed: 1, acceleration: 1, grip: 1, drift: 1, weight: 1 } },
+  { id: 'dog', team: 'pets', name: 'Waffles', about: 'Half asleep, hard to push around', stats: { topSpeed: 1.01, acceleration: 0.9, grip: 1.05, drift: 0.92, weight: 1.25 } },
+  { id: 'skeleton', team: 'holiday', name: 'Rattles', about: 'No muscles, all drift', stats: { topSpeed: 1.0, acceleration: 1, grip: 0.88, drift: 1.22, weight: 0.7 } },
+  { id: 'elf', team: 'holiday', name: 'Tinsel', about: 'Delivers presents at 100 km/h', stats: { topSpeed: 0.99, acceleration: 1.08, grip: 1.06, drift: 1.06, weight: 0.75 } },
+  { id: 'toucan', team: 'rainforest', name: 'Mango', about: 'All beak, no brakes, first off the line', stats: { topSpeed: 0.98, acceleration: 1.24, grip: 0.97, drift: 1.03, weight: 0.65 } },
+  { id: 'sloth', team: 'rainforest', name: 'Drowsy', about: 'Takes ages to get going, then never stops', stats: { topSpeed: 1.035, acceleration: 0.78, grip: 1.0, drift: 0.94, weight: 1.5 } },
+  { id: 'frog', team: 'riverside', name: 'Lily', about: 'Springs off the line, easily startled', stats: { topSpeed: 0.99, acceleration: 1.18, grip: 1.08, drift: 1.02, weight: 0.8 } },
+  { id: 'otter', team: 'riverside', name: 'Pebble', about: 'Slick in the river, glued to the road', stats: { topSpeed: 1.0, acceleration: 1.02, grip: 1.18, drift: 0.96, weight: 0.95 } },
+];
+export const teamOf = (driver) => TEAMS.find((t) => t.id === driver.team);
+export const NEEDS_MODEL = ['elf', 'toucan', 'sloth', 'otter']; // stand-ins for now, see NOTES.md
 
 // paint: other colours for the same model, so two karts in one race don't look alike
 export const VEHICLES = [
