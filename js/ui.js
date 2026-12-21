@@ -40,7 +40,18 @@ let current = 'loading';
 export const screen = () => current;
 
 // shows one screen, or none during the race
+const TIPS = [
+  'Steer into a drift to charge blue, orange, then purple sparks faster.',
+  'Press accelerate just as the 2 shows for a rocket start. Too early and you spin!',
+  'Press drift in the air off a jump to do a trick, then land it for a boost.',
+  'Sit right behind someone to catch their slipstream.',
+  'Cones, crates and fences go flying if you hit them, but they slow you down a bit.',
+  'In Aviator Danger, the sharp path is faster but has no barriers.',
+  'Sand pits pull you in: steer outwards to escape.',
+  'Your teammate\'s points count towards your team score.',
+];
 export function show(name) {
+  if (name === 'loading') $('tip').textContent = `Tip: ${TIPS[Math.floor(Math.random() * TIPS.length)]}`;
   for (const section of document.querySelectorAll('.screen')) section.hidden = section.id !== name;
   current = name;
   document.activeElement?.blur();

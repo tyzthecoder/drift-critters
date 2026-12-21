@@ -100,3 +100,4 @@ i.team { display: inline-block; font-style: normal; font-size: .75em; width: 1.5
 #driver-cards .card small { font-size: 13px; }
 #driver-about { background: #2f2836aa; border-radius: 16px; padding: 8px 14px; font-weight: 500; font-size: 16px; text-align: left; }
 #driver-about b { display: block; font-size: 19px; }
+#tip { max-width: 520px; font-size: 20px; opacity: .9; }

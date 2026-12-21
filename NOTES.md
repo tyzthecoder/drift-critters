@@ -1,0 +1,45 @@
+# Drift Critters: where things are at
+
+Branch: `phase1-wip`. Never push to `main` until it's tested.
+
+## Test it
+
+1. `git pull`, then `npx serve .` in this folder, then open the link in Chrome.
+2. Jump straight into a race: `?quick=city&driver=cat&vehicle=kart` (tracks: `lakeside`, `autumn`, `graveyard`, `city`, `oasis`, `aviator`; add `&level=hard`).
+3. `check-models.html` shows every driver in every vehicle from four sides.
+4. `test.html` runs the driving checks (it takes a few minutes, it races bots on every track).
+5. `?test` stops the game clock so automated tests can step it with `game.advance(seconds)`.
+
+## Done
+
+- **Phase 1:** stretched select preview fixed (drawn into its own viewport right of the menu, 3/4 angle), drivers sit upright in every vehicle,
+  tricks, rocket start, slipstream, skid marks, speed lines, FOV punch on boost, boost stretch, twin boost flames, dust that matches the ground,
+  synthesized sounds for anything without a file (ting per tier, whoosh, landing, wall, trick, thunder, smash). Soft shadows.
+- **Track system (track.js):** road point tags `deck`, `roof`, `gap`, `stairs`, `tunnel`, `open`; raised roads on pillars, road over road,
+  walls with a top and bottom (cars drive over and under them), fall-off detection with a rescue balloon, track forces (`track.forces`),
+  per-frame animations (`track.animations`), themes in `js/themes/` (city, desert, sky), paved split paths (`shortcut.paved`, `split: true`).
+- **Phase 2: City Scramble** to the drawing: start between buildings, roundabout, tunnel into the car park, spiral up, rooftops with a gap jump,
+  down a huge staircase, back through the city. Shops and flats, billboards, pigeons that fly off, market alley shortcut.
+- **Phase 3: Outback Oasis** to the drawing: towers, step pyramid with torches, treasure and wobbling mummies, oasis with palms,
+  whirlpool sand pit, cacti, heat haze.
+- **Phase 4: Aviator Danger** to the drawing: floating road over pink clouds, giant balloon with ropes at turn 1, split path
+  (sharp with a speed pad and no barriers, or wide with push panels), descent into a storm with rain and lightning, climb back out.
+- **Phase 5:** 8 drivers in 4 teams with stats and Blender models, team chips on the select screen, 8 racers in team pairs,
+  team colours on the minimap, team score on the results.
+- **Smashables:** cones, fences, bushes, pumpkins, gravestones, crates, barrels, bins, clay pots and hay bales fly off when hit and come back later
+  (`BREAKABLE` in track.js; procedural ones in props.js).
+- **Music:** a different tune per track made in code (`look.music`, music.js), Music on/off button.
+
+## Half done / not started
+
+- **Phase 6:** Grand Prix cups, standings, podium, Time Trial with ghost. `cup` is already set on each new track
+  (`city`, `desert`, `grass`) and `POINTS` is in race.js.
+- **Phase 7:** the other 9 tracks. Lakeside, Maple Ridge and Gloomy Graveyard are still "Classic" and can be reworked into the cups.
+- **Phase 8:** settings screen with volume sliders and controls, gamepad check, a full bug hunt on real hardware.
+
+## Numbers to play with
+
+- Driving: `TUNING` in car.js (try `driftGrip`, `topSpeed`, `acceleration`, `boostSpeed`, `grip`).
+- Camera: `CAMERA` in camera.js. Shadows: `SHADOWS` in sky.js. Bots: `BOTS` in bots.js.
+- City: `CITY` in themes/city.js. Desert pit and mummies: `DESERT` in themes/desert.js. Sky clouds, storm, push panels: `SKY` in themes/sky.js.
+- Smashables: `BREAKABLE` and `SMASH` in track.js.
