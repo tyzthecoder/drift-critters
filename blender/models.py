@@ -633,78 +633,49 @@ def build_chad():
     b.build("body",root,c.material())
     return root
 
-def fringe_lock(b, points, shade="yellow"):
-    """Flattened, swept four-sided strands: wide at the root, razor-tapered at the end."""
-    rings=[]
-    for x,y,z,w,d in points:
-        rings.append([head_point(q) for q in [(x-w,y,z),(x,y-d,z+.009),(x+w,y,z),(x,y+d,z-.009)]])
-    b.loft(rings,lambda i,j: shade if j in (0,1) else "tan")
+def skate_hair(b):
+    """One continuous angular hairstyle around the head, with jagged fringe and nape."""
+    # Front at index zero, then around the right ear, back and left ear.
+    # Alternating long tips and short valleys give a spiky silhouette, rather
+    # than individual tubes or disconnected strands.
+    edge_z = [.248,.375,.293,.366,.245,.320,.185,.251,.149,.217,.108,.193,.132,.201,.093,.202,.121,.197,.107,.208,.139,.230,.16,.273,.238,.346,.276,.381]
+    n=len(edge_z)
+    inner=[]; edge=[]; middle=[]; shoulder=[]; top=[]
+    # A few uneven crown points peek out around the backwards cap.
+    crown_spikes={2:(.045,.060),5:(.065,.037),9:(.036,.036),19:(.043,.037),23:(.064,.045),26:(.042,.065)}
+    for i,z in enumerate(edge_z):
+        a=math.tau*i/n
+        x,y=math.sin(a),-math.cos(a)
+        skull=math.sqrt(max(.15,1-((z-.23)/.264)**2))
+        # Fit the lower edge to the head; longer points at ears and neck.
+        rx=.217*skull+.036; ry=.22*skull+.033
+        if z<.20: rx+=.008; ry+=.012
+        inner.append(head_point((x*rx*.74,y*ry*.74-.02,z+.024)))
+        edge.append(head_point((x*rx,y*ry-.02,z)))
+        midz=.40 if abs(y)>.6 else .362
+        midr=math.sqrt(max(.2,1-((midz-.23)/.264)**2))
+        middle.append(head_point((x*(.217*midr+.045),y*(.22*midr+.049)-.02,midz)))
+        extra,up=crown_spikes.get(i,(0,0))
+        shoulder.append(head_point((x*(.194+extra),y*(.187+extra)-.016,.447+up)))
+        top.append(head_point((x*.072,y*.063-.015,.518)))
+    b.loft([inner,edge,middle,shoulder,top],lambda band,j:"tan" if band==0 else "yellow")
 
 def build_skate():
     root = new_root("toucan")
     c=human_face("skate","sleepy","brown")
-    # No painted helmet-like hair band; the real swept fringe supplies the silhouette.
     c.rect(0,113,128,15,"skin")
     b=Solid(c)
     critter_body(b,"ink","ink","metal","seat","skin",sleeve="metal",thin=1.08,baggy=True,foot="ink",layered=True)
     human_head(b,.217,.264,.79)
-    # A continuous blond underlayer and individually shaped asymmetrical strands.
-    b.ball(head_point((0,.005,.405)),(.192,.169,.105),"tan",9,5)
-    locks=[
-      [(-.15,-.065,.440,.033,.034),(-.184,-.145,.397,.034,.021),(-.211,-.180,.337,.019,.014),(-.214,-.198,.275,.002,.002)],
-      [(-.111,-.075,.471,.041,.036),(-.143,-.172,.424,.037,.022),(-.166,-.224,.360,.019,.012),(-.197,-.237,.316,.002,.002)],
-      [(-.067,-.065,.477,.042,.040),(-.108,-.184,.434,.038,.024),(-.127,-.231,.380,.020,.013),(-.170,-.242,.336,.002,.002)],
-      [(-.025,-.064,.493,.039,.047),(-.047,-.192,.447,.038,.026),(-.068,-.230,.385,.020,.013),(-.109,-.248,.289,.002,.002)],
-      [(.017,-.066,.492,.040,.043),(.004,-.193,.460,.036,.026),(-.010,-.226,.397,.018,.015),(-.053,-.240,.351,.002,.002)],
-      [(.058,-.071,.480,.040,.041),(.032,-.184,.433,.039,.023),(.027,-.235,.365,.020,.015),(-.006,-.241,.315,.002,.002)],
-      [(.102,-.065,.465,.037,.039),(.101,-.183,.428,.034,.024),(.084,-.227,.372,.018,.013),(.057,-.240,.345,.002,.002)],
-      [(.142,-.048,.446,.038,.037),(.146,-.162,.401,.034,.022),(.167,-.218,.353,.020,.012),(.147,-.228,.281,.002,.002)],
-      [(.179,-.006,.411,.034,.032),(.195,-.100,.373,.033,.022),(.204,-.166,.317,.017,.012),(.195,-.190,.250,.002,.002)],
-      [(-.184,.004,.410,.027,.025),(-.208,-.056,.357,.029,.018),(-.202,-.119,.293,.002,.002)],
-    ]
-    for i,lock in enumerate(locks):
-        fringe_lock(b,lock,"yellow" if i in (0,2,3,5,7,9) else "tan")
-    # Backward cap: rounded crown sitting back on the hair, a curved bill and
-    # a slim front opening that leaves the messy fringe visible.
-    b.ball(head_point((0,.073,.443)),(.205,.185,.105),"ink",12,5)
-    b.hull([(.148,.162,.733,.777),(.215,.166,.730,.773),(.292,.140,.724,.755),(.346,.086,.727,.750)],
+    # A smaller cap set further back so the crown and fringe remain visible.
+    b.ball(head_point((0,.115,.441)),(.188,.165,.099),"ink",12,5)
+    b.hull([(.148,.158,.733,.777),(.215,.166,.730,.773),(.292,.140,.724,.755),(.346,.086,.727,.750)],
            "iron",8,2.6)
-    # b.hull is in world coordinates; the bill starts inside the crown.
     material=c.material()
     b.build("body",root,material)
-    # Hair is a separate skinned-to-head accessory. It overlaps the scalp
-    # and moves with the same driver transform, so delicate strand booleans
-    # cannot destroy the body mesh.
     hair=Solid(c)
-    # Full blond scalp underneath the rear-facing cap. The underlayer
-    # follows the skull into the nape and wraps forward behind both ears.
-    hair.ball(head_point((0,.115,.287)),(.165,.119,.155),"tan",12,6)
-    for side in (-1,1):
-        hair.ball(head_point((side*.154,.082,.304)),(.071,.104,.116),"tan",8,5)
-    rear_locks = [
-      [(-.155,.103,.423,.039,.039),(-.181,.151,.344,.039,.025),(-.191,.163,.247,.026,.016),(-.176,.177,.160,.002,.002)],
-      [(-.107,.155,.422,.044,.037),(-.128,.218,.343,.043,.027),(-.135,.247,.220,.026,.018),(-.118,.230,.111,.002,.002)],
-      [(-.055,.185,.422,.041,.039),(-.065,.233,.331,.046,.030),(-.073,.254,.218,.027,.018),(-.091,.222,.102,.002,.002)],
-      [(0,.195,.423,.039,.038),(.008,.244,.341,.043,.027),(-.009,.258,.218,.029,.017),(.017,.215,.077,.002,.002)],
-      [(.058,.173,.416,.043,.040),(.074,.232,.335,.042,.027),(.064,.254,.217,.026,.019),(.083,.224,.106,.002,.002)],
-      [(.114,.142,.419,.043,.038),(.138,.208,.335,.041,.027),(.145,.230,.229,.026,.018),(.130,.223,.125,.002,.002)],
-      [(.167,.085,.402,.034,.032),(.190,.139,.344,.039,.025),(.199,.161,.237,.022,.016),(.184,.177,.163,.002,.002)],
-    ]
-    for i,lock in enumerate(rear_locks):
-        fringe_lock(hair,lock,"yellow" if i in (0,2,4,6) else "tan")
-    # Joining closed overlapping hair strands (rather than boolean-fusing
-    # their pointed ends) avoids tiny broken triangles at the scalp.
-    parts=[]
-    for bm in hair.shapes:
-        mesh=bpy.data.meshes.new("hair_layer")
-        bm.to_mesh(mesh); bm.free(); mesh.materials.append(material); mesh.shade_flat()
-        obj=bpy.data.objects.new("hair_layer",mesh)
-        root.users_collection[0].objects.link(obj); obj.parent=root; parts.append(obj)
-    bpy.context.view_layer.update()
-    for obj in bpy.context.view_layer.objects: obj.select_set(obj in parts)
-    bpy.context.view_layer.objects.active=parts[0]
-    bpy.ops.object.join()
-    parts[0].name="hair_back"
+    skate_hair(hair)
+    hair.build("hair",root,material)
     return root
 
 def build_rivet():

@@ -377,7 +377,7 @@ export function buildMenus(onDo, onChoice) {
   const next = () => onDo('next');
   const portrait = (b, d) => {
     const image = document.createElement('img');
-    image.src = `models/portraits/${d.id}.webp?v=hair`;
+    image.src = `models/portraits/${d.id}.webp?v=spikes`;
     image.alt = ''; image.draggable = false; image.decoding = 'async';
     b.append(image, make('span', 'driver-name', d.name));
   };
