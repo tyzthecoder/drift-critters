@@ -73,6 +73,35 @@ function lineUp(player, alone = false) {
   return entries.slice(-RACERS);
 }
 
+// a little floating label with a player's name, always facing the camera
+const NAMETAG = { height: 2.7, size: 0.5 }; // metres above the kart, metres tall
+function nameTag(text, color = '#d66a60') {
+  const canvas = document.createElement('canvas'), pen = canvas.getContext('2d');
+  const font = 'bold 44px Fredoka, sans-serif';
+  pen.font = font;
+  const w = Math.ceil(pen.measureText(text).width) + 40;
+  canvas.width = w;
+  canvas.height = 64;
+  pen.font = font;
+  pen.fillStyle = '#2f2836';
+  pen.beginPath();
+  pen.roundRect(0, 4, w, 56, 28);
+  pen.fill();
+  pen.fillStyle = color;
+  pen.fillRect(14, 50, w - 28, 5);
+  pen.fillStyle = '#fff8e8';
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  pen.fillText(text, w / 2, 32);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthWrite: false, fog: false }));
+  tag.scale.set(NAMETAG.size * w / 64, NAMETAG.size, 1);
+  tag.position.y = NAMETAG.height;
+  tag.renderOrder = 10;
+  return tag;
+}
+
 async function makeView({ driver, vehicle, paint }) {
   return new CarView(...await Promise.all([loadModel(`vehicles/${vehicle.id}`, paint), loadModel(`drivers/${driver.id}`)]));
 }
@@ -94,7 +123,10 @@ async function startRace(trackId, player, level, entries = lineUp(player, ui.set
   }
   const race = new Race(track, entries, level);
   const scene = new THREE.Scene(), particles = new Particles(), skids = new SkidMarks(), sky = new Sky(track.look, track.lamps);
-  race.racers.forEach((racer, i) => { racer.view = views[i]; });
+  race.racers.forEach((racer, i) => {
+    racer.view = views[i];
+    if (racer.human && !racer.player) racer.view.root.add(nameTag(racer.name, racer.team?.color)); // your friends, online
+  });
   scene.fog = sky.fog;
   scene.add(track.group, sky.group, particles.mesh, skids.mesh, ...views.map((v) => v.root));
   // dust kicked up from each kind of ground, in that ground's colours
@@ -477,7 +509,11 @@ function sideView(scene, eye, fov, distance, fit, aim) {
 
 let online = null;
 const $ = (id) => document.getElementById(id);
-const myself = () => ({ name: DRIVERS.find((d) => d.id === $('online-driver').value)?.name, driver: $('online-driver').value, vehicle: $('online-vehicle').value });
+// your name in the lobby, on the results and on the tag above your kart: what you typed, or your driver's name
+const myself = () => ({ name: $('online-name').value.trim().slice(0, 12) || DRIVERS.find((d) => d.id === $('online-driver').value)?.name,
+  driver: $('online-driver').value, vehicle: $('online-vehicle').value });
+$('online-name').value = ui.settings.playerName ?? '';
+$('online-name').onchange = () => { ui.settings.playerName = $('online-name').value.trim(); ui.saveSettings(); online?.update(myself()); };
 for (const [id, list, key] of [['online-driver', DRIVERS, 'driver'], ['online-vehicle', VEHICLES, 'vehicle'], ['online-track', TRACKS, 'track']]) {
   const box = $(id);
   for (const item of list) box.append(new Option(item.name, item.id));
@@ -510,7 +546,7 @@ function leaveOnline() {
 // the same line-up for everybody: the real players at the back, bots in front, at most 8
 function onlineLineUp() {
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
-  const humans = online.players.map((p) => ({ driver: p.driver, vehicle: p.vehicle, owner: p.id }));
+  const humans = online.players.map((p) => ({ driver: p.driver, vehicle: p.vehicle, owner: p.id, nick: p.name }));
   const taken = new Set(humans.map((h) => h.driver));
   const bots = DRIVERS.filter((d) => !taken.has(d.id)).sort(() => Math.random() - 0.5)
     .slice(0, Math.max(0, RACERS - humans.length)).map((d) => ({ driver: d.id, vehicle: pick(VEHICLES).id, owner: 'bot' }));
@@ -522,9 +558,9 @@ function onlineLineUp() {
   });
 }
 function entriesFrom(setup) {
-  return setup.entries.map(({ driver: d, vehicle: v, paint, owner }) => {
+  return setup.entries.map(({ driver: d, vehicle: v, paint, owner, nick }) => {
     const driver = DRIVERS.find((x) => x.id === d) ?? DRIVERS[0], vehicle = VEHICLES.find((x) => x.id === v) ?? VEHICLES[0];
-    return { name: driver.name, ride: vehicle.name, stats: combine(driver, vehicle), driver, vehicle, owner,
+    return { name: owner === 'bot' ? driver.name : nick || driver.name, ride: vehicle.name, stats: combine(driver, vehicle), driver, vehicle, owner, human: owner !== 'bot',
       team: TEAMS.find((t) => t.id === driver.team), paint: vehicle.paint[paint % vehicle.paint.length], player: owner === online.id || undefined };
   });
 }
@@ -677,7 +713,7 @@ function frame(now, draw = true) {
 }
 
 // for tweaking in the browser console, for example game.TUNING.driftGrip = 3
-window.game = { TUNING, CAMERA, BOTS, renderer, camera, sound, settings: ui.settings };
+window.game = { TUNING, CAMERA, BOTS, renderer, camera, sound, settings: ui.settings, nameTag };
 // ?test stops the clock so automatic tests can step the game frame by frame: game.advance(seconds, drawLast)
 let fakeNow = 0;
 window.game.advance = (seconds, drawLast = true) => {

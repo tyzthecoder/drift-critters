@@ -133,3 +133,4 @@ table.controls td { padding: 4px 12px; }
 #online.hosting #online-wait { display: none; }
 #results-lobby, #results[data-mode=online] [data-do=restart], #results[data-mode=online] [data-do=quit] { display: none; }
 #results[data-mode=online] #results-lobby { display: inline-block; }
+#online-name { width: 12em; text-align: center; }
