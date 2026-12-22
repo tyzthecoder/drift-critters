@@ -103,6 +103,7 @@ export async function instancedProp(name, spots, paint = {}) {
     const mesh = new THREE.InstancedMesh(PROPS[name](), COLORED, spots.length);
     spots.forEach((spot, i) => place(mesh, spot, i));
     mesh.castShadow = true;
+    mesh.receiveShadow = true;
     mesh.frustumCulled = !spots.some((s) => s.breakable);
     group.add(mesh);
     return group;
@@ -120,7 +121,7 @@ export async function instancedProp(name, spots, paint = {}) {
     mine.forEach((spot, i) => place(mesh, spot, i));
     if (mine.some((s) => s.breakable)) mesh.frustumCulled = false; // smashed bits fly off
     mesh.castShadow = name !== 'boost_pad';
-    mesh.receiveShadow = name === 'boost_pad';
+    mesh.receiveShadow = true;
     group.add(mesh);
   }
   return group;

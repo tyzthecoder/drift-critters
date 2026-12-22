@@ -3,6 +3,6 @@
 // per-frame movement to track.animations.
 import { buildCity } from './themes/city.js';
 import { buildDesert } from './themes/desert.js';
-import { buildSky } from './themes/sky.js';
+import { buildSky } from './themes/sky.js?v=20261222-lighting';
 
 export const THEMES = { city: buildCity, desert: buildDesert, sky: buildSky };

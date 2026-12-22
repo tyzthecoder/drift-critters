@@ -26,7 +26,7 @@ const read = (key, fallback) => {
 const write = (key, value) => {
   try { localStorage.setItem(`drift-critters-${key}`, JSON.stringify(value)); } catch { /* private window: just don't remember */ }
 };
-export const settings = read('settings', { pixels: true, pixelSize: 2, sound: true, music: true, driver: 'cat', vehicle: 'kart', track: 'lakeside', level: 'normal', mode: 'single', cup: 'city' });
+export const settings = read('settings', { pixels: true, pixelSize: 2, shadowQuality: 'high', sound: true, music: true, driver: 'cat', vehicle: 'kart', track: 'lakeside', level: 'normal', mode: 'single', cup: 'city' });
 // how many rows of pixels the game is drawn with when the pixel look is on
 export const PIXEL_SIZES = [{ name: 'chunky', lines: 240 }, { name: 'medium', lines: 320 }, { name: 'fine', lines: 440 }];
 export const saveSettings = () => write('settings', settings);
@@ -430,6 +430,7 @@ function updateBars(id,driver,vehicle){
 }
 
 export function refreshToggles() {
+  for (const b of document.querySelectorAll('[data-do=shadowQuality]')) b.textContent = `Shadows: ${['high','low','off'].includes(settings.shadowQuality) ? settings.shadowQuality : 'high'}`;
   for (const b of document.querySelectorAll('[data-do=pixels]')) b.textContent = `Pixel look: ${settings.pixels ? 'on' : 'off'}`;
   for (const b of document.querySelectorAll('[data-do=pixelsize]')) b.textContent = `Pixels: ${PIXEL_SIZES[settings.pixelSize ?? 2].name}`;
   for (const b of document.querySelectorAll('[data-do=sound]')) b.textContent = `Sound: ${settings.sound ? 'on' : 'off'}`;

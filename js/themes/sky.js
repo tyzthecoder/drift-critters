@@ -190,6 +190,7 @@ export function buildSky(track) {
     sky.fog.color.copy(sky.base.fog).lerp(dark, storm).lerp(white, bright * 0.5);
     sky.dome.material.color.copy(white).lerp(stormTop, storm * 0.85).lerp(white, bright * 0.6);
     sky.ambient.intensity = lerp(sky.base.ambient, sky.base.ambient * 0.45, storm) + bright * 3;
+    sky.fill.intensity = lerp(sky.base.fill, sky.base.fill * 0.35, storm) + bright * 0.6;
     sky.sun.intensity = lerp(sky.base.sun, sky.base.sun * 0.15, storm);
     sky.fog.near = lerp(look.fog[0], 20, storm);
     sky.fog.far = lerp(look.fog[1], 140, storm);

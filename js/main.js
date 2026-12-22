@@ -1,5 +1,5 @@
 import { encodeReplay, decodeReplay, replaySample, REPLAY_RATE } from './replay.js';
-import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261222-vortex';
+import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261222-lighting';
 import * as THREE from 'three';
 import { Sound } from './audio.js';
 import { MENU_MUSIC } from './music.js';
@@ -11,14 +11,14 @@ import { CarView, TUNING } from './car.js';
 import { CAMERA, ChaseCamera } from './camera.js';
 import { Haze, Particles, SkidMarks, SpeedLines } from './effects.js';
 import { listen } from './input.js?v=20261222-touch';
-import { loadModel } from './models.js?v=20261222-rig';
+import { loadModel } from './models.js?v=20261222-lighting';
 import { LAPS, POINTS, Race } from './race.js?v=20261222-free-roam';
 import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261222-vortex';
 import { Lobby } from './online.js';
-import { Sky } from './sky.js';
+import { Sky, shadowQuality } from './sky.js?v=20261222-lighting';
 import { CUPS, TRACKS } from './tracks.js?v=20261222-workshop';
-import { loadTrack } from './track.js?v=20261222-workshop';
-import * as ui from './ui.js?v=20261222-vortex';
+import { loadTrack } from './track.js?v=20261222-lighting';
+import * as ui from './ui.js?v=20261222-lighting';
 
 const STEP = 1 / 60;
 const RACERS = 8;
@@ -31,7 +31,7 @@ catch (error) {
   document.getElementById('tip').textContent = 'Drift Critters needs WebGL. Try a browser with hardware acceleration enabled, then reload.';
   throw error;
 }
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = shadowQuality(ui.settings.shadowQuality) !== 'off';
 renderer.shadowMap.type = THREE.PCFShadowMap; // soft edges, see SHADOWS in sky.js
 const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.1, 400);
 const chase = new ChaseCamera(camera);
@@ -94,7 +94,9 @@ function nameTag(text, color = '#d66a60') {
 }
 
 async function makeView({ driver, vehicle, paint }) {
-  return new CarView(...await Promise.all([loadModel(`vehicles/${vehicle.id}`, paint), loadModel(`drivers/${driver.id}`)]));
+  const view = new CarView(...await Promise.all([loadModel(`vehicles/${vehicle.id}`, paint), loadModel(`drivers/${driver.id}`)]));
+  view.root.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
+  return view;
 }
 
 // player = null: only bots, as a moving picture behind the title
@@ -120,7 +122,7 @@ async function startRace(trackId, player, level, entries = lineUp(player, ['tria
   if (challenge) race.enableDriftChallenge();
   if (practice) race.enablePractice();
   if (player && !online?.racing && ui.settings.mode === 'sprint') race.enableSprint();
-  const scene = new THREE.Scene(), particles = new Particles(), skids = new SkidMarks(), sky = new Sky(track.look, track.lamps);
+  const scene = new THREE.Scene(), particles = new Particles(), skids = new SkidMarks(), sky = new Sky(track.look, track.lamps, ui.settings.shadowQuality);
   race.racers.forEach((racer, i) => {
     racer.view = views[i];
     if (racer.human && !racer.player) racer.view.root.add(nameTag(racer.name)); // your friends, online
@@ -211,7 +213,7 @@ async function makeGhost(trackId) {
   const view = await makeView({ driver, vehicle, paint: vehicle.paint[0] });
   view.root.traverse((o) => {
     if (!o.isMesh) return;
-    o.castShadow = false;
+    o.castShadow = o.receiveShadow = false;
     o.material = [o.material].flat().map((m) => Object.assign(m.clone(), { transparent: true, opacity: GHOST.opacity, depthWrite: false }));
     if (o.material.length === 1) o.material = o.material[0];
   });
@@ -274,7 +276,7 @@ async function openWorldReplay(id,trackId,action) {
     ui.show('loading');
     const driver=DRIVERS.find(d=>d.id===saved.driver),vehicle=VEHICLES.find(v=>v.id===saved.vehicle);
     const [track,view]=await Promise.all([loadTrack(trackId),makeView({driver,vehicle,paint:vehicle.paint[0]})]);
-    const sky=new Sky(track.look,track.lamps), scene=new THREE.Scene();
+    const sky=new Sky(track.look,track.lamps,ui.settings.shadowQuality), scene=new THREE.Scene();
     scene.fog=sky.fog; scene.add(track.group,sky.group,view.root);
     const car={previousPosition:new THREE.Vector3(),position:new THREE.Vector3(),previousQuaternion:new THREE.Quaternion(),
       quaternion:new THREE.Quaternion(),stats:combine(driver,vehicle),topSpeed:TUNING.topSpeed*combine(driver,vehicle).topSpeed,
@@ -341,7 +343,7 @@ function drawReplay(dt,draw) {
   $('replay-speed').textContent=Math.round(r.car.speed*(ui.settings.mph?2.23694:3.6))+(ui.settings.mph?' mph':' km/h');
   $('replay-motion').textContent=r.car.boostLeft?'BOOST':r.car.drifting?'DRIFTING':r.car.carryLeft?'RESCUE':'';
   ui.updateHud(null);lines.draw(0,'#fff',dt);
-  if(draw){if(track.look.haze)haze.render(renderer,r.scene,camera,r.at,track.look.haze);else renderer.render(r.scene,camera);}
+  if(draw){r.sky.contacts.update(track,[r],camera,r.sky.quality);if(track.look.haze)haze.render(renderer,r.scene,camera,r.at,track.look.haze);else renderer.render(r.scene,camera);}
 }
 // ---------------------------------------------------------------- the podium at the end of a Grand Prix
 
@@ -354,8 +356,9 @@ const podium = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(P
   const { scene } = podium;
   scene.background = new THREE.Color('#87aba6');
   scene.fog = new THREE.Fog('#a9cdd0', 25, 60);
-  scene.add(new THREE.AmbientLight(new THREE.Color().setRGB(0.62, 0.74, 0.82), 2.2));
-  const sun = new THREE.DirectionalLight('#fff3df', 2.3);
+  scene.add(new THREE.AmbientLight(new THREE.Color().setRGB(0.62, 0.74, 0.82), 1.1));
+  scene.add(new THREE.HemisphereLight('#c8e9ed', '#a89c80', 0.8));
+  const sun = new THREE.DirectionalLight('#fff3df', 2.6);
   sun.position.set(5, 9, 7);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
@@ -616,8 +619,9 @@ const studio = { scene: new THREE.Scene(), spot: new THREE.Group(), camera: new 
 {
   const { scene, spot } = studio;
   scene.background = new THREE.Color('#87aba6');
-  scene.add(new THREE.AmbientLight(new THREE.Color().setRGB(0.62, 0.74, 0.82), 2.3));
-  const sun = new THREE.DirectionalLight('#fff3df', 2.2);
+  scene.add(new THREE.AmbientLight(new THREE.Color().setRGB(0.62, 0.74, 0.82), 1.1));
+  scene.add(new THREE.HemisphereLight('#c8e9ed', '#a89c80', 0.8));
+  const sun = new THREE.DirectionalLight('#fff3df', 2.6);
   sun.position.set(4, 7, 5);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 });
@@ -834,6 +838,15 @@ async function onlineAct(what) {
 // the menus in order, which depend on the mode: a Grand Prix picks a cup, the others a track
 const steps = () => ['title', 'mode', 'driver', 'vehicle', ui.settings.mode === 'gp' ? 'cup' : 'track'];
 function toggle(setting) {
+  if (setting === 'shadowQuality') {
+    const order = ['high', 'low', 'off'];
+    const quality = ui.settings.shadowQuality = order[(order.indexOf(shadowQuality(ui.settings.shadowQuality)) + 1) % order.length];
+    renderer.shadowMap.enabled = quality !== 'off';
+    game?.sky.setQuality(quality);
+    replayViewer?.sky.setQuality(quality);
+    ui.saveSettings(); ui.refreshToggles();
+    return;
+  }
   if (setting === 'pixelsize') ui.settings.pixelSize = ((ui.settings.pixelSize ?? 2) + 1) % ui.PIXEL_SIZES.length;
   else ui.settings[setting] = !ui.settings[setting];
   ui.saveSettings();
@@ -1020,6 +1033,7 @@ function frame(now, draw = true) {
   const rush = you && !ui.screen() ? Math.max(Math.max(0, you.speed / you.topSpeed - 0.75) * 2.2, you.boostLeft > 0 ? 1 : 0, Math.min(1, you.draft / 1.5) * 0.7) : 0;
   lines.draw(paused || ui.settings.reducedMotion ? 0 : Math.min(1, rush), you?.boostLeft > 0 ? '#fff3c4' : '#ffffff', dt);
   if (!draw) return;
+  sky.contacts.update(track,race.racers,camera,sky.quality);
   if (track.look.haze) haze.render(renderer, scene, camera, race.time, track.look.haze);
   else renderer.render(scene, camera);
 }

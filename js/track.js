@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Builder, COLORED, onMap, seeded, TUFTS } from './builder.js';
-import { instancedProp } from './models.js';
-import { THEMES } from './themes.js';
+import { instancedProp } from './models.js?v=20261222-lighting';
+import { THEMES } from './themes.js?v=20261222-lighting';
 import { buildDecor } from './themes/decor.js?v=20261222-no-flags';
 import { buildGimmicks } from './themes/gimmicks.js';
 import { buildScenery } from './themes/scenery.js';
@@ -515,7 +515,7 @@ export class Track extends World {
 
   buildRoads() {
     const { look, main } = this;
-    const build = new Builder();
+    const build = new Builder(), structures = new Builder();
     const [roadA, roadB] = look.road, grass = look.grass[1];
     const roadTint = new THREE.Color();
     const shoulderTint = new THREE.Color(grass).lerp(new THREE.Color(roadA), 0.17);
@@ -527,9 +527,9 @@ export class Track extends World {
       }
     };
     // a block beside or across the road: from s0 to s1 and d0 to d1, h0 to h1 above the road surface
-    const block = (s0, s1, d0, d1, h0, h1, color) => {
+    const block = (s0, s1, d0, d1, h0, h1, color, target = structures) => {
       const around = [[s0, d0], [s0, d1], [s1, d1], [s1, d0]];
-      build.box(around.map(([s, d]) => main.point(s, d, h0)), around.map(([s, d]) => main.point(s, d, h1)), color);
+      target.box(around.map(([s, d]) => main.point(s, d, h0)), around.map(([s, d]) => main.point(s, d, h1)), color);
     };
     const pillar = look.pillar ?? look.planks;
     for (let i = 0; i < main.segments; i++) {
@@ -592,7 +592,7 @@ export class Track extends World {
         if (cut.samples[i].deck) {
           const a = i * cut.step, b = a + cut.step, under = this.plan.floating ? -2.4 : -0.9;
           const ring = [[a, -h - CURB], [a, h + CURB], [b, h + CURB], [b, -h - CURB]];
-          build.box(ring.map(([s, d]) => cut.point(s, d, under)), ring.map(([s, d]) => cut.point(s, d, -0.02)), pillar[i % 2]);
+          structures.box(ring.map(([s, d]) => cut.point(s, d, under)), ring.map(([s, d]) => cut.point(s, d, -0.02)), pillar[i % 2]);
         }
       }
     } else if (this.shortcut) {
@@ -654,6 +654,9 @@ export class Track extends World {
       this.addWall(l.x, l.z, r.x, r.z, l.y + height, r.y + height, Math.min(l.y, r.y) - 0.5);
     }
     this.group.add(build.mesh(COLORED));
+    const solid = structures.mesh(COLORED);
+    solid.castShadow = true;
+    this.group.add(solid);
     const tunnels = new Builder();
     this.buildTunnels(tunnels);
     if (tunnels.positions.length) { // the camera stays inside them
