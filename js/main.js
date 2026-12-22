@@ -12,12 +12,12 @@ import { CAMERA, ChaseCamera } from './camera.js';
 import { Haze, Particles, SkidMarks, SpeedLines } from './effects.js';
 import { listen } from './input.js?v=20261222-touch';
 import { loadModel } from './models.js?v=20261222-lighting';
-import { LAPS, POINTS, Race } from './race.js?v=20261222-free-roam';
+import { LAPS, POINTS, Race } from './race.js?v=20261222-lapfix';
 import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261222-vortex';
 import { Lobby } from './online.js';
 import { Sky, shadowQuality } from './sky.js?v=20261222-lighting';
 import { CUPS, TRACKS } from './tracks.js?v=20261222-workshop';
-import { loadTrack } from './track.js?v=20261222-lighting';
+import { loadTrack } from './track.js?v=20261222-lapfix';
 import * as ui from './ui.js?v=20261222-barspill';
 
 const STEP = 1 / 60;
@@ -543,15 +543,17 @@ function react() {
       sound.play('whoosh', 0.6, 0.7);
     } else if (event.type === 'respawn' && mine) {
       chase.reset();
+    } else if (event.type === 'checkpointMissed' && mine) {
+      ui.message('Checkpoint missed — lap not counted', 2);
     } else if ((event.type === 'lap' || event.type === 'finish') && mine) {
-      if (race.practice) { ui.message(`Lap ${you.laps.length + 1}`, 1); continue; }
+      if (race.practice) { ui.message(`Lap ${event.lap + 1}`, 1); continue; }
       const previous = ui.bestLap(race.track.id);
       if (!race.driftScore) race.lastLapDelta = previous ? event.time - previous : null;
       const record = !race.driftScore && !race.sprint && ui.submitLap(race.track.id, event.time);
       newRecord ||= record;
       if (event.type === 'lap') {
         sound.play('lap');
-        ui.message(you.laps.length === LAPS - 1 ? 'Final lap!' : `Lap ${you.laps.length + 1}`, 1.6);
+        ui.message(event.lap === race.lapLimit - 1 ? 'Final lap!' : `Lap ${event.lap + 1}`, 1.6);
       } else {
         sound.play('finish');
         ui.message('Finish!', 2.5, true);

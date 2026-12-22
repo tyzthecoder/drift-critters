@@ -160,8 +160,21 @@ export class Race {
     let spot = track.locate(x, z, racer.progress);
     // Track the real distance travelled during a grass/sand/pavement excursion.
     // This permits tight corner cuts, but not jumps to a distant section of the map.
-    const moved = racer.cutPosition ? Math.hypot(x - racer.cutPosition.x, z - racer.cutPosition.z) : 0;
-    racer.cutPosition = { x, z };
+    const previous = racer.cutPosition;
+    const moved = previous ? Math.hypot(x - previous.x, z - previous.z) : 0;
+    racer.cutPosition = { x, y, z };
+    const continuous = previous && moved <= car.speed * dt + 0.5;
+    const gate = continuous && !car.carryLeft && track.finishCrossing(previous, car.position);
+    const completed = racer.laps.length;
+    const nextLap = (completed + 1) * track.length;
+    const missedGate = gate && racer.finished === null && racer.progress > completed * track.length + 30;
+    const nextCheckpoint = (racer.laps.length + 1) * track.checkpoints;
+    // A nearby, connected approach may miss the final projection when cutting
+    // through the grass. Never award a lap from a remote track jump or reversal.
+    const eligible = gate && racer.finished === null &&
+      racer.checkpoint >= nextCheckpoint - 2 &&
+      racer.progress >= nextLap - 75 && racer.progress < nextLap;
+
     if (moved > car.speed * dt + 0.5 || track.plan.floating) racer.cornerCut = null;
     else if (car.grounded && (car.surface === track.offroad || spot?.off > 0)) {
       racer.cornerCut ??= { start: racer.progress, distance: 0 };
@@ -179,8 +192,9 @@ export class Race {
       }
       return; // never advance checkpoints while driving on a lower level or falling
     } else racer.fallFor = 0;
-    if (spot?.ok) {
-      racer.progress += track.gap(racer.progress, spot.s);
+    if (spot?.ok || eligible) {
+      if (spot?.ok) racer.progress += track.gap(racer.progress, spot.s);
+      if (eligible) racer.progress = Math.max(racer.progress, nextLap + 0.001);
       racer.lostFor = 0;
     } else {
       racer.lostFor += dt;
@@ -192,6 +206,7 @@ export class Race {
         return;
       }
       if (!racer.autopilot) {
+        if (missedGate) this.events.push({ type: 'checkpointMissed', racer });
         racer.wrongFor = 0;
         return;
       }
@@ -202,6 +217,8 @@ export class Race {
       racer.checkpoint++;
       if (racer.checkpoint % track.checkpoints === 0) this.finishLap(racer);
     }
+
+    if (missedGate && !racer.autopilot && racer.laps.length === completed) this.events.push({ type: 'checkpointMissed', racer });
 
     const road = spot?.ok ? spot : track.main.sample(racer.progress); // on a shortcut, its own direction counts
     const along = car.velocity.x * road.tx + car.velocity.z * road.tz;
@@ -220,7 +237,7 @@ export class Race {
       racer.finished = this.time;
       racer.autopilot = true; // the player's car drives a lap of honour by itself
     }
-    this.events.push({ type: racer.finished === null ? 'lap' : 'finish', racer, time });
+    this.events.push({ type: racer.finished === null ? 'lap' : 'finish', racer, time, lap: racer.laps.length });
   }
 
   // back to the last checkpoint

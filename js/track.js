@@ -400,10 +400,12 @@ export class Track extends World {
       const a = ribbon.samples[i];
       const y = ribbon.progressOnly ? this.groundHeight(x, z) : lerp(a.y, ribbon.samples[(i + 1) % ribbon.samples.length].y, u); // over a hole too, so falling in is noticed
       const main = ribbon === this.main; // standing on both: the main road's own s is exact, a shortcut's is only stretched to fit
+      // An invisible corridor must not block a real road or a nearby honest
+      // grass projection merely because the corridor overlaps it.
       const better = (than) => !than || off < than.off ||
         (off === than.off && (main !== than.main ? main : Math.abs(this.gap(near, s)) < Math.abs(this.gap(near, than.s))));
       const tx = a.tx, tz = a.tz; // which way this road runs here
-      if (better(best)) best = { s, d, off, y, main, tx, tz, raised: !!(a.deck || a.bridge) };
+      if (better(best)) best = { s, d, off, y, main, tx, tz, raised: !!(a.deck || a.bridge), progressOnly: !!ribbon.progressOnly };
       const delta = Math.abs(this.gap(near, s));
       // A short ground-level corner cut may cross the projection of a tight hairpin.
       // Only extend the normal window after actual off-road travel; never for distant
@@ -412,11 +414,29 @@ export class Track extends World {
       const rejoin = cut && !this.plan.floating && !a.deck && !a.bridge && !a.tunnel && !a.gap
         && off <= 5 && cut.distance >= 12 && cut.distance <= 85
         && delta <= 110 && past >= 0 && past <= Math.min(110, cut.distance * 2.4 + 12);
-      if (better(honest) && (delta < 45 || rejoin)) honest = { s, d, off, y, main, tx, tz, raised: !!(a.deck || a.bridge) };
+      if (better(honest) && (delta < 45 || rejoin)) honest = { s, d, off, y, main, tx, tz, raised: !!(a.deck || a.bridge), progressOnly: !!ribbon.progressOnly };
     }
     if (!best) return null;
     // standing on a piece of road you shouldn't have reached yet is cheating, grass is just grass
-    return honest && (honest.off === 0 || best.off > 0) ? { ...honest, ok: true } : { ...best, ok: false };
+    return honest && (honest.off === 0 || best.off > 0 || best.progressOnly) ? { ...honest, ok: true } : { ...best, ok: false };
+  }
+
+  // A real forward crossing can complete the last checkpoint even when
+  // a wide shortcut briefly loses the road projection near the finish.
+  finishCrossing(previous, position) {
+    if (!previous) return false;
+    const gate = this.main.samples[0];
+    const along = (p) => (p.x - gate.x) * gate.tx + (p.z - gate.z) * gate.tz;
+    const a = along(previous), b = along(position);
+    if (a >= 0 || b < 0 || b <= a) return false;
+    const u = -a / (b - a);
+    const x = lerp(previous.x, position.x, u), z = lerp(previous.z, position.z, u);
+    const d = (x - gate.x) * gate.lx + (z - gate.z) * gate.lz;
+    const width = this.main.edge + (this.plan.floating || gate.deck ? 2 : REACH);
+    if (Math.abs(d) > width) return false;
+    const y = lerp(previous.y, position.y, u);
+    const ground = this.main.height(gate, clamp(d, -this.main.edge, this.main.edge));
+    return y >= ground - (this.plan.floating || gate.deck ? 2.5 : 5);
   }
 
   // metres along the lap for a place `at` metres along the shortcut, and back again

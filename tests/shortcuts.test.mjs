@@ -155,3 +155,51 @@ test('the grass checkpoint route is not a driving surface or a shortcut from els
   assert.ok(Math.abs(r.progress-250)<0.01);
   assert.equal(r.laps.length,0);
 });
+
+test('three consecutive Lakeside laps with the grass shortcut finish exactly once each', () => {
+  const race=raceAt(-8), r=race.player, length=track.length, cut=track.shortcut;
+  race.time=0; r.checkpoint=0;
+  const driveTo = (point) => {
+    const ground=track.raycastDown(point.x,25,point.z,40);
+    point.y=ground.y+.3;
+    r.car.velocity.copy(point).sub(r.car.position).multiplyScalar(30);
+    r.car.position.copy(point); r.car.surface=ground.surface;
+    race.time+=1/30; race.follow(r,1/30);
+  };
+  const line = (a,b) => {
+    const n=Math.ceil(a.distanceTo(b)/.35);
+    for(let i=1;i<=n;i++)driveTo(a.clone().lerp(b,i/n));
+  };
+  for(let lap=0;lap<3;lap++){
+    for(let s=lap===0?-8:18;s<=cut.from;s+=.7)driveTo(track.main.point(s));
+    const merge=track.cutAt(670-cut.from);
+    for(let s=0;s<=merge;s+=.5)driveTo(cut.point(s));
+    const end=track.main.point(length+4,lap%2?12:-12);
+    line(r.car.position.clone(),end);
+    line(end,track.main.point(length+18));
+    assert.equal(r.laps.length,lap+1,'lap '+(lap+1)+' at '+r.progress);
+  }
+  assert.equal(r.finished,r.lapStart);
+  assert.deepEqual(race.events.filter(e=>e.type==='lap'||e.type==='finish').map(e=>[e.type,e.lap]),[['lap',1],['lap',2],['finish',3]]);
+});
+
+test('physical finish crossing restores a nearby missed final projection, but not a remote skip',()=>{
+  const length=track.length;
+  for(const start of [length-50,250]){
+    const race=raceAt(start),r=race.player;
+    const a=track.main.point(length-1,10), b=track.main.point(length+1,10);
+    const place = p => {
+      const ground=track.raycastDown(p.x,20,p.z,30);
+      r.car.position.set(p.x,ground.y+.3,p.z);r.car.surface=ground.surface;
+    };
+    place(a);race.follow(r,.1);
+    r.car.velocity.copy(b).sub(a).multiplyScalar(10);
+    place(b);race.time+=.1;race.follow(r,.1);
+    assert.equal(r.laps.length,start>500?1:0);
+    if(start<500)assert.ok(race.events.some(e=>e.type==='checkpointMissed'));
+    for(let i=0;i<100;i++)race.follow(r,.1);
+    assert.equal(r.laps.length,start>500?1:0);
+    place(a);race.follow(r,.1); // backwards across the line
+    assert.equal(r.laps.length,start>500?1:0);
+  }
+});
