@@ -17,6 +17,8 @@ import { LAPS, POINTS, Race } from './race.js?v=20261222-maps';
 import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261222-maps';
 import { Lobby } from './online.js?v=20261222-maps';
 import { modeName,startSetup,roundStandings,nextCupSetup,cupOrder,driftOrder,driftPoints } from './online-modes.js?v=20261222-maps';
+import { Graphics, CHOICES } from './graphics.js?v=20261222-maps';
+import { isConsole } from './input.js?v=20261222-maps';
 import { Sky, shadowQuality } from './sky.js?v=20261222-maps';
 import { CUPS, TRACKS } from './tracks.js?v=20261222-maps';
 import { loadTrack } from './track.js?v=20261222-maps';
@@ -26,14 +28,22 @@ const STEP = 1 / 60;
 const RACERS = 8;
 
 const canvas = document.getElementById('game');
+window.DRIFT_CRITTERS_STARTED = true; // the page can stop waiting for the game to load, see index.html
+const testing = new URLSearchParams(location.search).has('test');
+const weak = isConsole(navigator.userAgent) || (!!globalThis.matchMedia?.('(pointer: coarse)')?.matches && !globalThis.matchMedia?.('(pointer: fine)')?.matches);
+const graphics = new Graphics({ choice: ui.settings.graphics ?? 'auto', weak: weak && !testing, storage: testing ? null : localStorageOrNothing(), onChange: () => applyGraphics() });
+if (graphics.crashed && ui.settings.graphics) { ui.settings.graphics = 'auto'; ui.saveSettings(); }
+function localStorageOrNothing() { try { return localStorage; } catch { return null; } }
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: ui.settings.pixels !== true }); }
+// smooth edges come from post.js on high graphics, so the canvas doesn't need its own as well
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: ui.settings.pixels !== true && !graphics.now.post, powerPreference: 'high-performance' }); }
 catch (error) {
   document.querySelector('#loading h2').textContent = '3D graphics unavailable';
   document.getElementById('tip').textContent = 'Drift Critters needs WebGL. Try a browser with hardware acceleration enabled, then reload.';
   throw error;
 }
-renderer.shadowMap.enabled = shadowQuality(ui.settings.shadowQuality) !== 'off';
+const shadowsNow = () => graphics.shadows(shadowQuality(ui.settings.shadowQuality));
+renderer.shadowMap.enabled = shadowsNow() !== 'off';
 renderer.shadowMap.type = THREE.PCFShadowMap; // soft edges, see SHADOWS in sky.js
 const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.1, 400);
 const chase = new ChaseCamera(camera);
@@ -43,13 +53,14 @@ sound.musicVolume = ui.settings.music === false ? 0 : 1;
 const lines = new SpeedLines(document.getElementById('lines'));
 const post = new Post();
 const paintPicture = (scene, camera, options) => {
-  if (ui.settings.fancy === false) renderer.render(scene, camera);
+  if (ui.settings.fancy === false || !graphics.now.post || !post.works(renderer)) { post.rest(); renderer.setRenderTarget(null); renderer.render(scene, camera); }
   else post.render(renderer, scene, camera, { smooth: !ui.settings.pixels, ...options });
 };
 // pixel look: draw a fixed number of pixel rows whatever the window size, then stretch it without smoothing
 const resize = () => {
   const rows = ui.PIXEL_SIZES[ui.settings.pixelSize ?? 2].lines;
-  const scale = ui.settings.pixels ? Math.min(1, rows / innerHeight) : Math.min(devicePixelRatio, 2);
+  // a 4K console or TV would otherwise draw 8 million pixels, more than it can keep up with
+  const scale = Math.min(ui.settings.pixels ? 1 : Math.min(devicePixelRatio, 2), (ui.settings.pixels ? Math.min(rows, graphics.now.rows) : graphics.now.rows) / Math.max(1, innerHeight));
   canvas.classList.toggle('pixels', ui.settings.pixels);
   lines.pixel = ui.settings.pixels ? 4 : 1;
   renderer.setSize(Math.round(innerWidth * scale), Math.round(innerHeight * scale), false);
@@ -61,6 +72,36 @@ const resize = () => {
 };
 const HUD_SIZE = { width: 1150, height: 680, smallest: 0.45 }; // pixels the HUD is drawn for, and the most it shrinks
 addEventListener('resize', resize);
+// after the graphics level changed: by hand, or because the game was too slow
+function applyGraphics() {
+  resize();
+  const shadows = shadowsNow();
+  renderer.shadowMap.enabled = shadows !== 'off';
+  for (const world of [game, replayViewer]) {
+    if (!world) continue;
+    world.sky.setQuality(shadows);
+    world.sky.setDetail(graphics.now.detail);
+    (world.trackWorld ?? world.track).setDetail?.(graphics.now.detail);
+    world.particles.rate = 0.35 + graphics.now.detail * 0.65;
+  }
+}
+// The browser threw our graphics away, usually because it ran out of memory: that is the white screen.
+// Come back by ourselves with a lighter picture instead of staying stuck.
+canvas.addEventListener('webglcontextlost', (event) => {
+  event.preventDefault();
+  if (testing && !window.game?.tryRecovery) return;
+  graphics.stepDown(false);
+  ui.settings.graphics = 'auto'; ui.saveSettings();
+  let tries = 0;
+  try { tries = +(sessionStorage.getItem('drift-critters-recoveries') ?? 0); sessionStorage.setItem('drift-critters-recoveries', tries + 1); } catch { /* private window */ }
+  ui.show('loading');
+  document.querySelector('#loading h2').textContent = tries < 3 ? 'Graphics ran out of memory' : 'Graphics keep stopping';
+  document.getElementById('tip').textContent = tries < 3 ? 'Restarting with lighter graphics...' : 'Close other games and tabs, then open Drift Critters again.';
+  busy = true;
+  sound.follow(null);
+  if (tries < 3) setTimeout(() => location.reload(), 1500);
+});
+addEventListener('pagehide', () => graphics.running()); // left on purpose, not crashed
 
 // ---------------------------------------------------------------- a race on a track
 
@@ -111,6 +152,8 @@ async function makeView({ driver, vehicle, paint }) {
 async function startRace(trackId, player, level, entries = lineUp(player, ['trial', 'drift', 'practice'].includes(ui.settings.mode) && !!player), setup = null) {
   if (busy) return;
   busy = true;
+  graphics.starting();
+  runningFor = 0;
   ui.show('loading');
   sound.follow(null);
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r))); // let "Loading" appear first
@@ -130,7 +173,7 @@ async function startRace(trackId, player, level, entries = lineUp(player, ['tria
   race.onlineDrift=!!setup && challenge;
   if (practice) race.enablePractice();
   if (player && !online?.racing && ui.settings.mode === 'sprint') race.enableSprint();
-  const scene = new THREE.Scene(), particles = new Particles(), skids = new SkidMarks(), sky = new Sky(track.look, track.lamps, ui.settings.shadowQuality);
+  const scene = new THREE.Scene(), particles = new Particles(), skids = new SkidMarks(), sky = new Sky(track.look, track.lamps, shadowsNow());
   race.racers.forEach((racer, i) => {
     racer.view = views[i];
     if (racer.human && !racer.player) racer.view.root.add(nameTag(racer.name)); // your friends, online
@@ -147,6 +190,9 @@ async function startRace(trackId, player, level, entries = lineUp(player, ['tria
     sand: [pale(look.sand ?? '#e6c98f', 0.15), pale(look.sand ?? '#e6c98f', 0.35)],
     snow: [pale('#ffffff', 0), pale('#dfe8f2', 0)],
   };
+  track.setDetail(graphics.now.detail);
+  sky.setDetail(graphics.now.detail);
+  particles.rate = 0.35 + graphics.now.detail * 0.65;
   game = { race, track, scene, sky, particles, skids, dust, subject: race.player ?? race.racers[2], tier: 0, entries, newRace: false };
   if (online?.racing && player) { online.attach(race); game.online = true; game.onlineSetup=setup; game.waiting = !online.going; }
   // time trial: record this run, and race the saved best one as a see-through ghost
@@ -290,7 +336,7 @@ async function openWorldReplay(id,trackId,action) {
     ui.show('loading');
     const driver=DRIVERS.find(d=>d.id===saved.driver),vehicle=VEHICLES.find(v=>v.id===saved.vehicle);
     const [track,view]=await Promise.all([loadTrack(trackId),makeView({driver,vehicle,paint:vehicle.paint[0]})]);
-    const sky=new Sky(track.look,track.lamps,ui.settings.shadowQuality), scene=new THREE.Scene(), particles=new Particles();
+    const sky=new Sky(track.look,track.lamps,shadowsNow()), scene=new THREE.Scene(), particles=new Particles();
     scene.fog=sky.fog; scene.add(track.group,sky.group,view.root,particles.mesh);
     const car={previousPosition:new THREE.Vector3(),position:new THREE.Vector3(),previousQuaternion:new THREE.Quaternion(),
       quaternion:new THREE.Quaternion(),stats:combine(driver,vehicle),topSpeed:TUNING.topSpeed*combine(driver,vehicle).topSpeed,
@@ -914,9 +960,16 @@ async function onlineAct(what) {
 // the menus in order, which depend on the mode: a Grand Prix picks a cup, the others a track
 const steps = () => ['title', 'mode', 'driver', 'vehicle', ui.settings.mode === 'gp' ? 'cup' : 'track'];
 function toggle(setting) {
+  if (setting === 'graphics') {
+    ui.settings.graphics = CHOICES[(CHOICES.indexOf(ui.settings.graphics ?? 'auto') + 1) % CHOICES.length];
+    ui.saveSettings(); ui.refreshToggles();
+    graphics.choose(ui.settings.graphics);
+    return;
+  }
   if (setting === 'shadowQuality') {
     const order = ['high', 'low', 'off'];
-    const quality = ui.settings.shadowQuality = order[(order.indexOf(shadowQuality(ui.settings.shadowQuality)) + 1) % order.length];
+    ui.settings.shadowQuality = order[(order.indexOf(shadowQuality(ui.settings.shadowQuality)) + 1) % order.length];
+    const quality = shadowsNow();
     renderer.shadowMap.enabled = quality !== 'off';
     game?.sky.setQuality(quality);
     replayViewer?.sky.setQuality(quality);
@@ -1060,8 +1113,13 @@ document.addEventListener('visibilitychange', () => {
 
 let last = performance.now();
 let owed = 0;
+let runningFor = 0; // seconds since the last race was loaded
 function frame(now, draw = true) {
   const dt = Math.min((now - last) / 1000, 0.1);
+  if (!busy && game && !testing) {
+    if (runningFor < 6 && (runningFor += dt) >= 6) graphics.running(); // it got going without crashing
+    else if (runningFor >= 6 && !paused && !document.hidden) graphics.frame(now - last);
+  }
   last = now;
   refreshControlHints();
   const input = window.game.forceInput ?? readInput(); // also in menus, so a gamepad can use them (tests can force one)
@@ -1118,7 +1176,7 @@ function frame(now, draw = true) {
 }
 
 // for tweaking in the browser console, for example game.TUNING.driftGrip = 3
-window.game = { TUNING, CAMERA, BOTS, renderer, camera, sound, settings: ui.settings, nameTag, lobby: () => online };
+window.game = { graphics, TUNING, CAMERA, BOTS, renderer, camera, sound, settings: ui.settings, nameTag, lobby: () => online };
 // ?test stops the clock so automatic tests can step the game frame by frame: game.advance(seconds, drawLast)
 let fakeNow = 0;
 window.game.advance = (seconds, drawLast = true) => {
@@ -1149,6 +1207,11 @@ resize();
 refreshControlHints();
 if (!wish.has('test')) renderer.setAnimationLoop(frame);
 else { last = fakeNow = performance.now(); }
+// B on a console controller also means "back" to the browser, which threw people out of the game
+if (isConsole(navigator.userAgent)) {
+  history.pushState({ game: true }, '');
+  addEventListener('popstate', () => history.pushState({ game: true }, ''));
+}
 if (wish.has('quick')) startChosen();
 else startDemo();
 

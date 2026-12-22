@@ -6,6 +6,7 @@ import { buildDecor } from './themes/decor.js?v=20261222-maps';
 import { buildGimmicks } from './themes/gimmicks.js?v=20261222-maps';
 import { buildLandscape } from './themes/landscape.js?v=20261222-maps';
 import { buildScenery } from './themes/scenery.js?v=20261222-maps';
+import { prepare } from './ray-grid.js?v=20261222-maps';
 import { TRACKS } from './tracks.js?v=20261222-maps';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
@@ -254,6 +255,7 @@ export class Track extends World {
     this.physicsAnimations = []; // collision-bearing scenery, advanced by Race
     this.animations = []; // (time, dt, cars) => {} every frame
     this.forces = [];     // (car, dt) => {} every physics step
+    this.extras = [];     // meshes that are only decoration, see setDetail
     this.breakables = []; // smashable props, see BREAKABLE
     this.breakCells = new Map();
     this.buildGround();
@@ -1025,6 +1027,17 @@ export class Track extends World {
   async loadProps() {
     this.group.add(...await Promise.all(Object.entries(this.spots).map(([name, spots]) => instancedProp(name, spots, this.look.paint))));
     this.group.updateMatrixWorld(true);
+    prepare(this.solids);
+    prepare(this.barriers);
+  }
+
+  // how much of the grass, fans and other extras is shown: 0..1. Only looks, nothing you can bump into
+  setDetail(share) {
+    for (const mesh of this.extras) {
+      const { all, least = 0 } = mesh.userData;
+      mesh.visible = share > least;
+      if (all) mesh.count = Math.ceil(all * share);
+    }
   }
 
   // place 0 starts right behind the line

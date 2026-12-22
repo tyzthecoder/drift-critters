@@ -199,3 +199,12 @@ test.html also runs in Node with a tiny fake `document`.
 - City buildings (js/themes/city.js) have window frames, balconies, roof tanks, and neon signs at night. Canyon walls and mesas use `rockStack`.
 - Not checked: the worldwide time trial server may not know the track id `sakura` yet, and old world times were set without the new routes.
 
+## Consoles: white screens and lag (22 December 2026)
+
+- **js/graphics.js**: levels lowest, low, medium, high and auto (Settings > Graphics). Consoles and phones start on low. Auto steps down when frames are slow, after the browser drops the graphics, or when a race never got going last time. Pixel rows are capped, so a 4K TV no longer means 8 million pixels.
+- **White screen**: when the browser drops the graphics (`webglcontextlost`) the game says so and reloads by itself with lighter graphics, three times at most. The glow is skipped where it isn't supported.
+- **js/ray-grid.js**: the camera's wall check looks at nearby triangles only. With script speed-ups switched off, City Scramble went from 84 ms a frame (live version) to 5 ms.
+- **js/old-browsers.js**: the whole game in one file, for browsers without import maps or when the three.js download is blocked. index.html picks it when needed (`?onefile` forces it). **Rebuild it after changing anything in js/**: `npm install --no-save esbuild three@0.187.0 && node tools/build-old-browsers.mjs`. A test fails if you forget.
+- B on a console controller no longer leaves the page.
+- Only tried with a pretend Xbox in desktop Chrome, never on a real console.
+

@@ -39,6 +39,7 @@ export class Air {
   }
 
   update(camera, time) {
+    if (!this.mesh.visible) return;
     const { rule, at, mesh } = this, c = camera.position;
     for (let i = 0; i < this.count; i++) {
       const [a, b, d, e] = this.seeds[i], sway = time * rule.flutter * (0.7 + e * 0.6) + e * 40;

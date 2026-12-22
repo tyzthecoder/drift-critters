@@ -181,6 +181,8 @@ export class Sky {
     }
   }
 
+  setDetail(share) { if (this.air) this.air.mesh.visible = share > 0.5; }
+
   setQuality(value) {
     const quality = shadowQuality(value);
     if (quality === this.quality) return;

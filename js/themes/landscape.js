@@ -76,6 +76,8 @@ function sow(track, geometry, spots, material) {
     });
     mesh.computeBoundingSphere();
     mesh.receiveShadow = true;
+    mesh.userData.all = list.length;
+    track.extras.push(mesh);
     track.group.add(mesh);
   }
 }
@@ -236,8 +238,10 @@ export function buildLandscape(track) {
       shirts.instanceMatrix = crowd.instanceMatrix; // always in the same place
       shirts.frustumCulled = false;
       crowd.castShadow = shirts.castShadow = true;
+      for (const m of [crowd, shirts]) { m.userData.all = list.length; track.extras.push(m); }
       const place = (time) => {
         list.forEach((f, i) => {
+          if (i >= crowd.count) return;
           dummy.position.set(f.x, f.y + (cheering ? Math.abs(Math.sin(time * (4 + f.keen) + f.phase)) * 0.28 : 0), f.z);
           dummy.rotation.set(0, f.turn + Math.sin(time * 0.8 + f.phase) * 0.25, cheering ? Math.sin(time * 4 + f.phase) * 0.06 : 0);
           dummy.scale.setScalar(f.size);
@@ -249,7 +253,7 @@ export function buildLandscape(track) {
       list.forEach((f, i) => shirts.setColorAt(i, tint.set(f.color)));
       place(0);
       track.group.add(crowd, shirts);
-      track.animations.push((time) => place(time));
+      track.animations.push((time) => { if (crowd.visible) place(time); });
     }
   }
 

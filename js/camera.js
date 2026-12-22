@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rayDistance } from './ray-grid.js?v=20261222-maps';
 import { damp, wrapAngle } from './car.js?v=20261222-maps';
 
 export const CAMERA = {
@@ -84,10 +85,10 @@ export class ChaseCamera {
     this.ray.ray.origin.set(this.position.x, this.position.y + 0.6, this.position.z);
     this.ray.ray.direction.set(-sin, 0, -cos);
     this.ray.far = distance + 0.6;
-    const barrier = this.ray.intersectObjects(world.barriers, false)[0];
+    const barrier = rayDistance(this.ray.ray, this.ray.far, world.barriers);
     this.kick = damp(this.kick ?? 0, (car.boostLeft > 0 ? C.boostBack : 0) + C.speedBack * pace * pace, car.boostLeft > 0 ? 6 : 2.5, dt);
     const load = calm ? 0 : clampLoad(car.longLoad) * 0.22;
-    const back = barrier ? Math.max(0.5, barrier.distance - 0.6) : distance + (calm ? 0 : this.kick + load);
+    const back = barrier !== null ? Math.max(0.5, barrier - 0.6) : distance + (calm ? 0 : this.kick + load);
     this.back = damp(this.back, back, back < this.back ? 25 : 3, dt);
     const height = C.height * (close ? 0.82 : 1) + Math.max(0, 1 - this.back / distance) * 1.6;
     this.eye.set(this.position.x - sin * this.back, this.position.y + height, this.position.z - cos * this.back);
@@ -106,8 +107,8 @@ export class ChaseCamera {
     const reach = this.away.length();
     this.ray.ray.direction.copy(this.away.divideScalar(reach));
     this.ray.far = reach + 0.4;
-    const blocked = this.ray.intersectObjects(world.solids, false)[0];
-    if (blocked) this.eye.copy(head).addScaledVector(this.away, Math.max(0.6, blocked.distance - 0.4));
+    const blocked = rayDistance(this.ray.ray, this.ray.far, world.solids);
+    if (blocked !== null) this.eye.copy(head).addScaledVector(this.away, Math.max(0.6, blocked - 0.4));
 
     // never under the ground
     // (looked for from just above the camera, so a road passing overhead doesn't count as ground)

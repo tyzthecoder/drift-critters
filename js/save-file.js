@@ -17,6 +17,7 @@ const parse = (storage, key) => JSON.parse(storage.getItem(PREFIX + key) ?? '{}'
 export const MAX_SAVE_BYTES = 1024 * 1024;
 const fail = () => { throw Error('Invalid or unsupported Drift Critters save file. No progress changed.'); };
 const preference = {
+  graphics: v => ['auto','lowest','low','medium','high'].includes(v),
   shadowQuality: v => ['high','low','off'].includes(v),
   pixels: v => typeof v === 'boolean', fancy: v => typeof v === 'boolean', look: v => v === 2, pixelSize: v => Number.isInteger(v) && num(v,0,2),
   sound: v => typeof v === 'boolean', music: v => typeof v === 'boolean', mph: v => typeof v === 'boolean',

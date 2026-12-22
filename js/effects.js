@@ -36,6 +36,7 @@ export class Particles {
     this.dummy = new THREE.Object3D();
     this.point = new THREE.Vector3();
     this.owed = 0;
+    this.rate = 1; // share of the usual smoke and sparks, less on slow computers
   }
 
   // grow: 0 = shrinks away (sparks), 1 = swells first (smoke)
@@ -51,7 +52,7 @@ export class Particles {
 
   // sparks and smoke under the back wheels while drifting, dust on the grass, flames out of the back while boosting
   emitFrom(racers, dust, dt) {
-    this.owed = Math.min(this.owed + dt * 60, 4);
+    this.owed = Math.min(this.owed + dt * 60 * this.rate, 4);
     for (; this.owed >= 1; this.owed--) {
       for (const { car, view, ghost } of racers) {
         if (!view.root.visible) continue;

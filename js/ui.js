@@ -466,6 +466,7 @@ function updateBars(id,driver,vehicle){
 }
 
 export function refreshToggles() {
+  for (const b of document.querySelectorAll('[data-do=graphics]')) b.textContent = `Graphics: ${settings.graphics ?? 'auto'}`;
   for (const b of document.querySelectorAll('[data-do=shadowQuality]')) b.textContent = `Shadows: ${['high','low','off'].includes(settings.shadowQuality) ? settings.shadowQuality : 'high'}`;
   for (const b of document.querySelectorAll('[data-do=pixels]')) b.textContent = `Pixel look: ${settings.pixels ? 'on' : 'off'}`;
   for (const b of document.querySelectorAll('[data-do=pixelsize]')) b.textContent = `Pixels: ${PIXEL_SIZES[settings.pixelSize ?? 2].name}`;
