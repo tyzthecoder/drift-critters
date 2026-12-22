@@ -144,6 +144,7 @@
   <div class="cards" id="track-cards"></div>
   <div class="level"><h3>How tough are the others?</h3>
   <div class="cards" id="level-cards"></div></div>
+  <button class="switch" data-do="shortcuts"></button>
   <div class="row"><button data-do="back">Back</button><button class="go" data-do="next">Start race</button></div>
 </section>
 
@@ -152,6 +153,7 @@
   <div class="cards" id="cup-cards"></div>
   <h3>How tough are the others?</h3>
   <div class="cards" id="cup-level-cards"></div>
+  <button class="switch" data-do="shortcuts"></button>
   <div class="row"><button data-do="back">Back</button><button class="go" data-do="next">Start Grand Prix</button></div>
 </section>
 
@@ -209,6 +211,7 @@
       </div>
     </div>
     <label class="host-only">Mode <select id="online-mode"><option value="single">Single race</option><option value="gp">Grand Prix</option><option value="drift">Drift Challenge</option></select></label>
+    <button class="switch host-only" data-do="shortcuts"></button>
     <ul id="online-players"></ul>
     <p id="online-wait" role="status">Waiting for the host to start...</p>
     <div class="row host-only" id="online-start-race"><button class="go" data-do="startonline">Start race</button></div>

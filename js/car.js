@@ -85,14 +85,22 @@ export const TUNING = {
   maxRise: 11.5,           // fastest upward speed, so nothing can launch you into the sky
 
   // off the road and boost pads
-  grassSpeed: 0.5,       // share of top speed left on the grass (boosting ignores this)
-  dirtSpeed: 0.84,       // and on dirt shortcuts
+  // off the road: a slip costs little, but the longer you stay on it the deeper the wheels sink, so a straight line over
+  // the grass is never faster than the road
+  sinkFrom: 0.3,         // seconds off the road before that starts
+  sinkFor: 0.45,         // and seconds until it is as bad as it gets
+  sunk: { grass: 0.3, sand: 0.32, snow: 0.34, pavement: 0.36 }, // share of top speed left by then
+  roughBoost: 0.3,       // share of a boost that is left out there
+  grassSpeed: 0.5,       // share of top speed left on the grass
+  dirtSpeed: 0.88,       // and on dirt shortcuts
   sandSpeed: 0.55,       // deep sand off the desert roads
   snowSpeed: 0.6,
   pavementSpeed: 0.72,
   grassDrag: 30,         // how hard the grass slows you down to that
   padSpeed: 10,          // extra speed from a boost pad
   padTime: 0.9,
+  cutPadSpeed: 13,       // on shortcuts they are stronger: that is what makes a narrow, bendy one worth the risk
+  cutPadTime: 1.2,
 
   // bumping into other cars
   bumpRadius: 0.7,
@@ -171,6 +179,7 @@ export class Car {
     this.grounded = true;
     this.rough = 0;         // 0 on the road, 1 with all wheels on grass
     this.surfaceSpeed = 1;
+    this.offShare = 0;
     this.surface = 'road';  // what most wheels stand on, for dust and sounds
     this.surfaces ??= {};
     this.hopTime = 0;
@@ -190,6 +199,7 @@ export class Car {
     this.trickName = null;  // the one going on, for ghosts and friends online
     this.trickSide = 1;
     this.combo = NO_COMBO;
+    this.offFor = 0;        // seconds off the road, sinks in
     this.lastRise = 0;      // how fast the ground was climbing under the wheels
     this.recoverLeft = 0;
     this.spinLeft = 0;
@@ -303,6 +313,11 @@ export class Car {
     if (this.trick) this.landTricks();
     this.rough = rough / hits;
     this.surfaceSpeed = speed / hits;
+    let off = 0, deep = 0;
+    for (const key in counts) if (T.sunk[key]) { off += counts[key]; deep += counts[key] * T.sunk[key]; }
+    this.offShare = off / hits;
+    this.offFor = off >= hits / 2 ? this.offFor + dt : Math.max(0, this.offFor - dt * 2.5);
+    if (off) this.surfaceSpeed = lerp(this.surfaceSpeed, this.surfaceSpeed * (1 - this.offShare) + deep / hits, clamp((this.offFor - T.sinkFrom) / T.sinkFor, 0, 1));
     this.surfaceGrip = grip / hits;
     let most = -1;
     for (const key in counts) if (counts[key] > most) { most = counts[key]; this.surface = key; }
@@ -322,12 +337,12 @@ export class Car {
   }
 
   touchPads(world) {
-    if (!this.grounded || this.spinLeft > 0 || this.padCooldown > 0 || this.boostLeft > TUNING.padTime * 0.7) return;
-    for (const { x, y, z, sin, cos } of world.pads) {
+    if (!this.grounded || this.spinLeft > 0 || this.padCooldown > 0 || this.boostLeft > TUNING.padTime * 0.95) return;
+    for (const { x, y, z, sin, cos, cut } of world.pads) {
       const dx = this.position.x - x, dz = this.position.z - z;
       if (Math.abs(dx * cos - dz * sin) < 1.9 && Math.abs(dx * sin + dz * cos) < 1.7 && Math.abs(this.position.y - y) < 1) {
-        this.boost(TUNING.padSpeed, TUNING.padTime);
-        this.padCooldown = TUNING.padTime;
+        this.boost(cut ? TUNING.cutPadSpeed : TUNING.padSpeed, cut ? TUNING.cutPadTime : TUNING.padTime);
+        this.padCooldown = 0.6;
         break;
       }
     }
@@ -532,7 +547,10 @@ export class Car {
     const speed = Math.hypot(forward, sideways);
     this.boostLeft = Math.max(0, this.boostLeft - dt);
     if (!this.boostLeft) this.boostTier = 0;
-    if (this.boostLeft > 0) {
+    if (this.boostLeft > 0 && this.grounded && this.offShare > 0.5) { // boosting over the grass: a push, not a motorway
+      const most = top + this.boostExtra * T.roughBoost;
+      forward = forward > most ? Math.max(most, forward - T.grassDrag * 1.6 * dt) : approach(forward, most, T.boostAcceleration * 0.5 * dt);
+    } else if (this.boostLeft > 0) {
       // the boost tops up the whole speed, not just the forward part: drifting sideways through the air must not add to it
       const most = Math.sqrt(Math.max(0, (this.topSpeed + this.boostExtra) ** 2 - sideways * sideways));
       if (this.grounded) forward = approach(forward, Math.max(forward, most), T.boostAcceleration * dt);

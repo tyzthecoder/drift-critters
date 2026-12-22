@@ -387,6 +387,7 @@ export function show(name) {
   if (name === 'track') {
     const trial = settings.mode === 'trial', drift = settings.mode === 'drift', practice = settings.mode === 'practice';
     section.classList.toggle('trial', trial || drift || practice);
+    section.querySelector('[data-do=shortcuts]').hidden = trial; // a record needs the same road for everybody
     section.querySelector('.go').textContent = practice ? 'Start practice' : drift ? 'Start drift challenge' : trial ? 'Start time trial' : settings.mode === 'sprint' ? 'Start sprint' : 'Start race';
     refreshRecords();
   }
@@ -492,6 +493,7 @@ export function assistFor(device) { if (controls === device) return; controls = 
 
 export function refreshToggles() {
   for (const b of document.querySelectorAll('[data-do=assist]')) b.textContent = `Driving Assist: ${assistLevel()}${settings.assist ? '' : settings.newcomer ? ' (automatic)' : ''}`;
+  for (const b of document.querySelectorAll('[data-do=shortcuts]')) { b.textContent = `Shortcuts: ${settings.shortcuts === false ? 'off' : 'on'}`; b.setAttribute('aria-pressed', String(settings.shortcuts !== false)); }
   for (const b of document.querySelectorAll('[data-do=graphics]')) b.textContent = `Graphics: ${settings.graphics ?? 'auto'}`;
   for (const b of document.querySelectorAll('[data-do=shadowQuality]')) b.textContent = `Shadows: ${['high','low','off'].includes(settings.shadowQuality) ? settings.shadowQuality : 'high'}`;
   for (const b of document.querySelectorAll('[data-do=pixels]')) b.textContent = `Pixel look: ${settings.pixels ? 'on' : 'off'}`;

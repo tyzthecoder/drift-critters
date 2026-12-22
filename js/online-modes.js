@@ -13,11 +13,11 @@ export const driftOrder = (racers,players) => {
 };
 // every map a mode can be raced on. played: the ones already raced in this Grand Prix
 export const compatibleTracks = (mode, played = []) => TRACKS.map(t => t.id).filter(id => mode !== 'gp' || !played.includes(id));
-export function startSetup(mode,track,entries) {
+export function startSetup(mode,track,entries,shortcuts=true) {
   mode=ONLINE_MODES.includes(mode)?mode:'single';
   track=TRACKS.some(t=>t.id===track)?track:TRACKS[0].id;
   const lineup=entries.filter(e=>mode!=='drift'||e.owner!=='bot').map((e,slot)=>({...e,slot}));
-  return {mode,track,entries:lineup,...(mode==='gp'?{index:0,rounds:GP_ROUNDS,played:[track],totals:{}}:{})};
+  return {mode,track,shortcuts,entries:lineup,...(mode==='gp'?{index:0,rounds:GP_ROUNDS,played:[track],totals:{}}:{})};
 }
 export function roundStandings(setup,race,players) {
   const drift=setup.mode==='drift', cup=setup.mode==='gp';

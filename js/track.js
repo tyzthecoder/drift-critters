@@ -213,7 +213,7 @@ class Ribbon {
 const hills = (x, z) => Math.sin(x * 0.045 + 1.3) * Math.cos(z * 0.052) + 0.5 * Math.sin(x * 0.11 + z * 0.09) + 0.25 * Math.cos(x * 0.21 - z * 0.17);
 
 export class Track extends World {
-  constructor(plan) {
+  constructor(plan, options = {}) {
     super();
     Object.assign(this, { plan, id: plan.id, name: plan.name, look: plan.look });
     this.random = seeded(plan.seed ?? 1);
@@ -275,6 +275,50 @@ export class Track extends World {
     buildScenery(this);
     buildDecor(this);
     buildLandscape(this);
+    if (options.shortcuts === false) this.closeShortcuts();
+  }
+
+  // Shortcuts off: a barrier with a sign across both ends. The dirt behind it is no better than the grass and doesn't count
+  // as a way round, so there is nothing to gain by squeezing past either. Bots and the little map don't know them any more.
+  closeShortcuts() {
+    const build = new Builder(), stripes = ['#e2435a', '#fff3ee'];
+    for (const cut of this.cuts) {
+      cut.shut = true;
+      const free = (s) => [-1, 0, 1].every((k) => { const p = cut.point(s, k * cut.half); for (let i = 0; i < this.main.segments; i++) if (this.main.inside(i, p.x, p.z) && Math.abs(this.main.hit.d) < this.main.edge + 0.6) return false; return true; });
+      for (const from of [0, 1]) {
+        let s = 1;
+        while (s < cut.length * 0.4 && !free(from ? cut.length - s : s)) s += 1;
+        const at = from ? cut.length - s - 1 : s + 1, here = cut.sample(at), w = cut.half + (cut.dirt && !here.deck ? 1.6 : 0.2), n = Math.max(6, Math.round(w * 2 / 1.1));
+        for (let k = 0; k < n; k++) {
+          const a = cut.point(at, -w + k * 2 * w / n), b = cut.point(at, -w + (k + 1) * 2 * w / n), t = new THREE.Vector3(here.tx * 0.45, 0, here.tz * 0.45);
+          const ring = [a, b, b.clone().add(t), a.clone().add(t)];
+          build.box(ring.map((p) => p.clone().setY(p.y - 0.6)), ring.map((p) => p.clone().setY(p.y + 1.15)), stripes[k % 2]);
+        }
+        const l = cut.point(at, -w), r = cut.point(at, w);
+        this.addWall(l.x, l.z, r.x, r.z, l.y + 1.15 + RAIL_REACH, r.y + 1.15 + RAIL_REACH, Math.min(l.y, r.y) - 1.5);
+        // the sign: a round no-entry board on a pole, readable from both sides
+        const m = cut.point(at, 0), sides = 14, up = m.y + 2.35;
+        for (const dir of [1, -1]) {
+          const p = (rad, i, out) => new THREE.Vector3(m.x + here.lx * Math.cos(i / sides * Math.PI * 2) * rad + here.tx * out * dir, up + Math.sin(i / sides * Math.PI * 2) * rad, m.z + here.lz * Math.cos(i / sides * Math.PI * 2) * rad + here.tz * out * dir);
+          const face = new THREE.Vector3(here.tx * dir, 0, here.tz * dir);
+          for (let i = 0; i < sides; i++) {
+            build.quad(p(0.05, i, 0.1), p(0.05, i + 1, 0.1), p(0.95, i + 1, 0.1), p(0.95, i, 0.1), '#d8483e', face);
+            build.quad(p(0.95, i, 0.1), p(0.95, i + 1, 0.1), p(1.1, i + 1, 0.08), p(1.1, i, 0.08), '#fff3ee', face);
+          }
+          const bar = (x, y) => new THREE.Vector3(m.x + here.lx * x + here.tx * 0.13 * dir, up + y, m.z + here.lz * x + here.tz * 0.13 * dir);
+          build.quad(bar(-0.65, -0.16), bar(0.65, -0.16), bar(0.65, 0.16), bar(-0.65, 0.16), '#fff3ee', face);
+        }
+        const pole = [[-0.07, -0.07], [0.07, -0.07], [0.07, 0.07], [-0.07, 0.07]].map(([x, z]) => new THREE.Vector3(m.x + x, 0, m.z + z));
+        build.box(pole.map((q) => q.clone().setY(m.y)), pole.map((q) => q.clone().setY(up)), '#6e7486');
+      }
+    }
+    const mesh = build.mesh(COLORED);
+    mesh.castShadow = true;
+    this.group.add(mesh);
+    this.solids.push(mesh);
+    this.closedCuts = this.cuts;
+    this.cuts = [];
+    this.shortcut = null;
   }
 
   // forces from the track on a car, every physics step: sand pits pull you in and slow you down,
@@ -285,6 +329,7 @@ export class Track extends World {
   }
 
   advanceHazards(time, dt) {
+    if (dt) this.hazardTime = time;
     for (const animate of this.physicsAnimations) animate(time, dt);
   }
 
@@ -389,7 +434,7 @@ export class Track extends World {
       const tilt = off > ribbon.edge ? -Math.sign(d) * SHOULDER_DROP : -lerp(a.bank, b.bank, u); // height gained per metre left
       out.y = height;
       out.normal.set(-tx * slope - tz * tilt, 1, -tz * slope + tx * tilt).normalize();
-      out.surface = off > ribbon.edge ? this.offroad : ribbon.dirt ? 'dirt' : a.stairs ? 'stairs' : 'road';
+      out.surface = off > ribbon.edge ? this.offroad : ribbon.shut ? this.offroad : ribbon.dirt ? 'dirt' : a.stairs ? 'stairs' : 'road';
     }
     return out.y >= y - reach ? out : null;
   }
@@ -411,7 +456,7 @@ export class Track extends World {
     const { best, honest } = this.nearestTwo; // the two candidates, used again every time
     best.ribbon = honest.ribbon = null;
     for (const { ribbon, i } of this.far.get(cellKey(x, z)) ?? NOTHING) {
-      if (!ribbon.inside(i, x, z)) continue;
+      if (ribbon.shut || !ribbon.inside(i, x, z)) continue;
       const { u, d } = ribbon.hit, off = Math.max(0, Math.abs(d) - ribbon.edge);
       if (off > (ribbon.progressOnly ? 0 : REACH)) continue;
       const along = (i + u) * ribbon.step;
@@ -754,6 +799,12 @@ export class Track extends World {
       this.put('boost_pad', p.x, p.y, p.z, here.heading, 1, normal);
       return { x: p.x, y: p.y, z: p.z, s, side, sin: Math.sin(here.heading), cos: Math.cos(here.heading) };
     });
+    // on shortcuts and second routes only where the plan asks for them: `pads: [0.4]` = four tenths along it
+    for (const cut of this.cuts) for (const part of cut.plan.pads ?? []) {
+      const at = cut.length * part, p = cut.point(at, 0, 0.01), here = cut.sample(at);
+      this.put('boost_pad', p.x, p.y, p.z, here.heading, 1, new THREE.Vector3(-here.tx * here.slope, 1, -here.tz * here.slope).normalize());
+      this.pads.push({ x: p.x, y: p.y, z: p.z, s: NaN, side: 0, cut, sin: Math.sin(here.heading), cos: Math.cos(here.heading) });
+    }
   }
 
   // is (x, z) closer than `room` metres to the edge of any road at all, raised ones and bridges included?
@@ -1108,8 +1159,9 @@ export class Track extends World {
   }
 }
 
-export async function loadTrack(id) {
-  const track = new Track(TRACKS.find((t) => t.id === id) ?? TRACKS[0]);
+// options: { shortcuts: false } closes every shortcut and second route
+export async function loadTrack(id, options) {
+  const track = new Track(TRACKS.find((t) => t.id === id) ?? TRACKS[0], options);
   await track.loadProps();
   return track;
 }

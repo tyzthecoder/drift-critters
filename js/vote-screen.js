@@ -58,6 +58,7 @@ export function showVote(lobby, { draw, cast, portrait, modeName }) {
     $('vote').classList.remove('done');
     $('vote-reveal').hidden = true;
     $('vote-mode').textContent = vote.round ? `${modeName} · Race ${vote.round.number} of ${vote.round.of}` : modeName;
+    if (vote.shortcuts === false) $('vote-mode').textContent += ' · Shortcuts closed';
     $('vote-grid').replaceChildren(mapCard(RANDOM_MAP, draw, cast), ...vote.options.map((id) => mapCard(id, draw, cast)));
     const groups = new Set(vote.options.map((id) => TRACKS.find((t) => t.id === id)?.cup ?? 'classic'));
     $('vote-filters').replaceChildren(...[['all', `All maps (${vote.options.length})`], ['classic', 'Classics'], ...CUPS.map((c) => [c.id, c.name])].filter(([id]) => id === 'all' || groups.has(id)).map(([id, name]) => {

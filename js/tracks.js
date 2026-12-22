@@ -62,9 +62,9 @@ const AUTUMN = {
     [68, 122, 14.5], [24, 118, 14], [-20, 104, 11], [-62, 92, 8], [-96, 66, 5.5], [-102, 24, 4], [-78, -6, 4], [-42, -2, 5.5],
     [-12, 22, 8], [16, 34, 9], [36, 16, 8.5], [26, -10, 7], [-8, -26, 5], [-50, -40, 2.5], [-84, -50, 1], [-100, -78, 0], [-76, -102, 0],
   ],
-  shortcut: { width: 5.5, points: [[82, 40], [72, 62, 0.8], [66, 88, 0.6], [58, 121]] },
+  shortcut: { pads: [0.12, 0.6], width: 5.5, points: [[82, 40], [72, 62, 0.8], [66, 88, 0.6], [58, 121]] },
   routes: [{ width: 6, points: [[106, -46], [100, -20], [75, 13], [38, 45], [-3, 73], [-41, 89], [-68, 89]] }], // over the ridge, between the two valleys
-  ramps: [{ at: [8, 114], length: 14, height: 2.2 }, { at: [-25, -32], length: 13, height: 2.1 }],
+  ramps: [{ at: [8, 114], length: 14, height: 2.2 }, { at: [-36, 1], length: 13, height: 2.1 }],
   pads: [{ at: [14, -106], side: -3 }, { at: [-99, 46], side: 0 }, { at: [-24, -32], side: 3 }],
   rails: [[[-12, 107], [-84, 78], -1]],
   houses: [[-52, -126, 1.6], [-14, -128], [60, -124, 1.5], [-60, 24, 1.7], [54, 58, 1.4], [-4, 60, 1.6], [132, 6, 1.6]],
@@ -102,7 +102,7 @@ const GRAVEYARD = {
     [-76, 102, 7], [-36, 104, 7.5], [-6, 80, 6.5], [14, 54, 5], [46, 44, 4], [70, 62, 4], [82, 94, 4.5], [110, 100, 4.5],
     [124, 72, 4], [116, 34, 3], [90, 10, 2], [52, 6, 1.5], [32, -18, 1], [52, -42, 0.5], [92, -46, 0.3], [116, -64, 0], [98, -86, 0],
   ],
-  shortcut: { width: 5.5, points: [[44, 44], [62, 44, 0.4], [80, 46, 0.6], [98, 51, 0.8], [113, 54, 0.6], [121, 49]] }, // through the crypt garden
+  shortcut: { pads: [0.1, 0.6], width: 5.5, points: [[44, 44], [62, 44, 0.4], [80, 46, 0.6], [98, 51, 0.8], [113, 54, 0.6], [121, 49]] }, // through the crypt garden
   routes: [{ width: 6, points: [[-12, -92], [-35, -76], [-48, -36], [-53, 14], [-49, 62], [-38, 93], [-20, 94]] }], // straight through the old graves
   ramps: [{ at: [14, -92], length: 13, height: 2.1 }],
   pads: [{ at: [34, -90], side: 0 }, { at: [-58, 106], side: 3 }, { at: [30, 47], side: -3 }],
@@ -167,7 +167,7 @@ const CITY_SCRAMBLE = {
     [12, 94, 0], [1, 76, 0], [-4, 52, 0], [-10, 38, 0], [-22, 31, 0], [-33, 39, 0], [-37, 56, 0], [-38, 76, 0], [-58, 90, 0], [-80, 72, 0], // BACK IN THE CITY
   ],
   shortcut: { width: 6, points: [[20, 97], [4, 95], [-12, 95], [-28, 95], [-44, 93], [-58, 89]] }, // an alley through the market
-  routes: [{ width: 8, paved: true, points: [[-85, 16], [-78, 4], [-60, 4], [-42, -3], [-35, -18], [-28, -34], [-8, -42]] }], // the other way round the roundabout
+  routes: [{ pads: [0.15, 0.6], width: 8, paved: true, points: [[-85, 16], [-78, 4], [-60, 4], [-42, -3], [-35, -18], [-28, -34], [-8, -42]] }], // the other way round the roundabout
   ramps: [{ point: 38, offset: -9, length: 9, height: 1.3 }],                        // up and over the gap between two roofs
   pads: [{ at: [-85, 25], side: 3 }, { at: [-12, -42], side: -3 }, { point: 36, offset: 4 }, { at: [40, 100], side: 0 }],
   carparks: [{ at: PARK, radius: 30, top: PARK_TOP }],
@@ -236,8 +236,8 @@ const OUTBACK_OASIS = {
     [135, 52.5, 0], [133.5, 79, 0], [120, 95, 0], [82.5, 97.5, 0],                                    // TURN 2 past the oasis
     [22.5, 97.5, 0], [-37.5, 97.5, 0], [-97.5, 96, 0], [-124, 86, 0],                                 // SECTION 3: the sand pit
   ],
-  shortcut: { width: 6, points: [[104, 16], [117, 30], [121, 52], [117, 74], [104, 92]] }, // a camel track through the palm grove
-  routes: [{ width: 9, paved: true, points: [[62, 97], [36, 88], [14, 68], [-12, 60], [-38, 67], [-60, 87], [-88, 96]] }], // round the sand pit
+  shortcut: { pads: [0.12, 0.6], width: 6, points: [[104, 16], [117, 30], [121, 52], [117, 74], [104, 92]] }, // a camel track through the palm grove
+  routes: [{ pads: [0.15, 0.45, 0.75], width: 9, paved: true, points: [[62, 97], [36, 88], [14, 68], [-12, 60], [-38, 67], [-60, 87], [-88, 96]] }], // round the sand pit
   ramps: [{ at: [19, 98], length: 13, height: 2.1 }],
   pads: [{ at: [-131, 40], side: 3 }, { at: [59, -20], side: 0 }, { at: [70, 97], side: 3 }, { at: [-70, 97], side: 3 }],
   towers: [{ at: [-150, -48], height: 21 }, { at: [-138, -70], height: 15, width: 3.4 }, { at: [-104, -78], height: 24, width: 4.4 }, { at: [-100, -28], height: 12, width: 3 }],
@@ -276,7 +276,7 @@ const AVIATOR_DANGER = {
   width: 15,
   road: AVIATOR_ROAD,
   // PATH 2: the wide, safe way round, with push panels on the outside
-  shortcut: { width: 17, paved: true, points: sky([[50, 71], [40, 63], [33, 51], [24, 38], [8, 31], [-6, 24], [-17, 12], [-30, 1], [-41, -13]]) }, // branches off gently
+  shortcut: { pads: [0.3, 0.75], width: 17, paved: true, points: sky([[50, 71], [40, 63], [33, 51], [24, 38], [8, 31], [-6, 24], [-17, 12], [-30, 1], [-41, -13]]) }, // branches off gently
   pushers: [{ from: 0.12, to: 0.5, side: -1 }, { from: 0.55, to: 0.85, side: 1 }],
   ramps: [{ point: GAP_POINT, offset: -9, length: 9, height: 0.85 }],
   padsAsDrawn: true,
@@ -314,7 +314,7 @@ const RUSH_HOUR = {
     [64, 64, 0], [46, 42, 0], [44, 16, 0], [62, 2, 0], [90, 0, 0], [110, -10, 0], [116, -36, 0], [106, -62, 0], [80, -76, 0], [40, -78, 0],
     [0, -76, 0], [-12, -65, 0], [-28, -65, 0], [-40, -78, 0], [-66, -84, 0], [-86, -68, 0],
   ],
-  shortcut: { width: 6, points: [[-90, 14], [-80, 40], [-64, 58], [-46, 68], [-30, 72]] },   // through the park
+  shortcut: { pads: [0.15, 0.6], width: 6, points: [[-90, 14], [-80, 40], [-64, 58], [-46, 68], [-30, 72]] },   // through the park
   routes: [{ width: 6.5, points: [[52, 7], [76, -14], [84, -34], [76, -50], [54, -50], [34, -38], [14, -42], [0, -56], [-20, -64]] }], // the back streets, no buses
   ramps: [{ at: [65, -78], length: 12, height: 1.9 }],
   pads: [{ at: [-90, -16], side: 3 }, { at: [-10, 72], side: -3 }, { at: [113, -24], side: 0 }, { at: [20, -77], side: 3 }],
@@ -341,8 +341,8 @@ const NEON_NIGHTS = {
     [-80, 100, 0], [-102, 80, 0], [-104, 40, 0], [-92, 14, 0], [-70, 4, 0], [-58, -20, 0], [-70, -46, 0], [-96, -62, 0], [-100, -86, 0],
     [-80, -102, 0], [-40, -102, 0],
   ],
-  shortcut: { width: 6, paved: true, points: [[-96, 20], [-86, -2], [-78, -24], [-72, -42]] },  // a back alley inside the bends
-  routes: [{ width: 7, points: [[106, -82], [134, -43], [152, -11], [160, 16], [155, 41], [136, 68], [102, 100]] }], // the harbour road, right round the outside
+  shortcut: { pads: [0.15, 0.6], width: 6, paved: true, points: [[-96, 20], [-86, -2], [-78, -24], [-72, -42]] },  // a back alley inside the bends
+  routes: [{ pads: [0.2, 0.7], width: 7, points: [[106, -82], [134, -43], [152, -11], [160, 16], [155, 41], [136, 68], [102, 100]] }], // the harbour road, right round the outside
   ramps: [{ at: [76, 107], length: 12, height: 1.9 }, { at: [82, -29], length: 12, height: 1.9 }],
   pads: [{ at: [20, -100], side: -3 }, { at: [-60, 103], side: 3 }, { at: [70, 43], side: 0 }, { at: [-104, 56], side: 0 }],
   buses: { count: 2, from: 0.3 },
@@ -378,7 +378,7 @@ const SKYWAY_WORKS = {
     [-40, -58, 0], [-60, -64, 0], [-80, -84, 0], [-98, -80, 0],
   ],
   shortcut: { width: 6, points: [[-42, -60], [-60, -58], [-80, -56], [-94, -50], [-100, -36]] }, // through the building site, mind the cones
-  routes: [{ width: 6, deck: true, points: [[34, 53], [58, 47], [72, 28], [76, 2], [84, -20], [97, -36], [101, -50]] }], // planks across the scaffolding: no rails
+  routes: [{ pads: [0.12, 0.6], width: 6, deck: true, points: [[34, 53], [58, 47], [72, 28], [76, 2], [84, -20], [97, -36], [101, -50]] }], // planks across the scaffolding: no rails
   ramps: [{ at: [108, 24], length: 9, height: 1.5 }, { at: [44, -79.5], length: 8, height: 1 }],
   pads: [{ at: [-100, 0], side: 3 }, { at: [108, 40], side: 0 }, { at: [96, -52], side: 0 }, { at: [-50, -60], side: 0 }],
   billboards: [{ at: [-100, -40], side: -1 }, { at: [18, 64], side: 1 }],
@@ -404,7 +404,7 @@ const DUNE_DRIFT = {
     [-40, -90, 0], [-70, -96, 0], [-98, -76, 0],
   ],
   shortcut: { width: 6, points: [[70, 51], [88, 52], [104, 50], [118, 44], [124, 32]] }, // between the dunes
-  routes: [{ width: 6.5, points: [[-110, 12], [-99, 26], [-75, 35], [-43, 42], [-9, 45], [22, 46], [44, 44]] }], // low road between the big dunes, misses the first sand pit
+  routes: [{ pads: [0.3, 0.75], width: 6.5, points: [[-110, 12], [-99, 26], [-75, 35], [-43, 42], [-9, 45], [22, 46], [44, 44]] }], // low road between the big dunes, misses the first sand pit
   ramps: [{ at: [-110, -12], length: 13, height: 2.1 }, { at: [97, -9], length: 13, height: 2.1 }],
   pads: [{ at: [-108, 28], side: 0 }, { at: [55, -22], side: 0 }, { at: [42, -100], side: 0 }],
   pits: [{ at: [-18, 92], radius: 15, core: 4 }, { at: [-56, -88], radius: 14, core: 4 }],
@@ -429,8 +429,8 @@ const CANYON_CHASE = {
     [-30, -20, 1], [-6, -40, 1], [20, -30, 1.5], [30, 0, 2], [16, 30, 3], [-10, 50, 4], [-40, 64, 5], [-60, 90, 6], [-30, 112, 6, 'tunnel'],
     [10, 110, 5, 'tunnel'], [48, 98, 4], [80, 84, 3], [100, 60, 2], [96, 30, 1.5], [110, 0, 1], [120, -40, 0.5], [116, -70, 0],
   ],
-  shortcut: { width: 5.5, points: [[-50, -82], [-72, -66], [-83, -44], [-85, -20], [-78, 2], [-60, 17], [-50, 16]] }, // a dry riverbed inside the big left loop
-  routes: [{ width: 6, points: [[-17, 54], [-40, 70], [-30, 83], [1, 89], [40, 84], [76, 65], [96, 29]] }], // over the ledge instead of through the tunnel
+  shortcut: { pads: [0.15, 0.6], width: 5.5, points: [[-50, -82], [-72, -66], [-83, -44], [-85, -20], [-78, 2], [-60, 17], [-50, 16]] }, // a dry riverbed inside the big left loop
+  routes: [{ pads: [0.5], width: 6, points: [[-17, 54], [-40, 70], [-30, 83], [1, 89], [40, 84], [76, 65], [96, 29]] }], // over the ledge instead of through the tunnel
   ramps: [{ at: [62, -82], length: 13, height: 2.1 }, { at: [110, 0], length: 13, height: 2.1 }],
   pads: [{ at: [-30, -86], side: 3 }, { at: [70, 89], side: -3 }],
   towers: [{ at: [-130, -40], height: 26, width: 5 }, { at: [-80, 40], height: 20, width: 4 }, { at: [10, 70], height: 16, width: 4 },
@@ -459,7 +459,7 @@ const TOMB_RUSH = {
     [-104, -86, 0],
   ],
   shortcut: { width: 6, points: [[106, 20], [94, 6], [82, -8], [80, -26], [90, -44], [101, -58]] }, // the old caravan trail
-  routes: [{ width: 9, paved: true, points: [[97, 70], [138, 30], [163, 3], [172, -18], [165, -38], [140, -64], [99, -102]] }], // the wide moonlit road round the outside
+  routes: [{ pads: [0.4], width: 9, paved: true, points: [[97, 70], [138, 30], [163, 3], [172, -18], [165, -38], [140, -64], [99, -102]] }], // the wide moonlit road round the outside
   ramps: [{ at: [-111, 12], length: 13, height: 2.1 }, { at: [23, -105], length: 13, height: 2.1 }],
   pads: [{ at: [-110, -34], side: 0 }, { at: [70, 86], side: 0 }],
   pyramids: [{ at: [0, 90], size: [96, 54], steps: 6, step: 4.4 }],
@@ -559,8 +559,8 @@ const CRAB_COVE = {
   ],
   bridges: [[[36, -104], [4, -104]]],
   lakes: [{ at: [130, 30], size: [70, 80] }, { at: [20, -110], size: [22, 16] }, { at: [-10, 30], size: [36, 28] }],
-  shortcut: { width: 6, points: [[66, -20], [76, -56], [86, -84], [84, -100], [74, -109]] }, // along the sand bar
-  routes: [{ width: 9, paved: true, points: [[-103, -38], [-94, -14], [-80, 12], [-58, 37], [-28, 60], [6, 76], [32, 71]] }], // above the little lake
+  shortcut: { pads: [0.15, 0.6], width: 6, points: [[66, -20], [76, -56], [86, -84], [84, -100], [74, -109]] }, // along the sand bar
+  routes: [{ pads: [0.2, 0.65], width: 9, paved: true, points: [[-103, -38], [-94, -14], [-80, 12], [-58, 37], [-28, 60], [6, 76], [32, 71]] }], // above the little lake
   ramps: [{ at: [-103, 6], length: 13, height: 2.1 }, { at: [-26, -109], length: 13, height: 2.1 }],
   pads: [{ at: [-102, -36], side: 3 }, { at: [-50, 86], side: 0 }, { at: [62, 10], side: 0 }],
   crossers: [{ kind: 'crab', at: [62, 0], count: 3, gap: 4 }, { kind: 'crab', at: [116, -70], count: 2, gap: 4 }, { kind: 'crab', at: [-10, 87], count: 2, gap: 4 }],

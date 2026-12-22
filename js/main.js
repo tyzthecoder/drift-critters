@@ -275,7 +275,7 @@ async function loadRace(trackId, player, level, entries = lineUp(player, ['trial
   ui.show('loading');
   sound.follow(null);
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r))); // let "Loading" appear first
-  const [track, ...views] = await Promise.all([loadTrack(trackId), ...entries.map(makeView)]);
+  const [track, ...views] = await Promise.all([loadTrack(trackId, { shortcuts: setup ? setup.shortcuts !== false : !player || ui.settings.mode === 'trial' || ui.settings.shortcuts !== false }), ...entries.map(makeView)]);
   if (game) {
     const old = game.scene;
     if (game.track !== track) game.track.dispose();
@@ -966,6 +966,8 @@ function showLobby() {
   $('online-shown-code').textContent = online.code;
   modeBox.value=online.mode;modeBox.disabled=!!online.vote;
   $('online-rule').textContent=online.mode==='drift'?'Human-only · highest drift score wins after 3 laps.':'Up to 8 racers · empty places filled with bots.';
+  $('online-rule').textContent+=online.shortcuts?' Shortcuts are open.':' Shortcuts are closed.';
+  document.querySelector('#online-lobby [data-do=shortcuts]').disabled=!!online.vote;
   $('online-map').hidden=true;
   $('online-cup').textContent=modeName(online.mode);
   $('online-track-name').textContent='Map vote';
@@ -1057,7 +1059,7 @@ async function onlineAct(what) {
           if (!online?.isHost) return;
           const next = championship && nextCupSetup(championship.setup, championship.result, online.players, track);
           championship = null;
-          online.start(next || startSetup(online.mode, track, onlineLineUp()));
+          online.start(next || startSetup(online.mode, track, onlineLineUp(), online.shortcuts));
         },
         start: (setup) => { gp = null; setup={...setup,mode:setup.mode??'single'};startRace(setup.track, ui.chosen(), DIFFICULTIES[1], entriesFrom(setup), setup); },
         round: (result) => {
@@ -1072,7 +1074,7 @@ async function onlineAct(what) {
         ended: () => { if (game?.online) { game.spectatorEnded = true; showResults(); react(); paused = true; } },
         left: (reason) => { leaveOnline(); startDemo().then(() => { ui.show('online'); showLobby(); $('online-error').textContent = reason; }); },
       });
-      if (what === 'host') { online.track = ui.settings.track; await online.host(); } else await online.join(code);
+      if (what === 'host') { online.track = ui.settings.track; online.shortcuts = ui.settings.shortcuts !== false; await online.host(); } else await online.join(code);
       $('online-error').textContent = '';
       showLobby();
     } else if (what === 'startonline' && online?.isHost) {
@@ -1101,6 +1103,13 @@ function toggle(setting) {
     ui.settings.assist = ASSIST_LEVELS[(ASSIST_LEVELS.indexOf(ui.assistLevel()) + 1) % ASSIST_LEVELS.length];
     ui.saveSettings(); ui.refreshToggles();
     game?.race.assist.set(ui.assistLevel()); // straight away, also in the middle of a race
+    return;
+  }
+  if (setting === 'shortcuts') {
+    const on = ui.settings.shortcuts === false; // undefined = on
+    ui.settings.shortcuts = on;
+    ui.saveSettings(); ui.refreshToggles();
+    if (online?.isHost && ui.screen() === 'online') online.setShortcuts(on);
     return;
   }
   if (setting === 'nowebgl') { setNoWebgl(!renderer.soft); location.reload(); return; }

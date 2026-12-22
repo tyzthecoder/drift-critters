@@ -2,8 +2,8 @@ import { Quaternion, Vector3 } from 'three';
 import { FINAL_SECONDS, RANDOM_MAP, REVEAL_SECONDS, VOTE_SECONDS, voteChoices, voteResult } from './map-vote.js?v=20261222-fast';
 import { TRICK_LIST, TUNING } from './car.js?v=20261222-fast';
 
-// 4: faster driving, tricks and votes for every map. Somebody with an older version has to refresh first.
-export const PROTOCOL = 4;
+// 5: closed shortcuts and deep grass. 4: faster driving, tricks and votes for every map. Somebody with an older version has to refresh first.
+export const PROTOCOL = 5;
 // Online lobbies: one player hosts and gets a 4-letter code, friends join with it.
 // Browsers talk straight to each other with PeerJS (its free public server only introduces them).
 // The host runs the bots and sends everybody's karts out ONLINE.rate times a second;
@@ -33,7 +33,7 @@ const r = (v, k = 100) => Math.round(v * k) / k;
 export class Lobby {
   // events: { change(), start(setup), go(), left(reason) }
   constructor(me, events) {
-    Object.assign(this, { me, events, players: [], track: 'lakeside', mode:'single', cup:'city', roundCounter:0, voteCounter:0, vote:null, isHost: false, links: new Map(), ready: new Set() });
+    Object.assign(this, { me, events, players: [], track: 'lakeside', mode:'single', cup:'city', shortcuts:true, roundCounter:0, voteCounter:0, vote:null, isHost: false, links: new Map(), ready: new Set() });
   }
 
   async connect() {
@@ -114,12 +114,13 @@ export class Lobby {
   send(message) { for (const link of this.links.values()) if (link.open) link.send(message); }
 
   share() {
-    this.send({ type: 'lobby', players: this.players, track: this.track, mode:this.mode, cup:this.cup });
+    this.send({ type: 'lobby', players: this.players, track: this.track, mode:this.mode, cup:this.cup, shortcuts:this.shortcuts });
     if(this.vote)this.shareVote();
     this.events.change();
   }
 
   setTrack(track) { this.track = track; this.share(); }
+  setShortcuts(on) { if (!this.isHost || this.racing || this.vote) return; this.shortcuts = !!on; this.share(); }
   setMode(mode,cup=this.cup) { if(!this.isHost||this.racing||this.vote)return;this.mode=mode;this.cup=cup;this.share(); }
 
   // ids: every map that goes with the mode. round: { number, of } in a Grand Prix
@@ -127,7 +128,7 @@ export class Lobby {
     if (!this.isHost || this.racing || this.vote || this.players.some((p) => p.protocol !== PROTOCOL)) return false;
     const options = voteChoices(ids);
     if (!options.length) return false;
-    this.vote = { id: ++this.voteCounter, options, round, mode: this.mode, ballots: Object.create(null), winner: null, final: false };
+    this.vote = { id: ++this.voteCounter, options, round, mode: this.mode, shortcuts: this.shortcuts, ballots: Object.create(null), winner: null, final: false };
     this.voteUntil(VOTE_SECONDS);
     this.shareVote();
     return true;
@@ -229,7 +230,7 @@ export class Lobby {
     if (m.type === 'lobby') {
       this.players = m.players;
       this.track = m.track;
-      this.mode=m.mode??'single';this.cup=m.cup??'city';
+      this.shortcuts=m.shortcuts!==false;this.mode=m.mode??'single';this.cup=m.cup??'city';
       this.events.change();
     } else if(m.type==='ballot' && m.vote?.id && Array.isArray(m.vote.options) && Number.isFinite(m.vote.remaining) && !this.going){
       this.vote={...m.vote,until:Date.now()+m.vote.remaining};this.events.change();
