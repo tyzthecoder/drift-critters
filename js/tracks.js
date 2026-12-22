@@ -16,6 +16,12 @@ const LAKESIDE = {
   bridges: [[[24, -24], [-30, -28]]],
   lakes: [{ at: [-4, 34], size: [66, 50] }, { at: [-2, -30], size: [26, 24] }],
   shortcut: { width: 6, flags: false, points: [[-44, -36], [-62, -46], [-80, -52], [-96, -54], [-104, -46]] }, // a dirt track along the lake shore
+  // The grassy finish approach is an alternate checkpoint corridor, not a paved road.
+  // It joins before the start line, so the real line still has to be crossed.
+  progressRoutes: [{
+    from: { point: 16 }, to: { point: 0, offset: -10 }, width: 38,
+    points: [[-59, -26], [-79, -23], [-94, -22]],
+  }],
   ramps: [{ at: [104, 4], length: 11, height: 1.9 }],
   pads: [{ at: [-104, 22], side: 3 }, { at: [-20, 115.5], side: -3 }, { at: [44, -38], side: 0 }],
   rails: [[[-60, 110], [40, 98], -1]],

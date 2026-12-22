@@ -115,3 +115,43 @@ test('lost bots and players in water still recover', () => {
   race.follow(r,1/60);
   assert.equal(race.stats.rescues,1);
 });
+
+test('Lakeside grass finish corridor registers several shortcut approaches and exactly one lap', () => {
+  for(const start of [650,670,690,710]){
+    const race=raceAt(start), r=race.player, c=track.shortcut;
+    const a=c.point(track.cutAt(start-c.from)), b=track.main.point(track.length+4);
+    const n=Math.ceil(a.distanceTo(b)/0.25), dt=0.025;
+    r.car.placeAt(a,c.sample(track.cutAt(start-c.from)).heading);
+    r.car.velocity.set((b.x-a.x)/(n*dt),0,(b.z-a.z)/(n*dt));
+    for(let k=0;k<=n;k++){
+      const p=a.clone().lerp(b,k/n), ground=track.raycastDown(p.x,20,p.z,100);
+      assert.ok(ground.y>track.water);
+      r.car.position.set(p.x,ground.y+0.3,p.z);
+      r.car.surface=ground.surface;
+      assert.equal(track.pushOut(r.car.position,0.8),null,'blocked finish approach '+start);
+      race.time+=dt;
+      race.follow(r,dt);
+    }
+    assert.ok(Math.abs(r.progress-track.length-4)<3,'progress '+r.progress+' from '+start);
+    assert.equal(r.laps.length,1);
+    assert.equal(race.stats.rescues,0);
+    for(let k=0;k<120;k++)race.follow(r,dt);
+    assert.equal(r.laps.length,1,'stationary at finish cannot grant laps');
+  }
+});
+test('the grass checkpoint route is not a driving surface or a shortcut from elsewhere on the course', () => {
+  const corridor=track.progressRoutes[0];
+  assert.ok(corridor.progressOnly);
+  assert.ok(!track.ribbons.includes(corridor));
+  assert.ok(corridor.from+corridor.span<track.length);
+  const p=corridor.point(corridor.length/2);
+  const ground=track.raycastDown(p.x,20,p.z,100);
+  assert.equal(ground.surface,'grass');
+  const race=raceAt(250), r=race.player;
+  race.follow(r,1/60);
+  const end=track.main.point(track.length+4,0,0.3);
+  r.car.placeAt(end,0);
+  for(let k=0;k<180;k++)race.follow(r,1/60);
+  assert.ok(Math.abs(r.progress-250)<0.01);
+  assert.equal(r.laps.length,0);
+});

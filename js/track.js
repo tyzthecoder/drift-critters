@@ -5,7 +5,7 @@ import { THEMES } from './themes.js';
 import { buildDecor } from './themes/decor.js?v=20261222-no-flags';
 import { buildGimmicks } from './themes/gimmicks.js';
 import { buildScenery } from './themes/scenery.js';
-import { TRACKS } from './tracks.js?v=20261222-no-flags';
+import { TRACKS } from './tracks.js?v=20261222-finish-route';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -223,14 +223,22 @@ export class Track extends World {
     this.length = this.main.length;
     this.ribbons = [this.main];
     this.addShortcut(plan.shortcut);
+    // Invisible checkpoint corridors do not change road surfaces, scenery, barriers or bot path planning.
+    this.progressRoutes = (plan.progressRoutes ?? []).map(route => {
+      const from = this.along(route.from), to = this.along(route.to);
+      const points = [this.main.point(from), ...route.points.map(onMap), this.main.point(to)];
+      const ribbon = new Ribbon(points, { half: route.width / 2 });
+      return Object.assign(ribbon, { from, span: (to - from + this.length) % this.length, progressOnly: true });
+    });
     this.checkpoints = Math.round(this.length / CHECKPOINT_GAP);
 
     this.near = new Map(); // road pieces a wheel could be standing on
     this.far = new Map();  // road pieces that could be the closest one
-    for (const ribbon of this.ribbons) {
+    for (const ribbon of [...this.ribbons, ...this.progressRoutes]) {
       for (let i = 0; i < ribbon.segments; i++) {
         const { x, z } = ribbon.samples[i];
-        for (const [cells, r] of [[this.near, ribbon.edge + SHOULDER + 3], [this.far, ribbon.edge + REACH + 3]]) {
+        const indexes = ribbon.progressOnly ? [[this.far, ribbon.edge + 3]] : [[this.near, ribbon.edge + SHOULDER + 3], [this.far, ribbon.edge + REACH + 3]];
+        for (const [cells, r] of indexes) {
           addToCells(cells, { ribbon, i }, x - r, z - r, x + r, z + r);
         }
       }
@@ -385,11 +393,12 @@ export class Track extends World {
     for (const { ribbon, i } of this.far.get(cellKey(x, z)) ?? NOTHING) {
       if (!ribbon.inside(i, x, z)) continue;
       const { u, d } = ribbon.hit, off = Math.max(0, Math.abs(d) - ribbon.edge);
-      if (off > REACH) continue;
+      if (off > (ribbon.progressOnly ? 0 : REACH)) continue;
       const along = (i + u) * ribbon.step;
-      const s = ribbon === this.main ? along : this.cutLap(along);
+      const s = ribbon.progressOnly ? (ribbon.from + ribbon.span * along / ribbon.length) % this.length
+        : ribbon === this.main ? along : this.cutLap(along);
       const a = ribbon.samples[i];
-      const y = lerp(a.y, ribbon.samples[(i + 1) % ribbon.samples.length].y, u); // over a hole too, so falling in is noticed
+      const y = ribbon.progressOnly ? this.groundHeight(x, z) : lerp(a.y, ribbon.samples[(i + 1) % ribbon.samples.length].y, u); // over a hole too, so falling in is noticed
       const main = ribbon === this.main; // standing on both: the main road's own s is exact, a shortcut's is only stretched to fit
       const better = (than) => !than || off < than.off ||
         (off === than.off && (main !== than.main ? main : Math.abs(this.gap(near, s)) < Math.abs(this.gap(near, than.s))));
