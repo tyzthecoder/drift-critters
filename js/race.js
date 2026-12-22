@@ -43,7 +43,7 @@ export class Race {
   }
 
   enableDriftChallenge() {
-    if (this.player) this.driftScore = new DriftScore(this.player.progress);
+    if (this.player) this.player.driftScore = this.driftScore = new DriftScore(this.player.progress);
   }
 
   step(playerInput, dt) {

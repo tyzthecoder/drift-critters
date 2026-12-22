@@ -98,3 +98,18 @@ test('online finish coins immediately persist to the Garage and cannot be awarde
  assert.equal(ui.awardRaceCoins(race,'online'),0);
  assert.equal(JSON.parse(storage.get(key)).earned,before+100);
 });
+
+test('online cup and drift results render shared standings and coin rewards',()=>{
+ const a={name:'Host',owner:'host',slot:0,finished:60,progress:100,netDrift:800};
+ const b={name:'Guest',owner:'guest',slot:1,finished:70,progress:100,netDrift:1200};
+ const racers=[a,b], race={racers,player:a,order:racers};
+ const rows=[{slot:1,place:1,time:70,score:1200,points:15},{slot:0,place:2,time:60,score:800,points:12}];
+ const totals={0:24,1:30};
+ ui.fillOnlineModeResults(race,{mode:'drift'},{rows,totals,final:true},[],108,0);
+ assert.equal(el('results-title').textContent,'Drift Challenge');
+ assert.equal(el('results-rows').children.length,2);
+ assert.match(el('results-coins').textContent,/108 race coins/);
+ ui.fillOnlineModeResults(race,{mode:'gp',cup:'city',index:3},{rows,totals,final:true},[],108,240);
+ assert.match(el('results-title').textContent,/Final standings/);
+ assert.match(el('results-coins').textContent,/240 cup bonus/);
+});

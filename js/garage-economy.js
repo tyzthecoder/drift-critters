@@ -44,12 +44,12 @@ export const raceReward = place => Number.isInteger(place)&&place>=1&&place<=8 ?
 // Rewards belong to a completed local race instance, not a network packet,
 // the results screen or spectator state. Each new race gets its own claim.
 const rewardedRaces = new WeakSet();
-export function claimRaceReward(race, mode) {
+export function claimRaceReward(race, mode, place = race?.player?.place) {
   const player = race?.player;
   if (!['single','gp','online'].includes(mode) || !player ||
       !Number.isFinite(player.finished) || player.finished <= 0 ||
       player.laps?.length !== race.lapLimit || rewardedRaces.has(race)) return 0;
-  const amount = raceReward(player.place);
+  const amount = raceReward(place);
   if (amount) rewardedRaces.add(race);
   return amount;
 }

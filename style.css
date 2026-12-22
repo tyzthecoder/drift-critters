@@ -491,3 +491,5 @@ body.touch-driving #drift-score,body.touch-driving #practice-coach{top:60px;font
 #workshop-cards .elite-ride{border:1px solid #e6bd71;background:#dcdde5;color:#273747}
 #workshop-cards .elite-ride[aria-pressed=true]{background:#e6bd71;color:var(--ink)}
 #workshop-cards .elite-ride .ride-lock{font-variant-numeric:tabular-nums;font-weight:800}
+
+#online-lobby>label{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700} #online-lobby>label select{flex:1;min-width:0}

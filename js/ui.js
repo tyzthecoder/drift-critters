@@ -1,13 +1,14 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
 import { TUNING } from './car.js?v=20261222-boostfx';
 import { TIER_COLORS } from './effects.js?v=20261222-boostfx';
-import { LAPS, POINTS } from './race.js?v=20261222-boostfx';
+import { LAPS, POINTS } from './race.js?v=20261222-online-modes';
+import { driftOrder,driftPoints,cupOrder,roundStandings } from './online-modes.js?v=20261222-online-modes';
 import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js';
 import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261222-vortex';
 import { CUPS, TRACKS } from './tracks.js?v=20261222-workshop';
 import * as worldTrials from './world-trials.js?v=20261222-replays';
 import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js';
-import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261222-onlinecoins';
+import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261222-online-modes';
 import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261222-vortex';
 
 const $ = (id) => document.getElementById(id);
@@ -37,8 +38,8 @@ export const canRaceRide = () => ownsRide(garage,settings.vehicle);
 export const ownedRide = id => ownsRide(garage,id);
 export const stockMode = () => settings.mode === 'trial' || current === 'online';
 const saveWorkshop = next => { garage=next; saveGarage(garage); refreshWorkshop(); refreshWorkshopStats(); };
-export function awardRaceCoins(race, mode) {
-  const amount=claimRaceReward(race,mode);
+export function awardRaceCoins(race, mode, place) {
+  const amount=claimRaceReward(race,mode,place);
   if(amount){garage=earn(garage,amount);saveGarage(garage);refreshWorkshop();}
   return amount;
 }
@@ -90,6 +91,11 @@ export function workshopAction(action){
 export function awardEvent(event) {
   const next = recordEvent(career, event), earned = newUnlocks(career, next);
   career = next; saveCareer(career); refreshCareer(); return earned;
+}
+export function awardOnlineCup(place) {
+  const amount=cupReward(place);
+  if(amount){garage=earn(garage,amount);saveGarage(garage);refreshWorkshop();}
+  return amount;
 }
 export function awardCup(id, place) {
   const next = recordCup(career, id, place), earned = newUnlocks(career, next);
@@ -559,10 +565,12 @@ export function updateHud(race) {
   const { car } = racer;
   const alone = race.racers.length === 1; // time trial
   $('place').hidden = alone;
-  $('place-number').textContent = racer.place;
-  $('place-rest').textContent = `${ordinal(racer.place)} / ${race.racers.length}`;
-  const ahead = race.order?.[racer.place - 2];
-  $('rival-gap').textContent = ahead && !alone && racer.finished === null ? `${ahead.name}: ${Math.max(0, Math.round(ahead.progress - racer.progress))} m ahead` : !alone && racer.finished === null ? 'Race leader' : '';
+  const driftRanking=race.onlineDrift?driftOrder(race.racers,race.onlinePlayers):null;
+  const place=driftRanking?driftRanking.indexOf(racer)+1:racer.place;
+  $('place-number').textContent = place;
+  $('place-rest').textContent = `${ordinal(place)} / ${driftRanking?.length??race.racers.length}`;
+  const ahead = (driftRanking??race.order)?.[place-2];
+  $('rival-gap').textContent = driftRanking ? (ahead ? `${ahead.name}: ${Math.max(0,driftPoints(ahead)-driftPoints(racer)).toLocaleString()} pts ahead` : 'Score leader') : ahead && !alone && racer.finished === null ? `${ahead.name}: ${Math.max(0, Math.round(ahead.progress - racer.progress))} m ahead` : !alone && racer.finished === null ? 'Race leader' : '';
   const length = race.track.length;
   const progress = race.practice ? (Math.max(0, racer.progress) % length) / length : Math.max(0, Math.min(1, racer.progress / (length * race.lapLimit)));
   $('race-progress-fill').style.width = `${Math.round(progress * 100)}%`;
@@ -609,13 +617,13 @@ export function updateHud(race) {
   $('boost-label').textContent = car.spinLeft > 0 ? 'Recovering' : car.boostLeft > 0 ? 'BOOST!' : car.drifting ? ['Charging', 'Blue · release to boost', 'Orange · release to boost', 'Purple · max charge'][car.tier] : drafting ? 'Slipstream · stay behind' : 'Hold drift while turning';
   $('boost-label').style.color = car.tier ? TIER_COLORS[car.tier] : '';
 
-  const { pen, picture, place } = map;
+  const { pen, picture, place: mapPosition } = map;
   pen.clearRect(0, 0, 200, 200);
   pen.drawImage(picture, 0, 0);
   const dots = race.racers.map((r) => [r, r === racer ? '#ffffff' : r.human ? '#e8bd66' : '#83b6af']);
   for (const [r, color] of dots.sort(([a]) => (a === racer ? 1 : -1))) {
     pen.beginPath();
-    pen.arc(...place(r.car.position), r === racer ? 9 : 6, 0, 7);
+    pen.arc(...mapPosition(r.car.position), r === racer ? 9 : 6, 0, 7);
     Object.assign(pen, { fillStyle: color, strokeStyle: r === racer ? '#d66a60' : '#2f2836', lineWidth: r === racer ? 4 : 2 });
     pen.fill();
     pen.stroke();
@@ -680,6 +688,33 @@ export function fillResults(race, newRecord, { mode = 'single', gp = null, newRa
   $('results-again').textContent = 'Race again';
 }
 
+// A shared, host-locked results table for the two online modes.
+export function fillOnlineModeResults(race,setup,result,players,coinsEarned,cupBonus) {
+  const section=$('results'), you=race.player, drift=setup.mode==='drift';
+  section.dataset.mode='online';
+  $('results-world').hidden=true;
+  $('results-unlocks').textContent='';
+  $('results-stats').textContent=drift?`Your score: ${driftPoints(you).toLocaleString()} pts`:'';
+  $('results-coins').textContent=[coinsEarned?`+${coinsEarned} race coins`:'',cupBonus?`+${cupBonus} cup bonus`:''].filter(Boolean).join(' · ');
+  // Before the host locks the result, show the live order, labeled provisional.
+  const data=result??roundStandings(setup,race,players), finalCup=!!result&&result.final&&!drift;
+  const rows=finalCup?cupOrder(data.rows,data.totals):data.rows;
+  const cup=CUPS.find(c=>c.id===setup.cup);
+  $('results-title').textContent=drift?'Drift Challenge':finalCup?cup.name+' · Final standings':`${cup.name} · Race ${setup.index+1}/${cup.tracks.length}`;
+  const headings=drift?['','Racer','Score','Time']:finalCup?['','Racer','Cup points']:['','Racer','Time','+','Total'];
+  $('results-head').replaceChildren(...headings.map(t=>make('th','',t)));
+  $('results-rows').replaceChildren(...rows.map((row,i)=>{
+    const r=race.racers.find(r=>r.slot===row.slot);
+    if(!r)return make('tr');
+    const tr=make('tr',r===you?'you':'');
+    const name=make('td','',r.name+(r===you?' (you)':''));
+    tr.append(make('td','',i+1),name);
+    if(drift)tr.append(make('td','',row.score.toLocaleString()),make('td','',row.time==null?'still racing':clock(row.time)));
+    else if(finalCup)tr.append(make('td','',data.totals[row.slot]??0));
+    else tr.append(make('td','',row.time==null?'still racing':clock(row.time)),make('td','',`+${row.points}`),make('td','',data.totals[row.slot]??0));
+    return tr;
+  }));
+}
 // the end of a Grand Prix: final standings next to the podium
 export function fillPodium(cup, standings, you, level) {
   const place = standings.findIndex((s) => s.entry === you) + 1;
@@ -709,6 +744,6 @@ export function miniStats(driver, vehicle) {
 export function updateSpectator(race, target, remaining) {
   $('spectate-status').textContent = `Spectating · ${remaining} still racing`;
   $('spectate-name').textContent = target.name;
-  $('spectate-detail').textContent = `${target.place}${ordinal(target.place)} / ${race.racers.length} · Lap ${race.lapOf(target)}/${race.lapLimit}`;
+  $('spectate-detail').textContent = race.onlineDrift ? `${driftPoints(target).toLocaleString()} pts · Lap ${race.lapOf(target)}/${race.lapLimit}` : `${target.place}${ordinal(target.place)} / ${race.racers.length} · Lap ${race.lapOf(target)}/${race.lapLimit}`;
   for (const b of $('spectate').querySelectorAll('[data-do=spectateprev], [data-do=spectatenext]')) b.disabled = remaining < 2;
 }

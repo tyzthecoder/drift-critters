@@ -30,7 +30,7 @@ const r = (v, k = 100) => Math.round(v * k) / k;
 export class Lobby {
   // events: { change(), start(setup), go(), left(reason) }
   constructor(me, events) {
-    Object.assign(this, { me, events, players: [], track: 'lakeside', isHost: false, links: new Map(), ready: new Set() });
+    Object.assign(this, { me, events, players: [], track: 'lakeside', mode:'single', cup:'city', roundCounter:0, isHost: false, links: new Map(), ready: new Set() });
   }
 
   async connect() {
@@ -45,7 +45,7 @@ export class Lobby {
     }
     this.isHost = true;
     this.id = 'host';
-    this.players = [{ id: 'host', ...this.me }];
+    this.players = [{ ...this.me, id: 'host', protocol:2 }];
     this.peer.on('connection', (link) => {
       link.on('data', (m) => this.fromGuest(link, m));
       link.on('close', () => this.drop(link.peer));
@@ -68,7 +68,7 @@ export class Lobby {
     });
     this.link.on('data', (m) => this.fromHost(m));
     this.link.on('close', () => this.events.left('The host left the lobby'));
-    this.link.send({ type: 'hello', me: this.me });
+    this.link.send({ type: 'hello', me: this.me, protocol:2 });
   }
 
   // ------------------------------------------------ host side
@@ -77,19 +77,20 @@ export class Lobby {
     if (m.type === 'hello') {
       if (this.players.length >= ONLINE.maxPlayers || this.racing || this.links.has(link.peer)) { link.send({ type: 'full' }); setTimeout(() => link.close(), 300); return; }
       this.links.set(link.peer, link);
-      this.players.push({ id: link.peer, ...m.me });
+      this.players.push({ ...m.me, id: link.peer, protocol:m.protocol===2?2:1 });
       this.share();
     } else if (m.type === 'me') {
       const player = this.players.find((p) => p.id === link.peer);
       if (player) Object.assign(player, { name: String(m.me?.name ?? player.name).slice(0, 12), driver: m.me?.driver ?? player.driver, vehicle: m.me?.vehicle ?? player.vehicle });
       this.share();
     } else if (m.type === 'ready') {
+      if (m.roundId !== undefined && m.roundId !== this.setup?.roundId) return;
       this.ready.add(link.peer);
       this.maybeGo();
     } else if (m.type === 'car') {
       // Only the guest assigned to this grid slot may control it. Never trust a client-supplied racer index.
       const index = this.race?.racers.findIndex((racer) => racer.owner === link.peer) ?? -1;
-      if (this.going && index >= 0 && Array.isArray(m.car) && m.car[0] === index) this.apply(m.car,m.fx);
+      if (this.going && (m.roundId===undefined||m.roundId===this.setup?.roundId) && index >= 0 && Array.isArray(m.car) && m.car[0] === index) this.apply(m.car,m.fx,m.score);
     }
   }
 
@@ -107,14 +108,17 @@ export class Lobby {
   send(message) { for (const link of this.links.values()) if (link.open) link.send(message); }
 
   share() {
-    this.send({ type: 'lobby', players: this.players, track: this.track });
+    this.send({ type: 'lobby', players: this.players, track: this.track, mode:this.mode, cup:this.cup });
     this.events.change();
   }
 
   setTrack(track) { this.track = track; this.share(); }
+  setMode(mode,cup=this.cup) { if(!this.isHost||this.racing)return;this.mode=mode;this.cup=cup;this.share(); }
 
   // setup: { track, entries: [{ driver, vehicle, paint, owner }] }, the same for everybody
   start(setup) {
+    setup={...setup,roundId:++this.roundCounter};
+    this.setup=setup;this.roundResult=null;this.race=null;
     this.ready = new Set();
     this.racing = true;
     this.going = false;
@@ -125,7 +129,7 @@ export class Lobby {
   }
 
   loaded() { // this computer finished loading the track
-    if (this.isHost) { this.ready.add('host'); this.maybeGo(); } else this.link?.send({ type: 'ready' });
+    if (this.isHost) { this.ready.add('host'); this.maybeGo(); } else this.link?.send({ type: 'ready',roundId:this.setup?.roundId });
   }
 
   maybeGo() {
@@ -137,13 +141,20 @@ export class Lobby {
     if (this.going) return;
     this.going = true;
     clearTimeout(this.readyTimer);
-    this.send({ type: 'go' });
+    this.send({ type: 'go',roundId:this.setup?.roundId });
     this.events.go();
+  }
+
+  publishRound(result) {
+    if(!this.isHost || this.roundResult || result.roundId!==this.setup?.roundId)return;
+    this.roundResult=result;
+    this.send({type:'round-result',result});
+    this.events.round?.(result);
   }
 
   finished() { // back in the lobby, ready for another race
     if (this.isHost && this.racing && this.race) {
-      this.send({ type: "cars", cars: this.race.racers.map(pack), fx: this.race.racers.map(r=>packEffects(r.car)) });
+      this.send({ type: "cars", roundId:this.setup?.roundId, cars: this.race.racers.map(pack), fx: this.race.racers.map(r=>packEffects(r.car)), scores:this.race.racers.map(r=>r.driftScore?.score??r.netDrift??0) });
       this.send({ type: "race-ended" });
     }
     this.racing = this.going = false;
@@ -157,12 +168,14 @@ export class Lobby {
     if (m.type === 'lobby') {
       this.players = m.players;
       this.track = m.track;
+      this.mode=m.mode??'single';this.cup=m.cup??'city';
       this.events.change();
     } else if (m.type === 'full') this.events.left('That lobby is full or already racing');
-    else if (m.type === 'start') { this.racing = true; this.going = false; this.events.start(m.setup); }
-    else if (m.type === 'go') { this.going = true; this.events.go(); }
+    else if (m.type === 'start') { this.setup=m.setup;this.roundResult=null;this.race=null;this.racing = true; this.going = false; this.events.start(m.setup); }
+    else if (m.type === 'go') { if(m.roundId!==undefined&&m.roundId!==this.setup?.roundId)return;this.going = true; this.events.go(); }
+    else if(m.type==='round-result' && !this.roundResult && m.result?.roundId===this.setup?.roundId){this.roundResult=m.result;this.events.round?.(m.result);}
     else if (m.type === 'race-ended' && this.racing) { this.going = false; this.events.ended?.(); }
-    else if (m.type === 'cars') for (const car of m.cars) if (car[0] !== this.myIndex) this.apply(car,Array.isArray(m.fx)?m.fx[car[0]]:null);
+    else if (m.type === 'cars' && (m.roundId===undefined||m.roundId===this.setup?.roundId)) for (const car of m.cars) if (car[0] !== this.myIndex) this.apply(car,Array.isArray(m.fx)?m.fx[car[0]]:null,Array.isArray(m.scores)?m.scores[car[0]]:null);
   }
 
   update(me) { // a new driver or vehicle picked in the lobby
@@ -177,6 +190,7 @@ export class Lobby {
     this.race = race;
     this.clock = 0;
     race.racers.forEach((racer, i) => {
+      if(this.isHost && racer.owner!=='bot' && !this.players.some(p=>p.id===racer.owner)){racer.owner='bot';racer.human=false;racer.autopilot=true;}
       if (racer.owner === this.id) { this.myIndex = i; return; }
       if (this.isHost && racer.owner === 'bot') return;
       racer.remote = REMOTE;
@@ -191,11 +205,11 @@ export class Lobby {
     this.clock += dt;
     if (this.clock < 1 / ONLINE.rate) return;
     this.clock = 0;
-    if (this.isHost) this.send({ type: 'cars', cars: race.racers.map((racer, i) => pack(racer, i)), fx: race.racers.map(r=>packEffects(r.car)) });
-    else if (this.myIndex !== undefined) this.link?.send({ type: 'car', car: pack(race.racers[this.myIndex], this.myIndex), fx: packEffects(race.racers[this.myIndex].car) });
+    if (this.isHost) this.send({ type: 'cars', roundId:this.setup?.roundId, cars: race.racers.map((racer, i) => pack(racer, i)), fx: race.racers.map(r=>packEffects(r.car)), scores:race.racers.map(r=>r.driftScore?.score??r.netDrift??0) });
+    else if (this.myIndex !== undefined) this.link?.send({ type: 'car', roundId:this.setup?.roundId, car: pack(race.racers[this.myIndex], this.myIndex), fx: packEffects(race.racers[this.myIndex].car), score:race.racers[this.myIndex].driftScore?.score??0 });
   }
 
-  apply(packet, fx) {
+  apply(packet, fx, score) {
     if (!Array.isArray(packet) || packet.length !== 17) return;
     const [i, x, y, z, qx, qy, qz, qw, vx, vy, vz, heading, steer, drifting, progress, finished, laps] = packet;
     if (!Number.isInteger(i) || ![x, y, z, qx, qy, qz, qw, vx, vy, vz, heading, steer, progress].every(Number.isFinite) || (finished !== null && (!Number.isFinite(finished) || finished < 0)) || !Array.isArray(laps) || laps.some((lap) => !Number.isFinite(lap))) return;
@@ -207,6 +221,7 @@ export class Lobby {
     racer.progress = progress;
     racer.laps = laps;
     racer.finished = finished;
+    if(Number.isInteger(score)&&score>=0&&score<=1000000)racer.netDrift=Math.max(racer.netDrift??0,score);
   }
 
   close() {
