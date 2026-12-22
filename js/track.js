@@ -5,7 +5,7 @@ import { THEMES } from './themes.js';
 import { buildDecor } from './themes/decor.js?v=20261222-no-flags';
 import { buildGimmicks } from './themes/gimmicks.js';
 import { buildScenery } from './themes/scenery.js';
-import { TRACKS } from './tracks.js?v=20261222-finish-route';
+import { TRACKS } from './tracks.js?v=20261222-workshop';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -410,8 +410,8 @@ export class Track extends World {
       // track sections, raised roads, bridges or a player who simply teleports.
       const past = cut ? this.gap(cut.start, s) : 0;
       const rejoin = cut && !this.plan.floating && !a.deck && !a.bridge && !a.tunnel && !a.gap
-        && off <= 3 && cut.distance >= 12 && cut.distance <= 65
-        && delta <= 85 && past >= 0 && past <= Math.min(85, cut.distance * 2.2 + 10);
+        && off <= 5 && cut.distance >= 12 && cut.distance <= 85
+        && delta <= 110 && past >= 0 && past <= Math.min(110, cut.distance * 2.4 + 12);
       if (better(honest) && (delta < 45 || rejoin)) honest = { s, d, off, y, main, tx, tz, raised: !!(a.deck || a.bridge) };
     }
     if (!best) return null;

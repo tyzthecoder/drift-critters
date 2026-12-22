@@ -117,7 +117,7 @@ test('lost bots and players in water still recover', () => {
 });
 
 test('Lakeside grass finish corridor registers several shortcut approaches and exactly one lap', () => {
-  for(const start of [650,670,690,710]){
+  for(const start of [645,650,670,690,710]){
     const race=raceAt(start), r=race.player, c=track.shortcut;
     const a=c.point(track.cutAt(start-c.from)), b=track.main.point(track.length+4);
     const n=Math.ceil(a.distanceTo(b)/0.25), dt=0.025;

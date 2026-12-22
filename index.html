@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Drift Critters</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
-<link rel="stylesheet" href="style.css?v=20261222-shortcuts">
+<link rel="stylesheet" href="style.css?v=20261222-workshop">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
@@ -82,16 +82,25 @@
 </section>
 
 <section class="screen pick" id="vehicle" hidden>
-  <h2>Pick your ride</h2>
+  <header class="workshop-head"><h2>Garage</h2><span id="garage-coins" class="coin-balance"></span></header>
   <div class="cards" id="vehicle-cards"></div>
   <div class="bars" id="vehicle-bars"></div>
+  <div id="workshop">
+    <button id="ride-buy" data-do="buyride" class="go" hidden>Unlock ride</button>
+    <div id="workshop-mods">
+      <div class="workshop-head"><h3>Modifications</h3><small id="workshop-slots"></small></div>
+      <p id="workshop-price"></p><div id="mod-list"></div>
+      <button id="workshop-reset" data-do="resetmods">Reset upgrades</button>
+    </div>
+    <small id="workshop-note"></small>
+  </div>
   <h3>Paint job</h3><div id="paint-cards"></div><small>Unlock new colours in Career.</small>
-  <div class="row"><button data-do="back">Back</button><button class="go" data-do="next">Next</button></div>
+  <div class="row"><button data-do="back">Back</button><button class="go" id="vehicle-next" data-do="next">Next</button></div>
 </section>
 
 <section class="screen wide" id="career" hidden>
   <h2>Critter Career</h2>
-  <p id="career-subtitle"></p>
+  <p id="career-subtitle"></p><p id="career-coins" class="coin-balance"></p>
   <div id="career-stats"></div>
   <h3>Milestones &amp; paint jobs</h3>
   <div id="career-goals"></div>
@@ -156,7 +165,7 @@
   <h2 id="results-title"></h2>
   <table><thead><tr id="results-head"></tr></thead><tbody id="results-rows"></tbody></table>
   <p id="results-note"></p><p id="results-world" role="status" hidden></p>
-  <p id="results-stats"></p><p id="results-unlocks" role="status"></p>
+  <p id="results-stats"></p><p id="results-coins" class="coin-balance" role="status"></p><p id="results-unlocks" role="status"></p>
   <div class="row"><button class="go" id="results-next" data-do="nextrace">Next race</button><button class="go" id="results-again" data-do="restart">Race again</button><button data-do="quit">Menu</button><button id="results-spectate" data-do="spectate" hidden>Watch race</button><button class="go" id="results-lobby" data-do="lobby">Back to lobby</button></div>
 </section>
 
@@ -205,7 +214,7 @@
   <div class="row"><button data-do="sound"></button><button data-do="music"></button></div>
   <div class="row"><button data-do="pixels"></button><button data-do="pixelsize"></button></div>
   <div class="row"><button data-do="mph"></button><button data-do="reducedMotion"></button></div>
-  <div class="save-panel"><h3>Portable save</h3><p>Transfer career, personal records and settings. Worldwide login stays on this device.</p><div class="row"><button data-do="exportsave">Export Save</button><button data-do="importsave">Import Save</button></div><input id="save-file" type="file" accept=".json,application/json" hidden><p id="save-status" role="status"></p></div>
+  <div class="save-panel"><h3>Portable save</h3><p>Transfer career, garage unlocks, coins, modifications, records and settings. Worldwide login stays on this device.</p><div class="row"><button data-do="exportsave">Export Save</button><button data-do="importsave">Import Save</button></div><input id="save-file" type="file" accept=".json,application/json" hidden><p id="save-status" role="status"></p></div>
   <p class="touch-settings-help">On phones and tablets, use the on-screen steering and pedals. Hold Drift to accelerate and drift; slide to Gas to release the boost.</p>
   <table class="controls"><tbody>
     <tr><td></td><td>Keyboard</td><td>Gamepad</td></tr>
@@ -246,7 +255,7 @@
 
 <section class="screen" id="loading"><h2>Loading...</h2><p id="tip"></p></section>
 
-<script type="module" src="js/main.js?v=20261222-finish-route"></script>
+<script type="module" src="js/main.js?v=20261222-workshop"></script>
 </body>
 </html>
 

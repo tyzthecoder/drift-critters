@@ -1093,6 +1093,74 @@ def build_truck():
     return root
 
 
+def sport_steering(canvas, root, material, seat):
+    # Solid dished sport wheel, same grip radius and seat-relative pivot as the standard wheel.
+    sw = Solid(canvas)
+    tilt = Matrix.Rotation(math.radians(48), 4, "X")
+    sw.lathe([(.035,-.025),(.13,-.020),(.169,-.025),(.177,0),(.169,.025),(.132,.030),(.115,.009),(.041,.009),(.041,.032)],
+             lambda i,j: "yellow" if i == 7 else "ink" if i in (1,2,3,4,5) else "metal_dark",10,tilt)
+    sw.build("steering_wheel",root,material,Vector(seat)+Vector((0,-.42,.3)))
+    marker("seat",root,seat)
+
+
+def build_roadster():
+    # Short open drift special: mint wedge nose, wide fenders, rear wing.
+    root = new_root("roadster")
+    c = Canvas("dc_roadster", 64)
+    material = c.material()
+    b = Solid(c)
+    b.hull([(-1.02,.31,.11,.22),(.93,.34,.11,.23)], "metal_dark",8,5)
+    b.hull([(-1.20,.30,.15,.25),(-1.08,.43,.13,.36),(-.65,.47,.13,.46),(-.38,.38,.15,.49)],
+           lambda i,j: "cream" if j in (1,2) else "teal",10,3.2)
+    for side in (1,-1):
+        b.hull([(-.86,.15,.16,.41),(-.68,.20,.13,.53),(-.45,.16,.18,.43)],"teal_dark",8,3,x=side*.41)
+        b.hull([(-.44,.07,.14,.42),(.36,.07,.14,.42),(.67,.15,.17,.46),(.91,.14,.18,.40)],"teal",8,3,x=side*.42)
+        b.ball((side*.29,-1.09,.29),(.105,.065,.065),"glow",7,3)
+        b.ball((side*.30,.99,.37),(.10,.04,.06),"red",6,3)
+        b.tube([(side*.27,.66,.49,.024),(side*.27,.72,.75,.025)],"metal_dark",5,1)
+    b.hull([(.42,.36,.15,.47),(.75,.44,.12,.50),(.99,.37,.16,.45)],"teal_dark",8,4)
+    b.hull([(.61,.48,.73,.79),(.88,.48,.72,.78)],"teal",6,5)
+    b.ball((0,.13,.24),(.28,.28,.075),"seat",10,4)
+    b.hull([(.32,.24,.19,.62),(.47,.23,.19,.66)],"seat",8,3.5)
+    b.tube([(-.31,-.40,.34,.026),(-.28,-.34,.63,.022),(.28,-.34,.63,.022),(.31,-.40,.34,.026)],"metal",5,1)
+    b.tube([(0,-.44,.39,.03),(0,-.30,.57,.03)],"metal",6,1)
+    b.hull([(-1.19,.22,.14,.22),(-1.07,.32,.14,.22)],"ink",6,4)
+    b.build("body",root,material)
+    wheels(c,root,material,(.55,-.69,.245,.24),(.57,.67,.26,.29))
+    sport_steering(c,root,material,(0,.12,.29))
+    return root
+
+
+def build_rally():
+    # Sunburst rally buggy: taller nose, exposed suspension, open roll hoop.
+    root = new_root("rally")
+    c = Canvas("dc_rally",64)
+    material = c.material()
+    b=Solid(c)
+    b.hull([(-1.04,.33,.23,.39),(1.01,.35,.23,.4)],"metal_dark",8,5)
+    b.hull([(-1.17,.30,.33,.49),(-1.06,.40,.3,.63),(-.52,.43,.30,.72),(-.36,.39,.32,.68)],
+           lambda i,j:"cream" if j in (1,2) else "yellow",10,3.1)
+    for side in (1,-1):
+        b.hull([(-.84,.14,.33,.58),(-.64,.20,.29,.66),(-.43,.15,.33,.60)],"red_dark",8,3,x=side*.42)
+        b.hull([(-.48,.075,.29,.60),(.39,.075,.29,.60),(.64,.18,.29,.64),(.96,.14,.32,.58)],"yellow",8,3,x=side*.39)
+        for y in (-.65,.66):
+            b.tube([(side*.22,y,.49,.035),(side*.58,y,.34,.04)],"metal",5,1)
+        b.ball((side*.23,-1.11,.55),(.10,.06,.10),"glow",7,4)
+        b.ball((side*.3,.97,.48),(.08,.05,.06),"red",6,3)
+        b.tube([(side*.4,.4,.48,.035),(side*.39,.47,.84,.035),(side*.32,.43,.99,.035)],"metal_dark",6,1)
+    b.tube([(-.32,.43,.99,.035),(.32,.43,.99,.035)],"metal_dark",6,1)
+    b.hull([(.42,.34,.31,.60),(.8,.40,.28,.64),(1.0,.34,.30,.58)],"yellow",8,4)
+    b.hull([(.54,.17,.62,.73),(.82,.19,.58,.71)],"metal_dark",8,4)
+    b.ball((0,.15,.42),(.27,.27,.08),"seat",10,4)
+    b.hull([(.34,.24,.37,.75),(.46,.22,.37,.73)],"seat",8,3)
+    b.tube([(-.40,-1.08,.32,.04),(-.29,-1.19,.32,.043),(.29,-1.19,.32,.043),(.40,-1.08,.32,.04)],"metal",6,1)
+    b.tube([(0,-.46,.52,.03),(0,-.30,.72,.03)],"metal",6,1)
+    b.build("body",root,material)
+    wheels(c,root,material,(.55,-.65,.33,.28),(.57,.67,.34,.30))
+    sport_steering(c,root,material,(0,.12,.44))
+    return root
+
+
 # ---------------------------------------------------------------- props
 
 def box(b, x, y, z, w, d, h, color):
@@ -1270,7 +1338,7 @@ def pixel_render(name, eye, target, scale=4):
 DRIVERS = {"cat": build_cat, "dog": build_dog, "frog": build_chad, "skeleton": build_skeleton,
            "elf": build_rivet, "toucan": build_skate, "sloth": build_sloth, "otter": build_otter}
 DRIVER_BUDGET = (1000, 2800)
-VEHICLES = {"kart": build_kart, "car": build_car, "truck": build_truck}
+VEHICLES = {"kart": build_kart, "car": build_car, "truck": build_truck, "roadster": build_roadster, "rally": build_rally}
 
 SCENE = studio()
 ONLY = set(os.environ.get("DRIFT_MODEL_EXPORT", "").split(",")) - {""}

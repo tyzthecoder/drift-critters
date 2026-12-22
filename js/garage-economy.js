@@ -1,0 +1,71 @@
+// Earnable-only workshop economy. Purchased chassis keep their distinct base stats.
+import { VEHICLES, STAT_NAMES } from './roster.js?v=20261222-workshop';
+export const GARAGE_KEY = 'drift-critters-garage-v1';
+export const MAX_UPGRADES = 3;
+export const UPGRADE_PRICES = [60,90,120];
+export const UPGRADE_BOOST = {topSpeed:.02, acceleration:.04, grip:.04, drift:.06, weight:.08};
+const MAX_COINS = 1000000000;
+const byId = id => VEHICLES.find(v => v.id === id);
+const integer = n => Number.isSafeInteger(n) && n >= 0 && n <= MAX_COINS;
+const object = v => v && typeof v === 'object' && !Array.isArray(v);
+export const freshGarage = () => ({earned:0, owned:[], mods:{}});
+export const upgrades = (g,id) => g.mods[id] ?? [];
+export const ownsRide = (g,id) => !!byId(id) && (!byId(id).price || g.owned.includes(id));
+export const upgradeCost = n => UPGRADE_PRICES[n] ?? null;
+export const tuneSpend = (g,id) => upgrades(g,id).reduce((sum,_,i) => sum+UPGRADE_PRICES[i],0);
+export const totalSpend = g => g.owned.reduce((sum,id)=>sum+(byId(id)?.price??0),0) + Object.keys(g.mods).reduce((sum,id)=>sum+tuneSpend(g,id),0);
+export const coins = g => Math.max(0,g.earned-totalSpend(g));
+export function validateGarage(value) {
+  if (!object(value) || !integer(value.earned) || !Array.isArray(value.owned) || !object(value.mods)) throw Error('Invalid garage save');
+  const g=freshGarage();g.earned=value.earned;
+  for(const id of value.owned) {
+    if(typeof id!=='string'||!byId(id)?.price||g.owned.includes(id))throw Error('Invalid unlocked ride');
+    g.owned.push(id);
+  }
+  for(const [id,list] of Object.entries(value.mods)){
+    if(!ownsRide(g,id)||!Array.isArray(list)||list.length>MAX_UPGRADES||list.some(k=>typeof k!=='string'||!Object.hasOwn(STAT_NAMES,k)))throw Error('Invalid workshop upgrades');
+    if(list.length)g.mods[id]=[...list];
+  }
+  if(totalSpend(g)>g.earned)throw Error('Invalid coin balance');
+  return g;
+}
+export function loadGarage(storage=globalThis.localStorage){
+  try{return validateGarage(JSON.parse(storage?.getItem(GARAGE_KEY)));}catch{return freshGarage();}
+}
+export function saveGarage(g,storage=globalThis.localStorage){try{storage?.setItem(GARAGE_KEY,JSON.stringify(validateGarage(g)));}catch{}}
+const copy=g=>validateGarage(g);
+export function earn(g, amount){
+  const next=copy(g);
+  if(!integer(amount))throw Error('Invalid coin reward');
+  next.earned=Math.min(MAX_COINS,next.earned+amount);
+  return next;
+}
+export const raceReward = place => Number.isInteger(place)&&place>=1&&place<=8 ? 60+(8-place)*8 : 0;
+export const cupReward = place => Number.isInteger(place)&&place>=1&&place<=8 ? 120+(8-place)*20 : 0;
+export function buyRide(g,id){
+  const next=copy(g),ride=byId(id);
+  if(!ride?.price || ownsRide(next,id) || coins(next)<ride.price)return null;
+  next.owned.push(id);return next;
+}
+export function buyUpgrade(g,id,stat){
+  const next=copy(g),list=upgrades(next,id),cost=upgradeCost(list.length);
+  if(!ownsRide(next,id)||typeof stat!=='string'||!Object.hasOwn(UPGRADE_BOOST,stat)||cost===null||coins(next)<cost)return null;
+  next.mods[id]=[...list,stat];return next;
+}
+export function resetUpgrades(g,id){
+  const next=copy(g);delete next.mods[id];return next; // refund all installed slots
+}
+export function tunedRide(ride,g,enabled=true){
+  if(!enabled||!ownsRide(g,ride.id))return ride;
+  const list=upgrades(g,ride.id);if(!list.length)return ride;
+  const stats={...ride.stats};
+  for(const key of Object.keys(UPGRADE_BOOST)) stats[key]*=1+UPGRADE_BOOST[key]*list.filter(k=>k===key).length;
+  return {...ride,stats};
+}
+// Keep both sets of purchases. Never add balances from duplicate exports; preserve
+// the larger lifetime earnings and the fuller tune, with the current tune winning ties.
+export function mergeGarage(a,b){
+  const g=freshGarage();g.owned=[...new Set([...a.owned,...b.owned])];
+  for(const v of VEHICLES){const x=upgrades(a,v.id),y=upgrades(b,v.id);if(x.length||y.length)g.mods[v.id]=[...(y.length>x.length?y:x)];}
+  g.earned=Math.max(a.earned,b.earned,totalSpend(g));return validateGarage(g);
+}

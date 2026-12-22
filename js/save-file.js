@@ -1,7 +1,8 @@
 // Portable local progress. Never copy the worldwide profile secret, online nickname or arbitrary keys.
-import { TRACKS, CUPS } from './tracks.js';
-import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js';
-import { freshCareer, loadCareer } from './career.js';
+import { TRACKS, CUPS } from './tracks.js?v=20261222-workshop';
+import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261222-workshop';
+import { freshCareer, loadCareer } from './career.js?v=20261222-workshop';
+import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261222-workshop';
 import { loadTrialBoard, rankTrial } from './trial-board.js';
 
 const PREFIX = 'drift-critters-';
@@ -9,7 +10,7 @@ const tracks = TRACKS.map(t => t.id), cups = CUPS.map(c => c.id);
 const drivers = DRIVERS.map(d => d.id), rides = VEHICLES.map(v => v.id);
 const levels = DIFFICULTIES.map(d => d.id);
 const timing = ['best-laps','best-races','best-sprints','best-trials','best-trials-v2'];
-const keys = [...timing, 'best-drifts', 'trophies', 'career-v1', 'trial-board-v2', 'settings'];
+const keys = [...timing, 'best-drifts', 'trophies', 'career-v1', 'garage-v1', 'trial-board-v2', 'settings'];
 const object = v => v && typeof v === 'object' && !Array.isArray(v);
 const num = (v, lo, hi) => Number.isFinite(v) && v >= lo && v <= hi;
 const parse = (storage, key) => JSON.parse(storage.getItem(PREFIX + key) ?? '{}');
@@ -32,7 +33,8 @@ function validate(data) {
     const v = data.progress[k]; if (v === undefined) continue;
     if (!object(v)) fail();
     const out = result[k] = {};
-    if (k === 'settings') {
+    if (k === 'garage-v1') { result[k] = validateGarage(v); }
+    else if (k === 'settings') {
       for (const [name, check] of Object.entries(preference)) if (Object.hasOwn(v,name)) {
         if (!check(v[name])) fail(); out[name] = v[name];
       }
@@ -73,7 +75,7 @@ function validate(data) {
 }
 export function exportSave(storage = localStorage) {
   const progress = {};
-  for (const k of keys) progress[k] = parse(storage,k);
+  for (const k of keys) progress[k] = k==='garage-v1' ? loadGarage(storage) : parse(storage,k);
   return JSON.stringify({format:'drift-critters-save',version:1,progress:validate({format:'drift-critters-save',version:1,progress})},null,2);
 }
 export const inspectSave = raw => {
@@ -90,6 +92,7 @@ export function importSave(raw, storage = localStorage) {
   for (const [k,v] of Object.entries(incoming)) {
     let old = parse(storage,k), next;
     if (k === 'settings') next = {...old,...v};
+    else if (k === 'garage-v1') next = mergeGarage(loadGarage(storage),v);
     else if (k === 'career-v1') next = maxMerge(loadCareer(storage),v);
     else if (k === 'trial-board-v2') {
       next = loadTrialBoard(storage);

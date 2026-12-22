@@ -1,10 +1,10 @@
 import { encodeReplay, decodeReplay, replaySample, REPLAY_RATE } from './replay.js';
-import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js';
+import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261222-workshop';
 import * as THREE from 'three';
 import { Sound } from './audio.js';
 import { MENU_MUSIC } from './music.js';
 import { garageViewport, turnStudio } from './garage.js';
-import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js';
+import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js?v=20261222-workshop';
 import { driftTargets } from './drift-score.js';
 import { BOTS } from './bots.js';
 import { CarView, TUNING } from './car.js';
@@ -13,12 +13,12 @@ import { Haze, Particles, SkidMarks, SpeedLines } from './effects.js';
 import { listen } from './input.js?v=20261222-touch';
 import { loadModel } from './models.js?v=20261222-rig';
 import { LAPS, POINTS, Race } from './race.js?v=20261222-free-roam';
-import { combine, DIFFICULTIES, DRIVERS, VEHICLES } from './roster.js';
+import { combine, DIFFICULTIES, DRIVERS, VEHICLES } from './roster.js?v=20261222-workshop';
 import { Lobby } from './online.js';
 import { Sky } from './sky.js';
-import { CUPS, TRACKS } from './tracks.js?v=20261222-finish-route';
-import { loadTrack } from './track.js?v=20261222-finish-route';
-import * as ui from './ui.js?v=20261222-shortcuts';
+import { CUPS, TRACKS } from './tracks.js?v=20261222-workshop';
+import { loadTrack } from './track.js?v=20261222-workshop';
+import * as ui from './ui.js?v=20261222-workshop';
 
 const STEP = 1 / 60;
 const RACERS = 8;
@@ -170,6 +170,7 @@ async function startRace(trackId, player, level, entries = lineUp(player, ['tria
 
 let gp = null; // a Grand Prix: { cup, index, entries, totals: Map(driver id -> points) }
 function startChosen() {
+  if(!ui.canRaceRide()){ui.show('vehicle');return;}
   const { level } = ui.chosen();
   if (ui.settings.mode !== 'gp') { gp = null; startRace(ui.settings.track, ui.chosen(), level); return; }
   const cup = CUPS.find((c) => c.id === ui.settings.cup) ?? CUPS[0];
@@ -570,6 +571,7 @@ function react() {
         else game.newRace = ui.submitRace(race.track.id, you.finished);
         if (!game.online && !game.careerAwarded) {
           game.careerAwarded = true;
+          if(gp || ui.settings.mode==='single')game.coinsEarned=ui.awardRaceCoins(you.place);
           const medal = race.driftScore ? driftTargets(race.track.length, LAPS).filter(t => race.driftScore.score >= t).length : 0;
           game.unlocks = ui.awardEvent({ ...race.stats, track: race.track.id, competitive: race.racers.length > 1,
             place: you.place, medal, clean: race.stats.hardHits === 0 && race.stats.rescues === 0 });
@@ -597,7 +599,7 @@ function react() {
     const table = race.order.map((r) => r.name + r.ride + r.finished).join();
     if (table !== game.table) {
       ui.fillResults(race, newRecord, { mode: game.online ? 'online' : race.driftScore ? 'drift' : game.recording ? 'trial' : race.sprint ? 'sprint' : gp ? 'gp' : 'single', newRace: game.newRace,
-        gp: gp && { number: gp.index + 1, of: gp.cup.tracks.length, totals: gp.totals }, unlocks: game.unlocks, trialRank: game.trialRank });
+        gp: gp && { number: gp.index + 1, of: gp.cup.tracks.length, totals: gp.totals }, unlocks: game.unlocks, trialRank: game.trialRank, coinsEarned: game.coinsEarned });
     }
     game.table = table;
     $('results-spectate').hidden = !game.online || game.spectatorEnded || !spectatorCandidates(race).length;
@@ -710,7 +712,7 @@ let online = null;
 const $ = (id) => document.getElementById(id);
 // your name in the lobby, on the results and on the tag above your kart: what you typed, or your driver's name
 const myself = () => ({ name: $('online-name').value.trim().slice(0, 12) || DRIVERS.find((d) => d.id === ui.settings.driver)?.name,
-  driver: ui.settings.driver, vehicle: ui.settings.vehicle });
+  driver: ui.settings.driver, vehicle: ui.canRaceRide()?ui.settings.vehicle:'kart' });
 $('online-name').value = ui.settings.playerName ?? '';
 $('online-name').onchange = () => { ui.settings.playerName = $('online-name').value.trim(); ui.saveSettings(); online?.update(myself()); };
 // the host's track choice: a list, and arrows to step through it
@@ -860,6 +862,7 @@ function act(what) {
   const at = steps().indexOf(ui.screen());
   sound.play('click', 0.6);
   if (what === 'play') { selectedWorldGhost=null; $('world-ghost-note').hidden=true;ui.show('mode'); }
+  else if (['buyride','resetmods'].includes(what)) ui.workshopAction(what);
   else if (what === 'career') { ui.refreshCareer(); ui.show('career'); }
   else if (what === 'careerback') ui.show('title');
   else if (what === 'trialboard') { ui.refreshWorldProfile(); ui.refreshTrialBoard(ui.settings.track); ui.show('trialboard'); }
@@ -876,7 +879,7 @@ function act(what) {
   }
   else if (what === 'importsave') $('save-file').click();
   else if (what === 'boardrace') { selectedWorldGhost=null; $('world-ghost-note').hidden=true; ui.settings.track = ui.selectedBoardTrack(); ui.settings.mode = 'trial'; ui.saveSettings(); ui.show('driver'); showChoice(); }
-  else if (what === 'next') { if (at === steps().length - 1) startChosen(); else { const next = steps()[at + 1]; ui.show(next); if (next === 'driver' || next === 'vehicle') showChoice(); } }
+  else if (what === 'next') { if(ui.screen()==='vehicle'&&!ui.canRaceRide())return; if (at === steps().length - 1) startChosen(); else { const next = steps()[at + 1]; ui.show(next); if (next === 'driver' || next === 'vehicle') showChoice(); } }
   else if (what === 'back') ui.show(steps()[at - 1]);
   else if (what === 'restart') { if (!game?.online) restart(); }
   else if (what === 'nextrace' && gp) nextRace();

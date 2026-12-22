@@ -3,11 +3,12 @@ import { TUNING } from './car.js';
 import { TIER_COLORS } from './effects.js';
 import { LAPS, POINTS } from './race.js';
 import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js';
-import { DIFFICULTIES, DRIVERS, statBars, VEHICLES } from './roster.js';
-import { CUPS, TRACKS } from './tracks.js';
+import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261222-workshop';
+import { CUPS, TRACKS } from './tracks.js?v=20261222-workshop';
 import * as worldTrials from './world-trials.js?v=20261222-replays';
 import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js';
-import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js';
+import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyUpgrade, resetUpgrades, tunedRide, earn, raceReward, cupReward } from './garage-economy.js?v=20261222-workshop';
+import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261222-workshop';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -29,7 +30,53 @@ export const settings = read('settings', { pixels: true, pixelSize: 2, sound: tr
 // how many rows of pixels the game is drawn with when the pixel look is on
 export const PIXEL_SIZES = [{ name: 'chunky', lines: 240 }, { name: 'medium', lines: 320 }, { name: 'fine', lines: 440 }];
 export const saveSettings = () => write('settings', settings);
-let career = loadCareer();
+let career = loadCareer(), garage = loadGarage();
+let refreshWorkshopStats = () => {};
+export const canRaceRide = () => ownsRide(garage,settings.vehicle);
+export const ownedRide = id => ownsRide(garage,id);
+export const stockMode = () => settings.mode === 'trial' || current === 'online';
+const saveWorkshop = next => { garage=next; saveGarage(garage); refreshWorkshop(); refreshWorkshopStats(); };
+export function awardRaceCoins(place) {
+  const amount=raceReward(place);
+  garage=earn(garage,amount);saveGarage(garage);refreshWorkshop();return amount;
+}
+export function refreshWorkshop() {
+  const panel=$('workshop'), vehicle=VEHICLES.find(v=>v.id===settings.vehicle)??VEHICLES[0];
+  if(!panel)return;
+  const balance=coins(garage), owned=ownsRide(garage,vehicle.id), list=upgrades(garage,vehicle.id), cost=upgradeCost(list.length);
+  $('garage-coins').textContent=balance.toLocaleString()+' coins';
+  $('workshop-slots').textContent=list.length+'/3 installed';
+  $('workshop-note').textContent=stockMode()?'Stock stats in Time Trial and online. Installed upgrades apply to offline races.':'Spend up to three slots on this car. Reset for a full refund.';
+  const buy=$('ride-buy');buy.hidden=owned;buy.disabled=owned||balance<vehicle.price;
+  buy.textContent=owned?'Owned':`Unlock for ${vehicle.price} coins`;
+  $('workshop-mods').hidden=!owned;
+  $('workshop-price').textContent=cost===null?'All 3 slots used':`Next upgrade: ${cost} coins`;
+  const reset=$('workshop-reset');reset.disabled=!list.length;reset.textContent=list.length?`Reset · refund ${tuneSpend(garage,vehicle.id)} coins`:'Reset upgrades';
+  for(const [key,label] of Object.entries(STAT_NAMES)){
+    let button=$('mod-'+key);
+    if(!button){
+      button=make('button','mod-row');button.id='mod-'+key;button.type='button';
+      button.onclick=()=>{const next=buyUpgrade(garage,settings.vehicle,key);if(next)saveWorkshop(next);};
+      $('mod-list').append(button);
+    }
+    const n=list.filter(k=>k===key).length;button.textContent=`${label} +${Math.round(UPGRADE_BOOST[key]*100)}% · ${n}/3`;
+    button.disabled=!owned||cost===null||balance<cost;
+  }
+  for(const card of $('vehicle-cards').children){
+    const ride=VEHICLES.find(v=>v.id===card.dataset.value);
+    if(!ride)continue;
+    const lock=card.querySelector('.ride-lock');if(lock)lock.textContent=ownsRide(garage,ride.id)?'Owned':ride.price+' coins · locked';
+    card.classList.toggle('locked-ride',!ownsRide(garage,ride.id));
+  }
+  for(const card of $('online-vehicles').children){card.disabled=!ownsRide(garage,card.dataset.value);}
+  $('vehicle-next').disabled=!owned;
+  $('career-coins').textContent=balance.toLocaleString()+' coins · earn more in races';
+}
+export function workshopAction(action){
+  const id=settings.vehicle;
+  if(action==='buyride'){const result=buyRide(garage,id);if(result)saveWorkshop(result);}
+  else if(action==='resetmods'&&upgrades(garage,id).length&&confirm('Reset all upgrades on this car for a full coin refund?'))saveWorkshop(resetUpgrades(garage,id));
+}
 export function awardEvent(event) {
   const next = recordEvent(career, event), earned = newUnlocks(career, next);
   career = next; saveCareer(career); refreshCareer(); return earned;
@@ -37,7 +84,8 @@ export function awardEvent(event) {
 export function awardCup(id, place) {
   const next = recordCup(career, id, place), earned = newUnlocks(career, next);
   career = next; saveCareer(career); refreshCareer();
-  $('podium-unlocks').textContent = earned.length ? `Paint unlocked: ${earned.map(m => m.paint).join(', ')}` : '';
+  const bonus=cupReward(place);garage=earn(garage,bonus);saveGarage(garage);refreshWorkshop();
+  $('podium-unlocks').textContent = [`+${bonus} coins · Grand Prix bonus`,earned.length?`Paint unlocked: ${earned.map(m => m.paint).join(', ')}`:''].filter(Boolean).join(' · ');
 }
 export function refreshCareer() {
   const tracks = Object.values(career.tracks);
@@ -61,7 +109,7 @@ export function refreshCareer() {
     item.append(make('span', `mastery-medal medal-${t?.medal ?? 0}`, ['No medal', 'Bronze', 'Silver', 'Gold'][Math.min(3, t?.medal ?? 0)]));
     return item;
   }));
-  refreshPaints();
+  refreshPaints(); refreshWorkshop();
 }
 let paintChanged = () => {};
 function refreshPaints() {
@@ -272,6 +320,7 @@ export function show(name) {
   if (name === 'loading') $('tip').textContent = `Tip: ${TIPS[Math.floor(Math.random() * TIPS.length)]}`;
   for (const section of document.querySelectorAll('.screen')) section.hidden = section.id !== name;
   current = name;
+  if(name==='online' && !canRaceRide()){settings.vehicle='kart';saveSettings();refreshWorkshopStats();}
   document.activeElement?.blur();
   if (!name) return;
   const section = $(name);
@@ -284,7 +333,8 @@ export function show(name) {
     section.querySelector('.go').textContent = practice ? 'Start practice' : drift ? 'Start drift challenge' : trial ? 'Start time trial' : settings.mode === 'sprint' ? 'Start sprint' : 'Start race';
     refreshRecords();
   }
-  if (name === 'vehicle') refreshPaints();
+  if (name === 'vehicle') {refreshPaints();refreshWorkshop();refreshWorkshopStats();}
+  if(name==='online')refreshWorkshop();
   (section.querySelector('[aria-pressed=true]') ?? [...section.querySelectorAll('.go')].find(b => b.offsetParent && !b.disabled) ?? [...section.querySelectorAll('button')].find(b => b.offsetParent && !b.disabled))?.focus({ focusVisible: true });
 }
 
@@ -340,6 +390,7 @@ function cards(id, key, list, fill, onChange, onNext) {
 export const chosen = () => ({
   driver: DRIVERS.find((d) => d.id === settings.driver),
   vehicle: VEHICLES.find((v) => v.id === settings.vehicle),
+  tunedVehicle: tunedRide(VEHICLES.find(v=>v.id===settings.vehicle)??VEHICLES[0],garage,!stockMode()),
   level: DIFFICULTIES.find((l) => l.id === settings.level),
   paint: paintFor(VEHICLES.find(v => v.id === settings.vehicle) ?? VEHICLES[0], settings.paint, career),
 });
@@ -374,7 +425,7 @@ export function buildMenus(onDo, onChoice) {
   const card = (b, { name, about }) => b.append(name, make('small', '', about));
   const changed = () => {
     saveSettings();
-    const { driver, vehicle } = chosen();
+    const { driver, vehicle, tunedVehicle } = chosen();
     if (!driver || !vehicle) return; // an old saved choice that no longer exists, fixed a moment later
     const about = $('driver-about');
     about.replaceChildren(make('b', '', driver.name), driver.about);
@@ -387,10 +438,11 @@ export function buildMenus(onDo, onChoice) {
         bar.append(make('i'));
         bars.append(make('span', '', name), bar);
       }
-      statBars(driver, vehicle).forEach(({ value }, i) => { bars.querySelectorAll('i')[i].style.width = `${value * 100}%`; });
+      statBars(driver, id==='online-bars'?vehicle:tunedVehicle).forEach(({ value }, i) => { bars.querySelectorAll('i')[i].style.width = `${value * 100}%`; });
     }
-    onChoice();
+    refreshWorkshop();onChoice();
   };
+  refreshWorkshopStats=changed;
   const next = () => onDo('next');
   const portrait = (b, d) => {
     const image = document.createElement('img');
@@ -399,7 +451,7 @@ export function buildMenus(onDo, onChoice) {
     b.append(image, make('span', 'driver-name', d.name));
   };
   cards('driver-cards', 'driver', DRIVERS, portrait, changed, next);
-  cards('vehicle-cards', 'vehicle', VEHICLES, card, changed, next);
+  cards('vehicle-cards','vehicle',VEHICLES,(b,v)=>{card(b,v);b.append(make('small','ride-lock'));},changed,()=>{if(canRaceRide())next();});
   // the same pickers in the online lobby (they share the saved choice with the menus above)
   cards('online-drivers', 'driver', DRIVERS, (b, d) => { b.append(d.name); }, changed, () => {});
   cards('online-vehicles', 'vehicle', VEHICLES, (b, { name }) => b.append(name), changed, () => {});
@@ -538,11 +590,12 @@ export function updateHud(race) {
 }
 
 // gp: { number, of, totals: Map(driver id -> points before this race) } during a Grand Prix
-export function fillResults(race, newRecord, { mode = 'single', gp = null, newRace = false, unlocks = [], trialRank = null } = {}) {
+export function fillResults(race, newRecord, { mode = 'single', gp = null, newRace = false, unlocks = [], trialRank = null, coinsEarned = 0 } = {}) {
   const you = race.player;
   const section = $('results');
   const stats = race.stats;
   $('results-stats').textContent = stats ? `${stats.driftBoosts} drift boosts · ${stats.tricks} tricks · ${stats.rescues} rescues · ${Math.round(stats.topSpeed * (settings.mph ? 2.237 : 3.6))} ${settings.mph ? 'mph' : 'km/h'} top speed` : '';
+  $('results-coins').textContent = coinsEarned ? `+${coinsEarned} coins · spend in the workshop` : '';
   $('results-unlocks').textContent = unlocks.length ? `Paint unlocked: ${unlocks.map(m => m.paint).join(', ')} · Equip on the ride screen` : '';
   section.dataset.mode = mode;
   $('results-world').hidden = mode !== 'trial';

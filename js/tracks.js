@@ -19,7 +19,7 @@ const LAKESIDE = {
   // The grassy finish approach is an alternate checkpoint corridor, not a paved road.
   // It joins before the start line, so the real line still has to be crossed.
   progressRoutes: [{
-    from: { point: 16 }, to: { point: 0, offset: -10 }, width: 38,
+    from: { point: 16 }, to: { point: 0, offset: -6 }, width: 50,
     points: [[-59, -26], [-79, -23], [-94, -22]],
   }],
   ramps: [{ at: [104, 4], length: 11, height: 1.9 }],
