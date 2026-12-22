@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Drift Critters</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
-<link rel="stylesheet" href="style.css?v=20261222-maps">
+<link rel="stylesheet" href="style.css?v=20261222-room">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
@@ -288,7 +288,7 @@
 // Starts the game, and never leaves you with an empty page. Browsers that can't load modules by name (older consoles) or can't
 // reach the three.js download get js/old-browsers.js: the same game in one file. Plain old JavaScript here, so it runs everywhere.
 (function () {
-  var v = '?v=20261222-maps', fallback = false;
+  var v = '?v=20261222-room', fallback = false;
   function tell(title, text) {
     var box = document.getElementById('loading');
     box.hidden = false; box.style.background = '#2f2836';

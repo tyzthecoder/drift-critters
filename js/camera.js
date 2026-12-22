@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { rayDistance } from './ray-grid.js?v=20261222-maps';
-import { damp, wrapAngle } from './car.js?v=20261222-maps';
+import { rayDistance } from './ray-grid.js?v=20261222-room';
+import { damp, wrapAngle } from './car.js?v=20261222-room';
 
 export const CAMERA = {
   distance: 4.6,      // metres behind the car
@@ -22,6 +22,7 @@ export const CAMERA = {
   minWide: 86,        // degrees: narrow windows (phones, tablets, small windows) get a taller view so you still see this much across
   maxTall: 82,        // degrees: never taller than this, it bends the edges too much
   narrowBack: 2.2,    // metres the camera sits further back on a phone held upright, where the view can't widen enough
+  shakeSpeed: 26,     // how fast the wobble goes, radians a second
   roughShake: 0.06,   // camera wobble on grass, sand and stairs
 };
 
@@ -118,8 +119,12 @@ export class ChaseCamera {
     // rough ground rattles the view a little
     if (car.grounded && car.rough > 0) this.shake(car.rough * C.roughShake * Math.min(1, car.speed / 20));
     this.shakePower = damp(this.shakePower, 0, 7, dt);
-    this.eye.x += (Math.random() - 0.5) * this.shakePower * (calm ? 0 : 1);
-    this.eye.y += (Math.random() - 0.5) * this.shakePower * (calm ? 0 : 1);
+    // a wobble, never a jump to somewhere random every frame: that looked like the game was stuttering
+    this.shakeTime = (this.shakeTime ?? 0) + dt;
+    const shake = calm ? 0 : this.shakePower * 0.4, t = this.shakeTime * C.shakeSpeed;
+    this.eye.x += (Math.sin(t) + Math.sin(t * 1.7 + 1) * 0.5) * shake * cos;
+    this.eye.z -= (Math.sin(t) + Math.sin(t * 1.7 + 1) * 0.5) * shake * sin;
+    this.eye.y += (Math.sin(t * 1.3 + 2) + Math.sin(t * 2.1) * 0.4) * shake;
 
     this.camera.position.copy(this.eye);
     this.camera.lookAt(this.target);

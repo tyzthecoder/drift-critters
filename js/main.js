@@ -1,35 +1,36 @@
-import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261222-maps';
-import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261222-maps';
+import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261222-room';
+import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261222-room';
 import * as THREE from 'three';
-import { Sound } from './audio.js?v=20261222-maps';
-import { MENU_MUSIC } from './music.js?v=20261222-maps';
-import { garageViewport, turnStudio } from './garage.js?v=20261222-maps';
-import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js?v=20261222-maps';
-import { driftTargets } from './drift-score.js?v=20261222-maps';
-import { BOTS } from './bots.js?v=20261222-maps';
-import { CarView, TUNING } from './car.js?v=20261222-maps';
-import { CAMERA, ChaseCamera } from './camera.js?v=20261222-maps';
-import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261222-maps';
-import { listen } from './input.js?v=20261222-maps';
-import { loadModel } from './models.js?v=20261222-maps';
-import { Post } from './post.js?v=20261222-maps';
-import { LAPS, POINTS, Race } from './race.js?v=20261222-maps';
-import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261222-maps';
-import { Lobby } from './online.js?v=20261222-maps';
-import { modeName,startSetup,roundStandings,nextCupSetup,cupOrder,driftOrder,driftPoints } from './online-modes.js?v=20261222-maps';
-import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261222-maps';
-import { freeScene } from './cleanup.js?v=20261222-maps';
-import { ASSIST_LEVELS } from './assist.js?v=20261222-maps';
-import { Graphics, CHOICES, chip } from './graphics.js?v=20261222-maps';
-import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261222-maps';
-import { SoftRenderer } from './soft-renderer.js?v=20261222-maps';
-import { isConsole } from './input.js?v=20261222-maps';
-import { Sky, shadowQuality } from './sky.js?v=20261222-maps';
-import { CUPS, TRACKS } from './tracks.js?v=20261222-maps';
-import { loadTrack } from './track.js?v=20261222-maps';
-import * as ui from './ui.js?v=20261222-maps';
+import { Sound } from './audio.js?v=20261222-room';
+import { MENU_MUSIC } from './music.js?v=20261222-room';
+import { garageViewport, turnStudio } from './garage.js?v=20261222-room';
+import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js?v=20261222-room';
+import { driftTargets } from './drift-score.js?v=20261222-room';
+import { BOTS } from './bots.js?v=20261222-room';
+import { CarView, TUNING } from './car.js?v=20261222-room';
+import { CAMERA, ChaseCamera } from './camera.js?v=20261222-room';
+import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261222-room';
+import { listen } from './input.js?v=20261222-room';
+import { loadModel } from './models.js?v=20261222-room';
+import { Post } from './post.js?v=20261222-room';
+import { LAPS, POINTS, Race } from './race.js?v=20261222-room';
+import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261222-room';
+import { Lobby } from './online.js?v=20261222-room';
+import { modeName,startSetup,roundStandings,nextCupSetup,cupOrder,driftOrder,driftPoints } from './online-modes.js?v=20261222-room';
+import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261222-room';
+import { freeScene } from './cleanup.js?v=20261222-room';
+import { ASSIST_LEVELS } from './assist.js?v=20261222-room';
+import { Graphics, CHOICES, chip } from './graphics.js?v=20261222-room';
+import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261222-room';
+import { SoftRenderer } from './soft-renderer.js?v=20261222-room';
+import { isConsole } from './input.js?v=20261222-room';
+import { Sky, shadowQuality } from './sky.js?v=20261222-room';
+import { CUPS, TRACKS } from './tracks.js?v=20261222-room';
+import { loadTrack } from './track.js?v=20261222-room';
+import * as ui from './ui.js?v=20261222-room';
 
 const STEP = 1 / 60;
+const KART_SIZE = 0.88; // on the track, so there is room to get past each other (the garage shows them full size)
 const RACERS = 8;
 
 let canvas = document.getElementById('game');
@@ -192,7 +193,7 @@ function copyReport(button) {
   const show = () => { const box = document.getElementById('crash-report'); box.value = text; box.hidden = false; box.select(); };
   if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, show); else show();
 }
-describe(() => ({ version: '20261222-maps', track: game?.track.id ?? '-', mode: game?.online ? 'online' : ui.settings.mode, screen: ui.screen() ?? 'racing', seconds: Math.round(performance.now() / 1000), races: racesRun,
+describe(() => ({ version: '20261222-room', track: game?.track.id ?? '-', mode: game?.online ? 'online' : ui.settings.mode, screen: ui.screen() ?? 'racing', seconds: Math.round(performance.now() / 1000), races: racesRun,
   graphics: graphics.level, size: `${canvas.width}x${canvas.height}`, card: cardName(), geometries: renderer.info?.memory?.geometries ?? 0, textures: renderer.info?.memory?.textures ?? 0,
   memory: performance.memory ? `${Math.round(performance.memory.usedJSHeapSize / 1e6)} MB` : '?' }));
 let racesRun = 0;
@@ -296,6 +297,7 @@ async function loadRace(trackId, player, level, entries = lineUp(player, ['trial
   const scene = new THREE.Scene(), particles = new Particles(!!graphics.now.lean || renderer.soft), skids = new SkidMarks(), sky = new Sky(track.look, track.lamps, shadowsNow());
   race.racers.forEach((racer, i) => {
     racer.view = views[i];
+    racer.view.root.scale.setScalar(KART_SIZE);
     if (racer.human && !racer.player) racer.view.root.add(nameTag(racer.name)); // your friends, online
   });
   scene.fog = sky.fog;
@@ -390,6 +392,7 @@ async function makeGhost(trackId) {
   if (!saved?.frames?.length) return null;
   const driver = DRIVERS.find((d) => d.id === saved.driver) ?? DRIVERS[0], vehicle = VEHICLES.find((v) => v.id === saved.vehicle) ?? VEHICLES[0];
   const view = await makeView({ driver, vehicle, paint: vehicle.paint[0] });
+  view.root.scale.setScalar(KART_SIZE);
   view.root.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = o.receiveShadow = false;
@@ -1329,7 +1332,10 @@ function frame(now, draw = true) {
     particles.update(dt);
     game.skids.emitFrom(race.racers);
     game.skids.update(dt);
-    track.update(race.time, dt, race.cars);
+    // what moves by itself is shown at exactly this moment too, not at the last physics step: smooth on 120 and 144 Hz screens
+    const shown = race.time - STEP + owed;
+    track.advanceHazards(Math.max(0, shown), 0);
+    track.update(shown, dt, race.cars);
     chase.update(subject.car, subject.view.root.position, track, dt, !race.player || (race.player.finished !== null && ui.screen() !== "spectate"), { lookBack: !ui.screen() && input.lookBack, reducedMotion: ui.settings.reducedMotion, view: ui.settings.cameraView, cinematic: ui.screen() === "title" && !race.player });
     sky.update(camera, subject.view, race.time);
     track.weather?.(camera, sky, race.time, dt);
@@ -1353,6 +1359,7 @@ for (const b of document.querySelectorAll('[data-do=nowebgl]')) b.textContent = 
 window.game = { graphics, TUNING, CAMERA, BOTS, renderer, camera, sound, settings: ui.settings, nameTag, lobby: () => online };
 // ?test stops the clock so automatic tests can step the game frame by frame: game.advance(seconds, drawLast)
 let fakeNow = 0;
+window.game.frameAt = (now) => frame(now, false); // one picture at a time of your choosing
 window.game.advance = (seconds, drawLast = true) => {
   const frames = Math.round(seconds * 60);
   for (let i = 0; i < frames; i++) { fakeNow += 1000 / 60; frame(fakeNow, drawLast && i === frames - 1); }

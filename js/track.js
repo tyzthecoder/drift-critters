@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { Builder, COLORED, onMap, seeded } from './builder.js?v=20261222-maps';
-import { instancedProp } from './models.js?v=20261222-maps';
-import { THEMES } from './themes.js?v=20261222-maps';
-import { buildDecor } from './themes/decor.js?v=20261222-maps';
-import { buildGimmicks } from './themes/gimmicks.js?v=20261222-maps';
-import { buildLandscape } from './themes/landscape.js?v=20261222-maps';
-import { buildScenery } from './themes/scenery.js?v=20261222-maps';
-import { prepare } from './ray-grid.js?v=20261222-maps';
-import { TRACKS } from './tracks.js?v=20261222-maps';
+import { Builder, COLORED, onMap, seeded } from './builder.js?v=20261222-room';
+import { instancedProp } from './models.js?v=20261222-room';
+import { THEMES } from './themes.js?v=20261222-room';
+import { buildDecor } from './themes/decor.js?v=20261222-room';
+import { buildGimmicks } from './themes/gimmicks.js?v=20261222-room';
+import { buildLandscape } from './themes/landscape.js?v=20261222-room';
+import { buildScenery } from './themes/scenery.js?v=20261222-room';
+import { prepare } from './ray-grid.js?v=20261222-room';
+import { TRACKS } from './tracks.js?v=20261222-room';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -1043,7 +1043,7 @@ export class Track extends World {
 
   // place 0 starts right behind the line
   gridSpot(place) {
-    const s = this.length - 5 - place * 4.2, d = place % 2 ? -2.6 : 2.6;
+    const s = this.length - 5 - place * 4.8, d = place % 2 ? -3.3 : 3.3;
     return { position: this.main.point(s, d), heading: this.main.sample(s).heading, s: s - this.length };
   }
 

@@ -5,7 +5,7 @@
 const LAKESIDE = {
   id: 'lakeside', name: 'Lakeside Village', blurb: 'Sunny bends around the lake', seed: 11,
   scenery: { beach: { palms: 0, umbrellas: 10 }, boats: 3, balloons: 4 },
-  width: 14,
+  width: 15,
   hills: 1.1,
   water: -1.6,
   road: [
@@ -55,7 +55,7 @@ const LAKESIDE = {
 const AUTUMN = {
   id: 'autumn', name: 'Maple Ridge', blurb: 'Up and over the autumn hills', seed: 29,
   scenery: { herd: 6, leafpiles: 60, balloons: 5 },
-  width: 13,
+  width: 16,
   hills: 2.2,
   road: [
     [-34, -104, 0], [4, -106, 0], [48, -100, 0.5], [90, -76, 3], [108, -34, 7], [100, 12, 11], [78, 46, 13], [98, 88, 14],
@@ -95,7 +95,7 @@ const AUTUMN = {
 const GRAVEYARD = {
   id: 'graveyard', name: 'Gloomy Graveyard', blurb: 'A midnight race between the tombs', seed: 47,
   scenery: { ghosts: 14, mausoleums: 5, deadTrees: 34, irongates: [0.045, 0.52] },
-  width: 13,
+  width: 16,
   hills: 1.3,
   road: [
     [46, -90, 0], [4, -92, 0], [-44, -90, 0], [-84, -70, 1], [-96, -32, 2.5], [-78, 2, 4], [-74, 38, 5], [-92, 70, 6],
@@ -155,7 +155,7 @@ const CITY_SCRAMBLE = {
   id: 'city', name: 'City Scramble', blurb: 'Car park spiral, rooftops and a big staircase', seed: 5, cup: 'city',
   scenery: { stringlights: true },
   theme: 'city', flat: true, ring: 0, hills: 0, offroad: 'pavement',
-  width: 14,
+  width: 17,
   road: [
     [-85, 40, 0], [-85, 10, 0], [-85, -15, 0], [-81.4, -28.5, 0], [-71.5, -38.4, 0], [-58, -42, 0],        // START, BEND 1 round the roundabout
     [-30, -42, 0], [0, -42, 0], [12, -42, 0, 'tunnel'], [34, -42, 0, 'tunnel'], [55, -42, 0], [72, -48, 0.2], // TUNNEL into the car park
@@ -225,7 +225,7 @@ const OUTBACK_OASIS = {
   id: 'oasis', name: 'Outback Oasis', blurb: 'Through the pyramid, round the oasis, past the sand pit', seed: 71, cup: 'desert',
   scenery: { mesas: 4, arches: [0.93] },
   theme: 'desert', offroad: 'sand',
-  width: 13,
+  width: 16,
   hills: 1.6,
   water: -1.4,
   road: [
@@ -273,7 +273,7 @@ const AVIATOR_DANGER = {
   id: 'aviator', name: 'Aviator Danger', blurb: 'Above the clouds, into the storm. Mind the edge!', seed: 93, cup: 'grass',
   scenery: { islands: 14, kites: 10 },
   theme: 'sky', flat: true, floating: true, groundY: -60, ring: 0, hills: 0, split: true,
-  width: 12,
+  width: 15,
   road: AVIATOR_ROAD,
   // PATH 2: the wide, safe way round, with push panels on the outside
   shortcut: { width: 17, paved: true, points: sky([[50, 71], [40, 63], [33, 51], [24, 38], [8, 31], [-6, 24], [-17, 12], [-30, 1], [-41, -13]]) }, // branches off gently
@@ -308,7 +308,7 @@ const RUSH_HOUR = {
   id: 'rushhour', name: 'Rush Hour', blurb: 'Dodge the buses across town', seed: 13, cup: 'city',
   scenery: { stringlights: true },
   theme: 'city', flat: true, ring: 0, hills: 0, offroad: 'pavement',
-  width: 14,
+  width: 17,
   road: [
     [-90, -40, 0], [-90, 0, 0], [-90, 40, 0], [-84, 62, 0], [-66, 72, 0], [-30, 72, 0], [10, 72, 0], [26, 96, 0], [50, 104, 0], [70, 90, 0],
     [64, 64, 0], [46, 42, 0], [44, 16, 0], [62, 2, 0], [90, 0, 0], [110, -10, 0], [116, -36, 0], [106, -62, 0], [80, -76, 0], [40, -78, 0],
@@ -318,7 +318,7 @@ const RUSH_HOUR = {
   routes: [{ width: 6.5, points: [[52, 7], [76, -14], [84, -34], [76, -50], [54, -50], [34, -38], [14, -42], [0, -56], [-20, -64]] }], // the back streets, no buses
   ramps: [{ at: [76, 1], length: 10, height: 1.6 }],
   pads: [{ at: [-90, -16], side: 3 }, { at: [-10, 72], side: -3 }, { at: [113, -24], side: 0 }, { at: [20, -77], side: 3 }],
-  crossers: [{ kind: 'bus', at: [-36, 72], speed: 1 }, { kind: 'bus', at: [56, -78], speed: 0.8 }, { kind: 'bus', at: [44, 28], speed: 1.2 }],
+  buses: { count: 4, from: 0.16 },
   roundabouts: [{ at: [-20, -40], radius: 10 }],
   parks: [[-70, 48, 12]],
   billboards: [{ at: [-90, 20], side: -1 }, { at: [90, 0], side: 1 }, { at: [0, -76], side: -1 }],
@@ -334,7 +334,7 @@ const NEON_NIGHTS = {
   id: 'neon', name: 'Neon Nights', blurb: 'The city after dark, through two tunnels', seed: 17, cup: 'city',
   scenery: { neon: true, stringlights: true },
   theme: 'city', flat: true, ring: 0, hills: 0, offroad: 'pavement',
-  width: 14,
+  width: 17,
   road: [
     [0, -100, 0], [50, -100, 0, 'tunnel'], [90, -96, 0], [110, -76, 0], [108, -46, 0], [86, -30, 0], [56, -30, 0], [30, -20, 0], [20, 4, 0],
     [30, 30, 0], [60, 40, 0], [96, 46, 0], [112, 70, 0], [104, 98, 0], [76, 108, 0], [40, 106, 0], [0, 104, 0, 'tunnel'], [-40, 104, 0],
@@ -345,7 +345,7 @@ const NEON_NIGHTS = {
   routes: [{ width: 7, points: [[106, -82], [134, -43], [152, -11], [160, 16], [155, 41], [136, 68], [102, 100]] }], // the harbour road, right round the outside
   ramps: [{ at: [76, 107], length: 10, height: 1.6 }],
   pads: [{ at: [20, -100], side: -3 }, { at: [-60, 103], side: 3 }, { at: [70, 43], side: 0 }, { at: [-104, 56], side: 0 }],
-  crossers: [{ kind: 'bus', at: [-20, -102], speed: 1.1 }],
+  buses: { count: 2, from: 0.3 },
   roundabouts: [{ at: [62, 70], radius: 11 }],
   billboards: [{ at: [-40, 104], side: 1 }, { at: [108, -46], side: -1 }, { at: [30, 30], side: 1 }, { at: [-104, 40], side: -1 }, { at: [0, -100], side: 1 }],
   lamps: [[[-80, -102], [0, -100], 1], [[-80, -102], [0, -100], -1], [[96, 46], [30, 30], 1], [[-102, 80], [-92, 14], 1], [[90, -96], [108, -46], -1]],
@@ -370,7 +370,7 @@ const SKYWAY_WORKS = {
   id: 'skyway', name: 'Skyway Works', blurb: 'An unfinished flyover with two gaps to jump', seed: 23, cup: 'city',
   scenery: { cranes: [[-34, 34, 42], [40, -20, 36], [66, 96, 46]] },
   theme: 'city', flat: true, ring: 0, hills: 0, offroad: 'pavement',
-  width: 13,
+  width: 16,
   road: [
     [-100, -60, 0], [-100, -20, 0], [-100, 20, 0], [-92, 52, 0], [-72, 74, 0], [-46, 100, 0], [-16, 106, 1], [8, 90, 2.5], [18, 64, 4],     // START, the hairpin
     [40, 52, 6], [66, 58, 8], [86, 72, 9], [100, 67, 9], [107, 52, 9], [108, 34, 9], [108, 14, 9, 'gap'], [108, 8, 8.4], [108, -14, 8.4],                // up onto the flyover, GAP 1
@@ -396,7 +396,7 @@ const DUNE_DRIFT = {
   id: 'dunes', name: 'Dune Drift', blurb: 'Big dunes, two sand pits and runaway tumbleweeds', seed: 37, cup: 'desert',
   scenery: { mesas: 5, arches: [0.2, 0.62] },
   theme: 'desert', offroad: 'sand',
-  width: 14,
+  width: 17,
   hills: 3,
   road: [
     [-110, -40, 0], [-110, 10, 1], [-100, 50, 3], [-74, 80, 5], [-36, 90, 6], [0, 82, 5], [20, 58, 4], [46, 44, 3], [80, 54, 3], [103, 77, 4],
@@ -422,7 +422,7 @@ const CANYON_CHASE = {
   id: 'canyon', name: 'Canyon Chase', blurb: 'Through the rock tunnel, past rolling boulders', seed: 41, cup: 'desert',
   scenery: { cliffs: { gap: 7, out: 11, height: [10, 22] }, mesas: 6, arches: [0.08, 0.4] },
   theme: 'desert', offroad: 'sand',
-  width: 13,
+  width: 16,
   hills: 2,
   road: [
     [100, -80, 0], [40, -84, 0], [-10, -88, 0], [-60, -80, 0], [-96, -60, 1], [-108, -20, 2], [-96, 16, 3], [-64, 24, 3], [-40, 8, 2],
@@ -450,7 +450,7 @@ const TOMB_RUSH = {
   id: 'tomb', name: 'Tomb Rush', blurb: 'A moonlit pyramid packed with mummies', seed: 59, cup: 'desert',
   scenery: { mesas: 4, arches: [0.55, 0.9] },
   theme: 'desert', offroad: 'sand',
-  width: 13,
+  width: 16,
   hills: 1.2,
   road: [
     [-110, -60, 0], [-112, -10, 0], [-104, 40, 0], [-84, 76, 0], [-54, 90, 0, 'tunnel'], [-26, 82, 0, 'tunnel'], [0, 96, 0, 'tunnel'],
@@ -485,7 +485,7 @@ const MEADOW_LOOK = { ...LAKESIDE.look };
 const WINDMILL_MEADOWS = {
   id: 'windmill', name: 'Windmill Meadows', blurb: 'Windmills, hay and cows that won\'t move', seed: 61, cup: 'grass',
   scenery: { herd: 16, tulips: [[-72, -22, 40, 22], [10, 10, 40, 22], [-10, -84, 30, 14]], balloons: 5 },
-  width: 14,
+  width: 17,
   hills: 1.4,
   water: -2,
   road: [
@@ -513,7 +513,7 @@ const WINDMILL_MEADOWS = {
 const MUSHROOM_HOLLOW = {
   id: 'mushroom', name: 'Mushroom Hollow', blurb: 'A twilight forest with bouncy mushrooms', seed: 67, cup: 'grass',
   scenery: { toadstools: 40, glowshrooms: 90 },
-  width: 13,
+  width: 16,
   hills: 2,
   road: [
     [0, -100, 0], [50, -104, 0.5], [96, -90, 1], [116, -56, 2], [100, -24, 3], [66, -16, 3], [44, 6, 3.5], [56, 36, 4], [90, 50, 5], [110, 80, 6],
@@ -549,7 +549,7 @@ const MUSHROOM_HOLLOW = {
 const CRAB_COVE = {
   id: 'cove', name: 'Crab Cove', blurb: 'Along the beach and over the bay, mind the crabs', seed: 79, cup: 'grass',
   scenery: { beach: { palms: 26, umbrellas: 18 }, boats: 5, lighthouse: [94, 92] },
-  width: 14,
+  width: 17,
   hills: 1,
   water: -1.6,
   road: [
@@ -589,7 +589,7 @@ TRACKS.push(RUSH_HOUR, NEON_NIGHTS, SKYWAY_WORKS, DUNE_DRIFT, CANYON_CHASE, TOMB
 const SAKURA_SLIDE = {
   id: 'sakura', name: 'Sakura Slide', blurb: 'The drift map: wide, twisty and never straight', seed: 83, drift: true,
   scenery: { torii: 5, lanterns: true, pagodas: [[18, -76, 1.1], [30, 52, 1.2], [-164, 20, 1.6]] },
-  width: 18,
+  width: 20,
   hills: 1.6,
   water: -1.6,
   road: [

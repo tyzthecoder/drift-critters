@@ -59,10 +59,10 @@ Branch: `phase1-wip`. Never push to `main` until it's tested.
 
 ## Phase 7: 9 new tracks (done)
 Each cup now has 4 of its own tracks, its big one last (CUPS in js/tracks.js). Classic tracks stay in Single Race / Time Trial.
-- City Cup: Rush Hour (buses crossing, park shortcut), Neon Nights (night, 2 tunnels, alley shortcut), Skyway Works (raised flyover, 2 gap jumps), City Scramble
+- City Cup: Rush Hour (4 buses in traffic, park shortcut), Neon Nights (night, 2 tunnels, alley shortcut), Skyway Works (raised flyover, 2 gap jumps), City Scramble
 - Sand Desert Cup: Dune Drift (2 sand pits, tumbleweeds), Canyon Chase (rock towers, rock tunnel, rolling boulders), Tomb Rush (night, pyramid with 10 mummies), Outback Oasis
 - Grasslands Cup: Windmill Meadows (turning windmills, cows and sheep crossing), Mushroom Hollow (twilight forest, bouncy mushrooms), Crab Cove (beach, bay bridge, crabs), Aviator Danger
-- New gimmicks any track can use: js/themes/gimmicks.js (crossers: cow, sheep, bus, tumbleweed, boulder, crab; windmills; mushrooms). Tuning in GIMMICKS.
+- New gimmicks any track can use: js/themes/gimmicks.js (crossers: cow, sheep, tumbleweed, boulder, crab; windmills; mushrooms). Tuning in GIMMICKS.
 - All 9 tested with 8 bots: everyone finishes, 0 to 3 put-backs per race.
 - Models you could make in Blender to replace the code-drawn ones: cow, sheep, bus, tumbleweed, boulder, crab, windmill, bouncy mushroom.
 
@@ -235,3 +235,8 @@ test.html also runs in Node with a tiny fake `document`.
 - Bots that get wedged somewhere are put back after 9 seconds.
 - **Not tested on a real Xbox or PlayStation.**
 
+## 22 December 2026 (evening): smoother, more room, school buses
+- Choppy picture: the camera shake jumped to a random spot every frame. Now a smooth wobble (`shakeSpeed` in CAMERA). Never use Math.random per frame on the camera.
+- Everything that moves by itself (buses, animals, windmills) is drawn at the exact moment between two physics steps (`shown` in frame(), main.js), so it is smooth above 60 Hz too.
+- Room: roads 3 m wider (Lakeside 1, Sakura Slide 2; Lakeside 15 at most, or its hairpin barrier blocks the grass corridor), karts drawn at KART_SIZE 0.88 in races, `bumpRadius` 0.7, wider grid, bots use more of the road and move over for a kart beside them (`beside`, `makeRoom` in BOTS). 8 bots bumped about 44% less on four maps.
+- Buses: `buses: { count, speed, from }` in a plan. They drive with the traffic in the left lane and never cross. The hit box is as big as the bus looks. Tuning: busSpeed, busKnock, busLane in GIMMICKS.

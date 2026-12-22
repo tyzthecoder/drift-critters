@@ -1,5 +1,5 @@
 import { MathUtils } from 'three';
-import { TUNING, wrapAngle } from './car.js?v=20261222-maps';
+import { TUNING, wrapAngle } from './car.js?v=20261222-room';
 
 const { clamp } = MathUtils;
 
@@ -22,6 +22,10 @@ export const BOTS = {
   triesWithin: 12,       // ...within this many seconds, without getting 15 m further, gets it put back on the road
   pitRoom: 3,            // metres of clearance bots keep from the middle of a sand pit
   dodgeAhead: 32,        // metres ahead that bots start steering round animals and buses on the road
+  spread: 0.7,           // how much of the road's width they use between them
+  beside: 3.2,           // metres: closer beside another kart than this and they move over...
+  besideLong: 3,         // ...when it is no further ahead or behind than this
+  makeRoom: 0.6,         // ...by up to this share of the road
   dodgeRoom: 1.6,        // metres they leave between their kart and them
   boostLift: 9,          // m/s too fast for a corner coming up before a bot gives up its boost to brake
 };
@@ -109,7 +113,7 @@ export class Bot {
     // a road without barriers coming up: stay near the middle and slow down more for its corners
     let open = false;
     for (let k = 0; k < 6 && !open; k++) open = this.road(s + k * 8).ribbon.sample(this.road(s + k * 8).at).open;
-    let lane = this.lane * 0.55 + Math.sin(this.time * 0.5 + this.phase) * 0.16 * level.wobble + clamp(bend * 45, -1, 1) * B.cornerCut;
+    let lane = this.lane * B.spread + Math.sin(this.time * 0.5 + this.phase) * 0.16 * level.wobble + clamp(bend * 45, -1, 1) * B.cornerCut;
     if (open) lane *= 0.25;
     if (ribbon === this.track.shortcut) { // keep to the far side of push panels
       for (const p of this.track.pushers ?? []) if (at > p.s0 - 25 && at < p.s1) lane = -p.side * 0.65;
@@ -120,7 +124,7 @@ export class Bot {
     }
     for (const w of this.track.walkers ?? []) { // cows, buses, crabs, mummies on the road ahead: go round them
       const ahead = this.track.gap(s, w.s);
-      if (ahead < 4 || ahead > B.dodgeAhead || ribbon !== this.track.main) continue;
+      if (ahead < (w.past ?? 4) || ahead > B.dodgeAhead || ribbon !== this.track.main) continue;
       const here = ribbon.sample(w.s), d = (w.at.x - here.x) * here.lx + (w.at.z - here.z) * here.lz; // where it is across the road
       if (Math.abs(d) > ribbon.half + w.radius) continue;
       if (Math.abs(lane * room - d) < w.radius + B.dodgeRoom) lane = clamp((d - Math.sign(d || 1) * (w.radius + B.dodgeRoom + 1)) / room, -1, 1);
@@ -135,6 +139,7 @@ export class Bot {
       const sin = Math.sin(car.heading), cos = Math.cos(car.heading);
       const front = dx * sin + dz * cos, side = dx * cos - dz * sin;
       if (front > 0 && front < 9 && Math.abs(side) < 1.9 && other.speed < car.speed + 1) lane -= Math.sign(side || this.lane) * 0.5;
+      else if (Math.abs(front) < B.besideLong && Math.abs(side) < B.beside) lane -= Math.sign(side || this.lane) * (1 - Math.abs(side) / B.beside) * B.makeRoom; // next to me: leave them some road
     }
     const aim = ribbon.point(at, clamp(lane, -1, 1) * room);
     const wanted = Math.atan2(aim.x - car.position.x, aim.z - car.position.z);

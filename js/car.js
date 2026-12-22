@@ -1,5 +1,5 @@
-import { DriverPose } from './driver-pose.js?v=20261222-maps';
-import { Ragdoll } from './ragdoll.js?v=20261222-maps';
+import { DriverPose } from './driver-pose.js?v=20261222-room';
+import { Ragdoll } from './ragdoll.js?v=20261222-room';
 import * as THREE from 'three';
 
 // Every driving number lives here. Units are metres, seconds and radians.
@@ -83,7 +83,7 @@ export const TUNING = {
   padTime: 0.9,
 
   // bumping into other cars
-  bumpRadius: 0.85,
+  bumpRadius: 0.7,
   bumpBounce: 0.5,       // higher = bouncier, the lighter car always moves more
 
   // walls

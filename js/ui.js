@@ -1,16 +1,16 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { TUNING } from './car.js?v=20261222-maps';
-import { TIER_COLORS } from './effects.js?v=20261222-maps';
-import { LAPS, POINTS } from './race.js?v=20261222-maps';
-import { driftOrder,driftPoints,cupOrder,roundStandings } from './online-modes.js?v=20261222-maps';
-import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261222-maps';
-import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261222-maps';
-import { defaultAssist } from './assist.js?v=20261222-maps';
-import { CUPS, TRACKS } from './tracks.js?v=20261222-maps';
-import * as worldTrials from './world-trials.js?v=20261222-maps';
-import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261222-maps';
-import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261222-maps';
-import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261222-maps';
+import { TUNING } from './car.js?v=20261222-room';
+import { TIER_COLORS } from './effects.js?v=20261222-room';
+import { LAPS, POINTS } from './race.js?v=20261222-room';
+import { driftOrder,driftPoints,cupOrder,roundStandings } from './online-modes.js?v=20261222-room';
+import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261222-room';
+import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261222-room';
+import { defaultAssist } from './assist.js?v=20261222-room';
+import { CUPS, TRACKS } from './tracks.js?v=20261222-room';
+import * as worldTrials from './world-trials.js?v=20261222-room';
+import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261222-room';
+import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261222-room';
+import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261222-room';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -529,7 +529,7 @@ export function buildMenus(onDo, onChoice) {
   const next = () => onDo('next');
   const portrait = (b, d) => {
     const image = document.createElement('img');
-    image.src = `models/portraits/${d.id}.webp?v=20261222-maps`;
+    image.src = `models/portraits/${d.id}.webp?v=20261222-room`;
     image.alt = ''; image.draggable = false; image.decoding = 'async';
     b.append(image, make('span', 'driver-name', d.name), make('small', 'driver-price'));
   };

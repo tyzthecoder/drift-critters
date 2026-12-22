@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { Builder, COLORED } from '../builder.js?v=20261222-maps';
-import { boxAt, palm, prism } from './desert.js?v=20261222-maps';
-import { rockStack } from './landscape.js?v=20261222-maps';
-import { cow, sheep } from './gimmicks.js?v=20261222-maps';
+import { Builder, COLORED } from '../builder.js?v=20261222-room';
+import { boxAt, palm, prism } from './desert.js?v=20261222-room';
+import { rockStack } from './landscape.js?v=20261222-room';
+import { cow, sheep } from './gimmicks.js?v=20261222-room';
 
 // Extra scenery any track can ask for in its plan, so it looks finished:
 //   cliffs: { gap, out, height }      rock walls both sides of the road (a canyon)

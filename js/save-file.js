@@ -1,9 +1,9 @@
 // Portable local progress. Never copy the worldwide profile secret, online nickname or arbitrary keys.
-import { TRACKS, CUPS } from './tracks.js?v=20261222-maps';
-import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261222-maps';
-import { freshCareer, loadCareer } from './career.js?v=20261222-maps';
-import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261222-maps';
-import { loadTrialBoard, rankTrial } from './trial-board.js?v=20261222-maps';
+import { TRACKS, CUPS } from './tracks.js?v=20261222-room';
+import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261222-room';
+import { freshCareer, loadCareer } from './career.js?v=20261222-room';
+import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261222-room';
+import { loadTrialBoard, rankTrial } from './trial-board.js?v=20261222-room';
 
 const PREFIX = 'drift-critters-';
 const tracks = TRACKS.map(t => t.id), cups = CUPS.map(c => c.id);
