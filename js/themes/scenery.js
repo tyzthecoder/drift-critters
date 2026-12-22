@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Builder, COLORED } from '../builder.js?v=20261222-fast';
 import { boxAt, palm, prism } from './desert.js?v=20261222-fast';
 import { rockStack } from './landscape.js?v=20261222-fast';
-import { cow, sheep } from './gimmicks.js?v=20261222-fast';
+import { ANIMALS, Herd, bumpInto } from './animals.js?v=20261222-fast';
 
 // Extra scenery any track can ask for in its plan, so it looks finished:
 //   cliffs: { gap, out, height }      rock walls both sides of the road (a canyon)
@@ -125,27 +125,24 @@ export function buildScenery(track) {
       if (off < 8 || off > 45 || !free(x, z, 8) || ground(x, z) < track.water + 0.5) continue;
       animals.push({ x, z, y: ground(x, z), turn: random() * 6.3, kind: random() < 0.55 ? 'cow' : 'sheep', phase: random() * 9 });
     }
-    for (const [kind, draw] of [['cow', cow], ['sheep', sheep]]) {
+    for (const kind of ['cow', 'sheep']) {
       const list = animals.filter((a) => a.kind === kind);
       if (!list.length) continue;
-      const b = new Builder();
-      draw(b);
-      const herd = new THREE.InstancedMesh(b.mesh(COLORED).geometry, COLORED, list.length);
-      herd.castShadow = true;
-      const dummy = new THREE.Object3D();
+      const herd = new Herd(track, kind, list.length), size = ANIMALS[kind];
+      for (const a of list) { // the slope it stands on
+        const sin = Math.sin(a.turn), cos = Math.cos(a.turn), front = ground(a.x + sin * 0.6, a.z + cos * 0.6), back = ground(a.x - sin * 0.6, a.z - cos * 0.6);
+        a.pitch = THREE.MathUtils.clamp(-Math.atan2(front - back, 1.2), -0.3, 0.3); a.at = v(a.x, (front + back) / 2, a.z);
+      }
       const place = (time) => {
-        list.forEach((a, i) => {
-          dummy.position.set(a.x, a.y, a.z);
-          dummy.rotation.set(Math.max(0, Math.sin(time * 0.7 + a.phase)) * 0.12, a.turn + Math.sin(time * 0.13 + a.phase) * 0.3, 0); // heads down to graze
-          dummy.updateMatrix();
-          herd.setMatrixAt(i, dummy.matrix);
+        list.forEach((a, i) => { // eats for a while, then looks up and about
+          const mood = Math.sin(time * 0.21 + a.phase) + 0.35 * Math.sin(time * 0.53 + a.phase * 2), eat = THREE.MathUtils.smoothstep(mood, -0.35, 0.15);
+          herd.pose(i, a.at, a.turn, { going: 0, graze: eat, look: Math.sin(time * 0.37 + a.phase) * 0.6, pitch: a.pitch, time: time + a.phase });
         });
-        herd.instanceMatrix.needsUpdate = true;
+        herd.done();
       };
       place(0);
-      track.group.add(herd);
       track.animations.push((time) => place(time));
-      for (const a of list) track.addPost(a.x, a.z, kind === 'cow' ? 1.1 : 0.7, a.y + 1.6);
+      track.forces.push((car) => { for (const a of list) if (bumpInto(car, a.x, a.at.y, a.z, a.turn, size, 0.3, false)) return; }); // as big as it looks, whichever way it stands
     }
   }
 

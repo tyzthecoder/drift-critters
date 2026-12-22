@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Builder, COLORED } from '../builder.js?v=20261222-fast';
 import * as S from '../shapes.js?v=20261222-fast';
+import { ANIMALS, Herd, Crabs, crabSize, bumpInto } from './animals.js?v=20261222-fast';
 
 // Moving things and toys that any track can ask for, whatever its theme:
 //   crossers:  [{ kind, at: [right, up] | point, count, speed, gap }]  animals going back and forth across the road
@@ -20,11 +21,11 @@ export const GIMMICKS = {
 
 // what can cross the road: how big it is to bump into, how fast it walks (metres a second) and how to draw it
 const KINDS = {
-  cow: { radius: 1.3, speed: 1.6, draw: cow, spins: true },
-  sheep: { radius: 0.9, speed: 2.2, draw: sheep },
+  cow: { radius: 1, speed: 1.9, walks: 'cow', size: ANIMALS.cow, spins: true, rest: 9 },
+  sheep: { radius: 0.7, speed: 1.7, walks: 'sheep', size: ANIMALS.sheep, rest: 6 },
   tumbleweed: { radius: 0.9, speed: 6, draw: tumbleweed, rolls: true },
   boulder: { radius: 1.6, speed: 4, draw: boulder, rolls: true },
-  crab: { radius: 0.8, speed: 2.4, draw: crab },
+  crab: { radius: 0.7, speed: 2.6, walks: 'crab', size: crabSize, rest: 3, sideways: true },
 };
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -32,45 +33,6 @@ function block(b, x0, x1, y0, y1, z0, z1, color) {
   b.box([v(x0, y0, z0), v(x1, y0, z0), v(x1, y0, z1), v(x0, y0, z1)], [v(x0, y1, z0), v(x1, y1, z0), v(x1, y1, z1), v(x0, y1, z1)], color);
 }
 // all of these face +Z and stand on y = 0
-export function cow(b) {
-  const white = '#f7efdf', black = '#2f2836', pink = '#e5959e', horn = '#e8d8b8';
-  S.ball(b, v(0, 1.12, -0.1), [0.6, 0.48, 1.0], white, { sides: 10, rings: 6 });                // body
-  for (const [x, y, z, r] of [[0.42, 1.25, -0.35, 0.36], [-0.35, 1.32, 0.3, 0.3], [0.1, 1.55, -0.7, 0.28]]) // black patches
-    S.ball(b, v(x, y, z), [r * (Math.abs(x) > 0.2 ? 0.55 : 1), r * 0.8, r], black, { sides: 7, rings: 3 });
-  S.ball(b, v(0, 0.72, -0.55), [0.22, 0.12, 0.2], pink, { sides: 7, rings: 3 });              // udder
-  S.tube(b, [[0, 1.3, 0.55, 0.28], [0, 1.42, 0.85, 0.24]], white, 8);                           // neck
-  S.block(b, -0.32, 0.32, 1.15, 1.82, 0.75, 1.42, white, 0.12);                                 // head
-  S.block(b, -0.3, 0.3, 1.08, 1.4, 1.3, 1.66, pink, 0.1);                                       // muzzle
-  for (const x of [-0.12, 0.12]) S.block(b, x - 0.04, x + 0.04, 1.26, 1.32, 1.65, 1.67, '#b86f78', 0.01); // nostrils
-  for (const x of [-0.16, 0.16]) {                                                              // eyes
-    S.block(b, x - 0.07, x + 0.07, 1.55, 1.69, 1.41, 1.43, white, 0.01);
-    S.block(b, x - 0.04, x + 0.04, 1.56, 1.66, 1.42, 1.44, black, 0.01);
-  }
-  for (const s of [-1, 1]) {
-    S.tube(b, [[s * 0.28, 1.76, 1.05, 0.06], [s * 0.45, 1.84, 1.02, 0.05], [s * 0.52, 1.98, 1.0, 0.02]], horn, 5); // horns
-    S.ball(b, v(s * 0.42, 1.66, 0.92), [0.16, 0.07, 0.1], white, { sides: 6, rings: 3 });         // ears
-  }
-  for (const [x, z] of [[-0.34, -0.75], [0.34, -0.75], [-0.34, 0.55], [0.34, 0.55]]) {           // legs and hooves
-    S.tube(b, [[x, 0.9, z, 0.15], [x * 1.05, 0.45, z, 0.12], [x * 1.05, 0.12, z, 0.11]], white, 6);
-    S.block(b, x - 0.13, x + 0.13, 0, 0.14, z - 0.13, z + 0.13, black, 0.03);
-  }
-  S.tube(b, [[0, 1.4, -1.08, 0.05], [0, 1.15, -1.2, 0.04], [0, 0.75, -1.22, 0.03]], white, 5);   // tail with a tuft
-  S.ball(b, v(0, 0.66, -1.22), [0.08, 0.13, 0.08], black, { sides: 5, rings: 3 });
-  S.lathe(b, [[0.05, 1.18], [0.12, 1.12], [0.12, 1.02], [0.05, 0.98]], '#e8bd66', { sides: 6, at: v(0, 0, 1.0) }); // a little bell
-}
-export function sheep(b) {
-  const wool = ['#fbf6ec', '#efe7d8'], face = '#2f2836';
-  for (const [x, y, z, r] of [[0, 0.82, -0.1, 0.5], [0.28, 0.9, 0.25, 0.32], [-0.28, 0.9, 0.25, 0.32], [0.3, 0.88, -0.45, 0.32], [-0.3, 0.88, -0.45, 0.32],
-    [0, 1.1, 0.1, 0.34], [0, 1.08, -0.4, 0.32], [0, 0.82, 0.42, 0.3], [0, 0.85, -0.68, 0.26]]) // a cloud of wool
-    S.ball(b, v(x, y, z), [r, r * 0.9, r], wool[(x + z > 0) ? 0 : 1], { sides: 8, rings: 4 });
-  S.ball(b, v(0, 0.98, 0.72), [0.2, 0.24, 0.22], face, { sides: 8, rings: 4 });                 // face
-  S.ball(b, v(0, 1.2, 0.66), [0.2, 0.12, 0.18], wool[0], { sides: 7, rings: 3 });               // a fluffy fringe
-  for (const s of [-1, 1]) {
-    S.ball(b, v(s * 0.24, 1.06, 0.66), [0.13, 0.05, 0.07], face, { sides: 6, rings: 3 });       // ears
-    S.block(b, s * 0.08 - 0.04, s * 0.08 + 0.04, 1.0, 1.08, 0.91, 0.93, '#fbf6ec', 0.01);       // eyes
-  }
-  for (const [x, z] of [[-0.24, -0.4], [0.24, -0.4], [-0.24, 0.32], [0.24, 0.32]]) S.tube(b, [[x, 0.55, z, 0.07], [x, 0.25, z, 0.065], [x, 0.02, z, 0.07]], face, 5);
-}
 // letters of 3 by 5 little squares, for the signs on the bus
 const LETTERS = { S: '111100111001111', C: '111100100100111', H: '101101111101101', O: '111101101101111', L: '100100100100111', B: '110101110101110', U: '101101101101111' };
 // text on the front (face 1) or back (-1) of something, or along its side ('left', 'right')
@@ -195,21 +157,29 @@ export function boulder(b) {
   }
   S.ball(b, v(0.9, 2.35, 0.4), [0.35, 0.12, 0.3], '#8fae6a', { sides: 6, rings: 3 }); // a bit of moss
 }
-export function crab(b) {
-  const red = '#e2654f', dark = '#c24f3c', light = '#f2a08a';
-  S.ball(b, v(0, 0.45, 0), [0.62, 0.26, 0.42], (i) => (i < 2 ? red : i === 2 ? red : light), { sides: 12, rings: 5 }); // shell, pale belly
-  for (const s of [-1, 1]) {
-    S.tube(b, [[s * 0.18, 0.6, 0.25, 0.05], [s * 0.22, 0.9, 0.3, 0.04]], dark, 5);                  // eye stalks...
-    S.ball(b, v(s * 0.22, 0.95, 0.3), 0.1, '#f7efdf', { sides: 6, rings: 3 });                       // ...and eyes
-    S.ball(b, v(s * 0.22, 0.97, 0.38), 0.05, '#2f2836', { sides: 5, rings: 3 });
-    S.tube(b, [[s * 0.5, 0.45, 0.2, 0.09], [s * 0.82, 0.52, 0.4, 0.08], [s * 0.9, 0.55, 0.62, 0.08]], red, 6); // arms
-    S.ball(b, v(s * 0.92, 0.6, 0.78), [0.2, 0.17, 0.22], red, { sides: 8, rings: 4 });               // big claws
-    S.tube(b, [[s * 0.86, 0.68, 0.9, 0.06], [s * 0.82, 0.72, 1.08, 0.03]], dark, 5);                // pincers, open
-    S.tube(b, [[s * 0.98, 0.55, 0.9, 0.06], [s * 1.0, 0.5, 1.06, 0.03]], dark, 5);
-    for (const [z, k] of [[0.12, 0], [-0.08, 1], [-0.26, 2]]) {                                      // three legs a side
-      S.tube(b, [[s * 0.5, 0.4, z, 0.05], [s * (0.85 + k * 0.03), 0.48, z - k * 0.05, 0.045], [s * (1.0 + k * 0.04), 0.02, z - k * 0.1, 0.03]], dark, 5);
-    }
-  }
+// animals that walk across, stop on the grass to eat, turn round and come back. Where each one is only depends on the clock, so
+// everybody in an online race sees the same, and they keep one steady speed on the road so you can tell where they will be
+const smooth = (x) => { const t = THREE.MathUtils.clamp(x, 0, 1); return t * t * (3 - 2 * t); };
+function walkAcross(track, kind, list) {
+  const { main } = track, herd = kind.walks === 'crab' ? new Crabs(track, list.length) : new Herd(track, kind.walks, list.length), rest = kind.rest, start = 0.7; // seconds to get going and to stop
+  const place = (time) => {
+    list.forEach((c, i) => {
+      const here = main.sample(c.s), reach = main.half + 4.5, wide = reach * 2, walk = wide / c.speed + start, half = walk + rest;
+      const clock = time + (c.phase % 4) / 4 * half * 2, round = Math.floor(clock / half), t = clock - round * half, there = ((round % 2) + 2) % 2 === 0;
+      // metres since it set off: speeds up, walks steadily, slows down
+      const far = t >= walk ? wide : t < start ? c.speed * t * t / start / 2 : t > walk - start ? wide - c.speed * (walk - t) ** 2 / start / 2 : c.speed * (t - start / 2);
+      const d = there ? far - reach : reach - far, idle = Math.max(0, t - walk), going = Math.min(smooth(t / start), smooth((walk - t) / start));
+      main.point(c.s, d, 0, c.at);
+      if (Math.abs(d) > main.edge) c.at.y = Math.max(track.groundHeight(c.at.x, c.at.z), Math.min(c.at.y, track.groundHeight(c.at.x, c.at.z) + 0.3)); // feet on the grass
+      const side = there ? 1 : -1, home = here.heading + side * Math.PI / 2, about = kind.sideways ? 0 : smooth((idle - (rest - 2.6)) / 2.4); // turns round on the spot just before it goes back
+      c.turn = kind.sideways ? here.heading + Math.PI : home + about * Math.PI;
+      const eat = idle > 0 ? smooth((idle - 0.6) / 1.2) * (1 - smooth((idle - (rest - 4)) / 1.2)) : 0;
+      herd.pose(i, c.at, c.turn, { walked: kind.sideways ? d : (round * wide + far), going, graze: eat, time, look: Math.sin(time * 0.5 + c.phase) * 0.3, shuffle: about > 0 && about < 1 ? about * 2 : 0 });
+    });
+    herd.done();
+  };
+  track.physicsAnimations.push(place);
+  place(0);
 }
 
 export function buildGimmicks(track) {
@@ -227,6 +197,7 @@ export function buildGimmicks(track) {
   const byKind = new Map();
   for (const c of crossers) { if (!byKind.has(c.kind)) byKind.set(c.kind, []); byKind.get(c.kind).push(c); }
   for (const [kind, list] of byKind) {
+    if (kind.walks) { walkAcross(track, kind, list); continue; }
     const b = new Builder();
     kind.draw(b);
     const crowd = new THREE.InstancedMesh(b.mesh(COLORED).geometry, COLORED, list.length);
@@ -263,6 +234,7 @@ export function buildGimmicks(track) {
         const r = c.kind.radius + 0.7;
         const dx = car.position.x - c.at.x, dz = car.position.z - c.at.z;
         if (Math.abs(car.position.y - c.at.y) > 3) continue;
+        if (c.kind.size) { bumpInto(car, c.at.x, c.at.y, c.at.z, c.turn, c.kind.size, GIMMICKS.crossKnock, !!c.kind.spins); continue; } // as big as it looks
         const d = Math.hypot(dx, dz);
         if (d > r) continue;
         car.hitHazard(dx, dz, r, GIMMICKS.crossKnock, !!c.kind.spins);

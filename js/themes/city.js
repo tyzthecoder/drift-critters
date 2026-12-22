@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Flock } from './animals.js?v=20261222-fast';
 import { Builder, COLORED, onMap } from '../builder.js?v=20261222-fast';
 import { LIT } from './landscape.js?v=20261222-fast';
 
@@ -105,20 +106,6 @@ function building(track, build, look, random, { x, z, y = 0, w, d, h, turn, shop
 }
 
 // a pigeon: grey body, darker wings, a little head with a beak, all pointing down +Z
-function pigeonGeometry() {
-  const b = new Builder();
-  const box = (x0, x1, y0, y1, z0, z1, color) => b.box(
-    [v(x0, y0, z0), v(x1, y0, z0), v(x1, y0, z1), v(x0, y0, z1)], [v(x0, y1, z0), v(x1, y1, z0), v(x1, y1, z1), v(x0, y1, z1)], color);
-  box(-0.12, 0.12, 0.1, 0.3, -0.18, 0.16, '#9aa0ad');  // body
-  box(-0.14, 0.14, 0.17, 0.29, -0.12, 0.1, '#7d8392'); // wings
-  box(-0.07, 0.07, 0.28, 0.42, 0.1, 0.24, '#6f8b86');  // green-grey neck and head
-  box(-0.025, 0.025, 0.33, 0.37, 0.24, 0.31, '#e8bd66'); // beak
-  box(-0.06, 0.06, 0.14, 0.22, -0.32, -0.16, '#6b7080'); // tail
-  box(-0.06, -0.03, 0, 0.1, 0, 0.03, '#d9826f');
-  box(0.03, 0.06, 0, 0.1, 0, 0.03, '#d9826f');
-  return b.mesh(COLORED).geometry;
-}
-
 export function buildCity(track) {
   const { main, look, random, plan } = track;
   const build = new Builder();
@@ -267,11 +254,7 @@ export function buildCity(track) {
     if (track.roadEdge(home.x, home.z).off < 0.8) continue;
     birds.push({ home, at: home.clone(), turn: random() * 6.3, fly: 0, vel: new THREE.Vector3(), phase: random() * 10 });
   }
-  const flock = new THREE.InstancedMesh(pigeonGeometry(), COLORED, birds.length);
-  flock.castShadow = true;
-  flock.frustumCulled = false;
-  track.group.add(flock);
-  const dummy = new THREE.Object3D();
+  const flock = new Flock(track, birds.length);
   track.animations.push((time, dt, cars) => {
     birds.forEach((bird, i) => {
       if (bird.fly <= 0) {
@@ -285,21 +268,16 @@ export function buildCity(track) {
           }
         }
       }
-      let bob = 0, flap = 1;
+      const wanted = bird.fly > 0 ? 1 : 0;
       if (bird.fly > 0) {
         bird.fly -= dt;
         if (bird.fly > 1.6) { bird.at.addScaledVector(bird.vel, dt); bird.vel.y = Math.max(0.5, bird.vel.y - dt * 2); }
         else bird.at.lerp(bird.home, 1 - Math.exp(-dt * 3)); // glide home again
-        flap = 1 + Math.sin(time * 40 + i) * 0.35;
-      } else {
-        bob = Math.max(0, Math.sin(time * 5 + bird.phase)) * 0.04; // little hops while pecking about
       }
-      dummy.position.copy(bird.at).setY(bird.at.y + bob);
-      dummy.rotation.set(bird.fly > 0 ? -0.3 : Math.max(0, Math.sin(time * 3 + bird.phase)) * 0.5, bird.turn + Math.sin(time * 0.7 + bird.phase) * 0.3, 0);
-      dummy.scale.set(flap * 1.6, 1.6, 1.6);
-      dummy.updateMatrix();
-      flock.setMatrixAt(i, dummy.matrix);
+      bird.open = (bird.open ?? 0) + (wanted - (bird.open ?? 0)) * Math.min(1, dt * 9); // wings open and fold, they don't snap
+      const hungry = Math.sin(time * 0.4 + bird.phase) > -0.2, peck = hungry && !wanted ? Math.max(0, Math.sin(time * 5 + bird.phase)) ** 2 : 0;
+      flock.pose(i, bird.at, bird.turn + (wanted ? 0 : Math.sin(time * 0.5 + bird.phase) * 0.6), { peck, flying: bird.open, time });
     });
-    flock.instanceMatrix.needsUpdate = true;
+    flock.done();
   });
 }
