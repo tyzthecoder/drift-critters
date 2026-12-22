@@ -241,7 +241,7 @@ export class SpeedLines {
 
 // Heat haze for hot tracks: the picture is drawn into a texture first, then shown with a gentle
 // shimmer that is strongest just above the horizon. Pixels stay crisp because it samples without smoothing.
-export const HAZE = { strength: 0.0035, waves: 70, speed: 5 };
+export const HAZE = { strength: 0.0021, waves: 70, speed: 4.2 };
 export class Haze {
   constructor() {
     this.target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
