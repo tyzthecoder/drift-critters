@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { readFileSync } from 'node:fs';
 import { makeMusic, MENU_MUSIC } from '../js/music.js';
 import { DRIVERS, VEHICLES } from '../js/roster.js';
 import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from '../js/spectate.js';
 import { DriverPose } from '../js/driver-pose.js';
+import { Car, CarView, TRICKS } from '../js/car.js';
 
 test('independent grids retain all drivers, player at back and solo modes intact',()=>{
  const player={driver:DRIVERS[3],vehicle:VEHICLES[0],paint:{}};
@@ -40,49 +42,73 @@ test('relaxed original stereo music is deterministic, bounded and loops without 
    assert.ok(Math.abs(channel[0]-channel.at(-1))<.08);
  }
 });
-function bodyFromGLB(id){
+globalThis.self??=globalThis;console.error=()=>{}; // GLTFLoader cannot decode the face textures outside a browser; only the shapes matter here
+async function critter(id){
  const b=readFileSync(new URL('../models/drivers/'+id+'.glb',import.meta.url));
- const n=b.readUInt32LE(12);const gltf=JSON.parse(b.subarray(20,20+n));const node=gltf.nodes.find(x=>x.name==='body');
- const accessor=gltf.accessors[gltf.meshes[node.mesh].primitives[0].attributes.POSITION], v=gltf.bufferViews[accessor.bufferView];
- const offset=20+n+8+v.byteOffset+(accessor.byteOffset??0), points=new Float32Array(accessor.count*3);
- for(let i=0;i<points.length;i++) points[i]=b.readFloatLE(offset+i*4);
- const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(points,3));
- const mesh=new THREE.Mesh(geo);mesh.name='body'; const model=new THREE.Group();model.add(mesh);return {model,mesh,geo,points};
+ const {scene}=await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),'');
+ let mesh;scene.traverse(o=>{if(o.isSkinnedMesh)mesh=o;});
+ return {model:scene,mesh};
 }
-test('all eight real driver meshes flex their forearms independently of the original geometry',()=>{
+function skinned({model,mesh}){
+ model.updateMatrixWorld(true);mesh.skeleton.update();
+ return Array.from({length:mesh.geometry.attributes.position.count},(_,i)=>mesh.getVertexPosition(i,new THREE.Vector3()));
+}
+// how much of vertex i follows the named bone
+function weight({mesh},i,name){
+ const {skinIndex,skinWeight}=mesh.geometry.attributes;let sum=0;
+ for(let k=0;k<4;k++) if(mesh.skeleton.bones[skinIndex.getComponent(i,k)].name===name) sum+=skinWeight.getComponent(i,k);
+ return sum;
+}
+const seat=new THREE.Vector3(0,.29,-.16), column=new THREE.Vector3(0,.669,.743).normalize();
+function steering(turn=0){const w=new THREE.Group();w.position.set(0,.59,.26);w.quaternion.setFromAxisAngle(column,turn);return w;}
+
+test('all eight rigged drivers sit exactly as modelled at rest and share their geometry',async()=>{
  for(const {id} of DRIVERS){
-  const {model,mesh,geo,points}=bodyFromGLB(id), seat=new THREE.Vector3(0,.29,-.16);
-  const wheel=new THREE.Group();wheel.position.set(0,.59,.26);
-  const pose=new DriverPose(model,wheel,seat);assert.ok(pose.armMeshes[0].vertices.length>25,id);
-  assert.notEqual(mesh.geometry,geo);const q=new THREE.Quaternion();
-  wheel.quaternion.setFromAxisAngle(new THREE.Vector3(0,.669,.743),.8);q.setFromAxisAngle(new THREE.Vector3(0,0,1),.2);
-  pose.update(q);
-  const a=mesh.geometry.attributes.position.array;assert.ok(a.some((x,i)=>Math.abs(x-points[i])>.01),id);
-  for(let i=0;i<points.length/3;i++) if(points[i*3+1]>.45) assert.equal(a[i*3+1],points[i*3+1],id);
-  wheel.quaternion.identity();q.identity();pose.update(q);
-  assert.ok(a.every((x,i)=>Math.abs(x-points[i])<1e-6),id);pose.dispose();
+  const c=await critter(id), geometry=c.mesh.geometry, before=skinned(c);
+  const pose=new DriverPose(c.model,steering(),seat);pose.update({});
+  assert.equal(c.mesh.geometry,geometry,id);
+  skinned(c).forEach((p,i)=>assert.ok(p.distanceTo(before[i])<.02,`${id} vertex ${i} moved ${p.distanceTo(before[i])}`));
+  pose.dispose();
  }
 });
-
-test('all eight meshes keep feet planted and firm grips on extreme turns',()=>{
- const axis=new THREE.Vector3(0,.669,.743).normalize(), roll=new THREE.Quaternion().setFromEuler(new THREE.Euler(.18,.22,-.48));
- const p=new THREE.Vector3(), actual=new THREE.Vector3(), expected=new THREE.Vector3();
- for(const {id} of DRIVERS){
-  const {model,mesh}=bodyFromGLB(id), seat=new THREE.Vector3(0,.29,-.16);
-  const wheel=new THREE.Group();wheel.position.set(0,.59,.26);wheel.quaternion.setFromAxisAngle(axis,1.3);
-  const pose=new DriverPose(model,wheel,seat);pose.update(roll);
-  const v=mesh.geometry.attributes.position;
-  let grips=0, feet=0;
-  for(const {i,x,y,z,grip,planted} of pose.armMeshes[0].vertices){
-   p.set(x,y,z);actual.set(v.getX(i),v.getY(i),v.getZ(i)).applyQuaternion(roll);
-   assert.ok(Number.isFinite(actual.length()),id);
-   if(grip>.995){
-    expected.copy(p).add(seat).sub(wheel.position).applyQuaternion(wheel.quaternion).add(wheel.position).sub(seat);
-    assert.ok(actual.distanceTo(expected)<.005,id);grips++;
-   } else if(planted>.995&&grip<.001){
-    assert.ok(actual.distanceTo(p)<.005,id);feet++;
+test('all eight keep feet planted and firm grips however far they lean',async()=>{
+ for(const {id} of DRIVERS) for(const side of [-1,1]){
+  const c=await critter(id), before=skinned(c), wheel=steering(side*1.3);
+  const pose=new DriverPose(c.model,wheel,seat);
+  pose.update({roll:-side*1.1,pitch:.2,yaw:side*.3,slide:side*.17,knee:side},1/60);
+  let grips=0,feet=0;
+  skinned(c).forEach((p,i)=>{
+   assert.ok(Number.isFinite(p.length()),id);
+   if(weight(c,i,'hand_L')>.99||weight(c,i,'hand_R')>.99){
+    const want=before[i].clone().add(seat).sub(wheel.position).applyQuaternion(wheel.quaternion).add(wheel.position).sub(seat);
+    assert.ok(p.distanceTo(want)<.005,`${id} hand off by ${p.distanceTo(want)}`);grips++;
+   } else if(weight(c,i,'foot_L')>.99||weight(c,i,'foot_R')>.99){
+    assert.ok(p.distanceTo(before[i])<.005,`${id} foot off by ${p.distanceTo(before[i])}`);feet++;
    }
+  });
+  assert.ok(grips>10&&feet>10,`${id} ${grips} ${feet}`);pose.dispose();
+ }
+});
+test('no trick dips the kart or its driver into the road, snaps, or outlasts its jump',async()=>{
+ for(const {id} of DRIVERS) for(const name of Object.keys(TRICKS)) for(const steer of [-1,1]){
+  const c=await critter(id), vehicle=new THREE.Group();
+  for(const [n,x,z] of [['wheel_FL',.6,.7],['wheel_FR',-.6,.7],['wheel_RL',.6,-.7],['wheel_RR',-.6,-.7]]){
+   const part=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.2,12).rotateZ(Math.PI/2));part.name=n;part.position.set(x,.27,z);vehicle.add(part);
   }
-  assert.ok(grips>0&&feet>0,id);pose.dispose();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(.9,.4,1.9).translate(0,.4,0));body.name='body';vehicle.add(body);
+  const wheel=steering();wheel.name='steering_wheel';vehicle.add(wheel);
+  const at=new THREE.Group();at.name='seat';at.position.copy(seat);vehicle.add(at);
+  const v=new CarView(vehicle,c.model),car=new Car(), air=.7;
+  car.grounded=false;car.airTime=.2;car.velocity.z=25;car.forwardSpeed=25;
+  v.trick({air,steer});v.move.name=name;
+  let previous=v.rig.quaternion.clone(), lowest=Infinity;
+  for(let t=0;t<air;t+=1/60){
+   v.update(car,1,1/60);v.root.updateMatrixWorld(true);
+   for(const p of skinned(c)) lowest=Math.min(lowest,p.applyMatrix4(c.mesh.matrixWorld).y);
+   lowest=Math.min(lowest,new THREE.Box3().setFromObject(body,true).min.y);
+   assert.ok(v.rig.quaternion.angleTo(previous)<.45,`${name} jumps ${v.rig.quaternion.angleTo(previous)}`);previous.copy(v.rig.quaternion);
+  }
+  assert.equal(v.move,null,name+' ends before the landing');
+  assert.ok(lowest>-.005,`${id} ${name} goes ${lowest} under`);
  }
 });

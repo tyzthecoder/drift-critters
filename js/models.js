@@ -64,7 +64,7 @@ function placeholder(path) {
 // name is 'drivers/cat', 'vehicles/kart', 'props/pine'... Every call returns a fresh copy.
 const missing = new Set(); // asked for once and not there: don't ask the server again
 export async function loadModel(name, paint) {
-  const path = `models/${name}.glb${name === "drivers/toucan" ? "?v=20261221-fitted-cap" : ""}`;
+  const path = `models/${name}.glb${name.startsWith("drivers/") ? "?v=20261222-rig" : ""}`;
   if (missing.has(path)) return placeholder(path);
   if (!files.has(path)) files.set(path, loader.loadAsync(path));
   try {

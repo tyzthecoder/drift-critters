@@ -9,6 +9,7 @@ modelled as simple overlapping solids which are then fused, so it ends up as one
 import bpy, bmesh, json, math, os
 import numpy as np
 from mathutils import Vector, Matrix
+from mathutils.bvhtree import BVHTree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PREVIEWS = os.path.join(ROOT, "blender", "previews")
@@ -148,6 +149,7 @@ class Solid:
 
     def __init__(self, canvas):
         self.canvas, self.shapes = canvas, []
+        self.rig = "head"    # which bone the next shapes follow: a name, or f(point) -> {bone: weight}
 
     def _paint(self, face, uv, color):
         flat = None if isinstance(color, Project) else self.canvas.swatch(color)
@@ -158,7 +160,7 @@ class Solid:
     def loft(self, rings, color, closed=False):
         """Skin a list of point rings, capped both ends, or joined end to end when closed."""
         bm = bmesh.new()
-        self.shapes.append(bm)
+        self.shapes.append((bm, self.rig))
         uv = bm.loops.layers.uv.new("UVMap")
         loops = [[bm.verts.new(p) for p in ring] for ring in rings]
         n = len(loops[0])
@@ -202,8 +204,10 @@ class Solid:
                    for y, w, lo, hi in sections], color)
 
     def build(self, name, parent, material, location=(0, 0, 0)):
-        col, objs = parent.users_collection[0], []
-        for bm in self.shapes:
+        col, objs, sources = parent.users_collection[0], [], []
+        for bm, rig in self.shapes:
+            if parent.type == "ARMATURE":
+                sources.append((BVHTree.FromBMesh(bm), rig))
             mesh = bpy.data.meshes.new("dc_tmp")
             bm.to_mesh(mesh)
             bm.free()
@@ -224,6 +228,25 @@ class Solid:
         obj = bpy.data.objects.new(name, mesh)
         obj.location, obj.parent = location, parent
         col.objects.link(obj)
+        if sources:
+            skin(obj, parent, sources)
+
+
+def skin(obj, armature, sources):
+    """Each vertex follows the shape(s) it came from, so an arm can never drag a thigh along."""
+    groups = {bone.name: obj.vertex_groups.new(name=bone.name) for bone in armature.data.bones}
+    for v in obj.data.vertices:
+        found = sorted(((tree.find_nearest(v.co)[3], i) for i, (tree, _) in enumerate(sources)))
+        total = {}
+        near = [i for d, i in found if d < found[0][0] + 1e-4]
+        for i in near:
+            rig = sources[i][1]
+            for bone, w in (rig(v.co) if callable(rig) else {rig: 1}).items():
+                total[bone] = total.get(bone, 0) + w / len(near)
+        top = sorted(total.items(), key=lambda t: -t[1])[:4]    # the game blends four bones per vertex
+        for bone, w in top:
+            groups[bone].add([v.index], w / sum(t[1] for t in top), "REPLACE")
+    obj.modifiers.new("rig", "ARMATURE").object = armature
 
 
 def pieces_of(bm):
@@ -272,7 +295,7 @@ def clear(name):
             mesh = o.data
             bpy.data.objects.remove(o)
             if mesh and not mesh.users:
-                bpy.data.meshes.remove(mesh)
+                bpy.data.batch_remove((mesh,))    # a mesh, or a driver's armature
         bpy.data.collections.remove(col)
 
 
@@ -292,7 +315,7 @@ def marker(name, parent, location):
 
 
 def export(root, folder, budget):
-    tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in root.children if o.type == "MESH"}
+    tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in root.children_recursive if o.type == "MESH"}
     total = sum(tris.values())
     assert budget[0] <= total <= budget[1], f"{root.name}: {total} triangles, wanted {budget}: {tris}"
     path = os.path.join(ROOT, "models", folder, root.name + ".glb")
@@ -349,26 +372,157 @@ def cat_texture(look):
     return c
 
 
-def critter_body(b, jumper, stripe, dark, limb, paw, sleeve=None, thin=1.0, baggy=False, foot=None, layered=False):
+# Where every driver's joints sit (left side; the right mirrors it). js/driver-pose.js poses these bones.
+JOINTS = {"hips": (0, .02, .08), "chest": (0, .02, .22), "head": (0, .01, .4),
+          "arm": (.115, .01, .3), "fore": (.215, -.1, .25), "hand": (.172, -.3, .3),
+          "thigh": (.08, -.02, .08), "shin": (.14, -.22, .1), "foot": (.152, -.355, .085)}
+PAIRED = ("arm", "fore", "hand", "thigh", "shin", "foot")
+
+
+def soft(a, b, x):
+    t = max(0, min(1, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def torso(v):
+    """Hips to chest bends at the waist, the collar gives a little with the neck."""
+    up, neck = soft(.1, .27, v.z), .35 * soft(.38, .46, v.z)
+    return {"hips": 1 - up, "chest": up * (1 - neck), "head": up * neck}
+
+
+def chain(bones, points, blend=.045):
+    """Weights along a limb: bones[i] owns points[i]..points[i + 1], blended around each joint."""
+    points = [Vector(p) for p in points]
+
+    def weigh(v):
+        best, run = (9, 0), 0
+        for a, b in zip(points, points[1:]):
+            d = b - a
+            t = max(0, min(1, (v - a).dot(d) / d.length_squared))
+            best = min(best, ((v - a - d * t).length, run + t * d.length))
+            run += d.length
+        weights, at = {bones[0]: 1}, 0
+        for bone, a, b in zip(bones[1:], points, points[1:]):
+            at += (b - a).length
+            k = soft(at - blend, at + blend, best[1])
+            weights = {name: w * (1 - k) for name, w in weights.items()} | {bone: k}
+        return weights
+    return weigh
+
+
+def new_driver(name, extra={}, joints=JOINTS):
+    """The driver's root and its skeleton. extra: more bones {name: position}, for tails, ears and scarves."""
+    root = new_root(name)
+    arm = bpy.data.objects.new("rig", bpy.data.armatures.new(name + "_rig"))
+    arm.parent = root
+    root.users_collection[0].objects.link(arm)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    spots = {}
+    for bone, p in joints.items():
+        if bone in PAIRED:
+            spots |= {bone + "_L": p, bone + "_R": (-p[0], p[1], p[2])}
+        else:
+            spots[bone] = p
+    for bone, p in (spots | extra).items():
+        e = arm.data.edit_bones.new(bone)
+        e.head, e.tail = p, Vector(p) + Vector((0, 0, .06))
+    bpy.ops.object.mode_set(mode="OBJECT")
+    arm["joints"] = {k: list(v) for k, v in joints.items()}
+    return root, arm
+
+
+def limb(b, s, names, joints, points, color, n=6, steps=2, start=None):
+    """A tube through points that bends at the named joints; start is the bone it grows out of."""
+    side = "_L" if s > 0 else "_R"
+    at = [Vector((s * joints[j][0], *joints[j][1:])) for j in names]
+    first = at[0] + (at[0] - at[1]) * .5
+    b.rig = chain([start, *(j + side for j in names)], [first, *at, at[-1] + (at[-1] - at[-2])])
+    b.tube([(s * p[0], *p[1:]) for p in points], color, n, steps)
+
+
+def fist(b, s, color, size=(.068, .075, .068), n=6):
+    b.rig = "hand_L" if s > 0 else "hand_R"
+    b.ball((s * .165, -.33, .315), size, color, n, 3)
+    b.ball((s * .118, -.338, .352), (.03, .042, .026), color, 5, 3)      # thumb over the rim
+
+
+def sneaker(b, s, upper, sole, toe=None):
+    """Sits heel down with the toes up, so the thick sole faces forwards."""
+    b.rig = "foot_L" if s > 0 else "foot_R"
+    rows = [(-.315, .062, .066, .088), (-.36, .076, .084, .096), (-.4, .078, .097, .106), (-.42, .074, .098, .108),
+            (-.421, .083, .107, .108), (-.45, .072, .096, .108)]
+    b.loft([[(s * .155 + x, y, z + dz) for x, dz in superellipse(w, h, 2.2, 8)] for y, w, h, z in rows],
+           lambda i, j: sole if i >= 3 else toe if toe and i == 2 else upper)
+
+
+def critter_body(b, jumper, stripe, dark, limb_color, paw, sleeve=None, cuff=None, thin=1.0, baggy=False, foot=None,
+                 sole=None, layered=False, bands=None):
     """The approved body: bean jumper, stubby arms on the steering wheel, stubby legs."""
     body = [(0, .13, .12), (.04, .185, .165), (.12, .195, .175), (.19, .18, .165), (.25, .165, .15),
             (.31, .145, .135), (.42, .1, .1)]
+    b.rig = torso
     b.loft([[(x, y + .02, z) for x, y in superellipse(w, d, 2.2, 8)] for z, w, d in body],
-           lambda i, j: dark if i == 0 else stripe if i in (2, 4) else jumper)
+           bands or (lambda i, j: dark if i == 0 else stripe if i in (2, 4) else jumper))
+    sleeve = sleeve or jumper
     for s in (1, -1):
         # arms start inside the jumper and end inside the paws
-        b.tube([(s * .1, .01, .3, .06 * thin), (s * .215, -.1, .25, .066 * thin), (s * .18, -.29, .295, .056 * thin)],
-               (lambda i,j: jumper if i==0 else sleeve) if layered else sleeve or jumper, 6, 1)
-        b.ball((s * .165, -.33, .315), (.068, .075, .068), paw, 6, 3)
-        b.tube([(s * .08, -.02, .08, .085 * thin), (s * .14, -.22, .1, (.113 if baggy else .08) * thin), (s * .152, -.36, .085, (.092 if baggy else .07) * thin)],
-               limb, 6, 1)
-        b.ball((s * .155, -.385, .1), (.085, .085, .1) if foot else (.08, .068, .1), foot or paw, 6, 3)
+        limb(b, s, ("arm", "fore", "hand"), JOINTS,
+             [(.1, .01, .3, .062 * thin), (.215, -.1, .25, .068 * thin), (.18, -.29, .295, .056 * thin)],
+             lambda i, j: jumper if layered and i < 2 else cuff if cuff and i >= 3 else sleeve, start="chest")
+        fist(b, s, paw)
+        limb(b, s, ("thigh", "shin", "foot"), JOINTS,
+             [(.08, -.02, .08, .085 * thin), (.14, -.22, .1, (.113 if baggy else .083) * thin),
+              (.152, -.36, .085, (.092 if baggy else .07) * thin)], limb_color, start="hips")
+        if foot:
+            sneaker(b, s, foot, sole or foot)
+        else:
+            b.rig = "foot_L" if s > 0 else "foot_R"
+            b.ball((s * .155, -.385, .1), (.08, .068, .1), paw, 6, 3)
+            for x in (-.038, 0, .038):     # toes
+                b.ball((s * .155 + x, -.412, .172 - abs(x) * .3), (.026, .034, .03), paw, 5, 3)
+    b.rig = "head"
+
+
+def neckwear(b, color, knot=True):
+    """A folded scarf round the collar with two ends flying out behind; bone "scarf" lets them flutter."""
+    b.rig = "chest"
+    b.lathe([(.08, .365), (.142, .375), (.15, .405), (.13, .435), (.07, .43)], color, 8, Matrix.Translation((0, .015, 0)))
+    if knot:
+        b.ball((0, .165, .395), (.045, .035, .038), color, 6, 3)
+        b.rig = chain(["chest", "scarf"], [(0, .1, .4), SCARF, (0, .33, .3)], .03)
+        for s in (1, -1):
+            b.tube([(s * .012, .16, .395, .024), (s * .05, .235, .385, .04), (s * .085, .325, .34, .03)], color, 5, 1, .45)
+    b.rig = "head"
+
+
+SCARF = (0, .17, .395)
+TAIL = {"tail_1": (.11, .1, .24), "tail_2": (.2, .31, .39), "tail_3": (.24, .45, .3)}
+
+
+def on_skull(a, z, pad, size=(.3, .27, .248)):
+    """A point on (or pad above) the skull at height z, a = 0 in front, a quarter turn = left ear."""
+    r = math.sqrt(max(.015, 1 - ((z - .23) / size[2]) ** 2))
+    return math.sin(a) * (size[0] * r + pad), -math.cos(a) * (size[1] * r + pad) - .02, z
+
+
+def strap(b, color, front, back, width=.022, n=14, size=(.3, .27, .248)):
+    """An elastic band all the way round the head."""
+    rows = []
+    for i in range(n):
+        a = math.tau * i / n
+        z = (front + back) / 2 + (front - back) / 2 * math.cos(a)
+        rows.append([head_point(on_skull(a, z + dz, pad, size)) for dz, pad in
+                     ((-width, -.02), (-width, .018), (width, .014), (width, -.02))])
+    b.loft(rows, color, closed=True)
 
 
 def tail(b, color):
     """Hangs over the back of the seat. The chase camera looks from behind, so it must stay below the head."""
-    b.tube([(.1, .06, .2, .05), (.17, .22, .36, .05), (.21, .35, .4, .052), (.23, .44, .31, .055), (.25, .47, .18, .055),
-            (.28, .5, .09, .036)], color, 6, 1, up=(1, 0, 0))
+    b.rig = chain(["hips", "tail_1", "tail_2", "tail_3"], [(.06, 0, .12), *TAIL.values(), (.28, .5, .09)], .07)
+    b.tube([(.1, .06, .2, .05), (.17, .22, .36, .052), (.21, .35, .4, .056), (.23, .44, .31, .06), (.25, .47, .18, .058),
+            (.28, .5, .09, .03)], color, 6, 2, up=(1, 0, 0))
+    b.rig = "head"
 
 
 def head_tube(b, points, color, n, steps, squash):
@@ -384,24 +538,34 @@ def skull(v):
     return Vector((v.x * cheek, v.y * (1.05 if v.z < 0 else 1), v.z * (.92 if v.z > 0 else .96)))
 
 
+def ear_rig(s, base, tip):
+    """Skull to ear tip, by height above the neck: works for pointy ears (tip up) and floppy ones (tip down)."""
+    def weigh(v):
+        k = soft(0, 1, ((v.z - NECK) / HEAD_SCALE - base) / (tip - base))
+        return {"head": 1 - k, "ear_L" if s > 0 else "ear_R": k}
+    return weigh
+
+
 def build_cat():
-    root = new_root("cat")
+    root, arm = new_driver("cat", TAIL | {"scarf": SCARF, "ear_L": (.14, 0, .69), "ear_R": (-.14, 0, .69)})
     c = cat_texture("smug")
     b = Solid(c)
-    critter_body(b, "teal", "cream", "teal_dark", "fur", "cream")
+    critter_body(b, "teal", "cream", "teal_dark", "fur", "cream", cuff="teal_dark")
+    neckwear(b, "red")
     for s in (1, -1):     # ears: outer cone with a pink inside, both rooted in the skull
+        b.rig = ear_rig(s, .42, .56)
         head_tube(b, [(s * .16, 0, .36, .135), (s * .215, 0, .5, .085), (s * .25, 0, .61, .018)], "fur", 5, 1, .55)
         head_tube(b, [(s * .17, -.045, .4, .085), (s * .213, -.037, .5, .052), (s * .238, -.02, .565, .01)], "pink",
                   5, 1, .45)
-    tail(b, lambda i, j: "cream" if i >= 4 else "fur_stripe" if i == 2 else "fur")
+    tail(b, lambda i, j: "cream" if i >= 8 else "fur_stripe" if i in (2, 5) else "fur")
     head_ball(b, HEAD, (.3, .27, .27), 10, 7, skull)
     head_ball(b, (0, -.255, .135), (.115, .1, .075), 7, 4)  # short snout
-    b.build("body", root, c.material())
+    b.build("body", arm, c.material())
     return root
 
 
 def build_dog():
-    root = new_root("dog")
+    root, arm = new_driver("dog", TAIL | {"ear_L": (.2, 0, .72), "ear_R": (-.2, 0, .72)})
     c = Canvas("dc_dog_sleepy", 128)
     c.rect(0, 64, 128, 64, "tan")
     c.ellipse(43, 100, 9, 9, "brown")                         # patch over one eye
@@ -411,40 +575,29 @@ def build_dog():
     c.ellipse(32, 92, 4, 2.6, "ink")                          # big nose
     c.rect(33, 82, 3, 5, "pink")                              # tongue hanging out
     b = Solid(c)
-    critter_body(b, "yellow", "cream", "brown", "tan", "cream")
+    critter_body(b, "yellow", "cream", "brown", "tan", "cream", cuff="wood_light")
+    b.rig = "chest"
+    b.lathe([(.08, .37), (.128, .38), (.128, .42), (.08, .43)], "red_dark", 8, Matrix.Translation((0, .015, 0)))
+    b.ball((0, -.145, .375), (.034, .022, .036), "glow", 6, 3)    # name tag
+    b.rig = "head"
     for s in (1, -1):     # floppy ears
+        b.rig = ear_rig(s, .38, .16)
         head_tube(b, [(s * .2, 0, .39, .05), (s * .315, 0, .36, .065), (s * .37, -.01, .22, .07), (s * .365, -.02, .07, .045)],
-                  "brown", 6, 1, 1.8)
-    tail(b, "brown")
+                  "brown", 6, 2, 1.8)
+    tail(b, lambda i, j: "cream" if i >= 8 else "brown")
+    strap(b, "seat", .405, .36)                               # racing goggles, pushed up while he naps
+    for s in (1, -1):
+        b.tube([(*head_point(p), r) for p, r in (((s * .098, -.17, .4), .088), ((s * .105, -.268, .425), .088))], "metal_dark", 8, 1)
+        b.ball(head_point((s * .106, -.265, .425)), (.062, .03, .06), "sky", 8, 3)
+    b.tube([(*head_point((-.05, -.245, .42)), .02), (*head_point((.05, -.245, .42)), .02)], "metal_dark", 5, 1)
     head_ball(b, HEAD, (.3, .27, .27), 10, 7, skull)
     head_ball(b, (0, -.275, .165), (.13, .135, .09), 7, 4)   # high enough to clear the steering wheel rim
-    b.build("body", root, c.material())
-    return root
-
-
-def build_frog():
-    root = new_root("frog")
-    c = Canvas("dc_frog_shocked", 128)
-    c.rect(0, 64, 128, 64, "frog")
-    c.ellipse(32, 80, 22, 9, "frog_belly")
-    for x, y, r in ((96, 104, 4), (86, 96, 3), (107, 95, 3)):  # spots on the back of the head
-        c.ellipse(x, y, r, r, "frog_dark")
-    paint_face(c, 32, 112, "shocked", "frog_dark", nose=None, mouth_drop=23)
-    for x in (28, 35):
-        c.rect(x, 97, 1, 1, "ink")                            # nostrils
-    for s in (1, -1):
-        c.rect(32 + 15 if s > 0 else 32 - 18, 92, 3, 2, "pink")
-    b = Solid(c)
-    critter_body(b, "pink", "cream", "red_dark", "frog", "frog_dark")
-    head_ball(b, (0, -.02, .19), (.33, .27, .215), 10, 6, skull)
-    for s in (1, -1):     # eyes sit on top of the head
-        head_ball(b, (s * .1375, -.07, .415), (.12, .11, .12), 8, 5)
-    b.build("body", root, c.material())
+    b.build("body", arm, c.material())
     return root
 
 
 def build_skeleton():
-    root = new_root("skeleton")
+    root, arm = new_driver("skeleton", {"scarf": (.05, .11, .43)})
     c = Canvas("dc_skeleton_smug", 128)
     c.rect(0, 64, 128, 64, "bone")
     paint_face(c, 32, 98, "smug", "bone_dark", nose=None, eye="ink", pupil="glow")
@@ -455,6 +608,7 @@ def build_skeleton():
     for x, y in ((100, 112), (101, 111), (101, 110), (102, 109), (101, 108), (102, 107), (103, 106), (44, 111), (45, 110), (45, 109)):
         c.rect(x, y, 1, 1, "bone_dark")                       # cracks
     b = Solid(c)
+    b.rig = torso
     # a dark hollow inside an open ribcage, so the ribs read from the chase camera and from the side
     core = [(.08, .08, .09), (.16, .12, .12), (.26, .12, .12), (.36, .11, .1), (.42, .08, .07)]
     b.loft([[(x, y + .03, z) for x, y in superellipse(w, d, 2.2, 6)] for z, w, d in core], "ink")
@@ -468,68 +622,34 @@ def build_skeleton():
     b.ball((0, .02, .09), (.15, .14, .07), "bone", 6, 3)                                                # pelvis
     for s in (1, -1):
         # thin bony arms with elbow and wrist knobs, reaching for the steering wheel
-        b.tube([(s * .12, .0, .36, .032), (s * .215, -.1, .25, .028), (s * .18, -.29, .295, .024)], "bone", 4, 1)
+        side = "_L" if s > 0 else "_R"
+        limb(b, s, ("arm", "fore", "hand"), JOINTS, [(.12, .0, .36, .034), (.215, -.1, .25, .03), (.18, -.29, .295, .027)], "bone", 5, 1, "chest")
+        b.rig = "fore" + side
         b.ball((s * .215, -.1, .25), (.045, .045, .045), "bone_dark", 5, 3)
-        b.ball((s * .165, -.32, .31), (.05, .055, .045), "bone", 6, 3)                                 # palm
-        b.tube([(s * .165, -.34, .325, .02), (s * .165, -.385, .31, .018), (s * .165, -.385, .27, .015)], "bone", 4, 1)  # bony fingers round the wheel
+        b.rig = "hand" + side
+        b.ball((s * .165, -.32, .31), (.052, .055, .047), "bone", 6, 3)                                # palm
+        for x in (-.03, .004, .038):                                                                  # bony fingers round the wheel
+            b.tube([(s * .165 + x, -.335, .33, .017), (s * .165 + x, -.392, .318, .017), (s * .165 + x, -.385, .27, .012)], "bone", 4, 1)
         # bony legs with knees, and big boots so it still sits right in every vehicle
-        b.tube([(s * .08, -.02, .08, .036), (s * .14, -.22, .1, .03), (s * .152, -.36, .085, .028)], "bone", 4, 1)
-        b.ball((s * .14, -.22, .1), (.05, .05, .05), "bone_dark", 5, 3)
-        b.ball((s * .155, -.4, .095), (.075, .1, .06), "ink", 5, 3)
+        limb(b, s, ("thigh", "shin", "foot"), JOINTS, [(.08, -.02, .08, .038), (.14, -.22, .1, .032), (.152, -.36, .085, .03)], "bone", 5, 1, "hips")
+        b.rig = "shin" + side
+        b.ball((s * .14, -.22, .1), (.052, .052, .052), "bone_dark", 5, 3)
+        sneaker(b, s, "ink", "grape")
     # a grape scarf round the neck bones, its end flapping out behind
+    b.rig = "chest"
     b.lathe([(.08, .38), (.13, .395), (.135, .44), (.1, .46), (.06, .46)], "grape", 8)
-    b.tube([(.05, .11, .43, .04), (.1, .2, .38, .035), (.13, .26, .3, .03), (.14, .28, .22, .022)], "grape", 5, 1)
+    b.rig = chain(["chest", "scarf"], [(0, .02, .43), (.05, .11, .43), (.14, .28, .22)], .04)
+    b.tube([(.05, .1, .43, .04), (.1, .2, .4, .042), (.13, .3, .33, .045), (.145, .38, .23, .032)], "grape", 5, 2, .5)
+    b.tube([(-.02, .1, .43, .034), (-.02, .2, .38, .036), (-.01, .28, .3, .026)], "red_dark", 5, 1, .5)
+    b.rig = "head"
     head_ball(b, HEAD, (.3, .27, .27), 10, 7, skull)
     head_ball(b, (0, -.12, .05), (.185, .175, .11), 8, 4)     # jaw
-    b.build("body", root, c.material())
-    return root
-
-
-def build_elf():
-    root = new_root("elf")
-    c = Canvas("dc_elf_smug", 128)
-    c.rect(0, 64, 128, 64, "skin")
-    c.rect(0, 106, 128, 4, "cream")                           # hat band, front and back
-    c.rect(0, 110, 128, 18, "red")
-    for s in (1, -1):
-        c.ellipse(32 + s * 16, 89, 3.5, 2.5, "pink")          # rosy cheeks
-    paint_face(c, 32, 98, "smug", "skin_shade")
-    b = Solid(c)
-    critter_body(b, "pine", "red", "pine_dark", "red", "skin")
-    for s in (1, -1):     # pointy ears sticking out sideways
-        head_tube(b, [(s * .26, 0, .24, .075), (s * .37, .01, .3, .045), (s * .47, .03, .39, .012)], "skin", 5, 1, .5)
-    # floppy hat rooted in the top of the head, flopping backwards onto a gold bell
-    head_tube(b, [(0, 0, .4, .23), (0, .05, .55, .17), (0, .16, .66, .1), (0, .3, .66, .055), (0, .39, .58, .035)],
-              "red", 8, 1, 1)
-    b.ball(head_point((0, .41, .53)), Vector((.06, .06, .06)) * HEAD_SCALE, "yellow", 6, 3)
-    head_ball(b, HEAD, (.3, .27, .27), 10, 7, skull)
-    head_ball(b, (0, -.255, .14), (.07, .06, .055), 6, 3)     # button nose
-    b.build("body", root, c.material())
-    return root
-
-
-def build_toucan():
-    root = new_root("toucan")
-    c = Canvas("dc_toucan_shocked", 128)
-    c.rect(0, 64, 128, 64, "feather")
-    c.ellipse(32, 84, 18, 11, "white")                        # bib under the beak
-    for s in (1, -1):
-        c.ellipse(32 + s * 11, 108, 8, 8.5, "blue")           # eye rings
-    paint_face(c, 32, 108, "smug", "feather", nose=None, mouth_drop=14)
-    b = Solid(c)
-    critter_body(b, "feather", "feather", "ink", "feather", "beak")
-    b.ball((0, -.1, .27), (.13, .09, .12), "white", 7, 4)     # white chest
-    # giant beak at eye height, so it passes over the steering wheel rim
-    b.tube([(*head_point(p[:3]), p[3] * HEAD_SCALE) for p in
-            [(0, -.18, .2, .08), (0, -.34, .21, .085), (0, -.5, .18, .07), (0, -.62, .12, .045), (0, -.68, .06, .02)]],
-           lambda i, j: "red" if i >= 3 else "beak", 8, 1, 1.35)
-    head_ball(b, HEAD, (.3, .27, .27), 10, 7, skull)
-    b.build("body", root, c.material())
+    b.build("body", arm, c.material())
     return root
 
 
 def build_sloth():
-    root = new_root("sloth")
+    root, arm = new_driver("sloth", {"tuft": (0, .02, .76)})
     c = Canvas("dc_sloth_sleepy", 128)
     c.rect(0, 64, 128, 64, "sloth")
     for x, y in ((70, 100), (80, 110), (90, 96), (100, 106), (110, 98), (118, 112), (76, 88), (106, 86), (12, 110), (52, 108)):
@@ -541,20 +661,26 @@ def build_sloth():
     paint_face(c, 32, 98, "sleepy", "sloth_dark", nose=None)
     c.ellipse(32, 92, 3.5, 2.5, "ink")
     b = Solid(c)
-    critter_body(b, "leaf_dark", "cream", "pine_dark", "sloth", "sloth_dark")
+    critter_body(b, "leaf_dark", "cream", "pine_dark", "sloth", "sloth_dark", cuff="pine_dark")
 
     def shaggy(v):
         return skull(v) * (1 + .05 * math.sin(v.x * 9 + v.z * 5) + .04 * math.sin(v.y * 11 + 2))
     for x, lean in ((0, 0), (.08, .06), (-.08, -.06)):      # bed-head tufts
+        b.rig = lambda v: {"head": 1 - soft(.74, .86, v.z), "tuft": soft(.74, .86, v.z)}
         head_tube(b, [(x, .02, .42, .07), (x + lean, .05, .52, .035), (x + lean * 2, .1, .58, .008)], "sloth", 5, 1, .6)
+    b.rig = "head"
+    strap(b, "grape", .4, .33, .02)                           # sleep mask, up for the race
+    for s in (1, -1):
+        b.ball(head_point((s * .085, -.235, .405)), (.095, .045, .062), "grape", 8, 4)
+        b.tube([(*head_point((s * .085 + x, y, z)), .011) for x, y, z in ((-.05, -.256, .41), (0, -.268, .392), (.05, -.256, .41))], "cream", 4, 1)
     head_ball(b, HEAD, (.31, .27, .27), 10, 7, shaggy)
     head_ball(b, (0, -.255, .13), (.1, .08, .065), 7, 4)
-    b.build("body", root, c.material())
+    b.build("body", arm, c.material())
     return root
 
 
 def build_otter():
-    root = new_root("otter")
+    root, arm = new_driver("otter", TAIL)
     c = Canvas("dc_otter_derpy", 128)
     c.rect(0, 64, 128, 64, "otter")
     c.ellipse(32, 88, 15, 10, "cream")                        # muzzle and cheeks
@@ -567,13 +693,19 @@ def build_otter():
             for k in range(6):
                 c.rect(32 + s * (11 + k), y + (dy * k) // 3, 1, 1, "ink")
     b = Solid(c)
-    critter_body(b, "teal", "cream", "teal_dark", "otter", "otter_dark")
-    tail(b, "otter")
+    critter_body(b, "blue", "cream", "seat", "otter", "otter_dark", cuff="seat")
+    tail(b, lambda i, j: "otter_dark" if i >= 7 else "otter")
+    strap(b, "cone", .4, .3, .02)                             # diving mask and snorkel
+    b.hull([(*(head_point((0, y, 0)).y,), w, lo, hi) for y, w, lo, hi in
+            ((-.16, .15, .685, .775), (-.262, .15, .68, .785), (-.275, .135, .69, .775))], "cone", 8, 3)
+    b.hull([(head_point((0, y, 0)).y, w, lo, hi) for y, w, lo, hi in ((-.2, .115, .7, .765), (-.288, .112, .7, .765))], "sky", 8, 3)
+    b.tube([(*head_point(p), .03) for p in ((.27, -.13, .16), (.325, -.03, .24), (.325, 0, .42), (.31, .02, .62))],
+           lambda i, j: "red" if i >= 5 else "yellow", 6, 2)
     for s in (1, -1):     # tiny round ears
         b.ball(head_point((s * .21, 0, .42)), Vector((.065, .045, .055)) * HEAD_SCALE, "otter_dark", 6, 3)
     head_ball(b, HEAD, (.3, .27, .27), 10, 7, skull)
     head_ball(b, (0, -.26, .13), (.12, .1, .075), 7, 4)
-    b.build("body", root, c.material())
+    b.build("body", arm, c.material())
     return root
 
 
@@ -593,45 +725,80 @@ def human_face(name, look, hair, beard=False):
     return c
 
 def human_head(b, width=.24, height=.255, jaw=.91):
+    b.rig = lambda v: {"chest": 1 - soft(.36, .44, v.z), "head": soft(.36, .44, v.z)}
     b.ball((0,0,.40),(.106,.10,.105),"skin",8,4)
+    b.rig = "head"
     head_ball(b, HEAD, (width,.22,height), 10, 7,
               lambda v: Vector((v.x*(jaw if v.z<-.1 else 1), v.y, v.z)))
     for s in (-1,1):
         b.ball(head_point((s*(width-.015),0,.19)), (.048,.042,.061), "skin", 6, 3)
     b.ball(head_point((0,-.22,.20)), (.036,.044,.044), "skin", 6, 3)
 
-def human_legs(b, pants, shoes, baggy=False):
-    for s in (-1,1):
-        r=.099 if baggy else .084
-        b.tube([(s*.08,.02,.15,r),(s*.15,-.23,.105,r),(s*.155,-.39,.08,r*.83)],
-               pants, 7, 1)
-        b.ball((s*.155,-.39,.075),(.092,.11,.067),lambda i,j: "cream" if i==2 else shoes,7,4)
 
-def human_arms(b, sleeve, thick=.064, under=None):
-    for s in (-1,1):
-        b.tube([(s*.13,.015,.32,thick),(s*.225,-.10,.255,thick),(s*.165,-.33,.315,thick*.83)],
-               sleeve if under is None else lambda i,j: sleeve if i==0 else under, 7, 2)
-        b.ball((s*.165,-.33,.315), (.066,.075,.063), "skin", 7, 3)
+HUMAN_JOINTS = JOINTS | {"arm": (.15, .01, .315), "fore": (.232, -.10, .255), "hand": (.172, -.3, .305),
+                         "thigh": (.08, .02, .13), "shin": (.15, -.22, .108)}
+
 
 def build_chad():
-    root = new_root("frog")
+    root, arm = new_driver("frog", joints=HUMAN_JOINTS)
     c=human_face("chad","smug","brown")
+    c.rect(0,113,128,15,"skin")
     b=Solid(c)
-    body=[(.015,.145,.112),(.075,.168,.13),(.15,.14,.12),(.23,.18,.15),(.31,.224,.14),(.37,.19,.12),(.415,.10,.09)]
+    b.rig = torso
+    body=[(.015,.145,.112),(.075,.168,.13),(.1,.158,.127),(.15,.142,.12),(.23,.18,.15),(.31,.224,.14),(.37,.19,.12),(.415,.10,.09)]
     b.loft([[(x,y+.026,z) for x,y in superellipse(w,d,2.55,10)] for z,w,d in body],
-           lambda i,j:"iron" if i<2 else "skin")
+           lambda i,j:"iron" if i<1 else "brown" if i<2 else "skin")
     for s in (-1,1):
         b.ball((s*.094,-.087,.297),(.105,.085,.083),"skin",8,4)
-        b.ball((s*.22,-.019,.303),(.085,.076,.083),"skin",7,4)
-    human_arms(b,"skin",.084)
-    human_legs(b,"iron","ink")
+        b.ball((s*.085,.125,.3),(.085,.05,.08),"skin",7,4)      # shoulder blades, for the view from behind
+    # gold chain, lying on the chest and round the back of the neck
+    b.rig = "chest"
+    b.tube([(.1,.075,.41,.016),(.125,-.02,.4,.016),(.09,-.13,.365,.016),(0,-.178,.325,.017),(-.09,-.13,.365,.016),(-.125,-.02,.4,.016),(-.1,.075,.41,.016),(0,.125,.41,.016),(.1,.075,.41,.016)],"yellow",4,1)
+    b.ball((0,-.186,.302),(.032,.02,.032),"glow",6,3)
+    for s in (-1,1):
+        limb(b,s,("arm","fore","hand"),HUMAN_JOINTS,[(.14,.012,.32,.088),(.235,-.10,.255,.088),(.17,-.31,.312,.062)],"skin",7,2,"chest")
+        b.rig = "arm_L" if s > 0 else "arm_R"
+        b.ball((s*.215,-.015,.31),(.09,.08,.085),"skin",7,4)
+        b.rig = "hand_L" if s > 0 else "hand_R"
+        b.tube([(s*.186,-.215,.29,.08),(s*.178,-.262,.301,.078)],"cream",8,1)    # sweatbands
+        fist(b,s,"skin")
+        limb(b,s,("thigh","shin","foot"),HUMAN_JOINTS,[(.08,.02,.13,.092),(.15,-.22,.108,.086),(.155,-.36,.09,.066)],"iron",7,2,"hips")
+        sneaker(b,s,"white","ink","red")
     human_head(b,.245,.255,1.04)
-    # Colour the crew cut with a distinct cap of low-poly hair.
-    # head_ball uses facial projection; a solid brown crown reads from all angles.
-    b.ball(head_point((0,.015,.405)),(.208,.181,.115),"brown",10,5)
-    head_tube(b,[(-.12,-.115,.42,.09),(-.04,-.135,.49,.083),(.055,-.118,.50,.065),(.145,-.09,.45,.029)],"brown",6,1,.8)
-    b.build("body",root,c.material())
+    material=c.material()
+    b.build("body",arm,material)
+    hair=Solid(c)
+    crew_cut(hair,(.245,.22,.255),quiff=True)
+    hair.build("hair",arm,material)
+    merge(arm)
     return root
+
+
+def crew_cut(b, size, quiff=False, top="brown", sides="bark", nape=.06):
+    """Hair that follows the skull all the way down to sideburns and nape, so there is no bald patch from behind."""
+    line = [.415,.415,.41,.375,.32,.18,.305,.235,.15,.095,nape,nape,nape]      # hairline from the forehead round to the nape
+    line += line[-2:0:-1]
+    n = len(line)
+    ring = lambda z, pad: [head_point(on_skull(math.tau*i/n, z(i) if callable(z) else z, pad, size)) for i in range(n)]
+    high = lambda i, t: line[i] + (.43 - line[i]) * t
+    rows = [ring(lambda i: line[i]+.012, -.03), ring(lambda i: line[i], .022), ring(lambda i: high(i,.5), .036), ring(.42, .052)]
+    if quiff:      # short on top, swept up and forwards at the front
+        for z, wide, lift in ((.47, .74, .03), (.505, .42, .045)):
+            up = [soft(0, .8, math.cos(math.tau*i/n)) for i in range(n)]
+            rows.append([head_point((math.sin(math.tau*i/n)*size[0]*wide,
+                                     -math.cos(math.tau*i/n)*size[1]*wide - .02 - .085*up[i], z + lift*up[i])) for i in range(n)])
+    else:          # flat enough to disappear under a cap
+        rows[-1] = ring(.43, .03)
+        rows.append(ring(.46, -.03))
+    b.loft(rows, lambda band, j: sides if band < 2 else top)
+
+
+def merge(arm):
+    """One mesh per driver is one draw call; the parts stay separately watertight."""
+    parts = sorted((o for o in arm.children if o.type == "MESH"), key=lambda o: o.name != "body")
+    with bpy.context.temp_override(active_object=parts[0], object=parts[0], selected_objects=parts, selected_editable_objects=parts):
+        bpy.ops.object.join()
+
 
 def skate_headwear_profile(a, z, padding):
     """Shared skull envelope for hair and cap; all coordinates are head-local."""
@@ -669,8 +836,9 @@ def skate_hair(b):
            lambda band,j:"tan" if band==0 else "yellow")
 
 
-def skate_cap(c, root, material):
-    """A fitted low-poly baseball cap, with the bill following the back band."""
+def skate_cap(c, arm, material, profile=None, edge=None, forward=False, crown_color=None, bill_color="feather", band_color="feather"):
+    """A fitted low-poly baseball cap, with the bill following the band."""
+    profile, edge = profile or skate_headwear_profile, edge or skate_cap_edge
     n=28
     angles=[math.tau*i/n for i in range(n)]
     crown=Solid(c)
@@ -678,77 +846,101 @@ def skate_cap(c, root, material):
     for band in range(6):
         ring=[]
         for a in angles:
-            z=skate_cap_edge(a)
+            z=edge(a)
             if band==0:
-                p=skate_headwear_profile(a,z+.008,.024)
+                p=profile(a,z+.008,.024)
             elif band==1:
-                p=skate_headwear_profile(a,z,.046)
+                p=profile(a,z,.046)
             elif band==2:
-                p=skate_headwear_profile(a,z+.030,.052)
+                p=profile(a,z+.030,.052)
             elif band==3:
-                p=skate_headwear_profile(a,.465,.065)
+                p=profile(a,.465,.065)
             elif band==4:
                 p=(math.sin(a)*.132,-math.cos(a)*.136-.02,.512)
             else:
                 p=(math.sin(a)*.055,-math.cos(a)*.055-.02,.537)
             ring.append(head_point(p))
         rings.append(ring)
-    crown.loft(rings,lambda band,j: "feather" if band==1 else "ink")
-    crown.build("cap",root,material)
+    crown.loft(rings,lambda band,j: band_color if band==1 else crown_color(band,j) if crown_color else "ink")
+    crown.build("cap",arm,material)
     # Bill follows the actual rear rim, overlapping it slightly at the root.
     # One closed piece, rounded across its width, with a subtly downturned tip.
     bill=Solid(c)
     inner=[];outer=[]
     for i in range(11):
         t=-1+2*i/10
-        a=math.pi-t*1.02
-        z=skate_cap_edge(a)+.012
-        x,y,_=skate_headwear_profile(a,z,.039)
+        a=-t*1.02 if forward else math.pi-t*1.02
+        z=edge(a)+.012
+        x,y,_=profile(a,z,.039)
         inner.append((x,y,z))
-        outer.append((x*1.08,y+.156*(1-.34*abs(t)**2),z-.018-.012*(1-t*t)))
+        outer.append((x*1.08,y+(-.18 if forward else .156)*(1-.34*abs(t)**2),z-.018-.012*(1-t*t)))
     outline=inner+outer[::-1]
     bill.loft([[head_point((x,y,z+dz)) for x,y,z in outline] for dz in (-.013,.006)],
-              "feather")
-    bill.build("bill",root,material)
+              bill_color)
+    bill.build("bill",arm,material)
+    if forward: return
     strap=Solid(c)
     # Curved adjustable band on the forehead side of the cap.
     # Subtle lighter buckle in the centre, not a large logo.
     rings=[]
     for i in range(9):
         a=-.62+1.24*i/8
-        z=skate_cap_edge(a)+.009
-        rings.append([head_point(skate_headwear_profile(a,z+dz,pad))
+        z=edge(a)+.009
+        rings.append([head_point(profile(a,z+dz,pad))
                       for dz,pad in ((-.012,.041),(-.012,.052),(.009,.052),(.009,.041))])
     strap.loft(rings,lambda band,j:"metal_dark" if band in (3,4) else "iron")
-    strap.build("strap",root,material)
+    strap.build("strap",arm,material)
 
 
 def build_skate():
-    root = new_root("toucan")
+    root, arm = new_driver("toucan")
     c=human_face("skate","sleepy","brown")
     c.rect(0,113,128,15,"skin")
     b=Solid(c)
-    critter_body(b,"ink","ink","metal","seat","skin",sleeve="metal",thin=1.08,baggy=True,foot="ink",layered=True)
+    critter_body(b,"ink","ink","metal","seat","skin",sleeve="metal",thin=1.08,baggy=True,foot="ink",sole="cream",layered=True)
+    # the grey hoodie under his tee: hood bunched up behind the neck, two drawstrings in front
+    b.rig = "chest"
+    b.tube([(.1,-.08,.385,.028),(.155,.02,.4,.045),(.11,.13,.395,.062),(0,.18,.375,.072),(-.11,.13,.395,.062),(-.155,.02,.4,.045),(-.1,-.08,.385,.028)],"metal",6,1)
+    for s in (-1,1):
+        b.tube([(s*.05,-.1,.385,.013),(s*.055,-.155,.32,.013),(s*.05,-.168,.255,.015)],"cream",4,1)
     human_head(b,.217,.264,.79)
     material=c.material()
-    b.build("body",root,material)
+    b.build("body",arm,material)
     hair=Solid(c)
     skate_hair(hair)
-    hair.build("hair",root,material)
-    skate_cap(c,root,material)
+    hair.build("hair",arm,material)
+    skate_cap(c,arm,material)
+    merge(arm)
     return root
 
 def build_rivet():
-    root = new_root("elf")
+    root, arm = new_driver("elf")
     c=human_face("rivet","smug","brown",True)
+    c.rect(0,113,128,15,"skin")
     b=Solid(c)
-    critter_body(b,"cone","brown","iron","iron","skin",sleeve="cone",foot="brown")
-    b.ball((0,-.075,.25),(.075,.07,.12),"cream",7,4)
+    # mechanic's overalls: bib in front, straps crossed on the back, over an orange work shirt
+    critter_body(b,"cone","cone","seat","seat","tan_dark",cuff="red_dark",foot="brown",sole="ink",
+                 bands=lambda i,j:"seat" if i<3 else "cone")
+    b.rig = torso
+    b.hull([(-.165,.085,.13,.315),(-.08,.1,.12,.33)],"seat",8,4)
+    b.hull([(-.182,.045,.2,.275),(-.12,.045,.2,.275)],"tan",6,4)       # chest pocket with a pencil
+    b.tube([(.025,-.17,.25,.012),(.03,-.178,.32,.012)],"yellow",4,1)
+    for s in (-1,1):
+        b.tube([(s*.075,-.145,.3,.024),(s*.1,-.09,.385,.024),(s*.1,.04,.42,.026),(s*.055,.15,.34,.026),(-s*.09,.185,.17,.026)],"seat",5,2,.8)
+        b.ball((s*.075,-.162,.305),(.026,.018,.026),"glow",6,3)
+    # wrench down the back
+    b.tube([(-.085,.215,.13,.02),(.06,.215,.32,.02)],"metal",5,1)
+    b.tube([(.045,.215,.3,.032),(.085,.215,.35,.042)],"metal",6,1)
     human_head(b,.24,.25,1.02)
-    b.ball(head_point((0,.015,.405)),(.222,.19,.13),"pine_dark",10,5)
-    b.ball(head_point((0,-.195,.403)),(.18,.125,.035),"pine_dark",9,3)
-    b.ball(head_point((0,-.174,.45)),(.065,.034,.039),"cream",6,3)
-    b.build("body",root,c.material())
+    material=c.material()
+    b.build("body",arm,material)
+    hair=Solid(c)
+    crew_cut(hair,(.24,.22,.25),nape=.075)
+    hair.build("hair",arm,material)
+    profile=lambda a,z,pad: on_skull(a,z,pad+.004,(.24,.22,.264))
+    skate_cap(c,arm,material,profile,lambda a:.37+.035*math.cos(a),True,
+              lambda band,j:"cream" if band>1 and band<4 and (j<4 or j>=24) else "pine_dark","pine_dark","pine")
+    merge(arm)
     return root
 
 # ---------------------------------------------------------------- vehicles
@@ -1077,8 +1269,7 @@ def pixel_render(name, eye, target, scale=4):
 
 DRIVERS = {"cat": build_cat, "dog": build_dog, "frog": build_chad, "skeleton": build_skeleton,
            "elf": build_rivet, "toucan": build_skate, "sloth": build_sloth, "otter": build_otter}
-# the skeleton is all thin bones and an open ribcage, which cost more triangles than a jumper
-DRIVER_BUDGET = {"skeleton": (700, 1700), "frog": (700, 2400), "toucan": (700, 2400), "elf": (700, 2400)}
+DRIVER_BUDGET = (1000, 2800)
 VEHICLES = {"kart": build_kart, "car": build_car, "truck": build_truck}
 
 SCENE = studio()
@@ -1095,7 +1286,7 @@ for i, (name, make) in enumerate(VEHICLES.items()):
 for i, (name, make) in enumerate(DRIVERS.items()):
     if ONLY and name not in ONLY: continue
     root = make()
-    export(root, "drivers", DRIVER_BUDGET.get(name, (700, 1150)))
+    export(root, "drivers", DRIVER_BUDGET)
     root.location = (i * 1.0 - .3, 8, 0)
 props = Canvas("dc_props", 64)
 prop_material = props.material()
