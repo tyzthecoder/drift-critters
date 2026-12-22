@@ -317,7 +317,7 @@ tr.you td,tr.rank-first td {background:#e9bc68;color:#263b3a;}
 #driver{display:grid;grid-template-columns:minmax(350px, min(43vw,540px)) 1fr;grid-template-rows:1fr;align-items:stretch;justify-content:stretch;gap:0;padding:0;background:none;overflow:hidden;text-align:left;animation:none;}
 .garage-panel{background:#1d3436;box-shadow:14px 0 55px #172c2d44;padding:clamp(18px,3vw,36px);display:flex;flex-direction:column;justify-content:safe center;gap:clamp(10px,2vh,22px);overflow:auto;z-index:1;min-height:0;}
 .garage-panel h2{font:700 clamp(27px,4vh,42px)/1.05 "DM Sans",sans-serif;letter-spacing:-.06em;margin:0;color:#f6f2df;text-shadow:none;}
-#driver-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%;}
+#driver-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:100%;}
 #driver-cards .card{overflow:visible;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;padding:4px 4px 8px;border:1px solid #496460;background:#304b48;color:#f9f0da;box-shadow:none;border-radius:9px;min-width:0;line-height:1.15;font-size:clamp(10px,1.2vw,15px);transition:transform .2s,background .2s,border-color .2s;}
 #driver-cards .card img{width:100%;height:clamp(45px,11vh,105px);object-fit:contain;filter:drop-shadow(0 5px 3px #182b2a66);transition:transform .22s cubic-bezier(.2,.7,.2,1);}
 #driver-cards .card:hover img,#driver-cards .card[aria-pressed=true] img{transform:translateY(-4px) scale(1.07);}
@@ -361,3 +361,12 @@ tr.you td,tr.rank-first td {background:#e9bc68;color:#263b3a;}
 #title:not([hidden]) .go{animation-delay:.09s}#title:not([hidden]) .row{animation-delay:.17s}#title:not([hidden]) .keys{animation-delay:.24s}
 @keyframes title-enter{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){#title:not([hidden]) .title-mark,#title:not([hidden]) .go,#title:not([hidden]) .row,#title:not([hidden]) .keys,#driver:not([hidden]) .garage-panel{animation:none}#driver-bars i,#driver-cards .card,#driver-cards .card img{transition:none}}
+
+/* Coins and drivers you have to buy */
+.wallet { align-self: flex-start; background: #e8bd66; color: #2f2836; border-radius: 99px; padding: 4px 14px; font-size: 15px; font-variant-numeric: tabular-nums; }
+#driver-cards .driver-price { color: #f0c96f; font-size: 11px; font-weight: 700; opacity: 1; white-space: nowrap; }
+#driver-cards .driver-price:empty { display: none; }
+#driver-cards .card[aria-pressed=true] .driver-price { color: #233636; }
+#driver-cards .card.locked img { opacity: .55; }
+#driver-cards .card.locked[aria-pressed=true] img { opacity: 1; }
+#driver-next:disabled, #online-drivers .card:disabled { opacity: .55; cursor: default; }

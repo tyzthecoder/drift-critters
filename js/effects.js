@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 
-const COUNT = 900;
+const COUNT = 900, PUFFS = 500;
 export const TIER_COLORS = ['#e9dfc8', '#5fb4ff', '#ff9a3d', '#b56bff']; // no charge yet, blue, orange, purple
 const colors = (...list) => list.map((c) => new THREE.Color(c));
-const SPARKS = colors(...TIER_COLORS);
-const FLAMES = colors('#fff1b0', '#ffb347', '#ff6b4a');
+const hot = (list, power) => list.map((c) => c.multiplyScalar(power)); // brighter than white: these glow, see post.js
+const SPARKS = hot(colors(...TIER_COLORS), 1.7);
+const FLAMES = hot(colors('#fff1b0', '#ffb347', '#ff6b4a'), 1.8);
 const SMOKE = colors('#f4eee2', '#ddd6cc');
 const WATER = colors('#dff2f5', '#9fd2dc');
 const DEBRIS = colors('#c9975f', '#9c6a3c', '#f3e6cc', '#e8bd66', '#d66a60', '#86ad78');
@@ -12,17 +13,26 @@ const CONFETTI = colors('#d66a60', '#e8bd66', '#58aea6', '#7fb2cc', '#e5959e', '
 const r = () => Math.random() - 0.5;
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 
-// One pool of tiny chunky particles, drawn in a single call.
-export class Particles {
-  constructor() {
-    this.mesh = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1), new THREE.MeshBasicMaterial(), COUNT);
+// Two pools of tiny particles, one draw call each: sharp bits (sparks, flames, debris) and soft round puffs (smoke, dust).
+class Pool {
+  constructor(shape, material, count) {
+    this.mesh = new THREE.InstancedMesh(shape, material, count);
     this.mesh.frustumCulled = false;
-    this.items = Array.from({ length: COUNT }, (_, i) => {
+    this.items = Array.from({ length: count }, (_, i) => {
       this.mesh.setColorAt(i, FLAMES[0]);
       this.mesh.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0));
       return { position: new THREE.Vector3(), velocity: new THREE.Vector3(), life: 0, span: 1, size: 0, weight: 0, grow: 0 };
     });
     this.next = 0;
+  }
+}
+export class Particles {
+  constructor() {
+    this.bits = new Pool(new THREE.TetrahedronGeometry(1), new THREE.MeshBasicMaterial(), COUNT);
+    this.puffs = new Pool(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.42, depthWrite: false }), PUFFS);
+    this.puffs.mesh.renderOrder = 3;
+    this.mesh = new THREE.Group();
+    this.mesh.add(this.bits.mesh, this.puffs.mesh);
     this.dummy = new THREE.Object3D();
     this.point = new THREE.Vector3();
     this.owed = 0;
@@ -30,13 +40,13 @@ export class Particles {
 
   // grow: 0 = shrinks away (sparks), 1 = swells first (smoke)
   spawn(position, vx, vy, vz, color, size, span, weight, grow = 0) {
-    const p = this.items[this.next];
+    const pool = grow ? this.puffs : this.bits, p = pool.items[pool.next];
     p.position.copy(position);
     p.velocity.set(vx, vy, vz);
     Object.assign(p, { life: span, span, size, weight, grow });
-    this.mesh.setColorAt(this.next, color);
-    this.mesh.instanceColor.needsUpdate = true;
-    this.next = (this.next + 1) % COUNT;
+    pool.mesh.setColorAt(pool.next, color);
+    pool.mesh.instanceColor.needsUpdate = true;
+    pool.next = (pool.next + 1) % pool.items.length;
   }
 
   // sparks and smoke under the back wheels while drifting, dust on the grass, flames out of the back while boosting
@@ -120,9 +130,13 @@ export class Particles {
     for (let i = 0; i < 120; i++) this.spawn(this.point, r() * 14, 4 + Math.random() * 9, r() * 14, any(CONFETTI), 0.14, 1.6 + Math.random(), 8);
   }
 
-  update(dt) {
+  dispose() { for (const { mesh } of [this.bits, this.puffs]) { mesh.dispose(); mesh.geometry.dispose(); mesh.material.dispose(); } }
+
+  update(dt) { this.move(this.bits, dt); this.move(this.puffs, dt); }
+
+  move(pool, dt) {
     let changed = false;
-    this.items.forEach((p, i) => {
+    pool.items.forEach((p, i) => {
       if (p.life <= 0) return;
       changed = true;
       if (p.life > 0) {
@@ -135,9 +149,9 @@ export class Particles {
       this.dummy.rotation.set(p.life * 9, i, 0);
       this.dummy.scale.setScalar(p.size * (p.grow ? Math.sin(Math.PI * Math.sqrt(left)) : left));
       this.dummy.updateMatrix();
-      this.mesh.setMatrixAt(i, this.dummy.matrix);
+      pool.mesh.setMatrixAt(i, this.dummy.matrix);
     });
-    if (changed) this.mesh.instanceMatrix.needsUpdate = true;
+    if (changed) pool.mesh.instanceMatrix.needsUpdate = true;
   }
 }
 
@@ -203,6 +217,7 @@ export class SpeedLines {
     this.pen = canvas.getContext('2d');
     this.lines = Array.from({ length: 60 }, () => this.fresh({}, true));
     this.power = 0;
+    this.pixel = 4; // screen pixels per drawn pixel, 1 when the pixel look is off
   }
 
   fresh(line, anywhere) {
@@ -216,12 +231,13 @@ export class SpeedLines {
   // power 0..1, color for boost tint
   draw(power, color, dt) {
     const { canvas, pen } = this;
-    const w = canvas.width = Math.round(innerWidth / 4), h = canvas.height = Math.round(innerHeight / 4);
+    const w = canvas.width = Math.round(innerWidth / this.pixel), h = canvas.height = Math.round(innerHeight / this.pixel);
     this.power += (power - this.power) * Math.min(1, dt * 8);
     pen.clearRect(0, 0, w, h);
     if (this.power < 0.02) return;
     pen.strokeStyle = color;
-    pen.lineWidth = 1;
+    pen.lineWidth = this.pixel > 1 ? 1 : 2.5;
+    pen.lineCap = 'round';
     const cx = w / 2, cy = h * 0.45, reach = Math.hypot(w, h) / 2;
     for (const line of this.lines) {
       line.r += line.speed * dt * (0.6 + this.power);
@@ -236,43 +252,6 @@ export class SpeedLines {
       pen.stroke();
     }
     pen.globalAlpha = 1;
-  }
-}
-
-// Heat haze for hot tracks: the picture is drawn into a texture first, then shown with a gentle
-// shimmer that is strongest just above the horizon. Pixels stay crisp because it samples without smoothing.
-export const HAZE = { strength: 0.0035, waves: 70, speed: 5 };
-export class Haze {
-  constructor() {
-    this.target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-    this.material = new THREE.ShaderMaterial({
-      uniforms: { picture: { value: this.target.texture }, time: { value: 0 }, strength: { value: 0 }, waves: { value: HAZE.waves } },
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `
-        uniform sampler2D picture; uniform float time, strength, waves; varying vec2 vUv;
-        void main() {
-          float band = smoothstep(0.35, 0.55, vUv.y) * (1.0 - smoothstep(0.55, 0.75, vUv.y));
-          vec2 at = vUv + vec2(sin(vUv.y * waves + time) * strength * band, 0.0);
-          gl_FragColor = texture2D(picture, at);
-          #include <colorspace_fragment>
-        }`,
-      depthTest: false, depthWrite: false,
-    });
-    this.scene = new THREE.Scene();
-    this.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material));
-    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    this.size = new THREE.Vector2();
-  }
-
-  render(renderer, scene, camera, time, power = 1) {
-    renderer.getDrawingBufferSize(this.size);
-    if (this.target.width !== this.size.x || this.target.height !== this.size.y) this.target.setSize(this.size.x, this.size.y);
-    renderer.setRenderTarget(this.target);
-    renderer.render(scene, camera);
-    renderer.setRenderTarget(null);
-    this.material.uniforms.time.value = time * HAZE.speed;
-    this.material.uniforms.strength.value = HAZE.strength * power;
-    renderer.render(this.scene, this.camera);
   }
 }
 

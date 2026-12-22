@@ -5,8 +5,8 @@ const { smoothstep } = THREE.MathUtils;
 
 // The sun's shadow: one small map that follows the car.
 export const SHADOWS = {
-  size: 2048,     // shadow map pixels: higher = sharper, slower
-  reach: 20,      // metres around the car that get shadows: smaller = sharper
+  size: 3072,     // shadow map pixels: higher = sharper, slower
+  reach: 32,      // metres around the car that get shadows: smaller = sharper
   softness: 3,    // blur of the shadow edge, in shadow map pixels
   bias: -0.0004,  // nudges to stop stripes on surfaces facing the sun
   normalBias: 0.03,
@@ -46,7 +46,7 @@ export class Sky {
 
     if (look.clouds) {
       const puff = (x, y, z, size) => new THREE.IcosahedronGeometry(size, 1).scale(1, 0.55, 1).translate(x, y, z);
-      const shape = mergeGeometries([puff(0, 0, 0, 13), puff(13, -1.5, 2, 9), puff(-13, -2, -1, 8), puff(4, 4, 1, 8)]);
+      const shape = mergeGeometries([puff(0, 0, 0, 12), puff(12, -1.5, 2, 9), puff(-12, -2, -1, 8), puff(4, 4.5, 1, 8), puff(-6, 3, 2, 7), puff(21, -2.5, 0, 5), puff(-20, -2.8, 1, 5)]);
       const clouds = this.clouds = new THREE.InstancedMesh(shape, new THREE.MeshLambertMaterial({ color: look.clouds, emissive: look.clouds, emissiveIntensity: 0.35, flatShading: true, fog: false }), 14);
       const dummy = new THREE.Object3D();
       for (let i = 0; i < 14; i++) {
@@ -58,6 +58,15 @@ export class Sky {
         clouds.setMatrixAt(i, dummy.matrix);
       }
       this.far.add(clouds);
+    }
+    if (!look.night) { // the sun itself, with a soft glow round it
+      const toSun = new THREE.Vector3(-14, 15, -12).normalize().multiplyScalar(320), dot = softDot();
+      for (const [size, opacity] of [[210, 0.5], [60, 1]]) {
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: look.sun, opacity, transparent: true, blending: THREE.AdditiveBlending, ...paint }));
+        glow.position.copy(toSun);
+        glow.scale.setScalar(size);
+        this.far.add(glow);
+      }
     }
     if (look.stars) {
       const spots = [];

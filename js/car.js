@@ -1,4 +1,5 @@
 import { DriverPose } from './driver-pose.js';
+import { Ragdoll } from './ragdoll.js';
 import * as THREE from 'three';
 
 // Every driving number lives here. Units are metres, seconds and radians.
@@ -599,7 +600,7 @@ const WHEEL_TILT = new THREE.Vector3(0, Math.cos(THREE.MathUtils.degToRad(48)), 
 
 // Draws a Car: places the model, spins and steers the wheels, leans, bobs and squashes.
 export class CarView {
-  constructor(vehicle, driver) {
+  constructor(vehicle, driver, { floppy = 1 } = {}) {
     this.root = new THREE.Group();
     this.chassis = new THREE.Group(); // everything except the wheels
     this.rig = new THREE.Group();     // the whole kart: tricks and leaning on two wheels happen here, the root stays on the physics
@@ -627,6 +628,7 @@ export class CarView {
     this.driver.add(driver);
     this.chassis.add(this.driver);
     this.pose = new DriverPose(driver, this.steeringWheel, this.driverSeat);
+    this.ragdoll = new Ragdoll(floppy);
     this.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     const box = new THREE.Box3();
     for (const part of [...this.wheels.map((w) => w.part), ...this.chassis.children]) if (part !== this.driver) box.expandByObject(part);
@@ -634,6 +636,8 @@ export class CarView {
     this.corners = [];
     for (const x of [box.min.x, box.max.x]) for (const y of [0, box.max.y]) for (const z of [box.min.z, box.max.z]) this.corners.push(new THREE.Vector3(x, y, z));
     this.middle = new THREE.Vector3(0, box.max.y * 0.62, 0); // what a trick turns around
+    this.shade = groundShade(box);
+    if (this.shade) this.root.add(this.shade);
     this.squash = 0;
     this.squashSpeed = 0;
     this.lean = 0;
@@ -671,10 +675,10 @@ export class CarView {
   cheer() { this.cheerLeft = 0.6; }
   flinch() { this.flinchLeft = 0.4; }
 
-  land(power) { this.squashSpeed = -Math.min(power * 0.12, 1.8); }
+  land(power) { this.ragdoll.knock(power * 0.6); this.squashSpeed = -Math.min(power * 0.12, 1.8); }
   kick(power) { this.squashSpeed = Math.min(0.35 + power * 0.04, 0.9); } // a boost starting stretches the kart
   hop() { this.squashSpeed = 0.5; }
-  impact(power) { this.recoilSpeed = Math.min(4, power * 0.22); }
+  impact(power) { this.recoilSpeed = Math.min(4, power * 0.22); this.ragdoll.knock(power); }
   driftEntry() { this.squashSpeed = -0.3; }
 
   // a little striped hot air balloon that holds the kart while it's carried back after a fall
@@ -788,7 +792,9 @@ export class CarView {
       shift: this.push * -0.02 + hard * 0.03, knee: this.drift * effort * lerp(0.25, 1, this.tight) + steering * hard * 0.45, kick: 0,
       hands: cheer > 0 && !this.move ? { R: [cheer, 'up'] } : {}, pace, fall: this.fall, time: this.time,
     };
+    this.ragdoll.update(car, this.root.quaternion, dt);
     const twist = [0, 0, 0];
+    let share = 1; // of the body that the physics may move: a trick needs it for itself
     if (this.move) {
       const { move } = this, { turn, body: act } = TRICKS[move.name];
       move.time += dt * (grounded ? 4 : 1); // touched down early: get it over with
@@ -798,8 +804,10 @@ export class CarView {
       turn(p, move.side).forEach((a, i) => { twist[i] = a; });
       const w = smooth(u, 0, 0.24) * (1 - smooth(u, 0.74, 1));
       for (const [key, value] of Object.entries(act(w, move.side))) body[key] = key === 'hands' ? value : value + (body[key] ?? 0) * (1 - w);
+      share = 1 - w * 0.7;
       if (u === 1) this.move = null;
     }
+    this.ragdoll.apply(body, share);
     this.pose.update(body, dt);
 
     // Everything turns around the middle of the kart and is then held up so nothing ever goes below the wheels.
@@ -808,6 +816,11 @@ export class CarView {
     for (const corner of this.corners) low = Math.min(low, point.subVectors(corner, this.middle).applyQuaternion(this.rig.quaternion).y + this.middle.y);
     this.rig.position.copy(this.middle).sub(point.copy(this.middle).applyQuaternion(this.rig.quaternion));
     this.rig.position.y += Math.max(0, -low);
+
+    if (this.shade) { // fades as the kart leaves the ground
+      this.air0 = grounded ? 0 : Math.min(1, (this.air0 ?? 0) + dt * 4);
+      this.shade.visible = this.air0 < 0.5;
+    }
 
     for (const wheel of this.wheels) {
       const { part, front, radius, baseY, corner } = wheel;
@@ -818,5 +831,26 @@ export class CarView {
       if (front) part.rotation.y = this.wheelTurn;
     }
   }
+}
+// a soft dark patch under the kart, so it sits on the road instead of floating over it
+let shadeMaterial = null;
+function groundShade(box) {
+  if (typeof document === 'undefined' || !document.createElement) return null;
+  if (!shadeMaterial) {
+    const canvas = document.createElement('canvas'), pen = canvas.getContext?.('2d');
+    if (!pen?.createRadialGradient) return null;
+    canvas.width = canvas.height = 64;
+    const dark = pen.createRadialGradient(32, 32, 6, 32, 32, 32);
+    dark.addColorStop(0, 'rgba(24,18,34,.62)');
+    dark.addColorStop(0.55, 'rgba(24,18,34,.4)');
+    dark.addColorStop(1, 'rgba(24,18,34,0)');
+    pen.fillStyle = dark;
+    pen.fillRect(0, 0, 64, 64);
+    shadeMaterial = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  }
+  const shade = new THREE.Mesh(new THREE.PlaneGeometry((box.max.x - box.min.x) * 1.25, (box.max.z - box.min.z) * 1.2).rotateX(-Math.PI / 2), shadeMaterial);
+  shade.position.set((box.min.x + box.max.x) / 2, 0.03, (box.min.z + box.max.z) / 2);
+  shade.renderOrder = 2;
+  return shade;
 }
 const spun = new THREE.Euler(0, 0, 0, 'YXZ'), point = new THREE.Vector3();

@@ -172,3 +172,11 @@ test.html also runs in Node with a tiny fake `document`.
 - Models: hands with thumbs, cuffs, real shoes and proper hair for all, plus neckerchief (Biscuit), goggles (Waffles), dungarees and trucker cap (Rivet), hood and sneakers (Skate), sleep mask (Drowsy), chain and swept hair (Chad), diving mask and a now blue jersey (Pebble), longer scarf and fingers (Rattles). Portraits re-rendered with `blender/render_garage.py`.
 - Trick button counts from 0.08 s after takeoff. Online opponents and ghosts still do not show tricks: none are sent or recorded.
 - `node --test tests/*.mjs` checks grips, planted feet and ground clearance for every driver and trick. The tests that draw need `three` to be installed.
+
+## Graphics, ragdolls, Zwip and Starsky (22 December 2026)
+- **Graphics:** smooth edges instead of chunky pixels by default (pixels are still in Settings or on their key), glow, richer colours, a sun, ground texture, round see-through smoke, light on the edges of karts and drivers, a soft shadow patch under each kart, and shadows that reach further. Numbers: `POST` in js/post.js, `SHADING` in js/shading.js. Slow computer: Settings > Fancy graphics off.
+- **Ragdolls** (js/ragdoll.js, numbers in `RAGDOLL`): bodies and heads are thrown about by what the kart really does. A crash or spin makes the driver go limp and let go of the wheel, then he recovers. `floppy` in roster.js is how loose each driver is. Only looks: driving physics are unchanged.
+- **Coins:** every finished event pays coins (`COINS` in career.js), 500 for a win on Normal. `price` in roster.js makes a driver cost coins. Bots can use a driver you haven't bought.
+- **Zwip** replaced Pebble: 5,000 coins, best drift and handling. He keeps the id `otter`, so Pebble's old records now show his name.
+- **Starsky:** Biscuit variant modelled on the real cat, 7,500 coins, strong at everything. The worldwide leaderboard server may not know his id yet; then his times are only saved on your own computer.
+- There are now 9 drivers and 8 places on the grid, so one driver sits out each race.

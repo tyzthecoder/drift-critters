@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { COLORED } from './builder.js';
 import { PROPS } from './props.js';
+import { rimLight } from './shading.js';
 
 const loader = new GLTFLoader();
 const files = new Map();     // path -> promise, so every file is fetched once
@@ -11,7 +12,8 @@ const materials = new Map(); // one shared material per texture keeps draw state
 const SWATCHES = ['red', 'red_dark', 'cream', 'yellow', 'tyre', 'metal', 'metal_dark', 'seat', 'fur', 'fur_shade', 'fur_stripe',
   'pink', 'ink', 'white', 'teal', 'teal_dark', 'tan', 'tan_dark', 'brown', 'frog', 'frog_dark', 'frog_belly', 'bone', 'bone_dark',
   'grape', 'sky', 'glow', 'bark', 'pine', 'pine_dark', 'leaf', 'leaf_dark', 'stone', 'stone_dark', 'wood', 'wood_light', 'cone', 'iron',
-  'skin', 'skin_shade', 'feather', 'beak', 'blue', 'sloth', 'sloth_dark', 'otter', 'otter_dark', 'otter_light'];
+  'skin', 'skin_shade', 'feather', 'beak', 'blue', 'sloth', 'sloth_dark', 'otter', 'otter_dark', 'otter_light',
+  'alien', 'alien_dark', 'alien_light', 'tabby', 'tabby_dark', 'tabby_belly', 'amber', 'nose'];
 
 // paint: { swatch name: new colour } gives the same model another colour scheme
 function retroMaterial(source, paint = {}) {
@@ -34,7 +36,7 @@ function retroMaterial(source, paint = {}) {
       map.colorSpace = THREE.SRGBColorSpace;
       map.magFilter = map.minFilter = THREE.NearestFilter;
     }
-    materials.set(key, new THREE.MeshLambertMaterial({ name: source.name, map, flatShading: true }));
+    materials.set(key, rimLight(new THREE.MeshLambertMaterial({ name: source.name, map, flatShading: true })));
   }
   return materials.get(key);
 }
@@ -64,7 +66,7 @@ function placeholder(path) {
 // name is 'drivers/cat', 'vehicles/kart', 'props/pine'... Every call returns a fresh copy.
 const missing = new Set(); // asked for once and not there: don't ask the server again
 export async function loadModel(name, paint) {
-  const path = `models/${name}.glb${name.startsWith("drivers/") ? "?v=20261222-rig" : ""}`;
+  const path = `models/${name}.glb${name.startsWith("drivers/") ? "?v=20261222-zwip" : ""}`;
   if (missing.has(path)) return placeholder(path);
   if (!files.has(path)) files.set(path, loader.loadAsync(path));
   try {

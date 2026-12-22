@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { groundDetail } from './shading.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -44,7 +45,7 @@ export class Builder {
   }
 }
 
-export const COLORED = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+export const COLORED = groundDetail(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
 export const TUFTS = new THREE.MeshLambertMaterial({ flatShading: true, side: THREE.DoubleSide });
 
 // map coordinates in tracks.js are [right, up] as you see them on the minimap

@@ -62,7 +62,7 @@ function weight({mesh},i,name){
 const seat=new THREE.Vector3(0,.29,-.16), column=new THREE.Vector3(0,.669,.743).normalize();
 function steering(turn=0){const w=new THREE.Group();w.position.set(0,.59,.26);w.quaternion.setFromAxisAngle(column,turn);return w;}
 
-test('all eight rigged drivers sit exactly as modelled at rest and share their geometry',async()=>{
+test('all rigged drivers sit exactly as modelled at rest and share their geometry',async()=>{
  for(const {id} of DRIVERS){
   const c=await critter(id), geometry=c.mesh.geometry, before=skinned(c);
   const pose=new DriverPose(c.model,steering(),seat);pose.update({});
@@ -71,7 +71,7 @@ test('all eight rigged drivers sit exactly as modelled at rest and share their g
   pose.dispose();
  }
 });
-test('all eight keep feet planted and firm grips however far they lean',async()=>{
+test('all keep feet planted and firm grips however far they lean',async()=>{
  for(const {id} of DRIVERS) for(const side of [-1,1]){
   const c=await critter(id), before=skinned(c), wheel=steering(side*1.3);
   const pose=new DriverPose(c.model,wheel,seat);

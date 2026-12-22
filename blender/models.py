@@ -26,6 +26,9 @@ PALETTE = {
     "cone": "E88B4E", "iron": "4F5063",
     "skin": "F1C9A5", "skin_shade": "D9A988", "feather": "38323F", "beak": "F59A3C", "blue": "5F9BD3",
     "sloth": "8E7D69", "sloth_dark": "5E5143", "otter": "7E5539", "otter_dark": "5A3A26", "otter_light": "9E7150",
+    # new colours go at the end: js/models.js finds them by position (SWATCHES)
+    "alien": "86CF62", "alien_dark": "5BA548", "alien_light": "BCEB8C", "tabby": "9A7D5C", "tabby_dark": "3D3029",
+    "tabby_belly": "C2925F", "amber": "D9B344", "nose": "B8705A",
 }
 
 
@@ -679,32 +682,104 @@ def build_sloth():
     return root
 
 
-def build_otter():
-    root, arm = new_driver("otter", TAIL)
-    c = Canvas("dc_otter_derpy", 128)
-    c.rect(0, 64, 128, 64, "otter")
-    c.ellipse(32, 88, 15, 10, "cream")                        # muzzle and cheeks
-    c.rect(28, 109, 8, 1, "otter_light")                      # glossy shine
-    c.rect(30, 110, 4, 1, "otter_light")
-    paint_face(c, 32, 98, "smug", "otter_dark", nose=None)
-    c.ellipse(32, 93, 3, 2, "ink")
-    for s in (1, -1):     # whiskers
-        for y, dy in ((90, 1), (88, 0), (86, -1)):
-            for k in range(6):
-                c.rect(32 + s * (11 + k), y + (dy * k) // 3, 1, 1, "ink")
+def build_zwip():
+    """Zwip the chillest alien there is. He took over the "otter" file name (Pebble), like Chad did with "frog"."""
+    root, arm = new_driver("otter", {"tuft": (0, 0, .8)})
+    c = Canvas("dc_zwip", 128)
+    c.rect(0, 64, 128, 64, "alien")
+    for x, y, r in ((82, 112, 4), (108, 104, 5), (94, 94, 3), (116, 90, 3), (76, 98, 2.5), (14, 114, 3), (51, 116, 2.5)):
+        c.ellipse(x, y, r, r * .85, "alien_dark")             # freckles
+    c.ellipse(32, 84, 11, 6, "alien_light")
+    for s in (1, -1):                                         # big dark eyes, half shut: nothing bothers him
+        for k in range(-9, 10):                               # big ovals
+            x, half = 32 + s * 12.5 + k, 7.4 * math.sqrt(1 - (k / 9.6) ** 2)
+            mid = 97 - s * k * .09
+            for y in range(int(mid - half), int(mid + half) + 1):
+                c.rect(int(x), y, 1, 1, "ink" if y < 98 else "alien_dark")
+            c.rect(int(x), 98, 1, 1, "tabby_dark")
+        c.rect(int(32 + s * 12.5) - 4, 93, 3, 2, "white")     # shine
+        c.rect(int(32 + s * 12.5) + 1, 92, 1, 1, "alien_light")
+    for x, y in ((-6, 85), (-5, 84), (-4, 83), (-3, 83), (-2, 83), (-1, 83), (0, 83), (1, 83), (2, 83), (3, 84), (4, 84), (5, 85), (6, 86), (7, 87)):
+        c.rect(32 + x, y, 1, 1, "ink")                        # lazy grin
     b = Solid(c)
-    critter_body(b, "blue", "cream", "seat", "otter", "otter_dark", cuff="seat")
-    tail(b, lambda i, j: "otter_dark" if i >= 7 else "otter")
-    strap(b, "cone", .4, .3, .02)                             # diving mask and snorkel
-    b.hull([(*(head_point((0, y, 0)).y,), w, lo, hi) for y, w, lo, hi in
-            ((-.16, .15, .685, .775), (-.262, .15, .68, .785), (-.275, .135, .69, .775))], "cone", 8, 3)
-    b.hull([(head_point((0, y, 0)).y, w, lo, hi) for y, w, lo, hi in ((-.2, .115, .7, .765), (-.288, .112, .7, .765))], "sky", 8, 3)
-    b.tube([(*head_point(p), .03) for p in ((.27, -.13, .16), (.325, -.03, .24), (.325, 0, .42), (.31, .02, .62))],
-           lambda i, j: "red" if i >= 5 else "yellow", 6, 2)
-    for s in (1, -1):     # tiny round ears
-        b.ball(head_point((s * .21, 0, .42)), Vector((.065, .045, .055)) * HEAD_SCALE, "otter_dark", 6, 3)
-    head_ball(b, HEAD, (.3, .27, .27), 10, 7, skull)
-    head_ball(b, (0, -.26, .13), (.12, .1, .075), 7, 4)
+    critter_body(b, "grape", "yellow", "seat", "alien", "alien_dark", cuff="yellow", thin=.8)
+    b.rig = "chest"                                           # hood of his jumper, lying on his back
+    b.lathe([(.08, .36), (.15, .37), (.165, .4), (.14, .435), (.07, .43)], "grape", 8, Matrix.Translation((0, .02, 0)))
+    b.ball((0, .15, .33), (.13, .075, .09), "grape", 8, 4)
+    for s in (1, -1):                                         # antennae, wobbling on the "tuft" bone
+        b.rig = lambda v: {"head": 1 - soft(.66, .86, v.z), "tuft": soft(.66, .86, v.z)}
+        head_tube(b, [(s * .1, 0, .4, .045), (s * .13, .01, .54, .026), (s * .19, .02, .66, .022)], "alien_dark", 5, 2, 1)
+        b.ball(head_point((s * .2, .02, .69)), (.052, .052, .052), "glow", 7, 4)
+    b.rig = "head"
+
+    def bulb(v):          # a big round dome above a small chin
+        wide = 1.1 if v.z > 0 else 1.1 - .42 * (-v.z) ** 1.3
+        return Vector((v.x * wide, v.y * (1.06 if v.z > 0 else 1.06 + .2 * v.z), v.z * (1.0 if v.z > 0 else .94)))
+    head_ball(b, HEAD, (.31, .275, .275), 12, 8, bulb)
+    b.build("body", arm, c.material())
+    return root
+
+
+def build_starsky():
+    """The real Starsky: a brown tabby with an M on his forehead, a white chin and chest, a ringed tail and a nick in his left ear."""
+    root, arm = new_driver("starsky", TAIL | {"scarf": SCARF, "ear_L": (.14, 0, .69), "ear_R": (-.14, 0, .69)})
+    c = Canvas("dc_starsky", 128)
+    c.rect(0, 64, 128, 64, "tabby")
+
+    def both(mid, x, y, w, h, color="tabby_dark"):
+        c.rect(mid + x, y, w, h, color)
+        c.rect(mid - x - w, y, w, h, color)
+    c.ellipse(32, 96, 5, 10, "tabby_belly")                   # warm bridge of the nose
+    c.ellipse(32, 86.5, 12, 6.5, "white")                     # white muzzle and chin
+    both(32, 1, 107, 2, 8)                                    # the M
+    both(32, 5, 105, 2, 6)
+    both(32, 9, 106, 2, 7)
+    both(32, 3, 104, 2, 3)
+    both(32, 7, 104, 2, 2)
+    for k in range(12):                                       # line from the corner of each eye, and cheek stripes
+        both(32, 17 + k, 98 - k // 3, 1, 2)
+        both(32, 15 + k, 90 - k // 4, 1, 2)
+    both(32, 22, 84, 9, 1)
+    c.rect(95, 100, 3, 18, "tabby_dark")                      # back of the head: one down the middle, bars either side
+    for y in (112, 105, 98, 91, 84):
+        both(96, 6, y, 16, 2)
+        both(96, 20, y - 2, 6, 2)
+    for s in (1, -1):                                         # amber eyes under heavy lids: he is judging you
+        ex = 32 + s * 11
+        c.ellipse(ex, 98, 6.6, 5.6, "tabby_dark")
+        c.ellipse(ex, 97.5, 5.6, 4.6, "amber")
+        c.ellipse(ex - s * .5, 97, 2.2, 3.4, "ink")
+        c.rect(ex - (1 if s > 0 else 0), 98, 1, 1, "white")
+        for x in range(-6, 7):
+            top = 100 + (1 if x * s > 2 else 0)
+            for y in range(top, 105):
+                if ((x + .5) / 6.6) ** 2 + ((y + .5 - 98) / 5.6) ** 2 <= 1:
+                    c.rect(ex + x, y, 1, 1, "tabby_dark" if y == top else "tabby")
+    c.rect(30, 90, 5, 2, "nose")
+    c.rect(31, 89, 3, 1, "nose")
+    for x, y in ((0, 88), (0, 87), (-1, 86), (1, 86), (-2, 85), (2, 85), (-3, 85), (3, 85), (-4, 85), (4, 85)):
+        c.rect(32 + x, y, 1, 1, "ink")                        # flat, unimpressed mouth
+    both(32, 6, 88, 1, 1, "tabby_dark")
+    both(32, 8, 87, 1, 1, "tabby_dark")
+    b = Solid(c)
+
+    def coat(i, j):
+        if j in (5, 6):                                       # down the front: white bib, ginger tummy
+            return "white" if i >= 4 else "tabby_belly"
+        return "tabby_dark" if i in (1, 3, 5) else "tabby"
+    critter_body(b, "tabby", "tabby_dark", "tabby_dark", lambda i, j: "tabby_dark" if i % 2 else "tabby", "tabby",
+                 sleeve="tabby", cuff="tabby_dark", bands=coat)
+    neckwear(b, "red")
+    for s in (1, -1):
+        b.rig = ear_rig(s, .42, .56)
+        tip = [(s * .215, 0, .5, .085), (s * .238, 0, .565, .05)] if s > 0 else [(s * .215, 0, .5, .085), (s * .25, 0, .62, .016)]
+        head_tube(b, [(s * .16, 0, .36, .135), *tip], "tabby_dark", 5, 1, .55)
+        top = (s * .226, -.036, .535, .036) if s > 0 else (s * .238, -.02, .575, .01)
+        head_tube(b, [(s * .17, -.045, .4, .085), (s * .213, -.037, .5, .052), top], "pink", 5, 1, .45)
+    tail(b, lambda i, j: "tabby_dark" if i in (1, 3, 5) or i >= 7 else "tabby")
+    b.rig = "head"
+    head_ball(b, HEAD, (.31, .27, .27), 10, 7, skull)
+    head_ball(b, (0, -.255, .135), (.12, .1, .075), 7, 4)
     b.build("body", arm, c.material())
     return root
 
@@ -1268,7 +1343,7 @@ def pixel_render(name, eye, target, scale=4):
 
 
 DRIVERS = {"cat": build_cat, "dog": build_dog, "frog": build_chad, "skeleton": build_skeleton,
-           "elf": build_rivet, "toucan": build_skate, "sloth": build_sloth, "otter": build_otter}
+           "elf": build_rivet, "toucan": build_skate, "sloth": build_sloth, "otter": build_zwip, "starsky": build_starsky}
 DRIVER_BUDGET = (1000, 2800)
 VEHICLES = {"kart": build_kart, "car": build_car, "truck": build_truck}
 

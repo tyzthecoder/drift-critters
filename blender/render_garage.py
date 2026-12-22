@@ -46,10 +46,10 @@ def render(path,angle,scale,target,height=1.5,size=360):
     scene.render.filepath=str(path);bpy.ops.render.render(write_still=True)
 new={"frog":"kart","toucan":"car","elf":"truck"}
 only=set(os.environ.get("DRIFT_RENDER_ONLY","").split(","))-{""}
-for id in ("cat","dog","skeleton","elf","toucan","sloth","frog","otter"):
+for id in ("cat","dog","skeleton","elf","toucan","sloth","frog","otter","starsky"):
     if only and id not in only: continue
     root,objs=load("drivers",id)
-    render(OUT/(id+"-portrait.webp"),20,1.1,.46,1.05,240)
+    render(OUT/(id+"-portrait.webp"),20,1.27 if id=="otter" else 1.1,.55 if id=="otter" else .46,1.05,240)
     if id in new:
         for name,angle in (("front",0),("side",90),("back",180)):
             render(OUT/(id+"-"+name+".png"),angle,1.2,.44,1.02,380)

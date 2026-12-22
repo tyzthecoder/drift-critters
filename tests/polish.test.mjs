@@ -32,7 +32,7 @@ test('landing, steering and rough wheel movement settle without seat bob',()=>{
 });
 test('expired particles stay hidden and wind samples are finite',()=>{
  const p=new Particles(),m=new THREE.Matrix4();p.spawn(new THREE.Vector3(),0,0,0,new THREE.Color('white'),1,.01,0);
- p.update(.02);p.mesh.getMatrixAt(0,m);assert.equal(m.elements[0],0);p.update(.02);
+ p.update(.02);p.bits.mesh.getMatrixAt(0,m);assert.equal(m.elements[0],0);p.update(.02);
  assert(RECIPES.wind().every(x=>Number.isFinite(x)&&Math.abs(x)<=1));
 });
 

@@ -7,7 +7,7 @@ import { DIFFICULTIES, DRIVERS, statBars, VEHICLES } from './roster.js';
 import { CUPS, TRACKS } from './tracks.js';
 import * as worldTrials from './world-trials.js';
 import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js';
-import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js';
+import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup, balance, owns, buy, coinsFor, earn, COINS } from './career.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -26,24 +26,56 @@ const write = (key, value) => {
   try { localStorage.setItem(`drift-critters-${key}`, JSON.stringify(value)); } catch { /* private window: just don't remember */ }
 };
 export const settings = read('settings', { pixels: true, pixelSize: 2, sound: true, music: true, driver: 'cat', vehicle: 'kart', track: 'lakeside', level: 'normal', mode: 'single', cup: 'city' });
+// The game used to start with chunky pixels. From the graphics update on it is smooth unless you switch pixels on yourself.
+if (settings.look !== 2) Object.assign(settings, { look: 2, pixels: false, fancy: true });
 // how many rows of pixels the game is drawn with when the pixel look is on
 export const PIXEL_SIZES = [{ name: 'chunky', lines: 240 }, { name: 'medium', lines: 320 }, { name: 'fine', lines: 440 }];
 export const saveSettings = () => write('settings', settings);
 let career = loadCareer();
 export function awardEvent(event) {
-  const next = recordEvent(career, event), earned = newUnlocks(career, next);
+  const next = earn(recordEvent(career, event), coinsFor(event)), earned = newUnlocks(career, next);
   career = next; saveCareer(career); refreshCareer(); return earned;
 }
 export function awardCup(id, place) {
-  const next = recordCup(career, id, place), earned = newUnlocks(career, next);
+  const prize = COINS.cup[place - 1] ?? 0;
+  const next = earn(recordCup(career, id, place), prize), earned = newUnlocks(career, next);
   career = next; saveCareer(career); refreshCareer();
-  $('podium-unlocks').textContent = earned.length ? `Paint unlocked: ${earned.map(m => m.paint).join(', ')}` : '';
+  $('podium-unlocks').textContent = [prize && `+${prize.toLocaleString()} coins`, earned.length && `Paint unlocked: ${earned.map(m => m.paint).join(', ')}`].filter(Boolean).join(' · ');
+}
+// online races only pay coins, they don't count for the career
+export function awardCoins(event) { career = earn(career, coinsFor(event)); saveCareer(career); refreshCareer(); }
+export const coinsWon = coinsFor;
+const locked = (id) => !owns(career, id);
+let lastOwned = 'cat';
+// The Next button on the driver screen buys a locked driver first. True when you can go on.
+export function takeDriver() {
+  const driver = DRIVERS.find((d) => d.id === settings.driver);
+  if (!locked(driver.id)) return true;
+  const next = buy(career, driver.id);
+  if (next) { career = next; saveCareer(career); refreshCareer(); $('driver-wallet').append(` · ${driver.name} is yours!`); }
+  return false;
+}
+function refreshShop() {
+  const coins = balance(career), driver = DRIVERS.find((d) => d.id === settings.driver);
+  for (const el of document.querySelectorAll('.wallet')) el.textContent = `${coins.toLocaleString()} coins`;
+  for (const card of $('driver-cards').children) {
+    const d = DRIVERS.find((x) => x.id === card.dataset.value), shut = locked(d.id);
+    card.classList.toggle('locked', shut);
+    card.querySelector('.driver-price').textContent = shut ? `${d.price.toLocaleString()} coins` : '';
+  }
+  for (const card of $('online-drivers').children) card.disabled = locked(card.dataset.value);
+  if (!driver) return;
+  const go = $('driver-next'), shut = locked(driver.id), short = (driver.price ?? 0) - coins;
+  if (!shut) lastOwned = driver.id;
+  go.disabled = shut && short > 0;
+  go.textContent = !shut ? 'Choose ride →' : short > 0 ? `${short.toLocaleString()} coins to go` : `Buy for ${driver.price.toLocaleString()}`;
 }
 export function refreshCareer() {
+  refreshShop();
   const tracks = Object.values(career.tracks);
   const total = MILESTONES.filter(m => unlocked(career, m.id)).length;
   $('career-subtitle').textContent = `${total}/${MILESTONES.length} paint jobs unlocked · ${tracks.filter(t => t.finishes > 0).length}/${TRACKS.length} tracks explored`;
-  const stats = [['Events', career.finishes], ['Wins', career.wins], ['Podiums', career.podiums], ['Clean finishes', career.clean],
+  const stats = [['Coins', balance(career)], ['Events', career.finishes], ['Wins', career.wins], ['Podiums', career.podiums], ['Clean finishes', career.clean],
     ['Drift boosts', career.driftBoosts], ['Tricks landed', career.tricks], ['Distance', `${(career.distance / 1000).toFixed(1)} km`], ['Drift medals', tracks.filter(t => t.medal > 0).length]];
   $('career-stats').replaceChildren(...stats.map(([label, value]) => {
     const tile = make('div', 'career-stat'); tile.append(make('b', '', value.toLocaleString()), make('small', '', label)); return tile;
@@ -235,6 +267,7 @@ export const MODES = [
 
 // ---------------------------------------------------------------- menus
 
+let menusChanged = () => {};
 let current = 'loading';
 export const screen = () => current;
 
@@ -252,6 +285,9 @@ const TIPS = [
   'In Time Trial your best run comes back as a see-through ghost to race.',
 ];
 export function show(name) {
+  if (name !== 'driver' && locked(settings.driver)) { // only looked at him: back to one you own
+    settings.driver = lastOwned; saveSettings(); menusChanged();
+  }
   if (name === 'loading') $('tip').textContent = `Tip: ${TIPS[Math.floor(Math.random() * TIPS.length)]}`;
   for (const section of document.querySelectorAll('.screen')) section.hidden = section.id !== name;
   current = name;
@@ -330,6 +366,7 @@ export const chosen = () => ({
 export function refreshToggles() {
   for (const b of document.querySelectorAll('[data-do=pixels]')) b.textContent = `Pixel look: ${settings.pixels ? 'on' : 'off'}`;
   for (const b of document.querySelectorAll('[data-do=pixelsize]')) b.textContent = `Pixels: ${PIXEL_SIZES[settings.pixelSize ?? 2].name}`;
+  for (const b of document.querySelectorAll('[data-do=fancy]')) b.textContent = `Fancy graphics: ${settings.fancy !== false ? 'on' : 'off'}`;
   for (const b of document.querySelectorAll('[data-do=sound]')) b.textContent = `Sound: ${settings.sound ? 'on' : 'off'}`;
   for (const b of document.querySelectorAll('[data-do=mph]')) b.textContent = `Speed in: ${settings.mph ? 'mph' : 'km/h'}`;
   for (const b of document.querySelectorAll('[data-do=reducedMotion]')) b.textContent = `Reduced motion: ${settings.reducedMotion ? 'on' : 'off'}`;
@@ -361,6 +398,7 @@ export function buildMenus(onDo, onChoice) {
     if (!driver || !vehicle) return; // an old saved choice that no longer exists, fixed a moment later
     const about = $('driver-about');
     about.replaceChildren(make('b', '', driver.name), driver.about);
+    refreshShop();
     $('garage-name').textContent = driver.name;
     $('garage-ride').textContent = vehicle.name;
     for (const id of ['driver-bars', 'vehicle-bars', 'online-bars']) {
@@ -374,14 +412,15 @@ export function buildMenus(onDo, onChoice) {
     }
     onChoice();
   };
+  menusChanged = changed;
   const next = () => onDo('next');
   const portrait = (b, d) => {
     const image = document.createElement('img');
-    image.src = `models/portraits/${d.id}.webp?v=20261222-rig`;
+    image.src = `models/portraits/${d.id}.webp?v=20261222-zwip`;
     image.alt = ''; image.draggable = false; image.decoding = 'async';
-    b.append(image, make('span', 'driver-name', d.name));
+    b.append(image, make('span', 'driver-name', d.name), make('small', 'driver-price'));
   };
-  cards('driver-cards', 'driver', DRIVERS, portrait, changed, next);
+  cards('driver-cards', 'driver', DRIVERS, portrait, changed, () => { if (!locked(settings.driver)) next(); }); // buying is only ever done with the button
   cards('vehicle-cards', 'vehicle', VEHICLES, card, changed, next);
   // the same pickers in the online lobby (they share the saved choice with the menus above)
   cards('online-drivers', 'driver', DRIVERS, (b, d) => { b.append(d.name); }, changed, () => {});
@@ -521,12 +560,12 @@ export function updateHud(race) {
 }
 
 // gp: { number, of, totals: Map(driver id -> points before this race) } during a Grand Prix
-export function fillResults(race, newRecord, { mode = 'single', gp = null, newRace = false, unlocks = [], trialRank = null } = {}) {
+export function fillResults(race, newRecord, { mode = 'single', gp = null, newRace = false, unlocks = [], trialRank = null, coins = 0 } = {}) {
   const you = race.player;
   const section = $('results');
   const stats = race.stats;
   $('results-stats').textContent = stats ? `${stats.driftBoosts} drift boosts · ${stats.tricks} tricks · ${stats.rescues} rescues · ${Math.round(stats.topSpeed * (settings.mph ? 2.237 : 3.6))} ${settings.mph ? 'mph' : 'km/h'} top speed` : '';
-  $('results-unlocks').textContent = unlocks.length ? `Paint unlocked: ${unlocks.map(m => m.paint).join(', ')} · Equip on the ride screen` : '';
+  $('results-unlocks').textContent = [coins && `+${coins.toLocaleString()} coins (you have ${balance(career).toLocaleString()})`, unlocks.length && `Paint unlocked: ${unlocks.map(m => m.paint).join(', ')} · Equip on the ride screen`].filter(Boolean).join(' · ');
   section.dataset.mode = mode;
   $('results-world').hidden = mode !== 'trial';
   const head = $('results-head');

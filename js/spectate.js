@@ -1,5 +1,6 @@
 import { DRIVERS, VEHICLES, combine } from './roster.js';
 
+const GRID = 8;
 // Every driver races independently. Keep the local player at the back of the grid.
 export function lineUp(player, alone = false, random = Math.random) {
   const drivers = alone ? [player.driver] : DRIVERS.filter(d => d !== player?.driver);
@@ -7,6 +8,7 @@ export function lineUp(player, alone = false, random = Math.random) {
     const j = Math.floor(random() * (i + 1));
     [drivers[i], drivers[j]] = [drivers[j], drivers[i]];
   }
+  if (!alone) drivers.length = Math.min(drivers.length, player ? GRID - 1 : GRID); // more drivers than places on the grid
   if (player && !alone) drivers.push(player.driver);
   const painted = new Map(player ? [[player.vehicle, 1]] : []);
   return drivers.map(driver => {

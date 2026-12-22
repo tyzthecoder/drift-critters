@@ -8,23 +8,24 @@ import { driftTargets } from './drift-score.js';
 import { BOTS } from './bots.js';
 import { CarView, TUNING } from './car.js';
 import { CAMERA, ChaseCamera } from './camera.js';
-import { Haze, Particles, SkidMarks, SpeedLines } from './effects.js';
+import { Particles, SkidMarks, SpeedLines } from './effects.js';
 import { listen } from './input.js?v=20261221-controls';
-import { loadModel } from './models.js?v=20261222-rig';
+import { loadModel } from './models.js?v=20261222-zwip';
+import { Post } from './post.js';
 import { LAPS, POINTS, Race } from './race.js';
 import { combine, DIFFICULTIES, DRIVERS, VEHICLES } from './roster.js';
 import { Lobby } from './online.js';
 import { Sky } from './sky.js';
 import { CUPS, TRACKS } from './tracks.js';
 import { loadTrack } from './track.js';
-import * as ui from './ui.js?v=20261222-rig';
+import * as ui from './ui.js?v=20261222-zwip';
 
 const STEP = 1 / 60;
 const RACERS = 8;
 
 const canvas = document.getElementById('game');
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false }); }
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: ui.settings.pixels !== true }); }
 catch (error) {
   document.querySelector('#loading h2').textContent = '3D graphics unavailable';
   document.getElementById('tip').textContent = 'Drift Critters needs WebGL. Try a browser with hardware acceleration enabled, then reload.';
@@ -38,12 +39,17 @@ const sound = new Sound(ui.settings.sound);
 sound.musicVolume = ui.settings.music === false ? 0 : 1;
 
 const lines = new SpeedLines(document.getElementById('lines'));
-const haze = new Haze();
+const post = new Post();
+const paintPicture = (scene, camera, options) => {
+  if (ui.settings.fancy === false) renderer.render(scene, camera);
+  else post.render(renderer, scene, camera, { smooth: !ui.settings.pixels, ...options });
+};
 // pixel look: draw a fixed number of pixel rows whatever the window size, then stretch it without smoothing
 const resize = () => {
   const rows = ui.PIXEL_SIZES[ui.settings.pixelSize ?? 2].lines;
   const scale = ui.settings.pixels ? Math.min(1, rows / innerHeight) : Math.min(devicePixelRatio, 2);
   canvas.classList.toggle('pixels', ui.settings.pixels);
+  lines.pixel = ui.settings.pixels ? 4 : 1;
   renderer.setSize(Math.round(innerWidth * scale), Math.round(innerHeight * scale), false);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -92,7 +98,7 @@ function nameTag(text, color = '#d66a60') {
 }
 
 async function makeView({ driver, vehicle, paint }) {
-  return new CarView(...await Promise.all([loadModel(`vehicles/${vehicle.id}`, paint), loadModel(`drivers/${driver.id}`)]));
+  return new CarView(...await Promise.all([loadModel(`vehicles/${vehicle.id}`, paint), loadModel(`drivers/${driver.id}`)]), driver);
 }
 
 // player = null: only bots, as a moving picture behind the title
@@ -109,7 +115,7 @@ async function startRace(trackId, player, level, entries = lineUp(player, ['tria
     game.sky.dispose();
     for (const racer of game.race.racers) racer.view.pose.dispose();
     game.ghost?.view.pose.dispose();
-    game.particles.mesh.dispose();
+    game.particles.dispose();
     game.skids.mesh.dispose();
   }
   const race = new Race(track, entries, level);
@@ -294,7 +300,7 @@ async function showPodium(cup, standings, you, level) {
   const top = standings.slice(0, 3);
   const views = await Promise.all(top.map(({ entry }) => makeView(entry)));
   for (const view of podium.views) { podium.scene.remove(view.root); view.pose.dispose(); }
-  podium.particles?.mesh.dispose();
+  podium.particles?.dispose();
   podium.particles = new Particles();
   podium.scene.add(podium.particles.mesh);
   podium.views = views;
@@ -461,11 +467,14 @@ function react() {
           }
         } else if (race.sprint) game.newRace = ui.submitSprint(race.track.id, you.finished);
         else game.newRace = ui.submitRace(race.track.id, you.finished);
+        const medal = race.driftScore ? driftTargets(race.track.length, LAPS).filter(t => race.driftScore.score >= t).length : 0;
+        const event = { ...race.stats, track: race.track.id, competitive: race.racers.length > 1, sprint: race.sprint, level: race.level.id,
+          place: you.place, medal, clean: race.stats.hardHits === 0 && race.stats.rescues === 0 };
+        if (!game.careerAwarded) game.coins = ui.coinsWon(event);
+        if (game.online && !game.careerAwarded) { game.careerAwarded = true; ui.awardCoins(event); }
         if (!game.online && !game.careerAwarded) {
           game.careerAwarded = true;
-          const medal = race.driftScore ? driftTargets(race.track.length, LAPS).filter(t => race.driftScore.score >= t).length : 0;
-          game.unlocks = ui.awardEvent({ ...race.stats, track: race.track.id, competitive: race.racers.length > 1,
-            place: you.place, medal, clean: race.stats.hardHits === 0 && race.stats.rescues === 0 });
+          game.unlocks = ui.awardEvent(event);
         }
         ui.refreshRecords();
       }
@@ -491,7 +500,7 @@ function react() {
     const table = race.order.map((r) => r.name + r.ride + r.finished).join();
     if (table !== game.table) {
       ui.fillResults(race, newRecord, { mode: game.online ? 'online' : race.driftScore ? 'drift' : game.recording ? 'trial' : race.sprint ? 'sprint' : gp ? 'gp' : 'single', newRace: game.newRace,
-        gp: gp && { number: gp.index + 1, of: gp.cup.tracks.length, totals: gp.totals }, unlocks: game.unlocks, trialRank: game.trialRank });
+        gp: gp && { number: gp.index + 1, of: gp.cup.tracks.length, totals: gp.totals }, unlocks: game.unlocks, trialRank: game.trialRank, coins: game.coins });
     }
     game.table = table;
     $('results-spectate').hidden = !game.online || game.spectatorEnded || !spectatorCandidates(race).length;
@@ -727,12 +736,13 @@ async function onlineAct(what) {
 const steps = () => ['title', 'mode', 'driver', 'vehicle', ui.settings.mode === 'gp' ? 'cup' : 'track'];
 function toggle(setting) {
   if (setting === 'pixelsize') ui.settings.pixelSize = ((ui.settings.pixelSize ?? 2) + 1) % ui.PIXEL_SIZES.length;
+  else if (setting === 'fancy') ui.settings.fancy = ui.settings.fancy === false;
   else ui.settings[setting] = !ui.settings[setting];
   ui.saveSettings();
   ui.refreshToggles();
   if (setting === 'pixels' || setting === 'pixelsize') resize();
   else if (setting === 'music') sound.setMusicOn(ui.settings.music);
-  else if (setting === 'mph' || setting === 'reducedMotion') return;
+  else if (['mph', 'reducedMotion', 'fancy'].includes(setting)) return;
   else sound.setOn(ui.settings.sound);
 }
 
@@ -766,6 +776,7 @@ function act(what) {
   }
   else if (what === 'importsave') $('save-file').click();
   else if (what === 'boardrace') { ui.settings.track = ui.selectedBoardTrack(); ui.settings.mode = 'trial'; ui.saveSettings(); ui.show('driver'); showChoice(); }
+  else if (what === 'next' && ui.screen() === 'driver' && !ui.takeDriver()) sound.play('ting', 0.6);
   else if (what === 'next') { if (at === steps().length - 1) startChosen(); else { const next = steps()[at + 1]; ui.show(next); if (next === 'driver' || next === 'vehicle') showChoice(); } }
   else if (what === 'back') ui.show(steps()[at - 1]);
   else if (what === 'restart') { if (!game?.online) restart(); }
@@ -885,8 +896,7 @@ function frame(now, draw = true) {
   const rush = you && !ui.screen() ? Math.max(Math.max(0, you.speed / you.topSpeed - 0.75) * 2.2, you.boostLeft > 0 ? 1 : 0, Math.min(1, you.draft / 1.5) * 0.7) : 0;
   lines.draw(paused || ui.settings.reducedMotion ? 0 : Math.min(1, rush), you?.boostLeft > 0 ? '#fff3c4' : '#ffffff', dt);
   if (!draw) return;
-  if (track.look.haze) haze.render(renderer, scene, camera, race.time, track.look.haze);
-  else renderer.render(scene, camera);
+  paintPicture(scene, camera, { time: race.time, haze: track.look.haze ?? 0 });
 }
 
 // for tweaking in the browser console, for example game.TUNING.driftGrip = 3

@@ -56,6 +56,7 @@ export class DriverPose {
   //   slide, lift, shift: the hips sideways, up and forwards. knee: +1 throws the left knee out, -1 the right
   //   kick: feet off the pedals. hands: { L: [weight, 'up'|'wide'|'down'], R: ... } takes a hand off the wheel
   //   pace 0..1, fall (vertical speed) and time drive the loose bits
+  //   ragdoll: see ragdoll.js, moves the paws once they have slipped off the wheel
   update(p, dt = 0) {
     if (!this.skeleton) return;
     const { hips, chest, head } = this.bones;
@@ -83,6 +84,7 @@ export class DriverPose {
           spot.set(x * side, y, z).sub(chest.userData.rest).applyQuaternion(chest.quaternion).add(chest.position);
           goal.lerp(spot, free);
         }
+        if (p.ragdoll) l.free = Math.max(free, p.ragdoll.hand(side > 0 ? 'L' : 'R', goal, root.position, (l.upper + l.lower) * .98, chest.position, dt));
       } else {
         goal.copy(end.userData.rest);
         goal.y += kick * .2;
@@ -160,7 +162,7 @@ export class DriverPose {
     if (!this.skeleton) return Infinity;
     const { head, hand_L, hand_R } = this.bones;
     spot.set(0, .2, 0).applyQuaternion(head.quaternion).add(head.position);
-    return Math.min(this.height(spot, q, middle) - .44, this.height(hand_L.position, q, middle) - .12, this.height(hand_R.position, q, middle) - .12);
+    return Math.min(this.height(spot, q, middle) - .47, this.height(hand_L.position, q, middle) - .12, this.height(hand_R.position, q, middle) - .12);
   }
   height(point, q, middle) { return to.copy(point).add(this.seat).sub(middle).applyQuaternion(q).y + middle.y; }
 

@@ -16,7 +16,7 @@ const parse = (storage, key) => JSON.parse(storage.getItem(PREFIX + key) ?? '{}'
 export const MAX_SAVE_BYTES = 1024 * 1024;
 const fail = () => { throw Error('Invalid or unsupported Drift Critters save file. No progress changed.'); };
 const preference = {
-  pixels: v => typeof v === 'boolean', pixelSize: v => Number.isInteger(v) && num(v,0,2),
+  pixels: v => typeof v === 'boolean', fancy: v => typeof v === 'boolean', look: v => v === 2, pixelSize: v => Number.isInteger(v) && num(v,0,2),
   sound: v => typeof v === 'boolean', music: v => typeof v === 'boolean', mph: v => typeof v === 'boolean',
   reducedMotion: v => typeof v === 'boolean', volume: v => num(v,0,100), musicVolume: v => num(v,0,100),
   driver: v => drivers.includes(v), vehicle: v => rides.includes(v), track: v => tracks.includes(v),
@@ -51,6 +51,9 @@ function validate(data) {
               out[field][id][f] = value[f];
             }
           }
+        } else if (field === 'owned') {
+          if (!object(v.owned)) fail(); out.owned = {};
+          for (const [id, value] of Object.entries(v.owned)) { if (!drivers.includes(id) || value !== 1) fail(); out.owned[id] = 1; }
         } else { if (!num(v[field],0,1e9)) fail(); out[field] = v[field]; }
       }
     } else if (k === 'trial-board-v2') {

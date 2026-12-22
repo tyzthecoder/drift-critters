@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Drift Critters</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
-<link rel="stylesheet" href="style.css?v=20261222-rig">
+<link rel="stylesheet" href="style.css?v=20261222-zwip">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
@@ -51,11 +51,11 @@
 
 <section class="screen" id="driver" hidden>
   <div class="garage-panel">
-    <h2>Choose your driver</h2>
+    <h2>Choose your driver</h2><b class="wallet" id="driver-wallet" role="status"></b>
     <div class="cards" id="driver-cards"></div>
     <div id="driver-about"></div>
     <div class="bars" id="driver-bars"></div>
-    <div class="row garage-actions"><button data-do="back">Back</button><button class="go" data-do="next">Choose ride <span aria-hidden="true">→</span></button></div>
+    <div class="row garage-actions"><button data-do="back">Back</button><button class="go" id="driver-next" data-do="next">Choose ride →</button></div>
   </div>
   <div id="garage-stage" aria-label="3D driver preview">
     <div id="garage-caption"><b id="garage-name"></b><small id="garage-ride"></small></div>
@@ -183,7 +183,7 @@
   <label class="slider">Volume <input type="range" id="volume" min="0" max="100" step="5"></label>
   <label class="slider">Music <input type="range" id="music-volume" min="0" max="100" step="5"></label>
   <div class="row"><button data-do="sound"></button><button data-do="music"></button></div>
-  <div class="row"><button data-do="pixels"></button><button data-do="pixelsize"></button></div>
+  <div class="row"><button data-do="fancy"></button><button data-do="pixels"></button><button data-do="pixelsize"></button></div>
   <div class="row"><button data-do="mph"></button><button data-do="reducedMotion"></button></div>
   <div class="save-panel"><h3>Portable save</h3><p>Transfer career, personal records and settings. Worldwide login stays on this device.</p><div class="row"><button data-do="exportsave">Export Save</button><button data-do="importsave">Import Save</button></div><input id="save-file" type="file" accept=".json,application/json" hidden><p id="save-status" role="status"></p></div>
   <table class="controls"><tbody>
@@ -200,7 +200,7 @@
 
 <section class="screen" id="loading"><h2>Loading...</h2><p id="tip"></p></section>
 
-<script type="module" src="js/main.js?v=20261222-rig"></script>
+<script type="module" src="js/main.js?v=20261222-zwip"></script>
 </body>
 </html>
 
