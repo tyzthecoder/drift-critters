@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Drift Critters</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
-<link rel="stylesheet" href="style.css?v=20261222-rig">
+<link rel="stylesheet" href="style.css?v=20261222-replays">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
@@ -88,20 +88,22 @@
   <details id="world-name-panel"><summary id="world-profile-details-label">Worldwide racing profile</summary><div id="world-profile-details">
     <label for="world-nickname">Racing nickname</label>
     <div class="row"><input id="world-nickname" maxlength="16" placeholder="TurboFrog" autocomplete="off" spellcheck="false"><button data-do="worldsave">Enable publishing</button></div>
-    <small>Choose an alias, not your real name or contact details. Your nickname, ride and best lap times will be public.</small>
+    <small>Choose an alias, not your real name or contact details. Your nickname, ride, times and new best-run replay will be public.</small>
     <p id="world-profile-status" role="status"></p>
     <div class="row"><button id="world-disable" data-do="worlddisable">Stop publishing</button><button id="world-delete" data-do="worlddelete">Delete my worldwide times</button></div>
   </div></details>
   <div class="board-track"><label for="trial-track-select">Track</label><select id="trial-track-select"></select><div class="personal-best"><small>Personal best</small><b id="trial-personal-best">—</b></div></div>
   <div class="row"><button data-do="boardprev" aria-label="Previous track">‹</button><div><b id="trial-board-name"></b><small id="trial-board-count"></small></div><button data-do="boardnext" aria-label="Next track">›</button></div>
   <p id="trial-board-empty">No recorded runs with the new handling yet. Set your first time!</p>
-  <table id="trial-board-table"><thead><tr><th>Rank</th><th id="trial-board-name-head">Name</th><th>Total</th><th>Best lap</th><th>Driver</th><th>Ride</th><th>Rescues</th></tr></thead><tbody id="trial-board-rows"></tbody></table>
+  <div class="trial-table-wrap"><table id="trial-board-table"><thead><tr><th>Rank</th><th id="trial-board-name-head">Name</th><th>Total</th><th>Best lap</th><th>Driver</th><th>Ride</th><th>Rescues</th><th id="trial-board-replay-head">Replay</th></tr></thead><tbody id="trial-board-rows"></tbody></table></div>
   <p id="trial-board-legacy"></p>
+  <p id="trial-replay-status" role="status"></p>
   <div class="row"><button data-do="careerback">Back</button><button class="go" data-do="boardrace">Race this track</button></div>
 </section>
 
 <section class="screen wide" id="track" hidden>
   <h2>Where to?</h2>
+  <p id="world-ghost-note" hidden></p>
   <div class="cards" id="track-cards"></div>
   <div class="level"><h3>How tough are the others?</h3>
   <div class="cards" id="level-cards"></div></div>
@@ -198,9 +200,34 @@
   <button class="go" data-do="done">Done</button>
 </section>
 
+<section class="screen" id="replay" hidden>
+  <div class="replay-top">
+    <div><small id="replay-course">TIME TRIAL REPLAY</small><h2 id="replay-name"></h2><p id="replay-ride"></p></div>
+    <div class="replay-telemetry"><b id="replay-speed">0 km/h</b><small id="replay-motion"></small></div>
+  </div>
+  <div class="replay-player">
+    <div class="replay-time"><b id="replay-clock">0:00.00</b><small id="replay-duration"></small></div>
+    <input id="replay-seek" type="range" min="0" max="1" step="0.05" value="0" aria-label="Replay position">
+    <div class="row replay-controls">
+      <button data-do="replayrewind" aria-label="Rewind ten seconds">−10s</button>
+      <button class="go" data-do="replaypause" id="replay-toggle">Pause</button>
+      <button data-do="replayforward" aria-label="Skip ten seconds">+10s</button>
+      <button data-do="replayspeed" id="replay-rate">1×</button>
+      <button data-do="replaycamera" id="replay-camera">Chase</button>
+      <button data-do="replayghost">Race ghost</button>
+      <button data-do="replayexit">Back to records</button>
+    </div>
+    <div id="replay-free" class="replay-free" hidden>
+      <label>Orbit <input id="replay-angle" type="range" min="-180" max="180" value="35" aria-label="Camera horizontal angle"></label>
+      <label>Height <input id="replay-height" type="range" min="1" max="18" value="5" aria-label="Camera height"></label>
+      <label>Distance <input id="replay-distance" type="range" min="3" max="24" value="9" aria-label="Camera distance"></label>
+    </div>
+  </div>
+</section>
+
 <section class="screen" id="loading"><h2>Loading...</h2><p id="tip"></p></section>
 
-<script type="module" src="js/main.js?v=20261222-rig"></script>
+<script type="module" src="js/main.js?v=20261222-replays"></script>
 </body>
 </html>
 

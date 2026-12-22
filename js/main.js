@@ -1,3 +1,4 @@
+import { encodeReplay, decodeReplay, replaySample, REPLAY_RATE } from './replay.js';
 import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js';
 import * as THREE from 'three';
 import { Sound } from './audio.js';
@@ -17,7 +18,7 @@ import { Lobby } from './online.js';
 import { Sky } from './sky.js';
 import { CUPS, TRACKS } from './tracks.js';
 import { loadTrack } from './track.js';
-import * as ui from './ui.js?v=20261222-rig';
+import * as ui from './ui.js?v=20261222-replays';
 
 const STEP = 1 / 60;
 const RACERS = 8;
@@ -61,6 +62,7 @@ let paused = false;
 let newRecord = false;
 let resultsAt = Infinity;
 let busy = false;
+let replayViewer = null, selectedWorldGhost = null;
 
 // a little floating label with a player's name, always facing the camera
 const NAMETAG = { height: 2.7, size: 0.5 }; // metres above the kart, metres tall
@@ -139,6 +141,7 @@ async function startRace(trackId, player, level, entries = lineUp(player, ['tria
   if (online?.racing && player) { online.attach(race); game.online = true; game.waiting = !online.going; }
   // time trial: record this run, and race the saved best one as a see-through ghost
   game.recording = player && race.racers.length === 1 && !challenge && !practice ? { driver: player.driver.id, vehicle: player.vehicle.id, frames: [] } : null;
+  if (selectedWorldGhost && (ui.settings.mode!=='trial' || selectedWorldGhost.track!==trackId)) selectedWorldGhost=null;
   game.ghost = game.recording ? await makeGhost(trackId) : null;
   if (game.ghost) scene.add(game.ghost.view.root);
   if (game.recording) {
@@ -201,7 +204,7 @@ const GHOST = {
   opacity: 0.4,    // how see-through it is
 };
 async function makeGhost(trackId) {
-  const saved = ui.loadGhost(trackId);
+  const saved = selectedWorldGhost?.track === trackId ? selectedWorldGhost : ui.loadGhost(trackId);
   if (!saved?.frames?.length) return null;
   const driver = DRIVERS.find((d) => d.id === saved.driver) ?? DRIVERS[0], vehicle = VEHICLES.find((v) => v.id === saved.vehicle) ?? VEHICLES[0];
   const view = await makeView({ driver, vehicle, paint: vehicle.paint[0] });
@@ -212,30 +215,133 @@ async function makeGhost(trackId) {
     if (o.material.length === 1) o.material = o.material[0];
   });
   const car = { previousPosition: new THREE.Vector3(), position: new THREE.Vector3(), previousQuaternion: new THREE.Quaternion(), quaternion: new THREE.Quaternion(), speed: 0, steer: 0, drifting: 0, slip: 0, forwardSpeed: 0 };
-  return { view, car, frames: saved.frames, time: saved.time };
+  return { view, car, frames: saved.frames, time: saved.time, rate: saved.rate ?? GHOST.rate };
 }
 function record(race) {
   const rec = game.recording;
-  if (!rec || race.time < 0 || race.player.finished !== null) return;
-  if (race.time * GHOST.rate < rec.frames.length) return;
-  const { position: p, quaternion: q, steer, speed, drifting } = race.player.car;
+  if (!rec || race.time < 0 || rec.complete) return;
+  const finished = race.player.finished !== null;
+  if (!finished && race.time * GHOST.rate < rec.frames.length) return;
+  const { position: p, quaternion: q, steer, speed, drifting, boostLeft, slip, grounded, carryLeft, tier } = race.player.car;
   const r = (v, k = 100) => Math.round(v * k) / k;
-  rec.frames.push([r(p.x), r(p.y), r(p.z), r(q.x, 1000), r(q.y, 1000), r(q.z, 1000), r(q.w, 1000), r(steer), r(speed, 10), drifting ? 1 : 0]);
+  rec.frames.push([r(p.x), r(p.y), r(p.z), r(q.x, 1000), r(q.y, 1000), r(q.z, 1000), r(q.w, 1000), r(steer), r(speed, 10), Math.sign(drifting),
+    boostLeft > 0 ? 1 : 0, r(slip || 0), grounded ? 1 : 0, carryLeft > 0 ? 1 : 0, tier || 0]);
+  if (finished) rec.complete = true;
+}
+function applyReplayPose(subject, time, dt) {
+  const {a,b,alpha} = replaySample(subject.frames,time,subject.rate,subject.time), { car, view } = subject;
+  car.previousPosition.set(a[0],a[1],a[2]);
+  car.position.set(b[0],b[1],b[2]);
+  car.previousQuaternion.set(a[3],a[4],a[5],a[6]).normalize();
+  car.quaternion.set(b[3],b[4],b[5],b[6]).normalize();
+  const lerp = (i, fallback=0) => THREE.MathUtils.lerp(a[i] ?? fallback,b[i] ?? fallback,alpha);
+  const f=alpha<.5?a:b;
+  Object.assign(car,{steer:lerp(7),speed:lerp(8),forwardSpeed:lerp(8),drifting:f[9],boostLeft:f[10] ?? 0,slip:lerp(11),grounded:f[12]!==0,carryLeft:f[13] ?? 0,tier:f[14] ?? 0});
+  view.update(car,alpha,dt);
+  // derive heading from interpolated orientation, not from movement across a drift
+  const forward=subject.forward ??= new THREE.Vector3();
+  forward.set(0,0,1).applyQuaternion(view.root.quaternion);
+  car.heading=Math.atan2(forward.x,forward.z);
+  car.rpm=Math.min(1,.22+car.speed/(car.topSpeed||30));
+  view.root.updateMatrixWorld(true);
 }
 function moveGhost(race, dt) {
   const ghost = game.ghost;
   if (!ghost) return;
-  const at = Math.max(0, race.time) * GHOST.rate, i = Math.min(Math.floor(at), ghost.frames.length - 1), j = Math.min(i + 1, ghost.frames.length - 1);
-  const [a, b] = [ghost.frames[i], ghost.frames[j]], { car } = ghost;
-  car.previousPosition.set(a[0], a[1], a[2]);
-  car.position.set(b[0], b[1], b[2]);
-  car.previousQuaternion.set(a[3], a[4], a[5], a[6]).normalize();
-  car.quaternion.set(b[3], b[4], b[5], b[6]).normalize();
-  Object.assign(car, { steer: b[7], speed: b[8], forwardSpeed: b[8], drifting: b[9] });
-  ghost.view.update(car, Math.min(1, at - i), dt);
-  ghost.view.root.visible = race.time < ghost.time + 2; // gone a moment after its finish
+  applyReplayPose(ghost,Math.max(0,race.time),dt);
+  ghost.view.root.visible = race.time < ghost.time + 2;
 }
 
+// ---------------------------------------------------------------- worldwide replay spectator
+const replayRates=[.25,.5,1,2,4], replayCameras=['Chase','Cinematic','Free'];
+function replayData(data,trackId) {
+  const driver=DRIVERS.find(d=>d.id===data.driver),vehicle=VEHICLES.find(v=>v.id===data.vehicle);
+  const time=data.time_ms/1000;
+  if(data.track!==trackId || data.version!=='handling-2' || !driver || !vehicle || typeof data.nickname!=='string' ||
+      !/^[A-Za-z][A-Za-z0-9 _-]{2,15}$/.test(data.nickname) || !TRACKS.some(t=>t.id===trackId)) throw Error('Invalid replay metadata');
+  return {track:trackId,driver:data.driver,vehicle:data.vehicle,nickname:data.nickname,time,rate:REPLAY_RATE,
+    frames:decodeReplay(data.replay,time,data.rescues)};
+}
+async function openWorldReplay(id,trackId,action) {
+  if(busy || ui.screen()!=='trialboard')return;
+  busy=true;
+  $('trial-replay-status').textContent='Loading recording…';
+  try {
+    const saved=replayData(await ui.fetchWorldReplay(id),trackId);
+    $('trial-replay-status').textContent='';
+    if(action==='ghost') { chooseWorldGhost(saved); return; }
+    ui.show('loading');
+    const driver=DRIVERS.find(d=>d.id===saved.driver),vehicle=VEHICLES.find(v=>v.id===saved.vehicle);
+    const [track,view]=await Promise.all([loadTrack(trackId),makeView({driver,vehicle,paint:vehicle.paint[0]})]);
+    const sky=new Sky(track.look,track.lamps), scene=new THREE.Scene();
+    scene.fog=sky.fog; scene.add(track.group,sky.group,view.root);
+    const car={previousPosition:new THREE.Vector3(),position:new THREE.Vector3(),previousQuaternion:new THREE.Quaternion(),
+      quaternion:new THREE.Quaternion(),stats:combine(driver,vehicle),topSpeed:TUNING.topSpeed*combine(driver,vehicle).topSpeed,
+      speed:0,heading:0,slip:0,steer:0,drifting:0,rough:0,surface:'road',grounded:true};
+    replayViewer={...saved,trackWorld:track,view,scene,sky,car,at:0,playing:true,speedIndex:2,cameraIndex:0,seeked:true};
+    $('replay-course').textContent=track.plan.name+' · Time Trial';
+    $('replay-name').textContent=saved.nickname;
+    $('replay-ride').textContent=driver.name+' · '+vehicle.name;
+    $('replay-seek').max=saved.time;
+    $('replay-duration').textContent=ui.clock(saved.time);
+    $('replay-angle').value=35;$('replay-height').value=5;$('replay-distance').value=9;
+    syncReplayControls();chase.reset();sound.setSong(track.look.music??{});sound.setEnvironment(track.plan);ui.show('replay');
+  } catch(e) {
+    if(replayViewer)disposeReplay();
+    ui.show('trialboard');
+    $('trial-replay-status').textContent=e.message || 'Replay unavailable. Try again.';
+  } finally {busy=false;}
+}
+function chooseWorldGhost(saved) {
+  selectedWorldGhost=saved;
+  $('world-ghost-note').hidden=false;
+  $('world-ghost-note').textContent='Ghost queued: '+saved.nickname+' · '+TRACKS.find(t=>t.id===saved.track).name;
+  ui.settings.track=saved.track;ui.settings.mode='trial';ui.saveSettings();
+  ui.show('driver');showChoice();
+}
+function disposeReplay() {
+  if(!replayViewer)return;
+  replayViewer.view.pose.dispose();replayViewer.trackWorld.dispose();replayViewer.sky.dispose();replayViewer=null;
+  chase.reset();sound.follow(null);sound.setSong(MENU_MUSIC);if(game?.track)sound.setEnvironment(game.track.plan);
+}
+function leaveReplay(raceGhost=false) {
+  const saved=replayViewer && {track:replayViewer.track,driver:replayViewer.driver,vehicle:replayViewer.vehicle,nickname:replayViewer.nickname,time:replayViewer.time,rate:replayViewer.rate,frames:replayViewer.frames};
+  disposeReplay();
+  if(raceGhost && saved) chooseWorldGhost(saved);
+  else {ui.show('trialboard');ui.refreshTrialBoard();}
+}
+function syncReplayControls() {
+  const r=replayViewer;if(!r)return;
+  $('replay-toggle').textContent=r.playing?'Pause':r.at>=r.time?'Replay':'Play';
+  $('replay-rate').textContent=replayRates[r.speedIndex]+'×';
+  $('replay-camera').textContent=replayCameras[r.cameraIndex];
+  $('replay-free').hidden=r.cameraIndex!==2;
+}
+function seekReplay(time) {
+  const r=replayViewer;if(!r)return;
+  r.at=Math.max(0,Math.min(time,r.time));r.seeked=true;chase.reset();
+}
+function drawReplay(dt,draw) {
+  const r=replayViewer,track=r.trackWorld;
+  const elapsed=r.playing ? dt*replayRates[r.speedIndex] : 0;
+  r.at=Math.min(r.time,r.at+elapsed);
+  if(r.at>=r.time&&r.playing){r.playing=false;syncReplayControls();}
+  const poseDt=r.seeked ? .1 : elapsed;
+  applyReplayPose(r,r.at,poseDt);r.seeked=false;
+  if (r.cameraIndex===2) {
+    const p=r.view.root.position,angle=THREE.MathUtils.degToRad(+$('replay-angle').value),distance=+$('replay-distance').value;
+    camera.position.set(p.x+Math.sin(angle)*distance,p.y+ +$('replay-height').value,p.z+Math.cos(angle)*distance);
+    camera.lookAt(p.x,p.y+.8,p.z);camera.fov=CAMERA.fov;camera.updateProjectionMatrix();
+  } else chase.update(r.car,r.view.root.position,track,dt,r.cameraIndex===1,{cinematic:r.cameraIndex===1,reducedMotion:ui.settings.reducedMotion,view:'chase'});
+  track.update(r.at,elapsed,[]);r.sky.update(camera,r.view,r.at);track.weather?.(camera,r.sky,r.at,elapsed);
+  sound.follow(r.playing?r.car:null,.55);
+  $('replay-clock').textContent=ui.clock(r.at);
+  $('replay-seek').value=r.at;
+  $('replay-speed').textContent=Math.round(r.car.speed*(ui.settings.mph?2.23694:3.6))+(ui.settings.mph?' mph':' km/h');
+  $('replay-motion').textContent=r.car.boostLeft?'BOOST':r.car.drifting?'DRIFTING':r.car.carryLeft?'RESCUE':'';
+  ui.updateHud(null);lines.draw(0,'#fff',dt);
+  if(draw){if(track.look.haze)haze.render(renderer,r.scene,camera,r.at,track.look.haze);else renderer.render(r.scene,camera);}
+}
 // ---------------------------------------------------------------- the podium at the end of a Grand Prix
 
 const PODIUM = {
@@ -455,8 +561,9 @@ function react() {
           if (game.worldTicket) {
             const completed = game;
             completed.worldStatus = 'Submitting worldwide time…';
-            ui.submitWorldTrial(completed.worldTicket, {time:you.finished, laps:you.laps, rescues:race.stats.rescues}).then(result => {
-              completed.worldStatus = result.improved ? `Worldwide rank #${result.rank} · time submitted!` : `Worldwide rank #${result.rank} · your best time still stands`;
+            const replay=encodeReplay(completed.recording.frames,you.finished);
+            ui.submitWorldTrial(completed.worldTicket, {time:you.finished, laps:you.laps, rescues:race.stats.rescues, ...(replay?{replay}:{})}).then(result => {
+              completed.worldStatus = result.improved ? `Worldwide rank #${result.rank} · time submitted!${result.replaySaved?' · Replay saved':''}` : `Worldwide rank #${result.rank} · your best time still stands`;
             }).catch(() => { completed.worldStatus = 'Worldwide submission failed · personal time saved'; });
           }
         } else if (race.sprint) game.newRace = ui.submitSprint(race.track.id, you.finished);
@@ -749,7 +856,7 @@ function act(what) {
   if (busy) return;
   const at = steps().indexOf(ui.screen());
   sound.play('click', 0.6);
-  if (what === 'play') ui.show('mode');
+  if (what === 'play') { selectedWorldGhost=null; $('world-ghost-note').hidden=true;ui.show('mode'); }
   else if (what === 'career') { ui.refreshCareer(); ui.show('career'); }
   else if (what === 'careerback') ui.show('title');
   else if (what === 'trialboard') { ui.refreshWorldProfile(); ui.refreshTrialBoard(ui.settings.track); ui.show('trialboard'); }
@@ -765,14 +872,25 @@ function act(what) {
     } catch (e) { $('save-status').textContent = e.message; }
   }
   else if (what === 'importsave') $('save-file').click();
-  else if (what === 'boardrace') { ui.settings.track = ui.selectedBoardTrack(); ui.settings.mode = 'trial'; ui.saveSettings(); ui.show('driver'); showChoice(); }
+  else if (what === 'boardrace') { selectedWorldGhost=null; $('world-ghost-note').hidden=true; ui.settings.track = ui.selectedBoardTrack(); ui.settings.mode = 'trial'; ui.saveSettings(); ui.show('driver'); showChoice(); }
   else if (what === 'next') { if (at === steps().length - 1) startChosen(); else { const next = steps()[at + 1]; ui.show(next); if (next === 'driver' || next === 'vehicle') showChoice(); } }
   else if (what === 'back') ui.show(steps()[at - 1]);
   else if (what === 'restart') { if (!game?.online) restart(); }
   else if (what === 'nextrace' && gp) nextRace();
-  else if (what === 'quit') { gp = null; leaveOnline(); startDemo(); }
+  else if (what === 'quit') { selectedWorldGhost=null; $('world-ghost-note').hidden=true; gp = null; leaveOnline(); startDemo(); }
   else if (['online', 'host', 'join', 'startonline', 'lobby', 'leave', 'trackprev', 'tracknext'].includes(what)) onlineAct(what);
   else if (what === 'viewleft' || what === 'viewright') { studio.goal += (what === 'viewleft' ? -1 : 1) * Math.PI/3; studio.hold = 6; }
+  else if (what.startsWith('replay') && replayViewer) {
+    const r=replayViewer;
+    if(what==='replayexit')leaveReplay();
+    else if(what==='replayghost')leaveReplay(true);
+    else if(what==='replaypause'){if(r.at>=r.time)seekReplay(0);r.playing=!r.playing;}
+    else if(what==='replayrewind')seekReplay(r.at-10);
+    else if(what==='replayforward')seekReplay(r.at+10);
+    else if(what==='replayspeed')r.speedIndex=(r.speedIndex+1)%replayRates.length;
+    else if(what==='replaycamera'){r.cameraIndex=(r.cameraIndex+1)%replayCameras.length;chase.reset();}
+    syncReplayControls();
+  }
   else if (what === 'spectate') spectate();
   else if (what === 'spectateprev' || what === 'spectatenext') spectate(what === 'spectateprev' ? -1 : 1);
   else if (what === 'spectateresults') showResults();
@@ -782,6 +900,8 @@ function act(what) {
   else toggle(what);
 }
 
+ui.onReplayAction(openWorldReplay);
+$('replay-seek').oninput=e=>seekReplay(+e.target.value);
 $('trial-track-select').onchange = e => ui.refreshTrialBoard(e.target.value);
 $('save-file').onchange = async e => {
   const file = e.target.files[0]; e.target.value = '';
@@ -806,6 +926,7 @@ const readInput = listen((action) => {
   if (action === 'pixels') {
     toggle('pixels');
     ui.message(`Pixel look ${ui.settings.pixels ? 'on' : 'off'}`, 1.2);
+  } else if (menu === 'replay' && ['back','pause','camera'].includes(action)) { if(action==='back')leaveReplay();else act(action==='camera'?'replaycamera':'replaypause');
   } else if (menu === 'spectate' && ['left','right','back','pause'].includes(action)) {
     if (action === 'left' || action === 'right') spectate(action === 'left' ? -1 : 1);
     else showResults();
@@ -830,6 +951,7 @@ const readInput = listen((action) => {
   }
 }, () => ui.screen() !== null);
 document.addEventListener('visibilitychange', () => {
+  if(document.hidden && replayViewer){replayViewer.playing=false;syncReplayControls();}
   if (document.hidden && game?.race.player && !ui.screen()) setPaused(true);
 });
 
@@ -842,7 +964,9 @@ function frame(now, draw = true) {
   last = now;
   const input = window.game.forceInput ?? readInput(); // also in menus, so a gamepad can use them (tests can force one)
   refreshControlHints();
-  if (busy || !game) return;
+  if(busy)return;
+  if(replayViewer){drawReplay(dt,draw);return;}
+  if (!game) return;
   if (ui.screen() === 'podium') {
     ui.updateHud(null);
     lines.draw(0, '#fff', dt);

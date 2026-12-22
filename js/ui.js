@@ -5,7 +5,7 @@ import { LAPS, POINTS } from './race.js';
 import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js';
 import { DIFFICULTIES, DRIVERS, statBars, VEHICLES } from './roster.js';
 import { CUPS, TRACKS } from './tracks.js';
-import * as worldTrials from './world-trials.js';
+import * as worldTrials from './world-trials.js?v=20261222-replays';
 import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js';
 import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js';
 
@@ -142,6 +142,9 @@ export const loadGhost = (track) => {
 };
 export const saveGhost = (track, ghost) => write(`ghost-v2-${track}`, ghost);
 
+let replayAction = null;
+export const onReplayAction = action => { replayAction=action; };
+export const fetchWorldReplay = worldTrials.fetchWorldReplay;
 let boardTrack = null, boardScope = 'world', boardRequest = 0;
 export function refreshTrialBoard(track = boardTrack ?? settings.track) {
   const plan = TRACKS.find(t => t.id === track) ?? TRACKS[0];
@@ -162,6 +165,8 @@ export function refreshTrialBoard(track = boardTrack ?? settings.track) {
   if (!world || !worldTrials.worldEnabled()) $('world-name-panel').open = world;
   $('trial-board-description').textContent = world ? 'Worldwide · best three-lap time per racing profile' : 'Personal · top 10 three-lap runs on this device';
   $('trial-board-name-head').hidden = !world;
+  $('trial-board-replay-head').hidden = !world;
+  $('trial-replay-status').textContent = '';
   $('trial-board-table').hidden = true;
   const render = rows => {
     $('trial-board-empty').hidden = rows.length > 0;
@@ -174,6 +179,18 @@ export function refreshTrialBoard(track = boardTrack ?? settings.track) {
       row.append(make('td','',clock(world ? r.time_ms/1000 : r.time)), make('td','',clock(world ? r.lap_ms/1000 : r.lap)),
         make('td','',DRIVERS.find(d => d.id === r.driver)?.name ?? r.driver), make('td','',VEHICLES.find(v => v.id === r.vehicle)?.name ?? r.vehicle),
         make('td','',String(r.rescues)));
+      if (world) {
+        const cell=make('td','replay-cell');
+        if (typeof r.replay_id === 'string' && /^[0-9a-f]{32}$/.test(r.replay_id)) {
+          const watch=make('button','replay-watch','Watch'), ghost=make('button','replay-ghost','Ghost');
+          watch.setAttribute('aria-label','Watch replay of '+r.nickname);
+          ghost.setAttribute('aria-label','Race ghost of '+r.nickname);
+          watch.onclick=()=>replayAction?.(r.replay_id,plan.id,'watch');
+          ghost.onclick=()=>replayAction?.(r.replay_id,plan.id,'ghost');
+          cell.append(watch,ghost);
+        } else cell.append(make('small','no-replay','Unavailable'));
+        row.append(cell);
+      }
       return row;
     }));
   };
