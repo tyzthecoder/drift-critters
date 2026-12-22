@@ -243,3 +243,11 @@ test.html also runs in Node with a tiny fake `document`.
 - Menus: moving over a card only highlights it, a click / A / Enter picks it, and the same again goes on (`PICK_PAUSE` in ui.js). `ONE_PRESS` in main.js drops the second click when a console sends its own click as well as the A button.
 - Mushrooms (Mushroom Hollow) shoot you forward and keep you on the road: `mushroomBoost`, `mushroomTime` in GIMMICKS.
 - Left/right in menus never jumps to a button far above or below.
+
+## 22 December 2026 (night): faster driving, ramps, tricks, map vote ("handling-3")
+- **Driving** (TUNING in car.js): top speed 34, `cornerKeep` gives back speed that used to be scrubbed off in corners, wheel and kart answer at once (`steerIn/steerOut/yawResponse/yawRelease`), sticks have their own `steerStick`, dead zone and curve (`stick()` in input.js), `recover` = harder push after a crash, `overspeedEase` = boosts fade smoothly. Five gears (`GEARS`). Camera: `fov0`, `intoTurn`, `airRise`, `landDip`.
+- **Ramps** (track.js): curved (`RAMP_CURVE`), walls under them end `RAMP_LOW` below the surface. They used to reach the surface, so fast karts hit the ramp's own lip. `launchKeep`, `maxRise` in TUNING. New place for a ramp? Test it at 43 to 191 km/h: land on the road, no hit.
+- **Tricks**: `TRICKS` in car.js. `by` = that driver's own. The list order is their number in recordings and online: only add at the end. A trick never starts unless it ends before the landing. In recordings the slide-angle byte holds the trick while in the air (replay.js), so the 20-byte format and the leaderboard's checks stay the same.
+- **Map vote**: map-vote.js (rules), online.js (host decides, `PROTOCOL` 4), vote-screen.js (what you see), pictures in models/maps. A Grand Prix is `GP_ROUNDS` races with a vote before each, never the same map twice.
+- **Records**: local time trials, board and ghosts are `v3`; older ones are kept and shown apart. The worldwide list (separate server) still says `handling-2`, so nothing is sent until its /api/records answers with version `handling-3`.
+- **Speed without changing the picture**: `sortMaterials` (builder.js), `locate()` and bots without throw-away objects, waves without a sine per corner, drivers out of sight aren't drawn or posed. Checked pixel by pixel. Never use `spots` as a name on Track, landscape.js has one.

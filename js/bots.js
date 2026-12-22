@@ -1,27 +1,28 @@
-import { MathUtils } from 'three';
-import { TUNING, wrapAngle } from './car.js?v=20261222-pick';
+import { MathUtils, Vector3 } from 'three';
+import { TUNING, wrapAngle } from './car.js?v=20261222-fast';
 
-const { clamp } = MathUtils;
+const { clamp } = MathUtils, spot = new Vector3();
 
 // How bots drive. They press the same pedals as the player, on the same car.
 export const BOTS = {
   lookAhead: 6,          // aims this many metres ahead, plus lookSpeed * speed
-  lookSpeed: 0.42,
+  lookSpeed: 0.34,
   steerGain: 2.6,        // how hard they turn towards that point
   cornerCut: 0.55,       // how far they move to the inside of a corner, 1 = onto the curb
-  driftFrom: 1 / 46,     // corners tighter than this radius get drifted
+  driftFrom: 1 / 56,     // corners tighter than this radius get drifted
+  cornering: 1.8,       // metres a second they take a corner at for each metre of its radius
   brakeMargin: 0.92,     // lower = brakes earlier for tight corners
   catchUp: 0.1,          // rubber band: up to 10% faster far behind the player, 10% slower far ahead
   catchUpDistance: 120,  // metres of gap for the full effect
   openCare: 0.5,         // on roads with no barriers: brake for corners this much earlier, and keep to the middle
-  openSpeed: 21,         // and never go faster than this into a bend there (m/s)
+  openSpeed: 23,         // and never go faster than this into a bend there (m/s)
   missedBy: 5,           // metres off the side of a shortcut before a bot gives up on it and goes back to the main road
   stuckAfter: 0.6,       // seconds pushing at a standstill before backing out...
   reverseFor: 0.9,       // ...for this long, steering the other way
   tries: 3,              // backing out this many times...
   triesWithin: 12,       // ...within this many seconds, without getting 15 m further, gets it put back on the road
   pitRoom: 3,            // metres of clearance bots keep from the middle of a sand pit
-  dodgeAhead: 32,        // metres ahead that bots start steering round animals and buses on the road
+  dodgeAhead: 40,        // metres ahead that bots start steering round animals and buses on the road
   spread: 0.7,           // how much of the road's width they use between them
   beside: 3.2,           // metres: closer beside another kart than this and they move over...
   besideLong: 3,         // ...when it is no further ahead or behind than this
@@ -52,15 +53,18 @@ export class Bot {
   }
 
   // the road this bot is on right now: curvature and points, with the shortcut swapped in
-  road(s) {
+  road(s) { // the same little object every time: read it before asking again
+    const out = this.found ??= { ribbon: null, at: 0, room: 0 };
     const { main, length } = this.track, shortcut = this.cut;
     const lap = ((s % length) + length) % length;
     const past = shortcut ? (lap - shortcut.from + length) % length : 0;
     // only from its mouth: halfway along it (after a put-back, or a lap that started on it) the main road it is
     if (this.useShortcut && shortcut && past > 0 && past < shortcut.span && this.mayCut) {
-      return { ribbon: shortcut, at: this.track.cutAt(past, shortcut), room: shortcut.half - 1.2 };
+      out.ribbon = shortcut; out.at = this.track.cutAt(past, shortcut); out.room = shortcut.half - 1.2;
+      return out;
     }
-    return { ribbon: main, at: lap, room: main.half - 1.6 };
+    out.ribbon = main; out.at = lap; out.room = main.half - 1.6;
+    return out;
   }
 
   // is the car on (or just beside) this road, somewhere within 20 m of `at`?
@@ -119,7 +123,7 @@ export class Bot {
       for (const p of this.track.pushers ?? []) if (at > p.s0 - 25 && at < p.s1) lane = -p.side * 0.65;
     }
     for (const pit of this.track.pits ?? []) { // steer round sand pits: aim for the side of the road away from the middle
-      const p = ribbon.point(at), off = (pit.x - p.x) * ribbon.sample(at).lx + (pit.z - p.z) * ribbon.sample(at).lz;
+      const p = ribbon.point(at, 0, 0, spot), off = (pit.x - p.x) * ribbon.sample(at).lx + (pit.z - p.z) * ribbon.sample(at).lz;
       if (Math.hypot(pit.x - p.x, pit.z - p.z) < pit.radius + 4) lane = clamp(Math.abs(off) < room ? -Math.sign(off || 1) : lane, -1, 1) * Math.min(1, (pit.core + B.pitRoom) / Math.max(1, room));
     }
     for (const w of this.track.walkers ?? []) { // cows, buses, crabs, mummies on the road ahead: go round them
@@ -141,7 +145,7 @@ export class Bot {
       if (front > 0 && front < 9 && Math.abs(side) < 1.9 && other.speed < car.speed + 1) lane -= Math.sign(side || this.lane) * 0.5;
       else if (Math.abs(front) < B.besideLong && Math.abs(side) < B.beside) lane -= Math.sign(side || this.lane) * (1 - Math.abs(side) / B.beside) * B.makeRoom; // next to me: leave them some road
     }
-    const aim = ribbon.point(at, clamp(lane, -1, 1) * room);
+    const aim = ribbon.point(at, clamp(lane, -1, 1) * room, 0, spot);
     const wanted = Math.atan2(aim.x - car.position.x, aim.z - car.position.z);
 
     // drift long corners
@@ -178,6 +182,17 @@ export class Bot {
     }
     input.drift = this.driftSide !== 0;
 
+    // off a jump: now and then a trick, the better ones more often
+    input.front = 0; input.special = false;
+    if (car.grounded || car.hopTime > 0) this.show = undefined;
+    else if (!this.driftSide && car.airTime > 0.25 && car.airTime < 0.7) {
+      this.show ??= this.random() < level.drift * 0.7 ? 1 + Math.floor(this.random() * 4) : 0;
+      if (this.show && !car.trick) {
+        input.drift = !car.driftHeld;
+        if (this.show === 2) input.front = 1; else if (this.show === 3) input.front = -1; else if (this.show === 4) input.special = true;
+      }
+    }
+
     // brake when a corner ahead is too tight for this speed
     input.throttle = 1;
     input.brake = 0;
@@ -188,9 +203,9 @@ export class Bot {
       if (car.speed > safe + 2) { input.brake = 0.7; input.throttle = 0; car.boostLeft = 0; } // lifts off a boost too
       else if (car.speed > safe) input.throttle = 0;
     }
-    for (let k = 1; k <= 6; k++) {
+    for (let k = 1; k <= 9; k++) {
       const way = k * 5, radius = 1 / Math.max(1e-4, Math.abs(this.curve(s + way)));
-      const limit = Math.max(11, radius * 1.75 * B.brakeMargin * (this.driftSide ? 1.1 : 1) * (open ? B.openCare : 1));
+      const limit = Math.max(11, radius * B.cornering * B.brakeMargin * (this.driftSide ? 1.1 : 1) * (open ? B.openCare : 1));
       if (car.speed > Math.sqrt(limit * limit + 2 * 18 * way)) {
         input.brake = 0.8; input.throttle = 0;
         // a narrow shortcut, or far too fast for what's coming: lift off a boost rather than fly off the road

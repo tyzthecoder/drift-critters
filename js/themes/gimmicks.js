@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Builder, COLORED } from '../builder.js?v=20261222-pick';
-import * as S from '../shapes.js?v=20261222-pick';
+import { Builder, COLORED } from '../builder.js?v=20261222-fast';
+import * as S from '../shapes.js?v=20261222-fast';
 
 // Moving things and toys that any track can ask for, whatever its theme:
 //   crossers:  [{ kind, at: [right, up] | point, count, speed, gap }]  animals going back and forth across the road
@@ -294,7 +294,7 @@ export function buildGimmicks(track) {
     const hop = (s) => { // over the jumps as well, landing softly behind them
       for (const r of track.ramps) {
         const past = track.gap(r.from, s), long = r.to - r.from;
-        if (past > 0 && past < long + 6) return past < long ? r.height * past / long : r.height * (1 - ((past - long) / 6) ** 2);
+        if (past > 0 && past < long + 6) return past < long ? track.rampLift(r, past / long) : r.height * (1 - ((past - long) / 6) ** 2);
       }
       return 0;
     };

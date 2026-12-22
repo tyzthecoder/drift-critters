@@ -1,16 +1,17 @@
 // Portable local progress. Never copy the worldwide profile secret, online nickname or arbitrary keys.
-import { TRACKS, CUPS } from './tracks.js?v=20261222-pick';
-import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261222-pick';
-import { freshCareer, loadCareer } from './career.js?v=20261222-pick';
-import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261222-pick';
-import { loadTrialBoard, rankTrial } from './trial-board.js?v=20261222-pick';
+import { TRACKS, CUPS } from './tracks.js?v=20261222-fast';
+import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261222-fast';
+import { freshCareer, loadCareer } from './career.js?v=20261222-fast';
+import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261222-fast';
+import { loadTrialBoard, rankTrial } from './trial-board.js?v=20261222-fast';
 
 const PREFIX = 'drift-critters-';
 const tracks = TRACKS.map(t => t.id), cups = CUPS.map(c => c.id);
 const drivers = DRIVERS.map(d => d.id), rides = VEHICLES.map(v => v.id);
 const levels = DIFFICULTIES.map(d => d.id);
-const timing = ['best-laps','best-races','best-sprints','best-trials','best-trials-v2'];
-const keys = [...timing, 'best-drifts', 'trophies', 'career-v1', 'garage-v1', 'trial-board-v2', 'settings'];
+const timing = ['best-laps','best-races','best-sprints','best-trials','best-trials-v2','best-trials-v3'];
+const keys = [...timing, 'best-drifts', 'trophies', 'career-v1', 'garage-v1', 'trial-board-v2', 'trial-board-v3', 'settings'];
+const isBoard = k => k === 'trial-board-v2' || k === 'trial-board-v3'; // v2 = from before the faster driving
 const object = v => v && typeof v === 'object' && !Array.isArray(v);
 const num = (v, lo, hi) => Number.isFinite(v) && v >= lo && v <= hi;
 const parse = (storage, key) => JSON.parse(storage.getItem(PREFIX + key) ?? '{}');
@@ -58,7 +59,7 @@ function validate(data) {
           }
         } else { if (!num(v[field],0,1e9)) fail(); out[field] = v[field]; }
       }
-    } else if (k === 'trial-board-v2') {
+    } else if (isBoard(k)) {
       for (const [id, rows] of Object.entries(v)) {
         if (!tracks.includes(id) || !Array.isArray(rows) || rows.length > 10) fail();
         out[id] = [];
@@ -97,8 +98,8 @@ export function importSave(raw, storage = localStorage) {
     if (k === 'settings') next = {...old,...v};
     else if (k === 'garage-v1') next = mergeGarage(loadGarage(storage),v);
     else if (k === 'career-v1') next = maxMerge(loadCareer(storage),v);
-    else if (k === 'trial-board-v2') {
-      next = loadTrialBoard(storage);
+    else if (isBoard(k)) {
+      next = loadTrialBoard(storage, PREFIX+k);
       for (const [track,rows] of Object.entries(v)) for (const row of rows) {
         if (!(next[track]??[]).some(r=>JSON.stringify(r)===JSON.stringify(row))) next = rankTrial(next,track,row).board;
       }

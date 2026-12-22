@@ -1,6 +1,8 @@
 // A separate public API is necessary because GitHub Pages has no database or server code.
 const ROOT = 'https://drift-critters-leaderboard.framedbluebird32.chatgpt.site';
-const VERSION = 'handling-2';
+// The driving got faster, so new times may not be ranked against old ones. The worldwide list says which driving it is for;
+// as long as it isn't this one, nothing is sent and runs count on this device only.
+export const VERSION = 'handling-3';
 const KEY = 'drift-critters-world-profile';
 const valid = name => /^[A-Za-z][A-Za-z0-9 _-]{2,15}$/.test(name) && name.trim() === name;
 let profile = {};
@@ -23,9 +25,10 @@ async function request(path, body) {
   return data;
 }
 export const fetchWorldReplay = id => request('/api/replay?id='+encodeURIComponent(id));
-export const fetchWorldTimes = track => request('/api/records?track='+encodeURIComponent(track));
+export const fetchWorldTimes = track => request('/api/records?track='+encodeURIComponent(track)+'&version='+VERSION);
 export async function beginWorldTrial(track,driver,vehicle) {
   if(!worldEnabled()) return null;
+  if((await fetchWorldTimes(track)).version!==VERSION)throw Object.assign(Error('The worldwide list is for the older driving'),{older:true});
   const {ticket}=await request('/api/start',{track,driver,vehicle,nickname:racingNickname()});
   if(typeof ticket!=='string')throw Error('Missing race ticket');
   return ticket;

@@ -20,8 +20,8 @@ export const ASSIST = {
     steer: 0.42, idle: 0.04, slide: 0.55, save: 0.9, counter: 1, stick: 0.7, driftSteer: 0.1, driftSpeed: 0.8, spin: 0.45,
     brake: 0.6,        // the hardest it brakes by itself before a sharp corner
   },
-  bend: 1.35,          // metres a second a corner can take for each metre of its radius (good drivers take a bit more)
-  mouth: 30,           // metres before a shortcut where it lets go of the wheel, so it never argues about which way to take
+  bend: 1.55,          // metres a second a corner can take for each metre of its radius (good drivers take a bit more)
+  mouth: 42,           // metres before a shortcut where it lets go of the wheel, so it never argues about which way to take
 };
 export const ASSIST_LEVELS = ['off', 'light', 'full'];
 export const defaultAssist = (device) => (device === 'keyboard' ? 'light' : 'full'); // for new players: controllers and touch get the most help
@@ -49,7 +49,7 @@ export class Assist {
     const { how } = this, { car } = racer;
     car.ease = how; // a few limits in car.js: how a drift starts and how long a spin lasts
     if (!how) return input; // off: the very same input, nothing worked out
-    const out = Object.assign(this.out, input), speed = car.speed, pace = clamp(speed / car.topSpeed, 0, 1);
+    const out = Object.assign(this.out, input, { wish: input.steer }), speed = car.speed, pace = clamp(speed / car.topSpeed, 0, 1);
     // a controller's stick gets finer round the middle the faster you go; all the way over is still all the way over
     if (input.device === 'gamepad' && input.steer) {
       const most = Math.abs(input.steer);

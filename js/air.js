@@ -42,7 +42,7 @@ export class Air {
     if (!this.mesh.visible) return;
     const { rule, at, mesh } = this, c = camera.position;
     for (let i = 0; i < this.count; i++) {
-      const [a, b, d, e] = this.seeds[i], sway = time * rule.flutter * (0.7 + e * 0.6) + e * 40;
+      const seed = this.seeds[i], a = seed[0], b = seed[1], d = seed[2], e = seed[3], sway = time * rule.flutter * (0.7 + e * 0.6) + e * 40;
       // fixed in the world while you drive through them, and back in at the other side of the box when they fall out of it
       at.set(a * ROOM[0] * 9 + time * rule.wind[0] + Math.sin(sway) * 0.7, b * ROOM[1] * 9 - time * rule.fall * (0.7 + d * 0.6) + Math.sin(sway * 1.3) * 0.25, d * ROOM[2] * 9 + time * rule.wind[1] + Math.cos(sway * 0.8) * 0.7);
       at.set(c.x + wrap(at.x - c.x, ROOM[0]), c.y + wrap(at.y - c.y, ROOM[1]) + (rule.low ? -1.5 : 2.5), c.z + wrap(at.z - c.z, ROOM[2]));

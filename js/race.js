@@ -1,7 +1,7 @@
-import { bump, Car, TUNING } from './car.js?v=20261222-pick';
-import { Bot } from './bots.js?v=20261222-pick';
-import { Assist } from './assist.js?v=20261222-pick';
-import { DriftScore } from './drift-score.js?v=20261222-pick';
+import { bump, Car, signatureOf, TUNING } from './car.js?v=20261222-fast';
+import { Bot } from './bots.js?v=20261222-fast';
+import { Assist } from './assist.js?v=20261222-fast';
+import { DriftScore } from './drift-score.js?v=20261222-fast';
 
 export const LAPS = 3;
 export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1]; // per finishing place, in a Grand Prix
@@ -26,6 +26,7 @@ export class Race {
     this.racers = entries.map((entry, i) => {
       const grid = track.gridSpot(i);
       const car = new Car(entry.stats);
+      car.signature = signatureOf(entry.driver?.id);
       car.placeAt(grid.position, grid.heading);
       const racer = { ...entry, car, progress: grid.s, checkpoint: 0, lapStart: 0, laps: [], finished: null, lostFor: 0, stuckFor: 0, wrongFor: 0, place: i + 1 };
       racer.bot = new Bot(car, track, level, [-0.7, 0.7, 0, 0.4, -0.4, 0.1][i % 6], random);
@@ -270,8 +271,9 @@ export class Race {
   }
 
   rank() {
-    this.order = [...this.racers].sort((a, b) => (a.finished ?? Infinity) - (b.finished ?? Infinity) || b.progress - a.progress);
-    this.order.forEach((racer, i) => { racer.place = i + 1; });
+    this.order ??= [...this.racers];
+    this.order.sort((a, b) => (a.finished ?? Infinity) - (b.finished ?? Infinity) || b.progress - a.progress);
+    for (let i = 0; i < this.order.length; i++) this.order[i].place = i + 1;
   }
 
   lapOf(racer) { return Math.min(this.lapLimit, racer.laps.length + 1); }

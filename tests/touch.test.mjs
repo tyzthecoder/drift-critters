@@ -15,8 +15,8 @@ test('touch detection supports phones and coarse-pointer iPads but not ordinary 
 test('two-thumb drift accelerates and steers; sliding to gas releases drift',()=>{
   const s=touchState();
   s.start(1,'left');s.start(2,'drift');
-  assert.deepEqual(s.read(),{throttle:1,brake:0,steer:1,drift:true,lookBack:false});
-  s.move(2,'gas');assert.deepEqual(s.read(),{throttle:1,brake:0,steer:1,drift:false,lookBack:false});
+  assert.deepEqual(s.read(),{throttle:1,brake:0,steer:1,drift:true,lookBack:false,front:0,special:false});
+  s.move(2,'gas');assert.deepEqual(s.read(),{throttle:1,brake:0,steer:1,drift:false,lookBack:false,front:1,special:false});
   s.move(1,'right');assert.equal(s.read().steer,-1);
   s.release(1);assert.equal(s.read().steer,0);
   s.release(2);assert.equal(s.read().throttle,0);
@@ -27,7 +27,7 @@ test('multiple pointers on one control do not cancel each other; brake takes pri
   s.start(12,'brake');assert.equal(s.read().throttle,0);assert.equal(s.read().brake,1);
   s.start(13,'left');s.start(14,'right');assert.equal(s.read().steer,0);
   s.start(15,'lookBack');assert.equal(s.read().lookBack,true);
-  s.clear();assert.deepEqual(s.read(),{throttle:0,brake:0,steer:0,drift:false,lookBack:false});
+  s.clear();assert.deepEqual(s.read(),{throttle:0,brake:0,steer:0,drift:false,lookBack:false,front:0,special:false});
 });
 function dom() {
   const events=()=>{const ls=new Map();return {addEventListener(n,fn){if(!ls.has(n))ls.set(n,[]);ls.get(n).push(fn);},emit(n,e){for(const fn of ls.get(n)??[])fn(e);}}};

@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { Builder, COLORED, onMap, seeded } from './builder.js?v=20261222-pick';
-import { instancedProp } from './models.js?v=20261222-pick';
-import { THEMES } from './themes.js?v=20261222-pick';
-import { buildDecor } from './themes/decor.js?v=20261222-pick';
-import { buildGimmicks } from './themes/gimmicks.js?v=20261222-pick';
-import { buildLandscape } from './themes/landscape.js?v=20261222-pick';
-import { buildScenery } from './themes/scenery.js?v=20261222-pick';
-import { prepare } from './ray-grid.js?v=20261222-pick';
-import { TRACKS } from './tracks.js?v=20261222-pick';
+import { Builder, COLORED, onMap, seeded } from './builder.js?v=20261222-fast';
+import { instancedProp } from './models.js?v=20261222-fast';
+import { THEMES } from './themes.js?v=20261222-fast';
+import { buildDecor } from './themes/decor.js?v=20261222-fast';
+import { buildGimmicks } from './themes/gimmicks.js?v=20261222-fast';
+import { buildLandscape } from './themes/landscape.js?v=20261222-fast';
+import { buildScenery } from './themes/scenery.js?v=20261222-fast';
+import { prepare } from './ray-grid.js?v=20261222-fast';
+import { TRACKS } from './tracks.js?v=20261222-fast';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -89,6 +89,11 @@ export const BREAKABLE = {
 };
 const SMASH = { launch: 0.85, up: [4, 8], spin: 12, gravity: 22, fade: 2.2 }; // how smashed things fly
 
+// Ramps start level with the road and get steeper towards the lip, so you roll onto them without a knock and are thrown off properly.
+export const RAMP_CURVE = 1.7;
+export const rampLift = (ramp, along) => ramp.height * Math.max(0, along) ** RAMP_CURVE; // along: 0 at the start, 1 at the lip
+const keep = (to, ribbon, i, u, s, d, off, main, along) => { to.ribbon = ribbon; to.i = i; to.u = u; to.s = s; to.d = d; to.off = off; to.main = main; to.along = along; };
+const RAMP_LOW = 0.6; // the walls under a ramp end this far below its surface: a kart pressed into its springs must never hit them from above
 const CURB = 0.9;              // width of the red and white edge
 const SHOULDER = 5;            // grass strip that dives under the surrounding ground
 const SHOULDER_DROP = 0.22;    // metres down per metre out
@@ -252,6 +257,9 @@ export class Track extends World {
       const from = this.along(ramp);
       return { from, to: from + ramp.length, height: ramp.height };
     });
+    this.rampSpots = new Set(); // road pieces with a ramp on them, so nobody has to look for ramps anywhere else
+    for (const r of this.ramps) for (let i = Math.floor(r.from / this.main.step); i <= Math.ceil(r.to / this.main.step); i++) this.rampSpots.add(i % this.main.segments);
+    this.nearestTwo = { best: { ribbon: null }, honest: { ribbon: null } }; // see locate()
     this.physicsAnimations = []; // collision-bearing scenery, advanced by Race
     this.animations = []; // (time, dt, cars) => {} every frame
     this.forces = [];     // (car, dt) => {} every physics step
@@ -350,6 +358,8 @@ export class Track extends World {
 
   // ------------------------------------------------------------ what cars and cameras ask
 
+  rampLift(ramp, along) { return rampLift(ramp, along); }
+
   raycastDown(x, y, z, reach) {
     const out = this.found;
     out.y = this.groundHeight(x, z, out.normal);
@@ -363,13 +373,15 @@ export class Track extends World {
       let height = lerp(ribbon.height(a, d), ribbon.height(b, d), u), slope = lerp(a.slope, b.slope, u);
       if (a.stairs) { height = ribbon.height(a, d); slope = 0; } // flat steps: you bounce down them
       if (ribbon === this.main && off <= ribbon.half) {
-        const s = (i + u) * ribbon.step;
-        for (const ramp of this.ramps) {
-          if (s < ramp.from || s > ramp.to) continue;
-          const lift = ramp.height * (s - ramp.from) / (ramp.to - ramp.from);
-          if (height + lift > y + 0.1) continue; // beside or under it
-          height += lift;
-          slope += ramp.height / (ramp.to - ramp.from);
+        if (this.rampSpots.has(i)) {
+          const s = (i + u) * ribbon.step;
+          for (const ramp of this.ramps) {
+            if (s < ramp.from || s > ramp.to) continue;
+            const long = ramp.to - ramp.from, along = (s - ramp.from) / long, lift = rampLift(ramp, along);
+            if (height + lift > y + 0.1) continue; // beside or under it
+            height += lift;
+            slope += ramp.height * RAMP_CURVE * along ** (RAMP_CURVE - 1) / long;
+          }
         }
       }
       if (height <= out.y || height > y + 0.3) continue;
@@ -396,7 +408,8 @@ export class Track extends World {
   // Where along the lap is (x, z)? `near` is the last known answer, so cutting across the map doesn't count.
   // Returns { s, d, off, ok } or null when far away from every road.
   locate(x, z, near, cut = null) {
-    let best = null, honest = null;
+    const { best, honest } = this.nearestTwo; // the two candidates, used again every time
+    best.ribbon = honest.ribbon = null;
     for (const { ribbon, i } of this.far.get(cellKey(x, z)) ?? NOTHING) {
       if (!ribbon.inside(i, x, z)) continue;
       const { u, d } = ribbon.hit, off = Math.max(0, Math.abs(d) - ribbon.edge);
@@ -404,28 +417,33 @@ export class Track extends World {
       const along = (i + u) * ribbon.step;
       const s = ribbon.progressOnly ? (ribbon.from + ribbon.span * along / ribbon.length) % this.length
         : ribbon === this.main ? along : this.cutLap(along, ribbon);
-      const a = ribbon.samples[i];
-      const y = ribbon.progressOnly ? this.groundHeight(x, z) : lerp(a.y, ribbon.samples[(i + 1) % ribbon.samples.length].y, u); // over a hole too, so falling in is noticed
       const main = ribbon === this.main; // standing on both: the main road's own s is exact, a shortcut's is only stretched to fit
-      // An invisible corridor must not block a real road or a nearby honest
-      // grass projection merely because the corridor overlaps it.
-      const better = (than) => !than || off < than.off ||
-        (off === than.off && (main !== than.main ? main : Math.abs(this.gap(near, s)) < Math.abs(this.gap(near, than.s))));
-      const tx = a.tx, tz = a.tz; // which way this road runs here
-      if (better(best)) best = { s, d, off, y, main, tx, tz, ribbon, along, raised: !!(a.deck || a.bridge), progressOnly: !!ribbon.progressOnly };
+      if (this.better(best, off, main, near, s)) keep(best, ribbon, i, u, s, d, off, main, along);
+      if (!this.better(honest, off, main, near, s)) continue;
       const delta = Math.abs(this.gap(near, s));
-      // A short ground-level corner cut may cross the projection of a tight hairpin.
-      // Only extend the normal window after actual off-road travel; never for distant
-      // track sections, raised roads, bridges or a player who simply teleports.
-      const past = cut ? this.gap(cut.start, s) : 0;
-      const rejoin = cut && !this.plan.floating && !a.deck && !a.bridge && !a.tunnel && !a.gap
-        && off <= 5 && cut.distance >= 12 && cut.distance <= 85
-        && delta <= 110 && past >= 0 && past <= Math.min(110, cut.distance * 2.4 + 12);
-      if (better(honest) && (delta < 45 || rejoin)) honest = { s, d, off, y, main, tx, tz, ribbon, along, raised: !!(a.deck || a.bridge), progressOnly: !!ribbon.progressOnly };
+      if (delta >= 45) {
+        // A short ground-level corner cut may cross the projection of a tight hairpin.
+        // Only extend the normal window after actual off-road travel; never for distant
+        // track sections, raised roads, bridges or a player who simply teleports.
+        const a = ribbon.samples[i], past = cut ? this.gap(cut.start, s) : 0;
+        if (!(cut && !this.plan.floating && !a.deck && !a.bridge && !a.tunnel && !a.gap
+          && off <= 5 && cut.distance >= 12 && cut.distance <= 85
+          && delta <= 110 && past >= 0 && past <= Math.min(110, cut.distance * 2.4 + 12))) continue;
+      }
+      keep(honest, ribbon, i, u, s, d, off, main, along);
     }
-    if (!best) return null;
+    if (!best.ribbon) return null;
     // standing on a piece of road you shouldn't have reached yet is cheating, grass is just grass
-    return honest && (honest.off === 0 || best.off > 0 || best.progressOnly) ? { ...honest, ok: true } : { ...best, ok: false };
+    const ok = !!honest.ribbon && (honest.off === 0 || best.off > 0 || !!best.ribbon.progressOnly), { ribbon, i, u, s, d, off, main, along } = ok ? honest : best;
+    const a = ribbon.samples[i], progressOnly = !!ribbon.progressOnly;
+    const y = progressOnly ? this.groundHeight(x, z) : lerp(a.y, ribbon.samples[(i + 1) % ribbon.samples.length].y, u); // over a hole too, so falling in is noticed
+    return { s, d, off, y, main, tx: a.tx, tz: a.tz, ribbon, along, raised: !!(a.deck || a.bridge), progressOnly, ok };
+  }
+
+  // An invisible corridor must not block a real road or a nearby honest
+  // grass projection merely because the corridor overlaps it.
+  better(than, off, main, near, s) {
+    return !than.ribbon || off < than.off || (off === than.off && (main !== than.main ? main : Math.abs(this.gap(near, s)) < Math.abs(this.gap(near, than.s))));
   }
 
   // A real forward crossing can complete the last checkpoint even when
@@ -688,20 +706,34 @@ export class Track extends World {
       block(-0.3, 0.3, d, d + e / 8, 5.0 + row * 0.55, 5.55 + row * 0.55, '#f7efdf');
     }
 
-    for (const { from, to, height } of this.ramps) {
-      const pieces = 8, piece = (to - from) / pieces;
+    for (const ramp of this.ramps) {
+      const { from, to, height } = ramp, pieces = 14, piece = (to - from) / pieces, lift = (s) => rampLift(ramp, (s - from) / (to - from));
+      const [light, dark] = look.ramp, edge = '#f7efdf', shade = new THREE.Color(dark).multiplyScalar(0.72);
+      const patch = (s0, s1, d0, d1, color, up = 0.02) => build.quad(main.point(s0, d0, lift(s0) + up), main.point(s0, d1, lift(s0) + up), main.point(s1, d1, lift(s1) + up), main.point(s1, d0, lift(s1) + up), color);
       for (let i = 0; i < pieces; i++) {
-        const s = from + i * piece, t = s + piece, low = height * i / pieces, high = height * (i + 1) / pieces;
-        build.quad(main.point(s, -w, low), main.point(s, w, low), main.point(t, w, high), main.point(t, -w, high), look.ramp[i % 2]);
+        const s = from + i * piece, t = s + piece, low = lift(s), high = lift(t);
+        build.quad(main.point(s, -w, low), main.point(s, w, low), main.point(t, w, high), main.point(t, -w, high), look.ramp[(i >> 1) % 2]);
         for (const side of [-w, w]) {
           const a = main.point(s, side), b = main.point(t, side);
-          build.quad(a, b, main.point(t, side, high), main.point(s, side, low), look.ramp[1], a.clone().sub(main.point(s)));
-          this.addWall(a.x, a.z, b.x, b.z, a.y + low, b.y + high, Math.min(a.y, b.y) - 0.5);
+          build.quad(a, b, main.point(t, side, high), main.point(s, side, low), i % 2 ? shade : dark, a.clone().sub(main.point(s)));
+          patch(s, t, side, side - Math.sign(side) * 0.45, i % 2 ? edge : '#d66a60'); // striped edges, so you see where it is
+          if (high > 0.6) this.addWall(a.x, a.z, b.x, b.z, a.y + low - RAMP_LOW, b.y + high - RAMP_LOW, Math.min(a.y, b.y) - 0.5);
         }
       }
+      for (const at of [0.26, 0.52, 0.78]) for (const side of [-1, 1]) for (let k = 0; k < 5; k++) { // big arrows pointing at the sky
+        const d0 = k * 0.8, d1 = d0 + 0.8, s0 = from + at * (to - from) + 1.7 - d0 * 0.5, s1 = s0 - 0.4;
+        build.quad(main.point(s0 - 1, side * d0, lift(s0 - 1) + 0.025), main.point(s1 - 1, side * d1, lift(s1 - 1) + 0.025), main.point(s1, side * d1, lift(s1) + 0.025), main.point(s0, side * d0, lift(s0) + 0.025), edge);
+      }
+      patch(to - 0.4, to, -w, w, edge, 0.03);
       const l = main.point(to, -w), r = main.point(to, w);
-      build.quad(l, r, main.point(to, w, height), main.point(to, -w, height), look.ramp[1], main.point(to + 1).sub(main.point(to)));
-      this.addWall(l.x, l.z, r.x, r.z, l.y + height, r.y + height, Math.min(l.y, r.y) - 0.5);
+      build.quad(l, r, main.point(to, w, height), main.point(to, -w, height), shade, main.point(to + 1).sub(main.point(to)));
+      for (let k = 0; k < 8; k++) if (k % 2) build.quad(main.point(to + 0.02, -w + k * w / 4, height * 0.55), main.point(to + 0.02, -w + (k + 1) * w / 4, height * 0.55), main.point(to + 0.02, -w + (k + 1) * w / 4, height * 0.9), main.point(to + 0.02, -w + k * w / 4, height * 0.9), light, main.point(to + 1).sub(main.point(to)));
+      this.addWall(l.x, l.z, r.x, r.z, l.y + height - RAMP_LOW, r.y + height - RAMP_LOW, Math.min(l.y, r.y) - 0.5);
+      if (!this.plan.floating && !main.sample(to).deck) for (const side of [-1, 1]) { // a pennant on each side of the lip
+        const foot = main.point(to, side * (e + 0.35)), stick = (h0, h1, half, color) => { const c = [[-half, -half], [half, -half], [half, half], [-half, half]]; build.box(c.map(([x, z]) => foot.clone().add(new THREE.Vector3(x, h0, z))), c.map(([x, z]) => foot.clone().add(new THREE.Vector3(x, h1, z))), color); };
+        stick(-0.8, height + 2.3, 0.07, '#f7efdf');
+        for (let k = 0; k < 2; k++) { const y = height + 2.2 - k * 0.75, tip = main.point(to - 1.5, side * (e + 0.35), y - 0.3); for (const n of [1, -1]) { build.tri(...(n > 0 ? [foot.clone().setY(foot.y + y), foot.clone().setY(foot.y + y - 0.6), tip] : [foot.clone().setY(foot.y + y - 0.6), foot.clone().setY(foot.y + y), tip]), k ? '#d66a60' : light); } }
+      }
     }
     this.group.add(build.mesh(COLORED));
     const solid = structures.mesh(COLORED);
@@ -1052,10 +1084,18 @@ export class Track extends World {
     for (const animate of this.animations) animate(time, dt, cars);
     if (!this.waves || !this.waves.visible) return;
     if (this.lean && (this.waveTurn = ((this.waveTurn ?? 0) + 1) % 4)) return; // light graphics: slower ripples
-    const spots = this.waves.geometry.attributes.position;
-    for (let i = 0; i < spots.count; i++) {
-      spots.setY(i, Math.sin(time * 1.1 + spots.getX(i) * 0.35) * 0.09 + Math.cos(time * 0.9 + spots.getZ(i) * 0.31) * 0.09);
+    const spots = this.waves.geometry.attributes.position, { array, count } = spots;
+    // sin(t + a) = sin t cos a + cos t sin a: the parts with a never change, so only four sines a picture instead of two a corner
+    if (this.ripples?.count !== count) {
+      const parts = new Float64Array(count * 4);
+      for (let i = 0; i < count; i++) {
+        const a = array[i * 3] * 0.35, b = array[i * 3 + 2] * 0.31;
+        parts[i * 4] = Math.cos(a) * 0.09; parts[i * 4 + 1] = Math.sin(a) * 0.09; parts[i * 4 + 2] = Math.cos(b) * 0.09; parts[i * 4 + 3] = Math.sin(b) * 0.09;
+      }
+      this.ripples = { count, parts };
     }
+    const { parts } = this.ripples, sa = Math.sin(time * 1.1), ca = Math.cos(time * 1.1), sb = Math.sin(time * 0.9), cb = Math.cos(time * 0.9);
+    for (let i = 0, k = 0; i < count; i++, k += 4) array[i * 3 + 1] = sa * parts[k] + ca * parts[k + 1] + cb * parts[k + 2] - sb * parts[k + 3];
     spots.needsUpdate = true;
   }
 

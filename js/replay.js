@@ -3,6 +3,7 @@
 export const REPLAY_RATE = 10;
 export const MAX_REPLAY_SECONDS = 1800;
 const STRIDE = 20;
+const TRICK_BYTE = 89;
 export const MAX_REPLAY_TEXT = Math.ceil((MAX_REPLAY_SECONDS * REPLAY_RATE + 2) * STRIDE / 3) * 4;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const quant = (n, scale, lo, hi) => clamp(Math.round(n * scale), lo, hi);
@@ -19,7 +20,9 @@ export function encodeReplay(frames, time) {
     for (let j=3;j<7;j++) v.setInt16(at+2*j,quant(f[j],1000,-1000,1000),true);
     v.setUint16(at+14,quant(f[8],10,0,1000),true);
     v.setInt8(at+16,quant(f[7],100,-100,100));
-    v.setInt8(at+17,quant(f[11] ?? 0,40,-127,127));
+    // in the air nobody sees the slide angle, so that byte says which trick is going on: 90 and up, minus = to the right
+    const trick = f[12] === 0 && f[15] ? Math.sign(f[15]) * (TRICK_BYTE + Math.abs(f[15])) : 0;
+    v.setInt8(at+17,trick || quant(f[11] ?? 0,40,-TRICK_BYTE,TRICK_BYTE));
     v.setUint8(at+18,(f[9] > 0 ? 1 : f[9] < 0 ? 2 : 0) | (f[10] ? 4 : 0) | (f[12] === 0 ? 0 : 8) | (f[13] ? 16 : 0));
     v.setUint8(at+19,quant(f[14] ?? 0,1,0,3));
   }
@@ -48,7 +51,9 @@ export function decodeReplay(encoded, time, rescues = 0) {
     const steer=v.getInt8(at+16)/100, speed=v.getUint16(at+14,true)/10, flags=v.getUint8(at+18), tier=v.getUint8(at+19);
     if (f.slice(0,3).some(n=>Math.abs(n)>1300) || norm<.95 || norm>1.05 || Math.abs(steer)>1 || speed>100 || flags>31 || (flags&3)===3 || tier>3) throw Error('Invalid replay frame');
     if (i && Math.hypot(...f.slice(0,3).map((x,j)=>x-frames[i-1][j]))>13 && ++jumps>rescues*4) throw Error('Invalid replay motion');
-    f.push(steer,speed,flags&1?1:flags&2?-1:0,flags&4?1:0,v.getInt8(at+17)/40,flags&8?1:0,flags&16?1:0,tier);
+    const turned=v.getInt8(at+17), trick=!(flags&8) && Math.abs(turned)>TRICK_BYTE ? turned-Math.sign(turned)*TRICK_BYTE : 0;
+    f.push(steer,speed,flags&1?1:flags&2?-1:0,flags&4?1:0,trick?0:turned/40,flags&8?1:0,flags&16?1:0,tier);
+    if (trick) f.push(trick);
     frames.push(f);
   }
   return frames;

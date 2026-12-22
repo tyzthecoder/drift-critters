@@ -1,5 +1,5 @@
-import { DriverPose } from './driver-pose.js?v=20261222-pick';
-import { Ragdoll } from './ragdoll.js?v=20261222-pick';
+import { DriverPose } from './driver-pose.js?v=20261222-fast';
+import { Ragdoll } from './ragdoll.js?v=20261222-fast';
 import * as THREE from 'three';
 
 // Every driving number lives here. Units are metres, seconds and radians.
@@ -7,32 +7,37 @@ import * as THREE from 'three';
 //   game.TUNING.driftGrip = 3
 export const TUNING = {
   // engine
-  topSpeed: 30,          // flat-out speed (30 = about 108 km/h on the speedometer)
+  topSpeed: 34,          // flat-out speed (34 = about 122 km/h on the speedometer)
   acceleration: 34,      // push when starting off: higher = punchier launch
-  accelerationCurve: 1.6, // how the push fades near top speed: higher = stays strong for longer
-  brake: 42,
+  accelerationCurve: 2.3, // how the push fades near top speed: higher = stays strong for longer
+  recover: 1.45,         // the engine pushes this much harder for a moment after a crash or a spin...
+  recoverTime: 1.4,      // ...this many seconds
+  brake: 48,
   coast: 6.5,              // slowing down with no pedals pressed
-  reverseSpeed: 8,
-  reverseAcceleration: 16,
-  overspeedDrag: 9,      // how fast boost speed bleeds away afterwards
+  reverseSpeed: 9,
+  reverseAcceleration: 20,
+  overspeedDrag: 5,      // how fast boost speed bleeds away afterwards...
+  overspeedEase: 0.75,   // ...plus this share of the extra speed a second, so it settles instead of stopping dead
 
   // steering
-  steerSlow: 3.2,        // turn rate at low speed
-  steerFast: 1.6,        // turn rate at top speed: lower = calmer at speed
+  steerSlow: 3.3,        // turn rate at low speed
+  steerFast: 1.85,       // turn rate at top speed: lower = calmer at speed
   steerFullAt: 5,        // below this speed steering fades out, so you can't spin on the spot
-  steerIn: 10,           // how quickly the wheel turns in (higher = snappier)
-  steerOut: 12,
-  yawResponse: 15,      // steering develops a little angular momentum instead of rotating instantly
-  yawRelease: 19,          // how quickly it centres again
+  steerIn: 20,           // how quickly the wheel turns in (higher = snappier)
+  steerOut: 38,          // and how quickly it is straight again when you let go
+  steerStick: 32,        // both of them for a controller's stick, which is already as smooth as your thumb
+  yawResponse: 30,       // how quickly the kart follows the wheel: lower = heavier
+  yawRelease: 46,        // and how quickly it stops turning
 
   // grip
-  grip: 10,               // how fast sideways sliding is killed: lower = more like ice
+  grip: 13,              // how fast sideways sliding is killed: lower = more like ice
+  cornerKeep: 0.62,      // share of the speed lost to tyres scrubbing in an ordinary corner that you get back
   airGrip: 0.3,
-  gripRecovery: 0.20,   // tyres progressively regain their bite on drift release
+  gripRecovery: 0.16,   // tyres progressively regain their bite on drift release
 
   // drifting
   driftMinSpeed: 9,      // must be going this fast to start a drift
-  driftGrip: 2.1,        // grip while drifting: higher = tighter drifts
+  driftGrip: 2.35,       // grip while drifting: higher = tighter drifts
   driftWide: 0.45,       // grip multiplier when steering out of the drift
   driftTight: 1.2,       // grip multiplier when steering into it
   driftAngleMin: 0.44,   // slide angle steering out (0.44 = 25 degrees)
@@ -52,9 +57,14 @@ export const TUNING = {
 
   // tricks, starts and slipstream
   trickAir: 0.3,         // a jump must last this long (seconds) to count as a trick
-  trickEarly: 0.08,      // but you can press drift for it this soon after take-off
-  trickSpeed: 8,         // boost when you land a trick
+  trickEarly: 0.05,      // but you can press drift for it this soon after take-off
+  trickShort: 0.28,      // seconds a trick takes at least...
+  trickLong: 0.42,       // ...and at most, so a big jump has room for the next one
+  trickLink: 0.16,       // press again this close to the end of a trick and the next one follows on perfectly
+  trickSpeed: 8,         // boost when you land one trick
   trickTime: 0.8,
+  trickMore: 2.2,        // extra boost speed for each step of the combo multiplier above x1
+  trickMost: 14,         // but never more than this
   rocketSpeed: 11,       // boost for a perfect rocket start
   rocketTime: 1.2,
   spinTime: 0.9,         // seconds spinning out after a botched start
@@ -69,8 +79,10 @@ export const TUNING = {
   springDamping: 27,
   groundReach: 0.35,     // how far below the wheels still counts as touching the ground
   alignSpeed: 11,        // how quickly the car tilts to match the slope
-  airSteer: 0.8,         // slight air control
-  maxRise: 14,           // fastest upward speed, so nothing can launch you into the sky
+  airSteer: 1.15,        // turn rate in the air: enough to line up a landing
+  landKeep: 0.45,        // seconds after a landing where speed isn't lost while the wheels straighten up
+  launchKeep: 1,         // share of the ramp's own climb you take off with
+  maxRise: 11.5,           // fastest upward speed, so nothing can launch you into the sky
 
   // off the road and boost pads
   grassSpeed: 0.5,       // share of top speed left on the grass (boosting ignores this)
@@ -88,8 +100,8 @@ export const TUNING = {
 
   // walls
   wallRadius: 0.8,       // size of the car when touching walls
-  wallBounce: 0.3,
-  wallScrape: 0.35,      // share of speed lost in a full-on hit
+  wallBounce: 0.25,
+  wallScrape: 0.24,      // share of speed lost in a full-on hit
 
   wheelX: 0.5,           // where the four ground rays are
   wheelZ: 0.6,
@@ -109,8 +121,10 @@ export const SURFACES = {
 
 const UP = new THREE.Vector3(0, 1, 0);
 const SPINNING = { throttle: 0, brake: 0, steer: 0, drift: false };
+const GEARS = [0.24, 0.44, 0.64, 0.84, 1.18]; // share of top speed where each gear ends
 const CORNERS = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
 const RAY_UP = 0.8;
+const NO_COMBO = Object.freeze({ names: Object.freeze([]), links: 0, multiplier: 0 });
 
 export const damp = (from, to, rate, dt) => to + (from - to) * Math.exp(-rate * dt);
 export const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -172,6 +186,12 @@ export class Car {
     this.airTime = 0;
     this.trick = 0;         // tricks done in this jump
     this.trickLeft = 0;     // seconds until the running trick is finished
+    this.trickQueued = null; // pressed again before it was
+    this.trickName = null;  // the one going on, for ghosts and friends online
+    this.trickSide = 1;
+    this.combo = NO_COMBO;
+    this.lastRise = 0;      // how fast the ground was climbing under the wheels
+    this.recoverLeft = 0;
     this.spinLeft = 0;
     this.hazardCooldown = 0;
     this.padCooldown = 0;
@@ -184,7 +204,7 @@ export class Car {
 
   get speed() { return Math.hypot(this.velocity.x, this.velocity.z); }
   get topSpeed() { return TUNING.topSpeed * this.stats.topSpeed * this.pace; }
-  get tier() { return TUNING.boostCharge.filter((t) => this.charge >= t).length; } // 0 to 3
+  get tier() { const { boostCharge } = TUNING; let n = 0; while (n < boostCharge.length && this.charge >= boostCharge[n]) n++; return n; } // 0 to 3
 
   // after falling off: hang under a rescue balloon for a moment, lowered onto the road
   carry(seconds, lift) {
@@ -213,7 +233,8 @@ export class Car {
       this.heading = wrapAngle(this.heading + (this.spinDirection ?? 1) * dt * 13 * Math.max(0, this.spinLeft / T.spinTime));
     }
     const turningIn = Math.abs(input.steer) > Math.abs(this.steer) || input.steer * this.steer < 0;
-    this.steer = damp(this.steer, input.steer, turningIn ? T.steerIn : T.steerOut, dt);
+    this.steer = damp(this.steer, input.steer, input.device === 'gamepad' ? T.steerStick : turningIn ? T.steerIn : T.steerOut, dt);
+    this.recoverLeft = Math.max(0, this.recoverLeft - dt);
 
     const oldVx = this.velocity.x, oldVz = this.velocity.z;
     this.powerPedal = damp(this.powerPedal, input.throttle, input.throttle > this.powerPedal ? 20 : 14, dt);
@@ -250,7 +271,8 @@ export class Car {
     this.hopTime -= dt;
     this.normal.set(0, 0, 0);
     if (this.hopTime <= 0) {
-      for (const [i, [cx, cz]] of CORNERS.entries()) {
+      for (let i = 0; i < 4; i++) {
+        const cx = CORNERS[i][0], cz = CORNERS[i][1];
         const x = cx * T.wheelX * cos + cz * T.wheelZ * sin;
         const z = -cx * T.wheelX * sin + cz * T.wheelZ * cos;
         const hit = world.raycastDown(p.x + x, p.y + RAY_UP, p.z + z, reach);
@@ -269,24 +291,25 @@ export class Car {
     const wasGrounded = this.grounded;
     this.grounded = hits > 0;
     if (!this.grounded) {
+      // off the end of a ramp: leave with all of its climb, whatever the springs were doing just then
+      if (wasGrounded && this.hopTime <= -dt && this.lastRise > 1.5) v.y = Math.min(T.maxRise, Math.max(v.y, this.lastRise * T.launchKeep));
       this.airTime += dt;
       for (let i = 0; i < 4; i++) this.wheelTravel[i] = damp(this.wheelTravel[i], -0.09, 10, dt);
       v.y = Math.min(v.y - T.gravity * dt, T.maxRise);
       return;
     }
+    if (this.airTime > 0.2) this.keepTime = Math.max(this.keepTime, T.landKeep);
     this.airTime = 0;
-    if (this.trick) {
-      this.trick = 0;
-      this.boost(T.trickSpeed, T.trickTime);
-      this.events.push({ type: 'trickland', power: T.trickSpeed });
-    }
+    if (this.trick) this.landTricks();
     this.rough = rough / hits;
     this.surfaceSpeed = speed / hits;
     this.surfaceGrip = grip / hits;
-    this.surface = Object.keys(counts).reduce((a, b) => (counts[a] >= counts[b] ? a : b));
+    let most = -1;
+    for (const key in counts) if (counts[key] > most) { most = counts[key]; this.surface = key; }
     this.normal.normalize();
     const gap = height / hits - p.y;
     const slopeRise = -(this.normal.x * v.x + this.normal.z * v.z) / this.normal.y;
+    this.lastRise = slopeRise;
     if (!wasGrounded) {
       const impact = slopeRise - v.y;
       if (impact > 2.5) this.events.push({ type: 'land', power: impact });
@@ -294,7 +317,7 @@ export class Car {
     }
     // the spring may push up hard but only pull down gently, so crests and ramps let you fly
     const pull = gap * T.springStrength - (v.y - slopeRise) * T.springDamping;
-    v.y = Math.min(v.y + Math.max(pull, -T.gravity * 1.5) * dt, T.maxRise);
+    v.y = Math.min(v.y + Math.max(pull, -T.gravity * 1.5) * dt, Math.max(T.maxRise, slopeRise));
     if (gap > 0.2) p.y += gap - 0.2; // never sink far into the ground
   }
 
@@ -329,15 +352,16 @@ export class Car {
     this.driftHeld = input.drift;
     this.keepTime -= dt;
     this.gripLeft = Math.max(0, this.gripLeft - dt);
-    this.trickLeft = this.grounded ? 0 : Math.max(0, this.trickLeft - dt);
-    if (pressed && !this.grounded && this.airTime > T.trickEarly && !this.trickLeft && this.hopTime <= 0) {
-      const air = this.airLeft(world);
-      if (this.trick ? air > 0.35 : this.airTime + air > T.trickAir) { // a long jump has room for more than one; the landing boost stays the same
-        this.trick++;
-        this.trickLeft = trickTime(air);
-        this.events.push({ type: 'trick', power: 1, air, steer: input.steer });
-      }
-    }
+    const wasLeft = this.trickLeft;
+    this.trickLeft = this.grounded ? 0 : Math.max(0, wasLeft - dt);
+    if (wasLeft && !this.trickLeft) { this.trickName = null; this.trickEnded = this.airTime; }
+    const special = !!input.special && !this.specialHeld;
+    this.specialHeld = !!input.special;
+    if (!this.grounded && this.hopTime <= 0 && (pressed || special) && this.airTime > T.trickEarly) {
+      const wish = { steer: input.wish ?? input.steer, front: input.front ?? 0, special };
+      if (this.trickLeft) this.trickQueued = { ...wish, link: this.trickLeft < T.trickLink * 1.5 }; // pressed a bit early: it follows on
+      else this.startTrick(wish, this.trick > 0 && this.airTime - this.trickEnded < T.trickLink, world);
+    } else if (this.trickQueued && !this.trickLeft && !this.grounded) this.startTrick(this.trickQueued, this.trickQueued.link, world);
     if (pressed && this.grounded) {
       this.wantsDrift = true;
       this.velocity.y += T.hop;
@@ -361,6 +385,34 @@ export class Car {
     else if (this.grounded) this.charge += dt * this.stats.drift * lerp(T.driftChargeOut, T.driftChargeIn, this.driftTightness);
   }
 
+  // Only starts when it is certain to be over before the wheels touch down, so a trick can never end in a crash.
+  startTrick(wish, link, world) {
+    const T = TUNING, air = this.airLeft(world);
+    this.trickQueued = null;
+    if (this.trick ? air < T.trickShort + 0.03 : this.airTime + air <= T.trickAir) return false;
+    const names = this.trick ? this.combo.names : [], name = pickTrick({ ...wish, air, signature: this.signature }, names);
+    this.trick++;
+    this.trickLeft = trickTime(air);
+    this.trickName = name;
+    this.trickSide = Math.sign(wish.steer) || (this.trick % 2 ? 1 : -1);
+    // another one is worth half again, something new a bit more, and a perfectly timed one a bit more than that
+    const last = names.length ? this.combo.multiplier : 0, fresh = !names.includes(name);
+    const multiplier = names.length ? last + (fresh ? 0.5 : 0.2) + (link ? 0.25 : 0) : 1;
+    this.combo = { names: [...names, name], links: (names.length ? this.combo.links : 0) + (link ? 1 : 0), multiplier };
+    this.events.push({ type: 'trick', power: 1, name, side: this.trickSide, length: this.trickLeft, combo: this.trick, link: !!link && names.length > 0, multiplier });
+    return true;
+  }
+
+  landTricks() {
+    const T = TUNING, { multiplier, names } = this.combo;
+    this.trick = 0;
+    this.trickName = this.trickQueued = null;
+    this.trickLeft = 0;
+    const power = Math.min(T.trickMost, T.trickSpeed + T.trickMore * (multiplier - 1));
+    this.boost(power, T.trickTime + 0.2 * Math.min(3, multiplier - 1));
+    this.events.push({ type: 'trickland', power, names, multiplier, count: names.length });
+  }
+
   // 0 = steering out of the drift, 1 = steering into it
   get driftTightness() { return clamp((this.steer * this.drifting + 1) / 2, 0, 1); }
 
@@ -381,14 +433,14 @@ export class Car {
   // and revs that respond to throttle, wheel slip and shifts instead of monotonically following speed.
   updateEngine(input, dt) {
     const pace = this.speed / this.topSpeed;
-    const limits = [0.30, 0.56, 0.81, 1.15];
+    const limits = GEARS;
     this.shiftLeft = Math.max(0, this.shiftLeft - dt);
     if (this.grounded && !this.shiftLeft) {
       const before = this.gear;
-      if (this.gear < 4 && pace > limits[this.gear - 1]) this.gear++;
+      if (this.gear < limits.length && pace > limits[this.gear - 1]) this.gear++;
       else if (this.gear > 1 && pace < limits[this.gear - 2] - 0.09) this.gear--;
       if (before !== this.gear) {
-        this.shiftLeft = 0.13;
+        this.shiftLeft = 0.1;
         if (this.speed > 5) this.events.push({ type: 'shift', power: this.gear });
       }
     }
@@ -410,6 +462,7 @@ export class Car {
     const impact = Math.max(0, -(this.velocity.x * nx + this.velocity.z * nz));
     if (this.speed < 3) return;
     this.hazardCooldown = 1.1;
+    this.recoverLeft = TUNING.recoverTime;
     this.velocity.x *= 1 - slow;
     this.velocity.z *= 1 - slow;
     if (spin && impact > 2) this.spinOut(Math.sign(Math.sin(this.heading) * nz - Math.cos(this.heading) * nx) || 1);
@@ -419,6 +472,7 @@ export class Car {
   spinOut(direction = 1) {
     if (this.drifting) this.endDrift(false);
     this.spinLeft = TUNING.spinTime * (this.ease ? this.ease.spin : 1);
+    this.recoverLeft = this.spinLeft + TUNING.recoverTime;
     this.spinDirection = direction;
     this.wantsDrift = false;
     this.keepTime = 0;
@@ -458,7 +512,7 @@ export class Car {
       this.heading += this.yawRate * dt;
     }
     if (!this.grounded && this.spinLeft <= 0 && this.speed > 3 && !this.drifting) {
-      const steer = this.steer * T.airSteer * dt * 0.65;
+      const steer = this.steer * T.airSteer * dt * 0.8;
       const x = v.x, z = v.z;
       v.x = x * Math.cos(steer) + z * Math.sin(steer);
       v.z = z * Math.cos(steer) - x * Math.sin(steer);
@@ -490,11 +544,11 @@ export class Car {
         forward = Math.min(0.1, forward + T.brake * input.throttle * dt);
       } else if (input.throttle > 0 && speed < top) {
         const push = T.acceleration * stats.acceleration * (1 - (speed / top) ** T.accelerationCurve);
-        forward += push * this.powerPedal * (this.shiftLeft > 0 ? 0.72 : 1) * dt;
+        forward += push * this.powerPedal * (this.shiftLeft > 0 ? 0.8 : 1) * (this.recoverLeft > 0 ? T.recover : 1) * dt;
       } else if (input.throttle === 0) {
         forward = approach(forward, 0, T.coast * dt);
       }
-      if (speed > top) forward = Math.max(forward - lerp(T.overspeedDrag, T.grassDrag, this.rough) * dt, Math.min(forward, top));
+      if (speed > top) forward = Math.max(forward - lerp(T.overspeedDrag + (speed - top) * T.overspeedEase, T.grassDrag, this.rough) * dt, Math.min(forward, top));
     }
 
     let grip = T.airGrip;
@@ -511,8 +565,9 @@ export class Car {
     }
     const before = Math.hypot(forward, sideways);
     sideways *= Math.exp(-grip * dt);
-    if (this.grounded && forward > 0 && (this.drifting || this.keepTime > 0)) {
-      forward += (before - Math.hypot(forward, sideways)) * T.driftSpeedKeep;
+    if (this.grounded && forward > 0 && this.spinLeft <= 0) {
+      const sliding = this.drifting || this.keepTime > 0;
+      forward += (before - Math.hypot(forward, sideways)) * (sliding ? T.driftSpeedKeep : T.cornerKeep);
     }
 
     v.x = sin * forward + cos * sideways;
@@ -534,6 +589,7 @@ export class Car {
     const hardness = clamp(into / this.topSpeed, 0, 1);
     v.x *= 1 - T.wallScrape * hardness;
     v.z *= 1 - T.wallScrape * hardness;
+    if (into > 4) this.recoverLeft = T.recoverTime;
     if (into > 1.5) this.events.push({ type: 'hit', power: into });
     if (this.drifting && into > 6) this.endDrift(false);
     // glancing hits turn the nose along the wall, so you slide on instead of sticking
@@ -571,34 +627,68 @@ export function bump(a, b) {
   if (closing > 2) for (const car of [a, b]) car.events.push({ type: 'bump', power: closing });
 }
 
-// How long a trick takes with this much air left: always over before the wheels touch down.
-const trickTime = (air) => clamp(air - 0.04, 0.28, 0.78);
+// How long a trick takes with this much air left: always over before the wheels touch down, and a big jump keeps room for more.
+const trickTime = (air) => clamp(air - 0.05, TUNING.trickShort, TUNING.trickLong);
 
 // Every trick: turn(p, side) is how the whole kart moves (x, y, z angles; p goes 0..1 with a small wind-up below 0),
 // body(w, side, u) what the driver does meanwhile (w fades in and out, see DriverPose.update for the names).
+// air: seconds of jump it needs. by: only this driver does it, with the special button or without a direction.
 const TAU = Math.PI * 2, swing = (p) => Math.sin(p * Math.PI);
+const arm = (side) => (side > 0 ? 'L' : 'R');
 export const TRICKS = {
-  barrel: { air: 0.42, turn: (p, side) => [0, 0, -side * TAU * p], // tucked in tight
+  frontflip: { name: 'Front Flip', air: 0.4, turn: (p) => [TAU * p, 0, 0], // tucked in like a ball
+    body: (w) => ({ pitch: 0.55 * w, headPitch: 0.45 * w, lift: -0.03 * w }) },
+  backflip: { name: 'Backflip', air: 0.4, turn: (p) => [-TAU * p, 0, 0], // thrown back, feet up, one paw in the air
+    body: (w, side) => ({ pitch: -0.5 * w, headPitch: -0.75 * w, kick: w, lift: 0.05 * w, hands: { [arm(side)]: [w, 'up'] } }) },
+  barrel: { name: 'Barrel Roll', air: 0.36, turn: (p, side) => [0, 0, -side * TAU * p], // tucked in tight
     body: (w, side) => ({ pitch: 0.5 * w, lift: -0.02 * w, headYaw: side * 0.5 * w, headPitch: 0.15 * w, knee: side * w }) },
-  backflip: { air: 0.48, turn: (p) => [-TAU * p, 0, 0], // thrown back, feet up, one paw in the air
-    body: (w, side) => ({ pitch: -0.5 * w, headPitch: -0.75 * w, kick: w, lift: 0.05 * w, hands: { [side > 0 ? 'L' : 'R']: [w, 'up'] } }) },
-  spin: { air: 0.36, turn: (p, side) => [0.16 * swing(p), side * TAU * p, side * 0.3 * swing(p)], // arms out like a plane
+  spin: { name: '360 Spin', air: 0.34, turn: (p, side) => [0.16 * swing(p), side * TAU * p, side * 0.3 * swing(p)], // arms out like a plane
     body: (w, side) => ({ pitch: -0.12 * w, roll: -side * 0.25 * w, lift: 0.09 * w, headPitch: 0, hands: { L: [w, 'wide'], R: [w, 'wide'] } }) },
-  corkscrew: { air: 0.55, turn: (p, side) => [-0.45 * swing(p), side * 0.6 * Math.sin(TAU * p), -side * TAU * p], // standing, one arm out
-    body: (w, side) => ({ pitch: 0.2 * w, roll: -side * 0.3 * w, lift: 0.14 * w, headYaw: side * 0.6 * w, hands: { [side > 0 ? 'L' : 'R']: [w, 'wide'] } }) },
-  tailwhip: { air: 0, turn: (p, side) => [0.1 * swing(p), side * 1.15 * swing(p), side * 0.5 * swing(p)], // kart kicked out sideways, paw reaching for the road
-    body: (w, side) => ({ roll: -side * 0.55 * w, slide: side * 0.06 * w, lift: 0.08 * w, headRoll: -side * 0.15 * w, headYaw: -side * 0.7 * w, knee: side * w, hands: { [side > 0 ? 'L' : 'R']: [w, 'down'] } }) },
-  showoff: { air: 0, turn: (p, side) => [-0.42 * swing(p), 0, side * 0.12 * swing(p)], // standing up, both fists in the air
+  corkscrew: { name: 'Corkscrew', air: 0.46, turn: (p, side) => [-0.45 * swing(p), side * 0.6 * Math.sin(TAU * p), -side * TAU * p], // standing, one arm out
+    body: (w, side) => ({ pitch: 0.2 * w, roll: -side * 0.3 * w, lift: 0.14 * w, headYaw: side * 0.6 * w, hands: { [arm(side)]: [w, 'wide'] } }) },
+  tailwhip: { name: 'Tail Whip', air: 0, turn: (p, side) => [0.1 * swing(p), side * 1.15 * swing(p), side * 0.5 * swing(p)], // kart kicked out sideways, paw reaching for the road
+    body: (w, side) => ({ roll: -side * 0.55 * w, slide: side * 0.06 * w, lift: 0.08 * w, headRoll: -side * 0.15 * w, headYaw: -side * 0.7 * w, knee: side * w, hands: { [arm(side)]: [w, 'down'] } }) },
+  showoff: { name: 'Show-Off', air: 0, turn: (p, side) => [-0.42 * swing(p), 0, side * 0.12 * swing(p)], // standing up, both fists in the air
     body: (w) => ({ pitch: -0.22 * w, headPitch: -0.4 * w, lift: 0.17 * w, shift: 0.04 * w, hands: { L: [w, 'up'], R: [w, 'up'] } }) },
+  // ---- everybody's own
+  pounce: { name: 'Biscuit Pounce', by: 'cat', air: 0, turn: (p, side) => [0.55 * Math.sin(TAU * p), side * 0.35 * swing(p), 0], // down, up and at them with both paws
+    body: (w, side, u) => ({ pitch: 0.4 * w, headPitch: -0.45 * w, lift: 0.13 * w, shift: 0.06 * w * u, hands: { L: [w, 'wide'], R: [w, 'up'] } }) },
+  flop: { name: 'Belly Flop', by: 'dog', air: 0.3, turn: (p, side) => [0.35 * swing(p), 0, side * 0.7 * Math.sin(TAU * p)], // everything out to the side, ears last
+    body: (w, side) => ({ pitch: 0.3 * w, roll: side * 0.35 * w, headRoll: -side * 0.5 * w, lift: 0.12 * w, hands: { L: [w, 'wide'], R: [w, 'wide'] } }) },
+  rattle: { name: 'Bone Rattler', by: 'skeleton', air: 0.34, turn: (p, side) => [0.12 * Math.sin(TAU * 3 * p), side * TAU * p, 0.16 * Math.sin(TAU * 4 * p) * swing(p)], // shakes all the way round
+    body: (w, side, u) => ({ roll: 0.3 * w * Math.sin(u * 40), headYaw: 0.7 * w * Math.sin(u * 30), headRoll: 0.4 * w * Math.sin(u * 36), hands: { L: [w, 'up'], R: [w, 'down'] } }) },
+  wrench: { name: 'Wrench Turn', by: 'elf', air: 0.44, turn: (p, side) => [-TAU * p, side * 0.9 * swing(p), 0], // a backflip tightened a quarter turn
+    body: (w, side) => ({ pitch: -0.3 * w, headPitch: -0.4 * w, roll: -side * 0.35 * w, lift: 0.1 * w, hands: { [arm(side)]: [w, 'wide'] } }) },
+  kickflip: { name: 'Kickflip', by: 'toucan', air: 0.36, turn: (p, side) => [-0.25 * swing(p), side * 0.4 * swing(p), side * TAU * p], // the board trick, with a kart
+    body: (w, side) => ({ pitch: 0.15 * w, lift: 0.17 * w, roll: side * 0.2 * w, headPitch: 0.35 * w, knee: -side * w, hands: { L: [w, 'wide'], R: [w, 'wide'] } }) },
+  snooze: { name: 'Power Nap', by: 'sloth', air: 0, turn: (p, side) => [-0.6 * swing(p), 0, side * 0.35 * swing(p)], // lies right back with his feet up
+    body: (w, side) => ({ pitch: -0.62 * w, headPitch: -0.5 * w, headRoll: side * 0.4 * w, kick: w, lift: 0.03 * w, hands: { [arm(side)]: [w, 'down'] } }) },
+  flex: { name: 'Chad Flex', by: 'frog', air: 0.34, turn: (p, side) => [-0.2 * swing(p), side * TAU * p, 0], // once round so that everybody sees it
+    body: (w) => ({ pitch: -0.28 * w, headPitch: -0.2 * w, lift: 0.19 * w, shift: 0.05 * w, hands: { L: [w, 'up'], R: [w, 'up'] } }) },
+  saucer: { name: 'Flying Saucer', by: 'otter', air: 0.4, turn: (p, side) => [0.3 * Math.sin(TAU * p), side * TAU * p, 0.3 * (Math.cos(TAU * p) - 1) * 0.5], // round, wobbling like a plate
+    body: (w) => ({ pitch: -0.1 * w, lift: 0.12 * w, headPitch: -0.3 * w, hands: { L: [w, 'wide'], R: [w, 'wide'] } }) },
+  tornado: { name: 'Tabby Tornado', by: 'starsky', air: 0.42, turn: (p, side) => [-0.3 * swing(p), side * 1.1 * swing(p), -side * TAU * p], // rolls with his tail thrown right round
+    body: (w, side) => ({ pitch: 0.45 * w, headYaw: side * 0.6 * w, lift: 0.04 * w, knee: side * w, hands: { [arm(-side)]: [w, 'wide'] } }) },
 };
+export const TRICK_LIST = Object.keys(TRICKS); // their numbers in recordings and online: only ever add at the end
+export const signatureOf = (driver) => TRICK_LIST.find((name) => TRICKS[name].by === driver) ?? null;
 
-// Steering picks a barrel roll that way; otherwise the show changes every time, as big as the jump has room for.
-export function pickTrick({ air = 0.6, steer = 0 } = {}, last) {
-  const fits = Object.keys(TRICKS).filter((name) => name !== last && TRICKS[name].air <= air);
-  if (Math.abs(steer) > 0.4 && fits.includes('barrel')) return 'barrel';
-  const big = fits.filter((name) => TRICKS[name].air > 0 && name !== 'barrel');
-  const from = big.length ? big : fits;
-  return from[Math.floor(Math.random() * from.length)];
+// Sideways: a roll that way. Forward or back: a flip. Both at once: something fancier. No direction, or the special
+// button: the driver's own trick. When the jump is too short for it, or it was just done, the next best thing.
+export function pickTrick({ air = 0.6, steer = 0, front = 0, special = false, signature = null } = {}, before = []) {
+  const sideways = Math.abs(steer) > 0.4, wishes = [];
+  if (special && signature) wishes.push(signature);
+  if (sideways && front < -0.4) wishes.push('spin', 'corkscrew');
+  else if (sideways) wishes.push('barrel', 'corkscrew', 'spin');
+  else if (front > 0.4) wishes.push('frontflip');
+  else if (front < -0.4) wishes.push('backflip');
+  if (signature) wishes.push(signature);
+  wishes.push('spin', 'backflip', 'barrel', 'frontflip', 'corkscrew', 'tailwhip', 'showoff');
+  const last = before.at?.(-1), fits = wishes.filter((name) => TRICKS[name].air <= air);
+  // the first wish may come round again if that's what was asked for, but never by itself
+  const asked = special || sideways || Math.abs(front) > 0.4;
+  if (asked && fits[0] === wishes[0]) return fits[0];
+  return fits.find((name) => name !== last && !before.includes(name)) ?? fits.find((name) => name !== last) ?? 'showoff';
 }
 
 const smooth = THREE.MathUtils.smoothstep;
@@ -674,14 +764,14 @@ export class CarView {
   }
 
   trick(event = {}) {
-    const name = this.lastTrick = pickTrick(event, this.lastTrick);
-    this.move = { name, side: Math.sign(event.steer) || (Math.random() < 0.5 ? 1 : -1), time: 0, length: trickTime(event.air ?? 0.6) };
+    const name = TRICKS[event.name] ? event.name : pickTrick(event);
+    this.move = { name, side: event.side || Math.sign(event.steer) || 1, time: 0, length: event.length ?? trickTime(event.air ?? 0.6) };
     this.squashSpeed = 0.7;
   }
   cheer() { this.cheerLeft = 0.6; }
   flinch() { this.flinchLeft = 0.4; }
 
-  land(power) { this.ragdoll.knock(power * 0.6); this.squashSpeed = -Math.min(power * 0.12, 1.8); }
+  land(power) { this.ragdoll.knock(power * 0.6); this.squashSpeed = -Math.min(power * 0.16, 2.3); } // down on its springs, and up again
   kick(power) { this.squashSpeed = Math.min(0.35 + power * 0.04, 0.9); } // a boost starting stretches the kart
   hop() { this.squashSpeed = 0.5; }
   impact(power) { this.recoilSpeed = Math.min(4, power * 0.22); this.ragdoll.knock(power); }
@@ -809,20 +899,20 @@ export class CarView {
       const p = u < 0.14 ? -0.03 * swing(u / 0.14) : smooth(u, 0.14, 1);
       turn(p, move.side).forEach((a, i) => { twist[i] = a; });
       const w = smooth(u, 0, 0.24) * (1 - smooth(u, 0.74, 1));
-      for (const [key, value] of Object.entries(act(w, move.side))) body[key] = key === 'hands' ? value : value + (body[key] ?? 0) * (1 - w);
+      for (const [key, value] of Object.entries(act(w, move.side, u))) body[key] = key === 'hands' ? value : value + (body[key] ?? 0) * (1 - w);
       share = 1 - w * 0.7;
       if (u === 1) this.move = null;
     }
     this.ragdoll.apply(body, share);
     // karts far away move their arms and legs a little less often; nobody can tell, and it saves a lot on slow computers
     this.poseOwed = (this.poseOwed ?? 0) + dt;
-    const posed = !this.poseEvery || (this.poseTurn = ((this.poseTurn ?? 0) + 1) % this.poseEvery) === 0;
-    if (posed) { this.pose.update(body, this.poseOwed); this.poseOwed = 0; }
+    const posed = !this.unseen && (!this.poseEvery || (this.poseTurn = ((this.poseTurn ?? 0) + 1) % this.poseEvery) === 0);
+    if (posed) { this.pose.update(body, Math.min(0.1, this.poseOwed)); this.poseOwed = 0; }
 
     // Everything turns around the middle of the kart and is then held up so nothing ever goes below the wheels.
     this.rig.quaternion.setFromEuler(spun.set(twist[0] + this.nose, twist[1], twist[2] + this.tilt));
     let low = !posed && !this.move && !this.air ? 0 : this.pose.lowest(this.rig.quaternion, this.middle);
-    for (const corner of this.corners) low = Math.min(low, point.subVectors(corner, this.middle).applyQuaternion(this.rig.quaternion).y + this.middle.y);
+    if (!this.unseen) for (const corner of this.corners) low = Math.min(low, point.subVectors(corner, this.middle).applyQuaternion(this.rig.quaternion).y + this.middle.y);
     this.rig.position.copy(this.middle).sub(point.copy(this.middle).applyQuaternion(this.rig.quaternion));
     this.rig.position.y += Math.max(0, -low);
 

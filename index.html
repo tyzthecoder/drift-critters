@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Drift Critters</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
-<link rel="stylesheet" href="style.css?v=20261222-pick">
+<link rel="stylesheet" href="style.css?v=20261222-fast">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
@@ -32,6 +32,7 @@
   </div>
 </div>
 <div id="message" role="status"></div>
+<div id="tricks" aria-hidden="true"><b id="trick-name"></b><span id="trick-list"></span><i id="trick-times"></i></div>
 <div id="touch-controls" hidden aria-label="Touch driving controls">
   <div class="touch-utilities">
     <button type="button" data-touch-group="look" data-touch="lookBack" aria-label="Hold to look behind">Rear</button>
@@ -208,11 +209,6 @@
       </div>
     </div>
     <label class="host-only">Mode <select id="online-mode"><option value="single">Single race</option><option value="gp">Grand Prix</option><option value="drift">Drift Challenge</option></select></label>
-    <div id="online-ballot" hidden>
-      <div class="vote-heading"><h3 id="vote-title">Vote for a track</h3><b id="vote-clock" aria-live="off"></b></div>
-      <div id="vote-choices"></div>
-      <p id="vote-status" role="status"></p>
-    </div>
     <ul id="online-players"></ul>
     <p id="online-wait" role="status">Waiting for the host to start...</p>
     <div class="row host-only" id="online-start-race"><button class="go" data-do="startonline">Start race</button></div>
@@ -220,6 +216,18 @@
   </div>
   <p id="online-error"></p>
   <button data-do="leave">Back</button>
+</section>
+
+<section class="screen" id="vote" hidden>
+  <header class="vote-top">
+    <div><small id="vote-mode"></small><h2 id="vote-title">Vote for a map</h2></div>
+    <p id="vote-status" role="status"></p>
+    <b id="vote-clock" aria-live="off"></b>
+  </header>
+  <div id="vote-filters" role="group" aria-label="Show"></div>
+  <div id="vote-scroll"><div id="vote-grid"></div></div>
+  <footer class="vote-foot"><button data-do="leave">Leave lobby</button><small>One vote each. Most votes wins, a tie is drawn at random.</small></footer>
+  <div id="vote-reveal" hidden><img id="reveal-image" alt=""><div id="reveal-text"><small id="reveal-why"></small><b id="reveal-name"></b><span id="reveal-blurb"></span></div><div id="reveal-line"></div></div>
 </section>
 
 <section class="screen" id="settings" hidden>
@@ -239,7 +247,9 @@
   <table class="controls"><tbody>
     <tr><td></td><td>Keyboard</td><td>Gamepad</td></tr>
     <tr><td>Drive</td><td>W A S D / arrows</td><td>Stick, RT or A to go, LT or B to brake</td></tr>
-    <tr><td>Drift and trick</td><td>Space or Shift</td><td>RB, LB or X</td></tr>
+    <tr><td>Drift</td><td>Space or Shift</td><td>RB, LB or X</td></tr>
+    <tr><td>Trick, in the air</td><td>Drift + a direction</td><td>Drift + left stick</td></tr>
+    <tr><td>Your driver's own trick</td><td>E</td><td>X</td></tr>
     <tr><td>Back on the road</td><td>R</td><td>Y</td></tr>
     <tr><td>Look behind</td><td>C (hold)</td><td>Left stick click</td></tr>
     <tr><td>Pause</td><td>Esc</td><td>Start</td></tr>
@@ -288,7 +298,7 @@
 // Starts the game, and never leaves you with an empty page. Browsers that can't load modules by name (older consoles) or can't
 // reach the three.js download get js/old-browsers.js: the same game in one file. Plain old JavaScript here, so it runs everywhere.
 (function () {
-  var v = '?v=20261222-pick', fallback = false;
+  var v = '?v=20261222-fast', fallback = false;
   function tell(title, text) {
     var box = document.getElementById('loading');
     box.hidden = false; box.style.background = '#2f2836';

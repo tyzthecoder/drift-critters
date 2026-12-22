@@ -109,6 +109,16 @@ export class Particles {
     }
   }
 
+  // gold and coloured bits flying out, more of them for bigger combos
+  stars(position, amount) {
+    this.point.copy(position).setY(position.y + 0.6);
+    const n = Math.min(26, 6 + amount * 4);
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2;
+      this.spawn(this.point, Math.sin(a) * 5 + r() * 2, 2.5 + Math.random() * 3, Math.cos(a) * 5 + r() * 2, i % 3 ? SPARKS[Math.min(3, amount)] : FLAMES[0], 0.1, 0.45, 9);
+    }
+  }
+
   land(position) { this.ring(position, SMOKE, 10, 4, 0.14); }
 
   hit(position) {

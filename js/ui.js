@@ -1,16 +1,16 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { TUNING } from './car.js?v=20261222-pick';
-import { TIER_COLORS } from './effects.js?v=20261222-pick';
-import { LAPS, POINTS } from './race.js?v=20261222-pick';
-import { driftOrder,driftPoints,cupOrder,roundStandings } from './online-modes.js?v=20261222-pick';
-import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261222-pick';
-import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261222-pick';
-import { defaultAssist } from './assist.js?v=20261222-pick';
-import { CUPS, TRACKS } from './tracks.js?v=20261222-pick';
-import * as worldTrials from './world-trials.js?v=20261222-pick';
-import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261222-pick';
-import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261222-pick';
-import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261222-pick';
+import { TUNING } from './car.js?v=20261222-fast';
+import { TIER_COLORS } from './effects.js?v=20261222-fast';
+import { LAPS, POINTS } from './race.js?v=20261222-fast';
+import { driftOrder,driftPoints,cupOrder,roundStandings } from './online-modes.js?v=20261222-fast';
+import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261222-fast';
+import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261222-fast';
+import { defaultAssist } from './assist.js?v=20261222-fast';
+import { CUPS, TRACKS } from './tracks.js?v=20261222-fast';
+import * as worldTrials from './world-trials.js?v=20261222-fast';
+import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261222-fast';
+import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261222-fast';
+import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261222-fast';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -205,14 +205,15 @@ export function submitRace(track, seconds) {
   return true;
 }
 // Solo time trials are a separate record from races with boosts from other racers.
-const legacyTrials = read('best-trials', {});
-const trials = read('best-trials-v2', {});
+// v3: since the faster driving of December 2026. Older times are kept and shown, but never ranked against new ones.
+const legacyTrials = { ...read('best-trials', {}), ...read('best-trials-v2', {}) };
+const trials = read('best-trials-v3', {});
 let trialBoard = loadTrialBoard();
 export const bestTrial = (track) => {
   const time = Math.min(trials[track] ?? Infinity, trialBoard[track]?.[0]?.time ?? Infinity);
   return Number.isFinite(time) ? time : undefined;
 };
-const legacyTrial = track => legacyTrials[track] ?? read(`ghost-${track}`, {})?.time;
+const legacyTrial = track => legacyTrials[track] ?? read(`ghost-v2-${track}`, {})?.time ?? read(`ghost-${track}`, {})?.time;
 export function submitTrialRun(track, run) {
   const result = rankTrial(trialBoard, track, run);
   trialBoard = result.board; saveTrialBoard(trialBoard);
@@ -221,7 +222,7 @@ export function submitTrialRun(track, run) {
 export function submitTrial(track, seconds) {
   if (bestTrial(track) <= seconds) return false;
   trials[track] = seconds;
-  write('best-trials-v2', trials);
+  write('best-trials-v3', trials);
   return true;
 }
 const driftRecords = read('best-drifts', {});
@@ -233,11 +234,8 @@ export function submitDrift(track, points) {
   return true;
 }
 // the time trial ghost: one recorded drive per track, saved only when it beats the last one
-export const loadGhost = (track) => {
-  const fresh = read(`ghost-v2-${track}`, {});
-  return fresh.frames?.length ? fresh : read(`ghost-${track}`, {});
-};
-export const saveGhost = (track, ghost) => write(`ghost-v2-${track}`, ghost);
+export const loadGhost = (track) => read(`ghost-v3-${track}`, {}); // an older one drives a slower kart over ramps that have moved
+export const saveGhost = (track, ghost) => write(`ghost-v3-${track}`, ghost);
 
 let replayAction = null;
 export const onReplayAction = action => { replayAction=action; };
@@ -297,6 +295,7 @@ export function refreshTrialBoard(track = boardTrack ?? settings.track) {
       if(request!==boardRequest)return;
       if(!Array.isArray(data.rows))throw Error('Invalid leaderboard response');
       render(data.rows);
+      if (data.version !== worldTrials.VERSION) $('trial-board-description').textContent = 'Worldwide · times from before the faster driving. New runs are saved on your device only.';
     }).catch(() => { if(request===boardRequest) $('trial-board-empty').textContent = 'Worldwide records are unavailable right now. Personal records still work.'; });
   } else render(trialBoard[plan.id] ?? []);
   const legacy = legacyTrial(plan.id);
@@ -357,7 +356,9 @@ const TIPS = [
   'Driving Assist in Settings helps with steering, drifts and corners. You can switch it any time.',
   'Steer into a drift to charge blue, orange, then purple sparks faster.',
   'Press accelerate just as the 2 shows for a rocket start. Too early and you spin!',
-  'Press drift in the air off a jump to do a trick, then land it for a boost.',
+  'Press drift in the air for a trick. Steer for a roll, push forward or back for a flip.',
+  'On a big jump, press drift again just as a trick ends: more tricks, more boost.',
+  'Every driver has a trick of their own. Press E, or X on a controller, in the air.',
   'Sit right behind someone to catch their slipstream.',
   'Cones, crates and fences go flying if you hit them, but they slow you down a bit.',
   'In Aviator Danger, the sharp path is faster but has no barriers.',
@@ -536,7 +537,7 @@ export function buildMenus(onDo, onChoice) {
   const next = () => onDo('next');
   const portrait = (b, d) => {
     const image = document.createElement('img');
-    image.src = `models/portraits/${d.id}.webp?v=20261222-pick`;
+    image.src = `models/portraits/${d.id}.webp?v=20261222-fast`;
     image.alt = ''; image.draggable = false; image.decoding = 'async';
     b.append(image, make('span', 'driver-name', d.name), make('small', 'driver-price'));
   };
@@ -614,6 +615,27 @@ export function prepareHud(track) {
   map = { picture, place, pen: $('minimap').getContext('2d') };
 }
 
+// ---- tricks: the name of the one you're doing, what came before it in this jump, and what it all multiplies to
+let tricksGone = 0;
+function pop(box, how) { box.classList.remove('pop', 'land', 'gone'); void box.offsetWidth; box.classList.add(how); }
+export function showTrick(name, { combo = 1, link = false, multiplier = 1 } = {}) {
+  const box = $('tricks'), list = $('trick-list');
+  if (combo === 1) list.replaceChildren();
+  else { const before = $('trick-name').textContent; if (before) list.append(make('span', '', before)); }
+  while (list.children.length > 4) list.firstElementChild.remove();
+  $('trick-name').textContent = name;
+  $('trick-times').textContent = combo > 1 ? `${link ? 'Perfect link! ' : ''}×${multiplier.toFixed(2).replace(/0$/, '')}` : '';
+  box.dataset.combo = Math.min(3, combo);
+  pop(box, 'pop');
+  tricksGone = performance.now() + 1600;
+}
+export function landTrick({ multiplier = 1, count = 1 } = {}) {
+  $('trick-times').textContent = count > 1 ? `Landed! ×${multiplier.toFixed(2).replace(/0$/, '')} boost` : 'Landed!';
+  pop($('tricks'), 'land');
+  tricksGone = performance.now() + 1100;
+}
+function tidyTricks(now) { if (tricksGone && (!now || performance.now() > tricksGone)) { tricksGone = 0; $('tricks').classList.remove('pop', 'land'); $('trick-name').textContent = ''; } }
+
 // The page is only touched where something changed: rewriting it all every frame cost phones more than the driving.
 const parts = {}, part = (id) => (parts[id] ??= $(id));
 let mapDrawn = 0;
@@ -622,6 +644,7 @@ function style(id, name, value) { const e = part(id), key = `was_${name}`; if (e
 function hide(id, hidden) { const e = part(id); if (e.hidden !== !!hidden) e.hidden = !!hidden; }
 export function updateHud(race) {
   if (performance.now() > hideAt || current === 'results') say('message', '');
+  tidyTricks(race && !current);
   const racer = race?.player;
   hide('hud', !racer || current === 'results' || current === 'loading' || current === 'spectate');
   if (!racer || current === "spectate") return;
@@ -648,7 +671,7 @@ export function updateHud(race) {
       : !stats.driftBoosts && !car.tier ? 'Steer into the slide to charge sparks'
       : !stats.driftBoosts ? 'Release drift to unleash a boost!'
       : !stats.purpleBoosts ? 'Nice! Hold a longer drift for purple sparks'
-      : !stats.tricks ? 'Press drift while airborne off a ramp for a trick'
+      : !stats.tricks ? 'Press drift in the air off a ramp for a trick'
       : 'Great work — try a clean lap or explore a shortcut';
     say('practice-tip', tip);
     say('practice-stats', `${stats.driftBoosts} drift boosts · ${stats.tricks} tricks · ${stats.rescues} resets`);
@@ -679,7 +702,7 @@ export function updateHud(race) {
   const drafting = !car.drifting && car.draft > 0.1 && car.boostLeft <= 0 && car.spinLeft <= 0;
   style('charge', 'width', `${Math.round(Math.min(1, drafting ? car.draft / TUNING.draftTime : car.charge / TUNING.boostCharge.at(-1)) * 100)}%`);
   style('charge', 'background', drafting ? '#9bdedb' : TIER_COLORS[car.tier]);
-  say('boost-label', car.spinLeft > 0 ? 'Recovering' : car.boostLeft > 0 ? 'BOOST!' : car.drifting ? ['Charging', 'Blue · release to boost', 'Orange · release to boost', 'Purple · max charge'][car.tier] : drafting ? 'Slipstream · stay behind' : 'Hold drift while turning');
+  say('boost-label', car.spinLeft > 0 ? 'Recovering' : !car.grounded && car.airTime > 0.15 && !(car.carryLeft > 0) ? (car.trick ? 'Drift again for a combo!' : 'Drift + a direction for a trick!') : car.boostLeft > 0 ? 'BOOST!' : car.drifting ? ['Charging', 'Blue · release to boost', 'Orange · release to boost', 'Purple · max charge'][car.tier] : drafting ? 'Slipstream · stay behind' : 'Hold drift while turning');
   style('boost-label', 'color', car.tier ? TIER_COLORS[car.tier] : '');
 
   if (performance.now() - mapDrawn < 45) return; // the little map moves slowly enough
@@ -766,8 +789,7 @@ export function fillOnlineModeResults(race,setup,result,players,coinsEarned,cupB
   // Before the host locks the result, show the live order, labeled provisional.
   const data=result??roundStandings(setup,race,players), finalCup=!!result&&result.final&&!drift;
   const rows=finalCup?cupOrder(data.rows,data.totals):data.rows;
-  const cup=CUPS.find(c=>c.id===setup.cup);
-  $('results-title').textContent=drift?'Drift Challenge':finalCup?cup.name+' · Final standings':`${cup.name} · Race ${setup.index+1}/${cup.tracks.length}`;
+  $('results-title').textContent=drift?'Drift Challenge':finalCup?'Grand Prix · Final standings':`Grand Prix · Race ${setup.index+1}/${setup.rounds} · ${race.track.plan.name}`;
   const headings=drift?['','Racer','Score','Time']:finalCup?['','Racer','Cup points']:['','Racer','Time','+','Total'];
   $('results-head').replaceChildren(...headings.map(t=>make('th','',t)));
   $('results-rows').replaceChildren(...rows.map((row,i)=>{

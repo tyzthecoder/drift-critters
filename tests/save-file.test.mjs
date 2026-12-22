@@ -17,12 +17,12 @@ test('portable saves omit private credentials and copy preferences and records',
  assert.equal(get(dest,'best-laps').city,42);assert.equal(get(dest,'world-profile').device,'other');
 });
 test('merges better records and highest progress, repeated imports are idempotent',()=>{
- const src=store({'best-laps':{city:55},'best-drifts':{city:500},'career-v1':{finishes:3,tracks:{city:{medal:3}}},'trial-board-v2':{city:[{time:120,lap:38,driver:'cat',vehicle:'kart',rescues:0}]}});
+ const src=store({'best-laps':{city:55},'best-drifts':{city:500},'career-v1':{finishes:3,tracks:{city:{medal:3}}},'trial-board-v3':{city:[{time:120,lap:38,driver:'cat',vehicle:'kart',rescues:0}]}});
  const dest=store({'best-laps':{city:44},'best-drifts':{city:200},'career-v1':{finishes:7,tracks:{city:{finishes:7,medal:1}}}});
  const raw=exportSave(src);importSave(raw,dest);importSave(raw,dest);
  assert.equal(get(dest,'best-laps').city,44);assert.equal(get(dest,'best-drifts').city,500);
  assert.equal(get(dest,'career-v1').finishes,7);assert.equal(get(dest,'career-v1').tracks.city.medal,3);
- assert.equal(get(dest,'trial-board-v2').city.length,1);
+ assert.equal(get(dest,'trial-board-v3').city.length,1);
 });
 test('rejects malformed values without partial writes, ignores unapproved keys',()=>{
  const dest=store({'best-laps':{city:44}});

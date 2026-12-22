@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { groundDetail } from './shading.js?v=20261222-pick';
+import { groundDetail } from './shading.js?v=20261222-fast';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -45,7 +45,20 @@ export class Builder {
   }
 }
 
-export const COLORED = groundDetail(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+const colored = () => groundDetail(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+export const COLORED = colored();
+
+// The same paint for things drawn many at once. It looks exactly alike, but the graphics chip needs another program for it, and
+// three.js works out all over again which one whenever one material goes back and forth between the two, many times a picture.
+// The same goes for the plain material that shadows are drawn with.
+const MANY = colored(), TINTED = colored(), SHADOW = { many: new THREE.MeshDepthMaterial(), bones: new THREE.MeshDepthMaterial() };
+export function sortMaterials(scene) {
+  scene.traverse((o) => {
+    if (o.isInstancedMesh && o.material === COLORED) o.material = o.instanceColor ? TINTED : MANY;
+    if (o.isInstancedMesh) o.customDepthMaterial ??= SHADOW.many;
+    else if (o.isSkinnedMesh) o.customDepthMaterial ??= SHADOW.bones;
+  });
+}
 
 // map coordinates in tracks.js are [right, up] as you see them on the minimap
 export const onMap = ([right, up, height = 0]) => new THREE.Vector3(-right, height, up);

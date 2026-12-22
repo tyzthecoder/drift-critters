@@ -1,4 +1,4 @@
-import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261222-pick';
+import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261222-fast';
 const KEYS = {
   up: ['KeyW', 'ArrowUp'],
   down: ['KeyS', 'ArrowDown'],
@@ -6,10 +6,14 @@ const KEYS = {
   right: ['KeyD', 'ArrowRight'],
   drift: ['ShiftLeft', 'ShiftRight', 'Space'],
   lookBack: ['KeyC'],
+  special: ['KeyE'], // your driver's own trick, off a jump
 };
 const ACTIONS = { KeyR: 'reset', Escape: 'pause', KeyP: 'pixels', KeyV: 'camera', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 // Consoles may send pointer clicks until their browser hands the controller to the game.
 // Prefer actual input over device guesses; a desktop with a controller works the same way.
+// A stick never rests exactly in the middle: a small dead zone, then a gentle start so tiny corrections are easy, and all of it at the end.
+const DEAD = 0.1, FINE = 1.25;
+export const stick = (x) => (Math.abs(x) <= DEAD ? 0 : Math.sign(x) * Math.min(1, (Math.abs(x) - DEAD) / (0.97 - DEAD)) ** FINE);
 export const isConsole = (ua = '') => /Xbox|PlayStation|Nintendo/i.test(ua);
 export function controlState(consoleDevice, touchDevice = false) {
   const fallback = consoleDevice ? 'gamepad' : touchDevice ? 'touch' : 'keyboard';
@@ -62,7 +66,8 @@ export function listen(onAction, inMenu, touchRoot = null) {
   };
   function readInput() {
     const on = (name) => (KEYS[name].some((code) => held.has(code)) ? 1 : 0);
-    const input = { device: 'keyboard', throttle: on('up'), brake: on('down'), steer: on('left') - on('right'), drift: on('drift') === 1, lookBack: on('lookBack') === 1 };
+    const input = { device: 'keyboard', throttle: on('up'), brake: on('down'), steer: on('left') - on('right'), drift: on('drift') === 1, lookBack: on('lookBack') === 1,
+      front: on('down') ? -1 : on('up'), special: on('special') === 1 }; // which way a trick goes
     if(inMenu() && touch.active)touchUI.clear();
     let pad;
     if (!padBlocked) {
@@ -81,12 +86,13 @@ export function listen(onAction, inMenu, touchRoot = null) {
     if(controls.mode==='touch')return touchEnabled && !inMenu() ? touch.read() : {throttle:0,brake:0,steer:0,drift:false,lookBack:false};
     if (!pad) return input;
     const [x = 0, y = 0] = pad.axes;
-    if (Math.abs(x) > 0.15) input.device = 'gamepad'; // see assist.js: only a stick can be turned halfway
-    if (Math.abs(x) > 0.15) input.steer = -Math.sign(x) * (Math.abs(x) - 0.15) / 0.85;
+    if (controls.mode === 'gamepad') { input.device = 'gamepad'; input.front = Math.abs(y) > 0.45 ? -Math.sign(y) : 0; } // see assist.js: only a stick can be turned halfway
+    if (stick(x)) { input.device = 'gamepad'; input.steer = -stick(x); }
     const b = (i) => pad.buttons[i]?.value ?? 0;
     input.throttle = Math.max(input.throttle, b(7), b(0));        // RT or A
     input.brake = Math.max(input.brake, b(6), b(1));              // LT or B
     input.drift ||= b(5) > 0.5 || b(4) > 0.5 || b(2) > 0.5;       // RB, LB or X
+    input.special ||= b(2) > 0.5;                                 // X: also your driver's own trick
     input.lookBack ||= b(10) > 0.5; // click the left stick
     for (const [button, action] of Object.entries(PAD_ACTIONS)) press(button, pad.buttons[button]?.pressed ?? false, action);
     if (inMenu()) {

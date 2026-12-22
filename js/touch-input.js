@@ -16,7 +16,8 @@ export function touchState() {
       const brake=has('brake'),drift=has('drift');
       return {
         throttle: brake ? 0 : +(has('gas') || drift),
-        brake: +brake, steer: +has('left') - +has('right'), drift, lookBack:has('lookBack')
+        brake: +brake, steer: +has('left') - +has('right'), drift, lookBack:has('lookBack'),
+        front: brake ? -1 : +(has('gas') && !drift), special: false
       };
     }
   };

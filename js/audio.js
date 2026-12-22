@@ -1,7 +1,7 @@
 // All sound goes through here. Files live in /sounds, see sounds/make_sounds.mjs.
 // Anything without a file is made in code instead (synth.js).
-import { makeMusic, MENU_MUSIC } from './music.js?v=20261222-pick';
-import { synthesize } from './synth.js?v=20261222-pick';
+import { makeMusic, MENU_MUSIC } from './music.js?v=20261222-fast';
+import { synthesize } from './synth.js?v=20261222-fast';
 
 const MADE = ['ting', 'whoosh', 'land', 'wall', 'trick', 'thunder', 'smash', 'motor', 'roadroll', 'gravel', 'gear', 'wind']; // always made in code
 const FILES = ['engine', 'screech', 'boost', 'thud', 'splash', 'hop', 'click', 'charge', 'beep', 'go', 'lap', 'finish'];
@@ -135,22 +135,26 @@ export class Sound {
     }
     const pace = Math.min(1.5, car.speed / car.topSpeed);
     if (this.wind) {
-      set(this.wind.gain, (this.exposure ?? 0.035) + 0.07 * Math.min(1, pace) ** 2 + (car.grounded ? 0 : 0.025), 0.18);
-      set(this.wind.rate, 0.85 + pace * 0.45, 0.18);
+      const rush = Math.max(0, Math.min(1, (pace - 0.55) / 0.6)); // air past your ears, only once you're really moving
+      set(this.wind.gain, (this.exposure ?? 0.035) + 0.05 * Math.min(1, pace) ** 2 + 0.085 * rush * rush + (car.grounded ? 0 : 0.045), 0.18);
+      set(this.wind.rate, 0.85 + pace * 0.4 + rush * 0.35, 0.18);
     }
     const rpm = Math.max(car.rpm ?? 0.22, car.speed < 1 ? 0.22 + throttle * 0.32 : 0);
-    const load = 0.48 + throttle * 0.52;
-    const shift = car.shiftLeft > 0 ? 0.65 : 1;
+    const push = Math.max(0, Math.min(1, car.longLoad ?? 0)); // really accelerating, not just holding the pedal
+    const load = 0.44 + throttle * (0.46 + 0.2 * push);
+    const shift = car.shiftLeft > 0 ? 0.5 : 1;
     const weight = Math.min(2, Math.max(0.65, car.stats.weight));
-    set(this.engine.rate, (0.65 + rpm * 0.95) / Math.sqrt(weight));
+    set(this.engine.rate, (0.62 + rpm * 1.05) / Math.sqrt(weight), 0.04);
     set(this.engine.gain, VOLUME.engine * load * shift * (0.85 + 0.15 * pace));
     if (this.motor) {
-      set(this.motor.rate, (0.68 + rpm * 1.35) / Math.sqrt(weight), 0.035);
+      set(this.motor.rate, (0.66 + rpm * 1.5) / Math.sqrt(weight), 0.035);
       set(this.motor.gain, 0.13 * load * shift * (car.boostLeft > 0 ? 1.2 : 1), 0.035);
     }
     if (this.roadroll) {
       set(this.roadroll.rate, 0.7 + pace * 0.7);
-      set(this.roadroll.gain, car.grounded ? 0.11 * pace * (1 - car.rough * 0.45) : 0);
+      // tyres working: louder when they push you round a corner or hold you back under braking
+      const work = Math.min(1, Math.abs(car.sideLoad ?? 0) * 0.8 + Math.max(0, -(car.longLoad ?? 0)) * 0.5);
+      set(this.roadroll.gain, car.grounded ? (0.11 + 0.06 * work) * pace * (1 - car.rough * 0.45) : 0, car.grounded ? 0.06 : 0.03);
     }
     const grit = car.surface === 'road' ? 0 : car.surface === 'pavement' ? 0.25 : car.surface === 'snow' ? 0.45 : 1;
     if (this.gravel) {

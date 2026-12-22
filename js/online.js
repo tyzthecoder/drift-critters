@@ -1,7 +1,9 @@
 import { Quaternion, Vector3 } from 'three';
-import { VOTE_SECONDS, voteChoices, voteWinner } from './map-vote.js?v=20261222-pick';
-import { TUNING } from './car.js?v=20261222-pick';
+import { FINAL_SECONDS, RANDOM_MAP, REVEAL_SECONDS, VOTE_SECONDS, voteChoices, voteResult } from './map-vote.js?v=20261222-fast';
+import { TRICK_LIST, TUNING } from './car.js?v=20261222-fast';
 
+// 4: faster driving, tricks and votes for every map. Somebody with an older version has to refresh first.
+export const PROTOCOL = 4;
 // Online lobbies: one player hosts and gets a 4-letter code, friends join with it.
 // Browsers talk straight to each other with PeerJS (its free public server only introduces them).
 // The host runs the bots and sends everybody's karts out ONLINE.rate times a second;
@@ -46,7 +48,7 @@ export class Lobby {
     }
     this.isHost = true;
     this.id = 'host';
-    this.players = [{ ...this.me, id: 'host', protocol:3 }];
+    this.players = [{ ...this.me, id: 'host', protocol:PROTOCOL }];
     this.peer.on('connection', (link) => {
       link.on('data', (m) => this.fromGuest(link, m));
       link.on('close', () => this.drop(link.peer));
@@ -69,7 +71,7 @@ export class Lobby {
     });
     this.link.on('data', (m) => this.fromHost(m));
     this.link.on('close', () => this.events.left('The host left the lobby'));
-    this.link.send({ type: 'hello', me: this.me, protocol:3 });
+    this.link.send({ type: 'hello', me: this.me, protocol:PROTOCOL });
   }
 
   // ------------------------------------------------ host side
@@ -78,7 +80,7 @@ export class Lobby {
     if (m.type === 'hello') {
       if (this.players.length >= ONLINE.maxPlayers || this.racing || this.vote || this.links.has(link.peer)) { link.send({ type: 'full' }); setTimeout(() => link.close(), 300); return; }
       this.links.set(link.peer, link);
-      this.players.push({ ...m.me, id: link.peer, protocol:[2,3].includes(m.protocol)?m.protocol:1 });
+      this.players.push({ ...m.me, id: link.peer, protocol:Number.isInteger(m.protocol)?m.protocol:1 });
       this.share();
     } else if (m.type === 'vote') {
       this.acceptVote(link.peer,m.id,m.choice);
@@ -104,7 +106,7 @@ export class Lobby {
     const racer = this.race?.racers.find((x) => x.owner === id);
     if (racer) { racer.remote = null; racer.autopilot = true; racer.owner = 'bot'; racer.human = false; } // a bot takes over their kart
     this.ready.delete(id);
-    if(this.vote && !this.vote.winner){delete this.vote.ballots[id];this.checkVotes();}
+    if(this.vote && !this.vote.winner){delete this.vote.ballots[id];if(this.players.length)this.checkVotes();}
     this.maybeGo();
     this.share();
   }
@@ -120,43 +122,58 @@ export class Lobby {
   setTrack(track) { this.track = track; this.share(); }
   setMode(mode,cup=this.cup) { if(!this.isHost||this.racing||this.vote)return;this.mode=mode;this.cup=cup;this.share(); }
 
-  beginVote(ids) {
-    if(!this.isHost||this.racing||this.vote||this.players.some(p=>p.protocol!==3))return false;
-    const options=voteChoices(ids);
-    if(!options.length)return false;
-    this.vote={id:++this.voteCounter,options,ballots:Object.create(null),until:Date.now()+VOTE_SECONDS*1000,winner:null};
-    this.voteTimer=setTimeout(()=>this.finishVote(),VOTE_SECONDS*1000);
+  // ids: every map that goes with the mode. round: { number, of } in a Grand Prix
+  beginVote(ids, round = null) {
+    if (!this.isHost || this.racing || this.vote || this.players.some((p) => p.protocol !== PROTOCOL)) return false;
+    const options = voteChoices(ids);
+    if (!options.length) return false;
+    this.vote = { id: ++this.voteCounter, options, round, mode: this.mode, ballots: Object.create(null), winner: null, final: false };
+    this.voteUntil(VOTE_SECONDS);
     this.shareVote();
     return true;
   }
+  voteUntil(seconds) {
+    clearTimeout(this.voteTimer);
+    this.vote.until = Date.now() + seconds * 1000;
+    this.voteTimer = setTimeout(() => this.finishVote(), seconds * 1000);
+  }
   shareVote() {
-    if(!this.vote)return;
-    this.send({type:'ballot',vote:{...this.vote,remaining:Math.max(0,this.vote.until-Date.now())}});
+    if (!this.vote) return;
+    this.send({ type: 'ballot', vote: { ...this.vote, remaining: Math.max(0, this.vote.until - Date.now()) } });
     this.events.change();
   }
   castVote(choice) {
-    if(!this.vote||this.vote.winner)return;
-    if(this.isHost)this.acceptVote(this.id,this.vote.id,choice);
-    else this.link?.send({type:'vote',id:this.vote.id,choice});
+    if (!this.vote || this.vote.winner) return;
+    if (this.isHost) this.acceptVote(this.id, this.vote.id, choice);
+    else this.link?.send({ type: 'vote', id: this.vote.id, choice });
   }
-  acceptVote(id,ballotId,choice) {
-    const v=this.vote;
-    if(!this.isHost||!v||v.winner||v.id!==ballotId||Date.now()>=v.until||!v.options.includes(choice)||!this.players.some(p=>p.id===id))return;
-    v.ballots[id]=choice;this.shareVote();this.checkVotes();
+  // one vote each: a new choice takes the place of the last one. Anything that isn't on the list doesn't count.
+  acceptVote(id, ballotId, choice) {
+    const v = this.vote;
+    if (!this.isHost || !v || v.winner || v.id !== ballotId || Date.now() >= v.until || (choice !== RANDOM_MAP && !v.options.includes(choice)) || !this.players.some((p) => p.id === id)) return;
+    if (v.ballots[id] === choice) return;
+    v.ballots[id] = choice;
+    this.checkVotes();
+    this.shareVote();
   }
+  // everybody voted: no need to wait for the whole clock, but there is a moment left to change your mind
   checkVotes() {
-    if(this.vote&&!this.vote.winner&&this.players.every(p=>Object.hasOwn(this.vote.ballots,p.id)))this.finishVote();
+    const v = this.vote;
+    if (!v || v.winner || v.final || !this.players.every((p) => Object.hasOwn(v.ballots, p.id))) return;
+    v.final = true;
+    if (v.until - Date.now() > FINAL_SECONDS * 1000) this.voteUntil(FINAL_SECONDS);
   }
   finishVote() {
-    const v=this.vote;
-    if(!this.isHost||!v||v.winner)return;
+    const v = this.vote;
+    if (!this.isHost || !v || v.winner) return;
     clearTimeout(this.voteTimer);
-    v.winner=voteWinner(v.options,v.ballots,this.players);
+    Object.assign(v, voteResult(v.options, v.ballots, this.players)); // decided once, here; everybody loads this one
     this.shareVote();
-    this.voteTimer=setTimeout(()=>{
-      if(this.vote!==v)return;
-      this.vote=null;this.events.voted?.(v.winner);
-    },1600);
+    this.voteTimer = setTimeout(() => {
+      if (this.vote !== v) return;
+      this.vote = null;
+      this.events.voted?.(v.track);
+    }, REVEAL_SECONDS * 1000);
   }
   // setup: { track, entries: [{ driver, vehicle, paint, owner }] }, the same for everybody
   start(setup) {
@@ -214,7 +231,7 @@ export class Lobby {
       this.track = m.track;
       this.mode=m.mode??'single';this.cup=m.cup??'city';
       this.events.change();
-    } else if(m.type==='ballot' && m.vote?.id && Array.isArray(m.vote.options)){
+    } else if(m.type==='ballot' && m.vote?.id && Array.isArray(m.vote.options) && Number.isFinite(m.vote.remaining) && !this.going){
       this.vote={...m.vote,until:Date.now()+m.vote.remaining};this.events.change();
     } else if (m.type === 'full') this.events.left('That lobby is full or already racing');
     else if (m.type === 'start') { this.vote=null;this.setup=m.setup;this.roundResult=null;this.race=null;this.racing = true; this.going = false; this.events.start(m.setup); }
@@ -280,13 +297,17 @@ export class Lobby {
 // Optional message field: old clients retain their original 17-value
 // position packet and can still race. New clients relay effects alongside it.
 export function packEffects(car) {
-  return [car.tier, r(car.boostLeft), r(car.boostExtra), car.boostTier ?? 0, car.grounded ? 1 : 0, r(car.slip), r(car.rough)];
+  return [car.tier, r(car.boostLeft), r(car.boostExtra), car.boostTier ?? 0, car.grounded ? 1 : 0, r(car.slip), r(car.rough),
+    car.trickName ? (TRICK_LIST.indexOf(car.trickName) + 1) * car.trickSide : 0, car.trick]; // which trick, minus = to the right, and the how manieth of this jump
 }
 export function applyEffects(car, fx) {
-  if (!Array.isArray(fx) || fx.length !== 7 || fx.some(n=>!Number.isFinite(n))) return false;
-  const [tier, left, power, boostTier, grounded, slip, rough] = fx;
+  if (!Array.isArray(fx) || fx.length !== 9 || fx.some(n=>!Number.isFinite(n))) return false;
+  const [tier, left, power, boostTier, grounded, slip, rough, trick, count] = fx;
   if (!Number.isInteger(tier) || tier<0 || tier>3 || !Number.isInteger(boostTier) || boostTier<0 || boostTier>3 ||
-      left<0 || left>5 || power<0 || power>40 || ![0,1].includes(grounded) || Math.abs(slip)>4 || rough<0 || rough>1) return false;
+      left<0 || left>5 || power<0 || power>40 || ![0,1].includes(grounded) || Math.abs(slip)>4 || rough<0 || rough>1 ||
+      !Number.isInteger(trick) || Math.abs(trick)>TRICK_LIST.length || !Number.isInteger(count) || count<0 || count>20) return false;
+  if (trick && (trick!==car.netTrick || count!==car.netCount)) car.events.push({type:'trick',name:TRICK_LIST[Math.abs(trick)-1],side:Math.sign(trick),length:.45,combo:count,remote:true});
+  car.netTrick=trick;car.netCount=count;
   const started = left>0 && (car.boostLeft<=0 || left>car.boostLeft+.22);
   Object.assign(car,{charge:tier?TUNING.boostCharge[tier-1]:0,boostLeft:left,boostExtra:power,boostTier:left?boostTier:0,grounded:!!grounded,slip,rough});
   if (started) {

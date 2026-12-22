@@ -1,22 +1,26 @@
 import * as THREE from 'three';
-import { rayDistance } from './ray-grid.js?v=20261222-pick';
-import { damp, wrapAngle } from './car.js?v=20261222-pick';
+import { rayDistance } from './ray-grid.js?v=20261222-fast';
+import { damp, wrapAngle } from './car.js?v=20261222-fast';
 
 export const CAMERA = {
   distance: 4.6,      // metres behind the car
   height: 2.05,
   lookAhead: 3,       // looks at a point this far in front of the car
   lookHeight: 0.9,
-  followTurn: 7.5,      // how quickly it swings round behind you: lower = lazier
+  followTurn: 10,      // how quickly it swings round behind you: lower = lazier
   followMove: 14,
+  intoTurn: 0.075,    // looks a little into the corner you're steering into (radians)
+  airRise: 0.5,       // metres it rises in a jump, looking down at where you land
+  landDip: 0.032,     // metres it dips for every m/s you come down with
   driftSwing: 0.6,    // share of the slide angle that stays visible in a drift
   fov: 62,
-  fovSpeed: 14,       // extra at top speed
+  fov0: 57,           // standing still
+  fovSpeed: 20,       // extra at top speed, on top of that
   fovBoost: 16,       // extra during a boost
   fovPunch: 0.7,      // degrees of instant kick per metre/second of boost, then it settles
 
   boostBack: 1.3,     // metres the camera drops back during a boost, so you feel the kick
-  speedBack: 0.8,     // and a little more at top speed
+  speedBack: 0.95,    // and a little more at top speed
   roll: 0.045,        // tilts the view into turns and drifts
   maxWide: 100,       // degrees: very wide windows get less tall view instead of stretching at the edges
   minWide: 86,        // degrees: narrow windows (phones, tablets, small windows) get a taller view so you still see this much across
@@ -42,6 +46,7 @@ export class ChaseCamera {
 
   // orbit: slowly circle round the car, for the title screen and after the finish
   shake(power) { this.shakePower = Math.min(0.5, Math.max(this.shakePower, power)); }
+  land(power) { this.dipSpeed = -Math.min(14, power) * CAMERA.landDip * 12; } // dips with the springs and comes back up
   punch(power) { this.punchFov = Math.min(14, (this.punchFov ?? 0) + power * CAMERA.fovPunch); }
   reset() { this.fresh = true; }
 
@@ -54,9 +59,10 @@ export class ChaseCamera {
     this.drivingYaw = drivingYaw;
     const rear = !orbit && !!options.lookBack;
     const calm = !!options.reducedMotion;
+    this.look = damp(this.look ?? 0, orbit || rear || calm ? 0 : car.steer * Math.min(1, car.speed / car.topSpeed), 7, dt);
     const mode = orbit || rear ? 'chase' : options.view ?? 'chase';
     const bumper = mode === 'bumper', close = mode === 'close';
-    const yaw = (bumper ? (car.spinLeft > 0 ? drivingYaw : car.heading) : drivingYaw) + this.orbit + (rear ? Math.PI : 0);
+    const yaw = (bumper ? (car.spinLeft > 0 ? drivingYaw : car.heading) : drivingYaw) + this.orbit + (rear ? Math.PI : 0) + this.look * C.intoTurn;
     // narrow screens: how much of the wanted width the view still can't show, 0 on a normal widescreen
     const toWide = (wide) => THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(wide) / 2) / this.camera.aspect));
     const short = THREE.MathUtils.clamp((toWide(C.minWide) - C.maxTall) / 40, 0, 1);
@@ -78,7 +84,13 @@ export class ChaseCamera {
     // left-right and forwards stay tight, up and down is softer so bumps don't rattle the view
     this.position.x = damp(this.position.x, carPosition.x, C.followMove * 3, dt);
     this.position.z = damp(this.position.z, carPosition.z, C.followMove * 3, dt);
-    this.position.y = damp(this.position.y, carPosition.y, C.followMove * 0.6, dt);
+    this.position.y = damp(this.position.y, carPosition.y, C.followMove * (car.grounded ? 0.75 : 0.5), dt);
+    const flying = !calm && !car.grounded && car.airTime > 0.15 && !(car.carryLeft > 0);
+    this.rise = damp(this.rise ?? 0, flying ? C.airRise : 0, flying ? 3 : 6, dt);
+    for (let n = Math.ceil(dt * 120), slice = dt / n; n > 0; n--) { // a spring of its own
+      this.dipSpeed = (this.dipSpeed ?? 0) + (-(this.dip ?? 0) * 190 - (this.dipSpeed ?? 0) * 17) * slice;
+      this.dip = (this.dip ?? 0) + this.dipSpeed * slice;
+    }
 
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
 
@@ -92,9 +104,9 @@ export class ChaseCamera {
     const back = barrier !== null ? Math.max(0.5, barrier - 0.6) : distance + (calm ? 0 : this.kick + load);
     this.back = damp(this.back, back, back < this.back ? 25 : 3, dt);
     const height = C.height * (close ? 0.82 : 1) + Math.max(0, 1 - this.back / distance) * 1.6;
-    this.eye.set(this.position.x - sin * this.back, this.position.y + height, this.position.z - cos * this.back);
+    this.eye.set(this.position.x - sin * this.back, this.position.y + height + this.rise + (calm ? 0 : this.dip), this.position.z - cos * this.back);
     const ahead = C.lookAhead * this.back / distance;
-    this.target.set(this.position.x + sin * ahead, this.position.y + C.lookHeight, this.position.z + cos * ahead);
+    this.target.set(this.position.x + sin * ahead, this.position.y + C.lookHeight + (calm ? 0 : this.dip * 0.5), this.position.z + cos * ahead);
 
     if (bumper) {
       // Forward-facing low view, in front of the nose; collision checks below still apply.
@@ -130,8 +142,9 @@ export class ChaseCamera {
     this.camera.lookAt(this.target);
     this.tilt = damp(this.tilt ?? 0, (car.steer * 0.25 + car.drifting * 0.5 + (car.sideLoad ?? 0) * 0.4) * pace, 6, dt);
     this.camera.rotateZ(-this.tilt * C.roll * (orbit || calm || rear ? 0 : 1));
-    const base = Math.max(C.fov, Math.min(toWide(C.minWide), C.maxTall)); // taller on narrow screens, so they aren't zoomed in
-    let fov = base + (bumper ? 6 : 0) + (calm ? 0 : C.fovSpeed * pace * pace + (car.boostLeft > 0 ? C.fovBoost : 0));
+    const slow = calm || orbit ? C.fov : Math.min(C.fov, C.fov0 + (C.fov - C.fov0) * Math.min(1, pace * 2.5)); // opens up from the moment you pull away
+    const base = Math.max(slow, Math.min(toWide(C.minWide), C.maxTall)); // taller on narrow screens, so they aren't zoomed in
+    let fov = base + (bumper ? 6 : 0) + (calm ? 0 : (C.fovSpeed - 5) * Math.min(1.15, pace) ** 1.6 + (car.boostLeft > 0 ? C.fovBoost : 0));
     const tallest = Math.max(toWide(C.maxWide), base);
     fov = Math.min(fov, Math.max(tallest, 30));
     this.punchFov = damp(this.punchFov ?? 0, 0, 5, dt);

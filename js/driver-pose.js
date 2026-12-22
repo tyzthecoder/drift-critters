@@ -36,7 +36,7 @@ export class DriverPose {
     this.skeleton = new THREE.Skeleton(bones, inverses);
     for (const mesh of meshes) {
       mesh.bind(this.skeleton, new THREE.Matrix4());
-      mesh.frustumCulled = false;
+      mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.4, 0), 2.4); // roomy: arms, ears and tails stay inside, whatever he does
     }
     this.limbs = SIDES.flatMap(([tag, side]) => [
       this.limb(side, 'chest', `arm_${tag}`, `fore_${tag}`, `hand_${tag}`),
@@ -145,12 +145,15 @@ export class DriverPose {
     const lifted = clamp(-fall * .03, 0, .5);  // falling: everything loose floats up
     if (tail_1) {
       let parent = hips;
-      for (const [i, bone] of [tail_1, tail_2, tail_3].entries()) {
+      const tail = this.tail ??= [tail_1, tail_2, tail_3];
+      for (let i = 0; i < 3; i++) {
+        const bone = tail[i];
         this.follow(bone, parent).multiply(turn.setFromEuler(euler.set(s.x * .5 + lifted * .4 + pace * .06, (s.z * .9 + wag) * (i + 1) * .5 + flap * i * .4, s.z * .35)));
         parent = bone;
       }
     }
-    for (const [bone, side] of [[ear_L, 1], [ear_R, -1]]) {
+    for (let side = 1; side > -2; side -= 2) {
+      const bone = side > 0 ? ear_L : ear_R;
       if (bone) this.follow(bone, head).multiply(turn.setFromEuler(euler.set(-s.x * .5 - pace * .16 + flap * .5, 0, s.z * .7 + side * (lifted + pace * .1 + flap * .4))));
     }
     if (scarf) this.follow(scarf, chest).multiply(turn.setFromEuler(euler.set(s.x * .8 + pace * .3 + lifted + flap * 1.6, s.z * 1.2 + flap, s.z * .4)));

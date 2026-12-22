@@ -27,3 +27,8 @@ test('malformed, overlong, inconsistent or implausible motion is rejected',()=>{
   frames[20][0]=500;
   assert.throws(()=>decodeReplay(encodeReplay(frames,2),2));
 });
+test('tricks travel in recordings without any extra data, and older recordings still play',()=>{
+  const frames=Array.from({length:41},(_,i)=>[i*.1,1,-5,0,0,0,1,0,27.3,0,0,0,i>8&&i<24?0:1,0,0,...(i>10&&i<20?[-3]:[])]);
+  const out=decodeReplay(encodeReplay(frames,2),2);
+  assert.equal(out[7][15],-3);assert.equal(out[7][11],0);assert.equal(out[2][15],undefined);assert.equal(out[11][15],undefined);
+});

@@ -1,32 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {startSetup,roundStandings,nextCupSetup,cupOrder,driftOrder} from '../js/online-modes.js';
-import {CUPS} from '../js/tracks.js';
+import {compatibleTracks,GP_ROUNDS,startSetup,roundStandings,nextCupSetup,cupOrder,driftOrder} from '../js/online-modes.js';
+import {TRACKS} from '../js/tracks.js';
 import {Car} from '../js/car.js';
 import {claimRaceReward} from '../js/garage-economy.js';
 globalThis.location??={search:''};
 const {Lobby}=await import('../js/online.js');
 const players=[{id:'host',protocol:2},{id:'guest',protocol:2}];
 const entries=[{owner:'host',driver:'cat',vehicle:'kart'},{owner:'guest',driver:'cat',vehicle:'kart'},{owner:'bot',driver:'frog',vehicle:'kart'}];
-test('full online Grand Prix keeps distinct slots for identical drivers, moves through all tracks and locks totals',()=>{
- for(const cup of CUPS){
-  let setup=startSetup('gp','lakeside',cup.id,entries), result;
-  for(let i=0;i<cup.tracks.length;i++){
-   setup.roundId=i+1;assert.equal(setup.track,cup.tracks[i]);
-   const racers=setup.entries.map(e=>({...e,finished:70,progress:100}));
-   const order=[racers.find(r=>r.slot===1),racers.find(r=>r.slot===0),racers.find(r=>r.slot===2)];
-   result=roundStandings(setup,{racers,order},players);
-   assert.equal(result.totals[1],15*(i+1));
-   assert.equal(result.totals[0],12*(i+1));
-   assert.equal(result.final,i===cup.tracks.length-1);
-   if(!result.final)setup=nextCupSetup(setup,result,players);
-  }
-  assert.equal(cupOrder(result.rows,result.totals)[0].slot,1);
-  assert.equal(nextCupSetup(setup,result,players),null);
+test('full online Grand Prix: any map each round but never the same twice, distinct slots for identical drivers, locked totals',()=>{
+ let setup=startSetup('gp','cove',entries), result;const raced=[];
+ for(let i=0;i<GP_ROUNDS;i++){
+  setup.roundId=i+1;raced.push(setup.track);assert.equal(setup.index,i);
+  const racers=setup.entries.map(e=>({...e,finished:70,progress:100}));
+  const order=[racers.find(r=>r.slot===1),racers.find(r=>r.slot===0),racers.find(r=>r.slot===2)];
+  result=roundStandings(setup,{racers,order},players);
+  assert.equal(result.totals[1],15*(i+1));
+  assert.equal(result.totals[0],12*(i+1));
+  assert.equal(result.final,i===GP_ROUNDS-1);
+  const free=compatibleTracks('gp',setup.played);
+  assert.equal(free.length,TRACKS.length-i-1);assert.ok(!free.some(id=>raced.includes(id)));
+  if(!result.final)setup=nextCupSetup(setup,result,players,i===1?'cove':free.at(-1)); // round 2 asks for one that was already raced
  }
+ assert.equal(new Set(raced).size,GP_ROUNDS);
+ assert.equal(cupOrder(result.rows,result.totals)[0].slot,1);
+ assert.equal(nextCupSetup(setup,result,players,'city'),null);
 });
 test('drift battle only includes humans and ranks banked points, not the fastest time',()=>{
- const setup=startSetup('drift','lakeside','city',entries);setup.roundId=1;
+ const setup=startSetup('drift','lakeside',entries);setup.roundId=1;
  assert.equal(setup.entries.length,2);
  const a={...setup.entries[0],finished:65,netDrift:1000,progress:100,laps:[20,20,25],place:1},
  b={...setup.entries[1],finished:80,netDrift:2400,progress:100};
@@ -42,7 +43,7 @@ test('host and guest synchronize start, score, results and the next GP round wit
  const host=new Lobby({},events('host')),guest=new Lobby({},events('guest'));
  host.isHost=true;host.id='host';host.players=players;guest.id='guest';
  host.send=m=>guest.fromHost(m);guest.link={send:m=>host.fromGuest({peer:'guest'},m)};
- const start=startSetup('gp','lakeside','city',entries);
+ const start=startSetup('gp','lakeside',entries);
  host.start(start);assert.equal(guest.setup.roundId,host.setup.roundId);
  const setup=host.setup;
  function world(id){return {racers:setup.entries.map(e=>({...e,car:new Car(),progress:100,finished:70,laps:[20,20,30],driftScore:e.owner===id?{score:3000}:null}))};}
@@ -54,7 +55,7 @@ test('host and guest synchronize start, score, results and the next GP round wit
  const result=roundStandings(setup,host.race,players);
  host.publishRound(result);host.publishRound(result);
  assert.equal(calls.host,1);assert.equal(calls.guest,1);
- host.start(nextCupSetup(setup,result,players));
+ host.start(nextCupSetup(setup,result,players,'city'));
  assert.equal(host.setup.index,1);assert.equal(guest.setup.index,1);
  assert.equal(guest.roundResult,null);assert.equal(host.going,false);
  guest.fromHost({type:'go',roundId:setup.roundId});assert.equal(guest.going,false);

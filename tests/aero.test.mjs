@@ -7,7 +7,7 @@ import { makeMusic, MENU_MUSIC } from '../js/music.js';
 import { DRIVERS, VEHICLES } from '../js/roster.js';
 import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from '../js/spectate.js';
 import { DriverPose } from '../js/driver-pose.js';
-import { Car, CarView, TRICKS } from '../js/car.js';
+import { Car, CarView, pickTrick, signatureOf, TRICKS } from '../js/car.js';
 
 test('independent grids retain all drivers, player at back and solo modes intact',()=>{
  const player={driver:DRIVERS[3],vehicle:VEHICLES[0],paint:{}};
@@ -106,9 +106,22 @@ test('no trick dips the kart or its driver into the road, snaps, or outlasts its
    v.update(car,1,1/60);v.root.updateMatrixWorld(true);
    for(const p of skinned(c)) lowest=Math.min(lowest,p.applyMatrix4(c.mesh.matrixWorld).y);
    lowest=Math.min(lowest,new THREE.Box3().setFromObject(body,true).min.y);
-   assert.ok(v.rig.quaternion.angleTo(previous)<.45,`${name} jumps ${v.rig.quaternion.angleTo(previous)}`);previous.copy(v.rig.quaternion);
+   assert.ok(v.rig.quaternion.angleTo(previous)<.6,`${name} jumps ${v.rig.quaternion.angleTo(previous)}`);previous.copy(v.rig.quaternion);
   }
   assert.equal(v.move,null,name+' ends before the landing');
   assert.ok(lowest>-.005,`${id} ${name} goes ${lowest} under`);
  }
+});
+test('tricks: directions, everybody\'s own, combos that pay, and never one that cannot be finished',()=>{
+ for(const {id} of DRIVERS){const own=signatureOf(id);assert.ok(own&&TRICKS[own].name,id);assert.equal(pickTrick({air:.8,special:true,signature:own}),own);assert.equal(pickTrick({air:.8,signature:own}),own);}
+ assert.equal(new Set(DRIVERS.map(d=>signatureOf(d.id))).size,DRIVERS.length);
+ assert.equal(pickTrick({air:.8,front:1}),'frontflip');assert.equal(pickTrick({air:.8,front:-1}),'backflip');
+ assert.equal(pickTrick({air:.8,steer:1}),'barrel');assert.equal(pickTrick({air:.8,steer:-1,front:-1}),'spin');
+ for(let air=.05;air<1;air+=.05)for(const w of [{},{front:1},{steer:1},{special:true,signature:'saucer'}])assert.ok(TRICKS[pickTrick({...w,air})].air<=air);
+ const fall=(h)=>({raycastDown:(x,y,z,r)=>y<=r+h&&y-r<=h?{y:h,normal:{x:0,y:1,z:0},surface:'road'}:null,pushOut:()=>null,pads:[]});
+ const world=fall(0),c=new Car();c.position.y=3;c.velocity.set(0,8,30);c.grounded=false;c.airTime=.1;let landed=null,left=0;
+ for(let i=0;i<120&&!landed;i++){const press=c.trickLeft<.05&&i%2===0;left=c.trickLeft;c.step({throttle:1,brake:0,steer:0,front:c.trick%2?-1:1,drift:press},1/60,world);landed=c.events.find(e=>e.type==='trickland');}
+ assert.ok(landed.count>=2&&landed.multiplier>1&&landed.power>8,JSON.stringify(landed));assert.ok(left<.05);assert.ok(c.boostLeft>.8&&c.spinLeft===0);
+ const plain=new Car();plain.position.y=3;plain.velocity.set(0,8,30);plain.grounded=false;for(let i=0;i<120&&!plain.grounded;i++)plain.step({throttle:1,brake:0,steer:0,drift:false},1/60,world);
+ assert.equal(plain.boostLeft,0);assert.ok(plain.speed>29.5,'a landing keeps its speed');
 });

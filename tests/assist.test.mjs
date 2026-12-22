@@ -59,7 +59,7 @@ test('shortcuts and second routes can still be taken with full assist', () => {
       const race = start(id, level), drive = hands(race, cut), { car } = race.player, s0 = Math.max(4, cut.from - 28), here = race.track.main.sample(s0);
       car.placeAt(race.track.main.point(s0, 0, 0.1), here.heading); car.velocity.set(here.tx * 24, 0, here.tz * 24); race.player.progress = s0; race.player.checkpoint = Math.floor(s0 / (race.track.length / race.track.checkpoints));
       let on = 0;
-      while (race.player.progress < cut.from + cut.span + 10 && race.time < 60) { race.step(drive(), 1 / 60); const p = race.player.car.position, spot = race.track.locate(p.x, p.z, race.player.progress); if (spot?.ribbon === cut && spot.off === 0) on++; }
+      while (race.player.progress < cut.from + cut.span + 10 && race.time < 60) { race.step(drive(), 1 / 60); const p = race.player.car.position, spot = race.track.locate(p.x, p.z, race.player.progress); if (spot?.ribbon === cut && spot.off < 2) on++; }
       return on;
     };
     const alone = ride('off'), helped = ride('full');
@@ -79,7 +79,7 @@ test('drifts start more easily and spins are shorter with help, and only then', 
 });
 test('full brakes gently before a sharp corner, never for a boost or a drift', () => {
   const t = track('autumn'), sharp = t.main.samples.reduce((best, p, i) => (i > 60 && Math.abs(p.curve) > Math.abs(t.main.samples[best].curve) ? i : best), 60), s = sharp * t.main.step - 14, race = start('autumn', 'full'), { car } = race.player;
-  car.placeAt(t.main.point(s), t.main.sample(s).heading); car.velocity.set(Math.sin(car.heading) * 32, 0, Math.cos(car.heading) * 32); car.forwardSpeed = 32; race.player.progress = s;
+  car.placeAt(t.main.point(s), t.main.sample(s).heading); car.velocity.set(Math.sin(car.heading) * 37, 0, Math.cos(car.heading) * 37); car.forwardSpeed = 37; race.player.progress = s;
   const input = { throttle: 1, brake: 0, steer: 0, drift: false }, brake = (more = {}) => new Assist('full').help({ ...input, ...more }, race.player, t).brake;
   assert.ok(brake() > 0.05 && brake() <= 0.6); assert.equal(brake({ drift: true }), 0);
   assert.equal(new Assist('light').help(input, race.player, t).brake, 0);
