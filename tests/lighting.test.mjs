@@ -39,3 +39,15 @@ test('contact shadows follow banks and fade when airborne, hide underwater or du
   contacts.update(track,[],camera,'off'); assert(!mesh.visible);
   contacts.dispose();
 });
+test('day and night sky gradient is finite and uses the same single directional shadow caster',()=>{
+  for(const track of TRACKS){
+    const sky=new Sky(track.look,[],'high');
+    const colors=sky.dome.geometry.attributes.color.array;
+    assert(colors.every(Number.isFinite));
+    assert(colors.some((v,i)=>i>3&&v!==colors[i%3]));
+    let casters=0;sky.group.traverse(o=>{if(o.isLight&&o.castShadow)casters++;});
+    assert.equal(casters,1);
+    if(!track.look.night)assert(sky.far.children.some(o=>o.geometry?.type==='CircleGeometry'));
+    sky.dispose();
+  }
+});

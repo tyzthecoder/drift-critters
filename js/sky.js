@@ -5,7 +5,7 @@ const { smoothstep } = THREE.MathUtils;
 
 // One stable directional shadow map: quality trades resolution for GPU cost.
 export const SHADOWS = {
-  high: { size: 2048, reach: 34 },
+  high: { size: 2048, reach: 39 },
   low: { size: 1024, reach: 26 },
   off: { size: 1024, reach: 26 },
 };
@@ -14,9 +14,9 @@ export function shadowQuality(value) {
 }
 export function lightingProfile(look) {
   return {
-    ambient: look.ambientPower * (look.night ? 0.62 : 0.48),
-    sun: look.sunPower * (look.night ? 1.10 : 1.14),
-    fill: look.night ? 0.40 : 0.78,
+    ambient: look.ambientPower * (look.night ? 0.57 : 0.39),
+    sun: look.sunPower * (look.night ? 1.17 : 1.23),
+    fill: look.night ? 0.50 : 0.91,
   };
 }
 
@@ -93,11 +93,19 @@ export class Sky {
     this.group.add(this.far, this.contacts.group);
     this.fog = new THREE.Fog(look.horizon, ...look.fog);
 
-    const dome = new THREE.SphereGeometry(340, 20, 18);
+    const dome = new THREE.SphereGeometry(340, 48, 28);
     const horizon = new THREE.Color(look.horizon), top = new THREE.Color(look.skyTop), color = new THREE.Color();
     const at = dome.attributes.position, colors = [];
+    // Warm/cool atmospheric scattering, baked into the dome instead of a full-screen effect.
+    const sunward = new THREE.Vector3(...(look.night ? [-19,27,24] : [-23,29,-17])).normalize();
+    const direction = new THREE.Vector3(), glow = new THREE.Color(look.sun);
+    const zenith=top.clone().multiplyScalar(look.night?.72:.84);
     for (let i = 0; i < at.count; i++) {
-      color.copy(horizon).lerp(top, smoothstep(at.getY(i) / 340, 0.02, 0.6));
+      direction.fromBufferAttribute(at,i).normalize();
+      color.copy(horizon).lerp(top,smoothstep(direction.y,0,.65)).lerp(zenith,smoothstep(direction.y,.55,1));
+      const facing=Math.max(0,direction.dot(sunward));
+      color.lerp(glow,Math.pow(facing,12)*(look.night?.12:.35));
+      color.lerp(glow,Math.pow(facing,85)*(look.night?.10:.33));
       colors.push(color.r, color.g, color.b);
     }
     dome.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -105,16 +113,21 @@ export class Sky {
     this.dome = new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, ...paint }));
     this.far.add(this.dome);
 
+    if (!look.night) {
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(10,32),new THREE.MeshBasicMaterial({color:look.sun,...paint}));
+      disc.position.copy(sunward).multiplyScalar(308);disc.lookAt(0,0,0);
+      this.far.add(disc);
+    }
     if (look.clouds) {
       const puff = (x, y, z, size) => new THREE.IcosahedronGeometry(size, 1).scale(1, 0.55, 1).translate(x, y, z);
       const shape = mergeGeometries([puff(0, 0, 0, 13), puff(13, -1.5, 2, 9), puff(-13, -2, -1, 8), puff(4, 4, 1, 8)]);
-      const clouds = this.clouds = new THREE.InstancedMesh(shape, new THREE.MeshLambertMaterial({ color: look.clouds, emissive: look.clouds, emissiveIntensity: 0.35, flatShading: true, fog: false }), 14);
+      const clouds = this.clouds = new THREE.InstancedMesh(shape, new THREE.MeshLambertMaterial({ color: look.clouds, emissive: look.clouds, emissiveIntensity: 0.18, flatShading: true, fog: false }), 18);
       const dummy = new THREE.Object3D();
-      for (let i = 0; i < 14; i++) {
-        const a = i / 14 * Math.PI * 2 + Math.sin(i * 7) * 0.2, reach = 215 + Math.sin(i * 3.1) * 40;
+      for (let i = 0; i < 18; i++) {
+        const a = i / 18 * Math.PI * 2 + Math.sin(i * 7) * 0.2, reach = 215 + Math.sin(i * 3.1) * 40;
         dummy.position.set(Math.sin(a) * reach, 62 + Math.sin(i * 5.7) * 22, Math.cos(a) * reach);
         dummy.rotation.y = a + Math.PI / 2;
-        dummy.scale.setScalar(0.8 + 0.35 * Math.sin(i * 2.3));
+        dummy.scale.set(0.9 + 0.4*Math.sin(i*2.3),0.7+0.18*Math.cos(i*3.3),0.85+0.27*Math.sin(i*4.1));
         dummy.updateMatrix();
         clouds.setMatrixAt(i, dummy.matrix);
       }
@@ -172,7 +185,7 @@ export class Sky {
     shadow.mapSize.set(size, size);
     Object.assign(shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: 96 });
     shadow.camera.updateProjectionMatrix();
-    Object.assign(shadow, { radius: 2, bias: -0.00025, normalBias: 0.045, needsUpdate: true });
+    Object.assign(shadow, { radius: 2.5, bias: -0.00025, normalBias: 0.035, needsUpdate: true });
   }
 
   update(camera, view, time) {

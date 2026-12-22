@@ -493,3 +493,17 @@ body.touch-driving #drift-score,body.touch-driving #practice-coach{top:60px;font
 #workshop-cards .elite-ride .ride-lock{font-variant-numeric:tabular-nums;font-weight:800}
 
 #online-lobby>label{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700} #online-lobby>label select{flex:1;min-width:0}
+
+/* Pre-race ballot, same visual weight for each candidate. */
+#online.hosting #online-wait.version-warning{display:block;color:#ffcf8c;font-weight:700;background:#291b1d66;padding:10px;border-radius:8px}
+#online.voting #online-course,#online.voting #online-wait:not(.version-warning),#online.voting #online-me{display:none}
+#online-ballot{background:#132e32aa;border:1px solid #ffffff25;padding:14px;border-radius:14px}
+.vote-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.vote-heading h3{font-size:22px;margin:0}.vote-heading b{font-variant-numeric:tabular-nums;color:var(--yellow)}
+#vote-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#vote-choices .vote-card{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;padding:10px 6px;height:auto;white-space:normal;font-size:15px;text-align:center}
+.vote-card svg{width:100%;height:auto;max-width:100px;background:#203c40;border-radius:8px}
+.vote-card path{fill:none;stroke:#f7ecd0;stroke-width:14;stroke-linejoin:round}.vote-card path.dirt{stroke:#e6b968;stroke-width:6}
+.vote-card small{font-size:12px;font-weight:600}.vote-card.winner{background:var(--yellow);opacity:1;outline:2px solid #fff0c4}
+#vote-status{margin:10px 0 0;font-size:14px}
+@media(max-width:540px){#vote-choices .vote-card{font-size:13px;padding:6px 3px}.vote-card svg{max-width:76px}}

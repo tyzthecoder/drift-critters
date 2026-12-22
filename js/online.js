@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
+import { VOTE_SECONDS, voteChoices, voteWinner } from './map-vote.js?v=20261222-mapvote';
 import { TUNING } from './car.js?v=20261222-boostfx';
 
 // Online lobbies: one player hosts and gets a 4-letter code, friends join with it.
@@ -30,7 +31,7 @@ const r = (v, k = 100) => Math.round(v * k) / k;
 export class Lobby {
   // events: { change(), start(setup), go(), left(reason) }
   constructor(me, events) {
-    Object.assign(this, { me, events, players: [], track: 'lakeside', mode:'single', cup:'city', roundCounter:0, isHost: false, links: new Map(), ready: new Set() });
+    Object.assign(this, { me, events, players: [], track: 'lakeside', mode:'single', cup:'city', roundCounter:0, voteCounter:0, vote:null, isHost: false, links: new Map(), ready: new Set() });
   }
 
   async connect() {
@@ -45,7 +46,7 @@ export class Lobby {
     }
     this.isHost = true;
     this.id = 'host';
-    this.players = [{ ...this.me, id: 'host', protocol:2 }];
+    this.players = [{ ...this.me, id: 'host', protocol:3 }];
     this.peer.on('connection', (link) => {
       link.on('data', (m) => this.fromGuest(link, m));
       link.on('close', () => this.drop(link.peer));
@@ -68,17 +69,19 @@ export class Lobby {
     });
     this.link.on('data', (m) => this.fromHost(m));
     this.link.on('close', () => this.events.left('The host left the lobby'));
-    this.link.send({ type: 'hello', me: this.me, protocol:2 });
+    this.link.send({ type: 'hello', me: this.me, protocol:3 });
   }
 
   // ------------------------------------------------ host side
 
   fromGuest(link, m) {
     if (m.type === 'hello') {
-      if (this.players.length >= ONLINE.maxPlayers || this.racing || this.links.has(link.peer)) { link.send({ type: 'full' }); setTimeout(() => link.close(), 300); return; }
+      if (this.players.length >= ONLINE.maxPlayers || this.racing || this.vote || this.links.has(link.peer)) { link.send({ type: 'full' }); setTimeout(() => link.close(), 300); return; }
       this.links.set(link.peer, link);
-      this.players.push({ ...m.me, id: link.peer, protocol:m.protocol===2?2:1 });
+      this.players.push({ ...m.me, id: link.peer, protocol:[2,3].includes(m.protocol)?m.protocol:1 });
       this.share();
+    } else if (m.type === 'vote') {
+      this.acceptVote(link.peer,m.id,m.choice);
     } else if (m.type === 'me') {
       const player = this.players.find((p) => p.id === link.peer);
       if (player) Object.assign(player, { name: String(m.me?.name ?? player.name).slice(0, 12), driver: m.me?.driver ?? player.driver, vehicle: m.me?.vehicle ?? player.vehicle });
@@ -101,6 +104,7 @@ export class Lobby {
     const racer = this.race?.racers.find((x) => x.owner === id);
     if (racer) { racer.remote = null; racer.autopilot = true; racer.owner = 'bot'; racer.human = false; } // a bot takes over their kart
     this.ready.delete(id);
+    if(this.vote && !this.vote.winner){delete this.vote.ballots[id];this.checkVotes();}
     this.maybeGo();
     this.share();
   }
@@ -109,14 +113,54 @@ export class Lobby {
 
   share() {
     this.send({ type: 'lobby', players: this.players, track: this.track, mode:this.mode, cup:this.cup });
+    if(this.vote)this.shareVote();
     this.events.change();
   }
 
   setTrack(track) { this.track = track; this.share(); }
-  setMode(mode,cup=this.cup) { if(!this.isHost||this.racing)return;this.mode=mode;this.cup=cup;this.share(); }
+  setMode(mode,cup=this.cup) { if(!this.isHost||this.racing||this.vote)return;this.mode=mode;this.cup=cup;this.share(); }
 
+  beginVote(ids) {
+    if(!this.isHost||this.racing||this.vote||this.players.some(p=>p.protocol!==3))return false;
+    const options=voteChoices(ids);
+    if(!options.length)return false;
+    this.vote={id:++this.voteCounter,options,ballots:Object.create(null),until:Date.now()+VOTE_SECONDS*1000,winner:null};
+    this.voteTimer=setTimeout(()=>this.finishVote(),VOTE_SECONDS*1000);
+    this.shareVote();
+    return true;
+  }
+  shareVote() {
+    if(!this.vote)return;
+    this.send({type:'ballot',vote:{...this.vote,remaining:Math.max(0,this.vote.until-Date.now())}});
+    this.events.change();
+  }
+  castVote(choice) {
+    if(!this.vote||this.vote.winner)return;
+    if(this.isHost)this.acceptVote(this.id,this.vote.id,choice);
+    else this.link?.send({type:'vote',id:this.vote.id,choice});
+  }
+  acceptVote(id,ballotId,choice) {
+    const v=this.vote;
+    if(!this.isHost||!v||v.winner||v.id!==ballotId||Date.now()>=v.until||!v.options.includes(choice)||!this.players.some(p=>p.id===id))return;
+    v.ballots[id]=choice;this.shareVote();this.checkVotes();
+  }
+  checkVotes() {
+    if(this.vote&&!this.vote.winner&&this.players.every(p=>Object.hasOwn(this.vote.ballots,p.id)))this.finishVote();
+  }
+  finishVote() {
+    const v=this.vote;
+    if(!this.isHost||!v||v.winner)return;
+    clearTimeout(this.voteTimer);
+    v.winner=voteWinner(v.options,v.ballots,this.players);
+    this.shareVote();
+    this.voteTimer=setTimeout(()=>{
+      if(this.vote!==v)return;
+      this.vote=null;this.events.voted?.(v.winner);
+    },1600);
+  }
   // setup: { track, entries: [{ driver, vehicle, paint, owner }] }, the same for everybody
   start(setup) {
+    clearTimeout(this.voteTimer);this.vote=null;
     setup={...setup,roundId:++this.roundCounter};
     this.setup=setup;this.roundResult=null;this.race=null;
     this.ready = new Set();
@@ -170,8 +214,10 @@ export class Lobby {
       this.track = m.track;
       this.mode=m.mode??'single';this.cup=m.cup??'city';
       this.events.change();
+    } else if(m.type==='ballot' && m.vote?.id && Array.isArray(m.vote.options)){
+      this.vote={...m.vote,until:Date.now()+m.vote.remaining};this.events.change();
     } else if (m.type === 'full') this.events.left('That lobby is full or already racing');
-    else if (m.type === 'start') { this.setup=m.setup;this.roundResult=null;this.race=null;this.racing = true; this.going = false; this.events.start(m.setup); }
+    else if (m.type === 'start') { this.vote=null;this.setup=m.setup;this.roundResult=null;this.race=null;this.racing = true; this.going = false; this.events.start(m.setup); }
     else if (m.type === 'go') { if(m.roundId!==undefined&&m.roundId!==this.setup?.roundId)return;this.going = true; this.events.go(); }
     else if(m.type==='round-result' && !this.roundResult && m.result?.roundId===this.setup?.roundId){this.roundResult=m.result;this.events.round?.(m.result);}
     else if (m.type === 'race-ended' && this.racing) { this.going = false; this.events.ended?.(); }
@@ -225,7 +271,7 @@ export class Lobby {
   }
 
   close() {
-    clearTimeout(this.readyTimer);
+    clearTimeout(this.readyTimer);clearTimeout(this.voteTimer);this.vote=null;
     this.peer?.destroy();
     this.peer = null;
   }

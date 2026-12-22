@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Drift Critters</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
-<link rel="stylesheet" href="style.css?v=20261222-online-modes">
+<link rel="stylesheet" href="style.css?v=20261222-mapvote">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
@@ -206,11 +206,14 @@
       </div>
     </div>
     <label class="host-only">Mode <select id="online-mode"><option value="single">Single race</option><option value="gp">Grand Prix</option><option value="drift">Drift Challenge</option></select></label>
-    <label class="host-only" id="online-cup-select" hidden>Cup <select id="online-cup-choice"></select></label>
-    <div class="row host-only" id="online-track-select"><button data-do="trackprev" aria-label="Previous track">&#9664;</button><select id="online-track" aria-label="Track"></select><button data-do="tracknext" aria-label="Next track">&#9654;</button></div>
+    <div id="online-ballot" hidden>
+      <div class="vote-heading"><h3 id="vote-title">Vote for a track</h3><b id="vote-clock" aria-live="off"></b></div>
+      <div id="vote-choices"></div>
+      <p id="vote-status" role="status"></p>
+    </div>
     <ul id="online-players"></ul>
-    <p id="online-wait">Waiting for the host to start...</p>
-    <div class="row host-only"><button class="go" data-do="startonline">Start race</button></div>
+    <p id="online-wait" role="status">Waiting for the host to start...</p>
+    <div class="row host-only" id="online-start-race"><button class="go" data-do="startonline">Start race</button></div>
     <p class="small" id="online-rule">Empty spots are filled with bots. Up to 8 racers.</p>
   </div>
   <p id="online-error"></p>
@@ -266,7 +269,7 @@
 
 <section class="screen" id="loading"><h2>Loading...</h2><p id="tip"></p></section>
 
-<script type="module" src="js/main.js?v=20261222-online-modes"></script>
+<script type="module" src="js/main.js?v=20261222-mapvote"></script>
 </body>
 </html>
 

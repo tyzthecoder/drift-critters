@@ -14,11 +14,11 @@ import { listen } from './input.js?v=20261222-touch';
 import { loadModel } from './models.js?v=20261222-lighting';
 import { LAPS, POINTS, Race } from './race.js?v=20261222-online-modes';
 import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261222-vortex';
-import { Lobby } from './online.js?v=20261222-online-modes';
+import { Lobby } from './online.js?v=20261222-mapvote';
 import { modeName,startSetup,roundStandings,nextCupSetup,cupOrder,driftOrder,driftPoints } from './online-modes.js?v=20261222-online-modes';
-import { Sky, shadowQuality } from './sky.js?v=20261222-lighting';
+import { Sky, shadowQuality } from './sky.js?v=20261222-mapvote';
 import { CUPS, TRACKS } from './tracks.js?v=20261222-workshop';
-import { loadTrack } from './track.js?v=20261222-cityrails';
+import { loadTrack } from './track.js?v=20261222-mapvote';
 import * as ui from './ui.js?v=20261222-online-modes';
 
 const STEP = 1 / 60;
@@ -741,16 +741,41 @@ const myself = () => ({ name: $('online-name').value.trim().slice(0, 12) || DRIV
   driver: ui.settings.driver, vehicle: ui.canRaceRide()?ui.settings.vehicle:'kart' });
 $('online-name').value = ui.settings.playerName ?? '';
 $('online-name').onchange = () => { ui.settings.playerName = $('online-name').value.trim(); ui.saveSettings(); online?.update(myself()); };
-// the host's track choice: a list, and arrows to step through it
-const trackBox = $('online-track'), modeBox=$('online-mode'), cupBox=$('online-cup-choice');
-for(const cup of CUPS)cupBox.append(new Option(cup.name,cup.id));
-modeBox.onchange=()=>online?.setMode(modeBox.value,cupBox.value);
-cupBox.onchange=()=>online?.setMode(modeBox.value,cupBox.value);
-for (const plan of TRACKS) trackBox.append(new Option(plan.name, plan.id));
-trackBox.value = ui.settings.track;
-const pickTrack = (id) => { ui.settings.track = id; ui.saveSettings(); online?.setTrack(id); showLobby(); };
-trackBox.onchange = () => pickTrack(trackBox.value);
-const stepTrack = (by) => pickTrack(TRACKS[(TRACKS.findIndex((t) => t.id === trackBox.value) + by + TRACKS.length) % TRACKS.length].id);
+const modeBox=$('online-mode');
+modeBox.onchange=()=>online?.setMode(modeBox.value);
+const voteCatalog=()=>online.mode==='gp'?CUPS:TRACKS;
+let displayedBallot=null;
+function showBallot() {
+  const vote=online?.vote, panel=$('online-ballot'), choices=$('vote-choices');
+  panel.hidden=!vote;
+  if(!vote){displayedBallot=null;choices.replaceChildren();return;}
+  $('vote-title').textContent=online.mode==='gp'?'Vote for a cup':'Vote for a track';
+  if(displayedBallot!==vote.id){
+    displayedBallot=vote.id;
+    choices.replaceChildren(...vote.options.map(id=>{
+      const item=voteCatalog().find(x=>x.id===id), plan=online.mode==='gp'?TRACKS.find(t=>t.id===item.tracks[0]):item;
+      const button=document.createElement('button');button.className='vote-card';button.dataset.choice=id;
+      button.innerHTML=ui.trackPicture(plan);
+      const name=document.createElement('strong');name.textContent=item.name;
+      const count=document.createElement('small');
+      button.append(name,count);button.onclick=()=>online?.castVote(id);return button;
+    }));
+    choices.firstElementChild?.focus({preventScroll:true});
+  }
+  for(const button of choices.children){
+    const id=button.dataset.choice, n=online.players.filter(p=>vote.ballots[p.id]===id).length;
+    button.querySelector('small').textContent=n+' vote'+(n===1?'':'s');
+    button.setAttribute('aria-pressed',String(vote.ballots[online.id]===id));
+    button.classList.toggle('winner',vote.winner===id);
+    button.disabled=!!vote.winner;
+  }
+  $('vote-status').textContent=vote.winner?voteCatalog().find(x=>x.id===vote.winner).name+' wins!':online.players.filter(p=>vote.options.includes(vote.ballots[p.id])).length+' / '+online.players.length+' voted';
+  updateVoteClock();
+}
+function updateVoteClock(){
+  const vote=online?.vote;if(vote)$('vote-clock').textContent=vote.winner?'Starting…':Math.max(0,Math.ceil((vote.until-Date.now())/1000))+'s';
+}
+setInterval(updateVoteClock,250);
 
 function showLobby() {
   const inside = !!online?.code && (online.isHost || online.link);
@@ -760,20 +785,19 @@ function showLobby() {
   $('online').classList.toggle('inside', inside);
   if (!inside) return;
   $('online-shown-code').textContent = online.code;
-  // the track: its layout, name and cup, for everybody
-  const cup=CUPS.find(c=>c.id===online.cup)??CUPS[0];
-  const plan = TRACKS.find(t=>t.id===(online.mode==='gp'?cup.tracks[0]:online.track))??TRACKS[0];
-  trackBox.value = online.track;modeBox.value=online.mode;cupBox.value=cup.id;
-  $('online-track-select').hidden=online.mode==='gp';$('online-cup-select').hidden=online.mode!=='gp';
+  modeBox.value=online.mode;modeBox.disabled=!!online.vote;
   $('online-rule').textContent=online.mode==='drift'?'Human-only · highest drift score wins after 3 laps.':'Up to 8 racers · empty places filled with bots.';
-  $('online-wait').textContent=modeName(online.mode);
-  $('online-map').innerHTML = ui.trackPicture(plan);
-  $('online-cup').textContent = modeName(online.mode);
-  $('online-track-name').textContent = online.mode==='gp'?cup.name:plan.name;
-  $('online-blurb').textContent = online.mode==='gp'?cup.tracks.length+' races · shared championship points':plan.blurb;
-  const outdated=online.mode!=='single'&&online.players.some(p=>p.protocol!==2);
-  $('online-wait').textContent = outdated?'Everyone must refresh to play this mode.':'Waiting for the host to start…';
-  const startButton=document.querySelector('[data-do=startonline]');startButton.disabled=outdated;startButton.textContent=online.mode==='single'?'Start race':'Start '+modeName(online.mode);
+  $('online-map').hidden=true;
+  $('online-cup').textContent=modeName(online.mode);
+  $('online-track-name').textContent=online.mode==='gp'?'Cup vote':'Map vote';
+  $('online-blurb').textContent='Everyone gets one vote before racing.';
+  const outdated=online.players.filter(p=>p.protocol!==3);
+  $('online-wait').textContent=outdated.length?'Refresh and rejoin: '+outdated.map(p=>p.name).join(', '):'Waiting for the host to start…';
+  $('online-wait').classList.toggle('version-warning',outdated.length>0);
+  $('online-start-race').hidden=!!online.vote;
+  const startButton=document.querySelector('[data-do=startonline]');startButton.disabled=outdated.length>0||!!online.vote;startButton.textContent=online.mode==='single'?'Start race':'Start '+modeName(online.mode);
+  $('online').classList.toggle('voting',!!online.vote);
+  showBallot();
   // everybody in the lobby: name, driver, vehicle and their stats
   $('online-players').replaceChildren(...online.players.map((p) => {
     const driver = DRIVERS.find((d) => d.id === p.driver) ?? DRIVERS[0], vehicle = VEHICLES.find((v) => v.id === p.vehicle) ?? VEHICLES[0];
@@ -794,7 +818,7 @@ function showLobby() {
 }
 function leaveOnline() {
   online?.close();
-  online = null;
+  online = null;displayedBallot=null;
 }
 // the same line-up for everybody: the real players at the back, bots in front, at most 8
 function onlineLineUp() {
@@ -843,7 +867,14 @@ async function onlineAct(what) {
       if (what === 'join' && code.trim().length !== 4) throw new Error('Type the 4-letter code from your friend');
       $('online-error').textContent = 'Connecting...';
       online = new Lobby(myself(), {
-        change: showLobby,
+        change: () => {
+          // A host can open a new vote while a guest is still reading results.
+          if(online?.vote&&!online.isHost&&ui.screen()==='results'&&game?.online&&lobbyReady()){
+            online.finished();resultsAt=Infinity;paused=true;game.online=false;sound.follow(null);ui.show('online');
+          }
+          showLobby();
+        },
+        voted: (id) => {if(online?.isHost)online.start(startSetup(online.mode,online.mode==='gp'?online.track:id,online.mode==='gp'?id:online.cup,onlineLineUp()));},
         start: (setup) => { gp = null; setup={...setup,mode:setup.mode??'single'};startRace(setup.track, ui.chosen(), DIFFICULTIES[1], entriesFrom(setup), setup); },
         round: (result) => {
           if(!game?.online || result.roundId!==game.onlineSetup?.roundId || game.onlineResult) return;
@@ -860,11 +891,8 @@ async function onlineAct(what) {
       if (what === 'host') { online.track = ui.settings.track; await online.host(); } else await online.join(code);
       $('online-error').textContent = '';
       showLobby();
-    } else if (what === 'trackprev' || what === 'tracknext') {
-      if (online?.isHost) stepTrack(what === 'tracknext' ? 1 : -1);
     } else if (what === 'startonline' && online?.isHost) {
-      if(online.mode!=='single'&&online.players.some(p=>p.protocol!==2))return;
-      online.start(startSetup(online.mode,online.track,online.cup,onlineLineUp()));
+      online.beginVote(voteCatalog().map(x=>x.id));
     } else if (what==='onlinenext' && online?.isHost && game?.onlineResult && lobbyReady()) {
       const next=nextCupSetup(game.onlineSetup,game.onlineResult,online.players);if(next)online.start(next);
     }
@@ -941,7 +969,7 @@ function act(what) {
   else if (what === 'restart') { if (!game?.online) restart(); }
   else if (what === 'nextrace' && gp) nextRace();
   else if (what === 'quit') { selectedWorldGhost=null; $('world-ghost-note').hidden=true; gp = null; leaveOnline(); startDemo(); }
-  else if (['online', 'host', 'join', 'startonline', 'lobby', 'leave', 'trackprev', 'tracknext', 'onlinenext'].includes(what)) onlineAct(what);
+  else if (['online', 'host', 'join', 'startonline', 'lobby', 'leave', 'onlinenext'].includes(what)) onlineAct(what);
   else if (what === 'viewleft' || what === 'viewright') { studio.goal += (what === 'viewleft' ? -1 : 1) * Math.PI/3; studio.hold = 6; }
   else if (what.startsWith('replay') && replayViewer) {
     const r=replayViewer;

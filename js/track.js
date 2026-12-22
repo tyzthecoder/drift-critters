@@ -518,6 +518,8 @@ export class Track extends World {
         const a = corner(i, j), b = corner(i + 1, j), c = corner(i, j + 1), d = corner(i + 1, j + 1);
         for (const [p, q, r] of [[a, d, b], [a, c, d]]) {
           shade.copy(light).lerp(dark, clamp(0.5 + hills(p.x * 1.3, p.z * 1.3) * 0.4 + (this.random() - 0.5) * 0.5, 0, 1));
+          // Broad, low-contrast terrain patches add depth without a texture or new geometry.
+          shade.multiplyScalar(0.96+0.085*hills(p.x*.16,p.z*.16)+0.045*hills(p.x*.68,p.z*.68));
           if (shore[j * (nx + 1) + i] && Math.min(p.y, q.y, r.y) < this.water + 0.7) shade.lerp(sand, 0.9);
           build.tri(p, q, r, shade);
         }
@@ -528,7 +530,15 @@ export class Track extends World {
     if (plan.water === undefined) return;
     const w = nx * size, d = nz * size;
     const surface = new THREE.PlaneGeometry(w, d, Math.round(w / 9), Math.round(d / 9)).rotateX(-Math.PI / 2);
-    this.waves = new THREE.Mesh(surface, new THREE.MeshLambertMaterial({ color: look.water, flatShading: true, transparent: true, opacity: 0.88 }));
+    const waterColor=new THREE.Color(look.water), waterTint=new THREE.Color(), horizonTint=new THREE.Color(look.horizon), waterColors=[];
+    const positions=surface.attributes.position;
+    for(let i=0;i<positions.count;i++){
+      const x=positions.getX(i),z=positions.getZ(i);
+      waterTint.copy(waterColor).multiplyScalar(.92+.15*hills(x*.7,z*.7)).lerp(horizonTint,.07+.055*Math.sin(x*.12+z*.08));
+      waterColors.push(waterTint.r,waterTint.g,waterTint.b);
+    }
+    surface.setAttribute('color',new THREE.Float32BufferAttribute(waterColors,3));
+    this.waves = new THREE.Mesh(surface, new THREE.MeshPhongMaterial({ vertexColors:true, specular:look.sun, shininess:35, flatShading:true, transparent:true, opacity:.90 }));
     this.waves.position.set(x0 + w / 2, this.water, z0 + d / 2);
     this.group.add(this.waves);
   }
@@ -1038,6 +1048,7 @@ export class Track extends World {
   }
 
   dispose() {
+    this.waves?.material.dispose();
     this.group.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
       else if (o.isMesh) o.geometry.dispose();
