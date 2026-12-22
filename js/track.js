@@ -657,7 +657,8 @@ export class Track extends World {
     const strips = (ribbon, i, edges, paint) => {
       const a = i * ribbon.step, b = a + ribbon.step;
       for (let k = 0; k + 1 < edges.length; k++) {
-        build.quad(ribbon.point(a, edges[k]), ribbon.point(a, edges[k + 1]), ribbon.point(b, edges[k + 1]), ribbon.point(b, edges[k]), paint(k));
+        const [p, q, r, s] = [ribbon.point(a, edges[k]), ribbon.point(a, edges[k + 1]), ribbon.point(b, edges[k + 1]), ribbon.point(b, edges[k])], color = paint(k);
+        S.tri(build, p, q, r, color, UP); S.tri(build, p, r, s, color, UP); // each its own way up: on the inside of a hairpin one half is folded over
       }
     };
     // a block beside or across the road: from s0 to s1 and d0 to d1, h0 to h1 above the road surface
@@ -716,7 +717,7 @@ export class Track extends World {
       const curb = look.curbs[(i >> 1) % 2], line = i % 4 < 2 ? look.line : tone;
       const colors = [shoulderTint, curb, tone, look.line, tone, line, tone, look.line, tone, curb, shoulderTint];
       // no grass verge where a tight bend folds back on itself: it would lie across the road
-      const free = (side) => [s, s + main.step].every((q) => { const p = main.point(q, side * o); return !main.samples.some((r) => Math.abs(r.y - p.y) < 3 && (r.x - p.x) ** 2 + (r.z - p.z) ** 2 < (e - 0.2) ** 2); });
+      const free = (side) => [s, s + main.step].every((q) => [e + 0.8, e + 1.8, e + 3.2, o].every((d) => { const p = main.point(q, side * d); return !main.samples.some((r) => Math.abs(r.y - p.y) < 3 && (r.x - p.x) ** 2 + (r.z - p.z) ** 2 < (e - 0.2) ** 2); }));
       strips(main, i, [free(-1) ? -o : -e, -e, -w, -w + 0.35, -w + 0.6, -0.14, 0.14, w - 0.6, w - 0.35, w, e, free(1) ? o : e], (k) => colors[k]);
     }
     for (const cut of this.cuts) if (!cut.dirt) {

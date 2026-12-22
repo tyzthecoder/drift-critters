@@ -168,7 +168,7 @@ const CITY_SCRAMBLE = {
   ],
   shortcut: { width: 6, points: [[20, 97], [4, 95], [-12, 95], [-28, 95], [-44, 93], [-58, 89]] }, // an alley through the market
   routes: [{ pads: [0.15, 0.6], width: 8, paved: true, points: [[-85, 16], [-78, 4], [-60, 4], [-42, -3], [-35, -18], [-28, -34], [-8, -42]] }], // the other way round the roundabout
-  ramps: [{ point: 38, offset: -9, length: 9, height: 1.3 }],                        // up and over the gap between two roofs
+  ramps: [{ point: 38, offset: -9, length: 9, height: 1.05 }],                        // up and over the gap between two roofs
   pads: [{ at: [-85, 25], side: 3 }, { at: [-12, -42], side: -3 }, { point: 36, offset: 4 }, { at: [40, 100], side: 0 }],
   carparks: [{ at: PARK, radius: 30, top: PARK_TOP }],
   roundabouts: [{ at: [-58, -15], radius: 13 }],
@@ -278,7 +278,7 @@ const AVIATOR_DANGER = {
   // PATH 2: the wide, safe way round, with push panels on the outside
   shortcut: { pads: [0.3, 0.75], width: 17, paved: true, points: sky([[50, 71], [40, 63], [33, 51], [24, 38], [8, 31], [-6, 24], [-17, 12], [-30, 1], [-41, -13]]) }, // branches off gently
   pushers: [{ from: 0.12, to: 0.5, side: -1 }, { from: 0.55, to: 0.85, side: 1 }],
-  ramps: [{ point: GAP_POINT, offset: -9, length: 9, height: 0.85 }],
+  ramps: [{ point: GAP_POINT, offset: -9, length: 9, height: 1.1 }],
   padsAsDrawn: true,
   pads: [{ at: [95 * SKY_SCALE, 10 * SKY_SCALE], side: 0 }, { point: GAP_POINT, offset: -20 }],
   balloons: [{ at: [80 * SKY_SCALE, 64 * SKY_SCALE] }],

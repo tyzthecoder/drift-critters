@@ -363,14 +363,10 @@ export function buildGimmicks(track) {
   const mushrooms = (plan.mushrooms ?? []).map((m) => {
     const s = track.along(m), p = main.point(s, m.side ?? 0, 0);
     const b = new Builder();
-    const cap = ['#e2435a', '#f7efdf'];
-    for (let k = 0; k < 10; k++) {
-      const a0 = k / 10 * Math.PI * 2, a1 = (k + 1) / 10 * Math.PI * 2;
-      const q = (r, a, yy) => v(p.x + Math.sin(a) * r, p.y + yy, p.z + Math.cos(a) * r);
-      b.quad(q(0.55, a0, 0), q(0.55, a1, 0), q(0.5, a1, 0.35), q(0.5, a0, 0.35), '#f7efdf', v(Math.sin(a0), 0, Math.cos(a0)));
-      b.quad(q(2, a0, 0.3), q(2, a1, 0.3), q(1.3, a1, 0.75), q(1.3, a0, 0.75), cap[0], v(Math.sin(a0), 1, Math.cos(a0)));
-      b.tri(v(p.x, p.y + 0.85, p.z), q(1.3, a0, 0.75), q(1.3, a1, 0.75), k % 3 ? cap[0] : cap[1]);
-    }
+    S.lathe(b, [[0.6, 0], [0.52, 0.2], [0.55, 0.42]], '#f7efdf', { sides: 10, at: p });
+    S.lathe(b, [[0.5, 0.42], [1.2, 0.3], [1.92, 0.26]], (i, j) => (j % 2 ? '#f0d9b5' : '#dfc39a'), { sides: 16, at: p });
+    S.lathe(b, [[1.92, 0.24], [2.02, 0.34], [1.86, 0.52], [1.35, 0.76], [0.7, 0.88], [0.05, 0.92]], (i) => (i < 1 ? '#bd3349' : '#e2435a'), { sides: 16, at: p });
+    for (const [a, out, h, r] of [[0.3, 1.6, 0.64, 0.24], [1.6, 1.5, 0.69, 0.3], [2.9, 1.65, 0.62, 0.22], [4.1, 1.5, 0.69, 0.28], [5.3, 1.6, 0.64, 0.25], [0.9, 0.75, 0.87, 0.26], [3.4, 0.7, 0.88, 0.24]]) S.ball(b, v(p.x + Math.sin(a) * out, p.y + h, p.z + Math.cos(a) * out), [r, r * 0.4, r], '#fdf6ea', { sides: 7, rings: 3 });
     const mesh = b.mesh(COLORED);
     mesh.castShadow = true;
     mesh.userData.moves = true; // only when somebody drives over it

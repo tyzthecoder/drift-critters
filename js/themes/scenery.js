@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Builder, COLORED } from '../builder.js?v=20261222-fast';
 import { boxAt, palm, prism } from './desert.js?v=20261222-fast';
 import { rockStack } from './landscape.js?v=20261222-fast';
+import * as S from '../shapes.js?v=20261222-fast';
 import { ANIMALS, Herd, bumpInto } from './animals.js?v=20261222-fast';
 
 // Extra scenery any track can ask for in its plan, so it looks finished:
@@ -25,6 +26,20 @@ export const SCENERY = {
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 const PALM_LOOK = { trunk: ['#a7804f', '#8f6b40'], frond: ['#6aa84f', '#558f3e'] };
+
+// a plump stalk with a frill, gills underneath and a round spotted cap
+export function toadstool(build, x, y, z, big, cap, dots, turn = 0) {
+  const at = v(x, y, z), size = (list) => list.map(([r, h]) => [r * big, h * big]), dark = new THREE.Color(cap).multiplyScalar(0.8);
+  S.lathe(build, size([[0.5, -0.3], [0.56, 0.2], [0.42, 0.8], [0.36, 1.5], [0.42, 2.15]]), (i, j) => (j % 2 ? '#f6ebd4' : '#ecdfc4'), { sides: 10, at });
+  S.lathe(build, size([[0.38, 1.52], [0.68, 1.3], [0.66, 1.22], [0.38, 1.34]]), '#fff7e6', { sides: 10, at });
+  S.lathe(build, size([[0.38, 2.2], [1.0, 1.98], [1.52, 1.92]]), (i, j) => (j % 2 ? '#f0d9b5' : '#dfc39a'), { sides: 16, at });
+  S.lathe(build, size([[1.52, 1.9], [1.68, 2.02], [1.62, 2.24], [1.34, 2.62], [0.86, 2.92], [0.36, 3.06], [0.05, 3.1]]), (i, j) => (i < 1 ? dark : cap), { sides: 16, at, turn });
+  const top = [[1.62, 2.24], [1.34, 2.62], [0.86, 2.92], [0.36, 3.06]];
+  for (const [a, k, r] of [[0.2, 0.4, 0.2], [1.5, 0.7, 0.24], [2.7, 0.3, 0.17], [3.7, 0.8, 0.22], [5.1, 0.5, 0.25], [0.9, 1.6, 0.2], [3.0, 1.7, 0.23], [4.7, 1.8, 0.18], [2.0, 2.7, 0.2]]) {
+    const n = Math.floor(k), u = k - n, out = top[n][0] + (top[n + 1][0] - top[n][0]) * u, h = top[n][1] + (top[n + 1][1] - top[n][1]) * u;
+    S.ball(build, v(x + Math.sin(a + turn) * out * big, y + h * big, z + Math.cos(a + turn) * out * big), [r * big, r * 0.55 * big, r * big], dots, { sides: 7, rings: 3 });
+  }
+}
 
 export function buildScenery(track) {
   const { plan, random, look } = track;
@@ -105,14 +120,7 @@ export function buildScenery(track) {
     const [x, z] = anywhere(), off = offRoad(x, z), big = 1.5 + random() * 3;
     if (off < 6 + big * 2.5 || off > 55 || !free(x, z, 6 + big * 2.5)) continue; // the bigger, the further back: caps never hang over the road
     const y = ground(x, z), [cap, dots] = caps[Math.floor(random() * caps.length)];
-    prism(build, x, y - 0.3, z, 0.45 * big, y + 2.2 * big, 0.35 * big, 7, '#f3e6cc');
-    for (let k = 0; k < 10; k++) {
-      const a0 = k / 10 * Math.PI * 2, a1 = (k + 1) / 10 * Math.PI * 2;
-      const q = (r, a, yy) => v(x + Math.sin(a) * r * big, y + yy * big, z + Math.cos(a) * r * big);
-      build.quad(q(1.6, a0, 2.0), q(1.6, a1, 2.0), q(1.0, a1, 2.7), q(1.0, a0, 2.7), cap, v(Math.sin(a0), 0.6, Math.cos(a0)));
-      build.tri(v(x, y + 2.95 * big, z), q(1.0, a0, 2.7), q(1.0, a1, 2.7), k % 3 ? cap : dots);
-      build.quad(q(1.6, a0, 2.0), q(1.6, a1, 2.0), q(0.4, a1, 2.05), q(0.4, a0, 2.05), '#f0d9b5', v(0, -1, 0)); // the gills underneath
-    }
+    toadstool(build, x, y, z, big, cap, dots, random() * 6.3);
     if (off < 30) track.addPost(x, z, 0.45 * big, y + 2 * big);
     placed++;
   }
