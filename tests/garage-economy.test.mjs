@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {VEHICLES,DRIVERS,combine} from '../js/roster.js';
+import {VEHICLES,DRIVERS,combine,statBars} from '../js/roster.js';
 import {freshGarage,earn,coins,ownsRide,buyRide,buyUpgrade,resetUpgrades,tunedRide,raceReward,cupReward,validateGarage,mergeGarage,GARAGE_KEY} from '../js/garage-economy.js';
 import {exportSave,importSave} from '../js/save-file.js';
 import {lineUp} from '../js/spectate.js';
@@ -32,11 +32,36 @@ test('portable saves preserve purchases and tunes and repeated imports never dup
  assert.deepEqual(mergeGarage(g,g),g);
 });
 test('both new low-poly assets have a complete moving car rig',()=>{
- for(const id of ['roadster','rally']){
+ for(const id of ['roadster','rally','vortex']){
   const glb=readFileSync(new URL('../models/vehicles/'+id+'.glb',import.meta.url));
   assert.equal(glb.toString('ascii',0,4),'glTF');
   const json=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)));
   for(const name of ['body','seat','steering_wheel','wheel_FL','wheel_FR','wheel_RL','wheel_RR'])assert.ok(json.nodes.some(n=>n.name===name),id+' '+name);
   assert.ok(json.meshes.reduce((n,m)=>n+m.primitives.reduce((s,p)=>s+json.accessors[p.indices].count/3,0),0)<2600);
+ }
+});
+
+test('Vortex is an earned-only endgame unlock and retains the three-slot limit',()=>{
+ const elite=VEHICLES.find(v=>v.id==='vortex');
+ assert.equal(elite.price,10000);
+ assert.equal(buyRide(earn(freshGarage(),9999),elite.id),null);
+ let save=buyRide(earn(freshGarage(),10400),elite.id);
+ assert.equal(coins(save),400);
+ for(let i=0;i<3;i++)save=buyUpgrade(save,elite.id,'topSpeed');
+ assert.equal(buyUpgrade(save,elite.id,'drift'),null);
+ assert.equal(coins(save),130);
+ assert.equal(tunedRide(elite,save,false),elite);
+ assert.equal(coins(resetUpgrades(save,elite.id)),400);
+ assert.ok(lineUp(null,false,()=>.999).every(r=>r.vehicle.id!==elite.id));
+});
+
+test('Vortex extends only speed and acceleration past fixed ordinary stock bars',()=>{
+ const elite=VEHICLES.find(v=>v.id==='vortex'), biscuit=DRIVERS[0];
+ const bars=statBars(biscuit,elite);
+ assert.deepEqual(bars.filter(b=>b.value>1).map(b=>b.name),['Speed','Acceleration']);
+ assert.ok(bars.filter(b=>b.overflow).every(b=>b.value<=1.24));
+ for(const d of DRIVERS)for(const ride of VEHICLES){
+   const stats=statBars(d,ride);
+   assert.ok(stats.filter(b=>b.value>1).every(b=>ride.elite&&['Speed','Acceleration'].includes(b.name)));
  }
 });

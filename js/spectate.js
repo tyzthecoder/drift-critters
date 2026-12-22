@@ -1,4 +1,4 @@
-import { DRIVERS, VEHICLES, combine } from './roster.js?v=20261222-workshop';
+import { DRIVERS, BOT_VEHICLES, combine } from './roster.js?v=20261222-vortex';
 
 // Every driver races independently. Keep the local player at the back of the grid.
 export function lineUp(player, alone = false, random = Math.random) {
@@ -11,7 +11,7 @@ export function lineUp(player, alone = false, random = Math.random) {
   const painted = new Map(player ? [[player.vehicle.id, 1]] : []);
   return drivers.map(driver => {
     const you = player && driver.id === player.driver.id;
-    const vehicle = you ? player.vehicle : VEHICLES[Math.floor(random() * VEHICLES.length)];
+    const vehicle = you ? player.vehicle : BOT_VEHICLES[Math.floor(random() * BOT_VEHICLES.length)];
     const n = painted.get(vehicle.id) ?? 0;
     if (!you) painted.set(vehicle.id, n + 1);
     return { name: driver.name, ride: vehicle.name, stats: combine(driver, you ? player.tunedVehicle ?? vehicle : vehicle), player: you || undefined, driver, vehicle,

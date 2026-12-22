@@ -479,3 +479,12 @@ body.touch-driving #drift-score,body.touch-driving #practice-coach{top:60px;font
 #title .garage-entry{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
 #menu-coins{color:var(--yellow);font-size:12px;font-weight:700}
 #race-tune-note{font-size:12px;opacity:.85}
+
+/* Elite stats intentionally cross the normal rating limit. Reserve space so they never clip. */
+.bars.has-overflow,#garage .bars.has-overflow{padding-right:clamp(45px,5.5vw,86px)}
+.bars .over-cap{overflow:visible;position:relative}
+.bars .over-cap::after{content:'';position:absolute;right:0;top:-3px;height:calc(100% + 6px);width:2px;border-radius:2px;background:#fff3d9cc}
+.bars .over-cap i{box-shadow:0 0 10px #efc56c35}
+#workshop-cards .elite-ride{border:1px solid #e6bd71;background:#dcdde5;color:#273747}
+#workshop-cards .elite-ride[aria-pressed=true]{background:#e6bd71;color:var(--ink)}
+#workshop-cards .elite-ride .ride-lock{font-variant-numeric:tabular-nums;font-weight:800}

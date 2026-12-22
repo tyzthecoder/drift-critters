@@ -3,12 +3,12 @@ import { TUNING } from './car.js';
 import { TIER_COLORS } from './effects.js';
 import { LAPS, POINTS } from './race.js';
 import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js';
-import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261222-workshop';
+import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261222-vortex';
 import { CUPS, TRACKS } from './tracks.js?v=20261222-workshop';
 import * as worldTrials from './world-trials.js?v=20261222-replays';
 import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js';
-import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyUpgrade, resetUpgrades, tunedRide, earn, raceReward, cupReward } from './garage-economy.js?v=20261222-workshop';
-import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261222-workshop';
+import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyUpgrade, resetUpgrades, tunedRide, earn, raceReward, cupReward } from './garage-economy.js?v=20261222-vortex';
+import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261222-vortex';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -49,7 +49,7 @@ export function refreshWorkshop() {
   $('workshop-slots').textContent=list.length+'/3 installed';
   $('workshop-note').textContent=owned?'Three upgrades per car. Reset for a full refund. Time Trial and online use stock stats.':'Finish single races and Grand Prix races to earn coins.';
   const buy=$('ride-buy');buy.hidden=owned;buy.disabled=owned||balance<vehicle.price;
-  buy.textContent=owned?'Owned':`Unlock for ${vehicle.price} coins`;
+  buy.textContent=owned?'Owned':`Unlock for ${vehicle.price.toLocaleString()} coins`;
   $('workshop-mods').hidden=!owned;
   $('workshop-price').textContent=cost===null?'All 3 slots used':`Next upgrade: ${cost} coins`;
   const reset=$('workshop-reset');reset.disabled=!list.length;reset.textContent=list.length?`Reset · refund ${tuneSpend(garage,vehicle.id)} coins`:'Reset upgrades';
@@ -66,7 +66,7 @@ export function refreshWorkshop() {
   for(const card of $('workshop-cards').children){
     const ride=VEHICLES.find(v=>v.id===card.dataset.value);
     if(!ride)continue;
-    const lock=card.querySelector('.ride-lock');if(lock)lock.textContent=ownsRide(garage,ride.id)?'Owned':ride.price+' coins · locked';
+    const lock=card.querySelector('.ride-lock');if(lock)lock.textContent=ownsRide(garage,ride.id)?'Owned':ride.price.toLocaleString()+' coins · locked';
     card.classList.toggle('locked-ride',!ownsRide(garage,ride.id));
     card.setAttribute('aria-pressed',ride.id===vehicle.id);
   }
@@ -419,7 +419,14 @@ function updateBars(id,driver,vehicle){
   if(!bars.children.length)for(const {name} of stats){
     const bar=make('div');bar.append(make('i'));bars.append(make('span','',name),bar);
   }
-  stats.forEach(({value},i)=>{bars.querySelectorAll('i')[i].style.width=`${value*100}%`;});
+  bars.classList.toggle('has-overflow',stats.some(s=>s.overflow));
+  stats.forEach(({value,overflow},i)=>{
+    const fill=bars.querySelectorAll('i')[i], track=fill.parentElement;
+    fill.style.width=`${value*100}%`;
+    fill.style.background=overflow?`linear-gradient(to right,var(--teal) ${100/value}%,var(--yellow) ${100/value}%)`:'';
+    track?.classList.toggle('over-cap',overflow);
+    fill.title=overflow?'Above the normal stock range':'';
+  });
 }
 
 export function refreshToggles() {
@@ -473,7 +480,7 @@ export function buildMenus(onDo, onChoice) {
   if(!canRaceRide())settings.vehicle=VEHICLES[0].id;
   cards('vehicle-cards','vehicle',VEHICLES,card,changed,next);
   for(const ride of VEHICLES){
-    const b=make('button','card');b.dataset.value=ride.id;card(b,ride);b.append(make('small','ride-lock'));
+    const b=make('button','card');b.dataset.value=ride.id;if(ride.elite)b.classList.add('elite-ride');card(b,ride);b.append(make('small','ride-lock'));
     const select=()=>{workshopRide=ride.id;refreshWorkshop();onChoice();};
     b.onfocus=select;b.onclick=select;$('workshop-cards').append(b);
   }
@@ -690,7 +697,7 @@ export function miniStats(driver, vehicle) {
   const box = make('div', 'mini');
   for (const { name, value } of statBars(driver, vehicle)) {
     const bar = make('div'), fill = make('i');
-    fill.style.width = `${value * 100}%`;
+    fill.style.width = `${Math.min(1,value) * 100}%`;
     bar.append(fill);
     box.append(make('span', '', name), bar);
   }

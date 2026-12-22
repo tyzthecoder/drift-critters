@@ -1,10 +1,10 @@
 import { encodeReplay, decodeReplay, replaySample, REPLAY_RATE } from './replay.js';
-import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261222-workshop';
+import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261222-vortex';
 import * as THREE from 'three';
 import { Sound } from './audio.js';
 import { MENU_MUSIC } from './music.js';
 import { garageViewport, turnStudio } from './garage.js';
-import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js?v=20261222-workshop';
+import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js?v=20261222-vortex';
 import { driftTargets } from './drift-score.js';
 import { BOTS } from './bots.js';
 import { CarView, TUNING } from './car.js';
@@ -13,12 +13,12 @@ import { Haze, Particles, SkidMarks, SpeedLines } from './effects.js';
 import { listen } from './input.js?v=20261222-touch';
 import { loadModel } from './models.js?v=20261222-rig';
 import { LAPS, POINTS, Race } from './race.js?v=20261222-free-roam';
-import { combine, DIFFICULTIES, DRIVERS, VEHICLES } from './roster.js?v=20261222-workshop';
+import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261222-vortex';
 import { Lobby } from './online.js';
 import { Sky } from './sky.js';
 import { CUPS, TRACKS } from './tracks.js?v=20261222-workshop';
 import { loadTrack } from './track.js?v=20261222-workshop';
-import * as ui from './ui.js?v=20261222-garage-menu';
+import * as ui from './ui.js?v=20261222-vortex';
 
 const STEP = 1 / 60;
 const RACERS = 8;
@@ -767,7 +767,7 @@ function onlineLineUp() {
   const humans = online.players.map((p) => ({ driver: p.driver, vehicle: p.vehicle, owner: p.id, nick: p.name }));
   const taken = new Set(humans.map((h) => h.driver));
   const bots = DRIVERS.filter((d) => !taken.has(d.id)).sort(() => Math.random() - 0.5)
-    .slice(0, Math.max(0, RACERS - humans.length)).map((d) => ({ driver: d.id, vehicle: pick(VEHICLES).id, owner: 'bot' }));
+    .slice(0, Math.max(0, RACERS - humans.length)).map((d) => ({ driver: d.id, vehicle: pick(BOT_VEHICLES).id, owner: 'bot' }));
   const painted = new Map();
   return [...bots, ...humans.sort(() => Math.random() - 0.5)].map((e) => {
     const n = painted.get(e.vehicle) ?? 0;

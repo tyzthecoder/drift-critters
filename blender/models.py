@@ -1161,6 +1161,47 @@ def build_rally():
     return root
 
 
+def build_vortex():
+    # Original open-cockpit prototype: midnight body, gold aero edges and a split rear wing.
+    root = new_root("vortex")
+    c = Canvas("dc_vortex",64)
+    material = c.material()
+    b = Solid(c)
+    # Low carbon floor, tapered nose and a flared midsection.
+    b.hull([(-1.23,.18,.10,.20),(-.74,.34,.10,.24),(-.30,.46,.10,.26),(.48,.46,.10,.25),(.94,.35,.10,.23),(1.13,.24,.12,.21)],"ink",8,5)
+    b.hull([(-1.27,.14,.15,.26),(-1.15,.20,.14,.31),(-.80,.26,.14,.39),(-.39,.36,.14,.52),(-.30,.33,.17,.49)],
+           lambda i,j:"yellow" if j in (1,2) else "iron",10,3.3)
+    # Wide front aero blade, angled end plates and compact side pods.
+    b.hull([(-1.28,.57,.13,.22),(-1.05,.51,.12,.23),(-.99,.30,.14,.23)],"iron",8,6)
+    for side in (1,-1):
+        b.hull([(-1.29,.065,.16,.33),(-1.04,.065,.15,.29)],"yellow",6,4,x=side*.5)
+        b.hull([(-.42,.10,.18,.30),(-.20,.19,.13,.45),(.09,.20,.13,.47),(.47,.18,.13,.46),(.83,.13,.15,.34)],
+               lambda i,j:"yellow" if j in (1,2) else "iron",8,4,x=side*.36)
+        # Side intake and suspension wishbones.
+        b.hull([(-.28,.075,.24,.37),(-.08,.095,.23,.40),(.09,.065,.25,.36)],"ink",6,4,x=side*.45)
+        for y,r in ((-.76,.245),(.78,.28)):
+            b.tube([(side*.22,y-.12,.23,.027),(side*.59,y,r,.028)],"metal_dark",5,1)
+            b.tube([(side*.23,y+.12,.32,.026),(side*.59,y,r,.027)],"metal",5,1)
+        b.tube([(side*.26,.65,.43,.032),(side*.26,.72,.78,.032)],"iron",6,1)
+        b.hull([(.62,.045,.70,.91),(.96,.045,.70,.89)],"yellow",6,5,x=side*.49)
+        b.ball((side*.24,1.05,.30),(.085,.06,.05),"red",6,3)
+    # Low cockpit and rear engine cover, with a sculpted air scoop behind the driver.
+    b.ball((0,.12,.225),(.28,.27,.075),"seat",10,4)
+    b.hull([(.32,.24,.17,.62),(.47,.25,.17,.63)],"seat",8,4)
+    b.hull([(.39,.32,.15,.46),(.59,.34,.15,.61),(.89,.30,.15,.48),(1.12,.21,.15,.32)],
+           lambda i,j:"yellow" if j in (1,2) else "iron",10,3.4)
+    b.hull([(.46,.12,.49,.70),(.59,.13,.51,.75),(.75,.10,.48,.63)],"ink",6,4)
+    # Rear wing sits above the engine cover; two stacked planes and coloured end plates.
+    b.hull([(.62,.52,.72,.79),(.88,.52,.74,.82),(.94,.49,.76,.83)],"iron",8,5)
+    b.hull([(.72,.48,.81,.865),(.94,.48,.82,.89)],"yellow",6,5)
+    b.hull([(.90,.31,.11,.24),(1.16,.25,.13,.27)],"ink",8,4)
+    b.tube([(0,-.45,.36,.033),(0,-.30,.54,.033)],"metal_dark",6,1)
+    b.build("body",root,material)
+    wheels(c,root,material,(.62,-.76,.245,.22),(.65,.78,.28,.33))
+    sport_steering(c,root,material,(0,.12,.26))
+    return root
+
+
 # ---------------------------------------------------------------- props
 
 def box(b, x, y, z, w, d, h, color):
@@ -1338,7 +1379,7 @@ def pixel_render(name, eye, target, scale=4):
 DRIVERS = {"cat": build_cat, "dog": build_dog, "frog": build_chad, "skeleton": build_skeleton,
            "elf": build_rivet, "toucan": build_skate, "sloth": build_sloth, "otter": build_otter}
 DRIVER_BUDGET = (1000, 2800)
-VEHICLES = {"kart": build_kart, "car": build_car, "truck": build_truck, "roadster": build_roadster, "rally": build_rally}
+VEHICLES = {"kart": build_kart, "car": build_car, "truck": build_truck, "roadster": build_roadster, "rally": build_rally, "vortex": build_vortex}
 
 SCENE = studio()
 ONLY = set(os.environ.get("DRIFT_MODEL_EXPORT", "").split(",")) - {""}

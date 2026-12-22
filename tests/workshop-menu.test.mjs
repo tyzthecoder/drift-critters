@@ -5,7 +5,7 @@ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 
 // Minimal DOM for the menu wiring; no graphics context is needed.
 class Element{
-  constructor(tag='div',id=''){this.tag=tag;this.id=id;this.children=[];this.dataset={};this.style={};this.attrs={};this.hidden=false;this.disabled=false;this.className='';this.classList={toggle(){}};}
+  constructor(tag='div',id=''){this.tag=tag;this.id=id;this.children=[];this.dataset={};this.style={};this.attrs={};this.hidden=false;this.disabled=false;this.className='';this.classList={toggle(){},add(){}};}
   append(...items){this.children.push(...items.filter(i=>i instanceof Element));}
   prepend(...items){this.children.unshift(...items.filter(i=>i instanceof Element));}
   replaceChildren(...items){this.children=[];this.append(...items);}
@@ -66,4 +66,14 @@ test('shop selection, purchase, tune and reset do not alter the race loadout',()
  assert.equal(ui.chosen().vehicle.id,'roadster');
  ui.settings.mode='trial';
  assert.deepEqual(ui.chosen().vehicle.stats,ui.chosen().tunedVehicle.stats);
+});
+
+test('elite car is shown in the Garage but remains hidden in race selection until owned',()=>{
+ ui.show('garage');
+ car('workshop-cards','vortex').onclick();
+ assert.equal(ui.previewChoice().vehicle.id,'vortex');
+ assert.equal(el('ride-buy').textContent,'Unlock for 10,000 coins');
+ assert.equal(el('ride-buy').disabled,true);
+ assert.equal(car('vehicle-cards','vortex').hidden,true);
+ assert.ok(parseFloat(el('workshop-bars').querySelectorAll('i')[0].style.width)>100);
 });

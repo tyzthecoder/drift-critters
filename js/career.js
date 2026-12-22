@@ -74,6 +74,7 @@ export function paintFor(vehicle, id, profile) {
   const [main, dark, accent] = m.colors;
   if (vehicle.id === 'kart') return { red: main, red_dark: dark, cream: accent };
   if (vehicle.id === 'roadster') return { teal: main, teal_dark: dark, cream: accent };
+  if (vehicle.id === 'vortex') return { iron: main, yellow: accent, metal_dark: dark };
   if (vehicle.id === 'rally') return { yellow: main, red_dark: dark, cream: accent };
   if (vehicle.id === 'car') return { sky: main, metal_dark: dark, cream: accent };
   return { grape: main, yellow: accent, metal_dark: dark };

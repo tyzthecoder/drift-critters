@@ -1,8 +1,8 @@
 // Portable local progress. Never copy the worldwide profile secret, online nickname or arbitrary keys.
 import { TRACKS, CUPS } from './tracks.js?v=20261222-workshop';
-import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261222-workshop';
-import { freshCareer, loadCareer } from './career.js?v=20261222-workshop';
-import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261222-workshop';
+import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261222-vortex';
+import { freshCareer, loadCareer } from './career.js?v=20261222-vortex';
+import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261222-vortex';
 import { loadTrialBoard, rankTrial } from './trial-board.js';
 
 const PREFIX = 'drift-critters-';
