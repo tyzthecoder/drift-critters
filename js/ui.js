@@ -410,7 +410,7 @@ export function trackPicture(plan) {
   const xs = plan.road.map((p) => p[0]), ys = plan.road.map((p) => p[1]);
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
   const half = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2 + 25;
-  const dirt = plan.shortcut ? `<path class="dirt" d="M${line(plan.shortcut.points, false)}"/>` : '';
+  const dirt = [plan.shortcut, ...(plan.routes ?? [])].filter(Boolean).map((way) => `<path class="dirt" d="M${line(way.points, false)}"/>`).join('');
   return `<svg viewBox="${(cx - half).toFixed(0)} ${(-cy - half).toFixed(0)} ${(half * 2).toFixed(0)} ${(half * 2).toFixed(0)}" aria-hidden="true">${dirt}<path d="M${line(plan.road, true)}Z"/></svg>`;
 }
 
@@ -579,7 +579,7 @@ export function prepareHud(track) {
     Object.assign(pen, { lineWidth: width, strokeStyle: color });
     pen.stroke();
   };
-  if (track.shortcut) line(track.shortcut.samples, false, 4, '#c9a878');
+  for (const cut of track.cuts) line(cut.samples, false, 4, '#c9a878');
   line(samples, true, 13, '#2f2836');
   line(samples, true, 7, '#fff8e8');
   const [sx, sy] = place(samples[0]);

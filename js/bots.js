@@ -42,17 +42,19 @@ export class Bot {
   // decided once per lap
   plan(first) {
     // a split path: any lap, about half the time. A shortcut: not on the first lap, more often for better bots
-    this.useShortcut = this.track.plan.split ? this.random() < 0.5 : !first && this.random() < this.level.shortcut;
+    const ways = this.track.cuts ?? []; // one way a lap
+    this.cut = ways[Math.floor(this.random() * ways.length)];
+    this.useShortcut = this.track.plan.split && this.cut === this.track.shortcut ? this.random() < 0.5 : !first && this.random() < this.level.shortcut;
   }
 
   // the road this bot is on right now: curvature and points, with the shortcut swapped in
   road(s) {
-    const { shortcut, main, length } = this.track;
+    const { main, length } = this.track, shortcut = this.cut;
     const lap = ((s % length) + length) % length;
     const past = shortcut ? (lap - shortcut.from + length) % length : 0;
     // only from its mouth: halfway along it (after a put-back, or a lap that started on it) the main road it is
     if (this.useShortcut && shortcut && past > 0 && past < shortcut.span && this.mayCut) {
-      return { ribbon: shortcut, at: this.track.cutAt(past), room: shortcut.half - 1.2 };
+      return { ribbon: shortcut, at: this.track.cutAt(past, shortcut), room: shortcut.half - 1.2 };
     }
     return { ribbon: main, at: lap, room: main.half - 1.6 };
   }
@@ -92,12 +94,12 @@ export class Bot {
     car.pace = level.pace * this.skill * (1 + B.catchUp * clamp(gapToPlayer / B.catchUpDistance, -1, 1));
 
     // a shortcut can only be joined at its mouth (not halfway along it, after a put-back or at the start of a lap)
-    const { shortcut, length } = this.track;
+    const { length } = this.track, shortcut = this.cut;
     if (shortcut) { const past = ((s % length) + length - shortcut.from) % length; this.mayCut = this.inCut || past < 20 || past > length - 80; } // coming up to it, or just in
     // missed the way into the shortcut: forget about it
     const here = this.road(s);
-    if (here.ribbon === this.track.shortcut && !this.onRibbon(here.ribbon, here.at, car.position)) this.useShortcut = false;
-    this.inCut = this.useShortcut && here.ribbon === this.track.shortcut;
+    if (here.ribbon === this.cut && !this.onRibbon(here.ribbon, here.at, car.position)) this.useShortcut = false;
+    this.inCut = this.useShortcut && here.ribbon === this.cut;
 
     // where to aim: own lane, moved to the inside of the corner, drifting about a little
     const ahead = s + B.lookAhead + car.speed * B.lookSpeed;
@@ -187,7 +189,7 @@ export class Bot {
       if (car.speed > Math.sqrt(limit * limit + 2 * 18 * way)) {
         input.brake = 0.8; input.throttle = 0;
         // a narrow shortcut, or far too fast for what's coming: lift off a boost rather than fly off the road
-        if (ribbon === this.track.shortcut || car.speed > Math.sqrt(limit * limit + 2 * 18 * way) + B.boostLift) car.boostLeft = 0;
+        if (ribbon === this.cut || car.speed > Math.sqrt(limit * limit + 2 * 18 * way) + B.boostLift) car.boostLeft = 0;
         break;
       }
       if (way < 12 && car.speed > limit + 1) input.throttle = 0;

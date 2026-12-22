@@ -48,15 +48,15 @@ test('teleporting across the same hairpin or to a remote road still cannot earn 
 });
 test('all authored shortcuts retain connected progress through their full length and edges', () => {
   for(const plan of TRACKS){
-    const t=plan.id==='lakeside'?track:new Track(plan), c=t.shortcut;
-    if(!c)continue;
-    for(const offset of [-c.half*0.8,0,c.half*0.8]){
+    const t=plan.id==='lakeside'?track:new Track(plan);
+    for(const c of t.cuts) for(const offset of [-c.half*0.8,-c.half*0.5,0,c.half*0.5,c.half*0.8]){
       let s=c.from-8;
       for(let at=-8;at<=c.length+8;at+=0.5){
         const p=at<0?t.main.point(c.from+at):at>c.length?t.main.point(c.to+at-c.length):c.point(at,offset);
         const spot=t.locate(p.x,p.z,s);
         assert.ok(spot?.ok,plan.id+' shortcut '+at+' offset '+offset);
         s+=t.gap(s,spot.s);
+        if(at>=0&&at<=c.length&&Math.abs(offset)<=c.half*0.5){p.y=(t.raycastDown(p.x,p.y+1,p.z,4)?.y??-99)+.4;assert.equal(t.pushOut(p,.8),null,plan.id+' something in the way at '+at+' offset '+offset);}
       }
       assert.ok(Math.abs(t.gap(s,c.to+8))<2,plan.id+' exit');
     }
@@ -211,7 +211,7 @@ test('all four City Cup tracks gain barriers without blocking the road, shortcut
     const old=new Track({...plan,cityBarriers:false}), updated=new Track(plan);
     const count=t=>t.barriers[0].geometry.attributes.position.count;
     assert.ok(count(updated)>count(old),plan.id+' has more barriers');
-    for(const ribbon of [updated.main,updated.shortcut]){
+    for(const ribbon of [updated.main,...updated.cuts]){
       for(let s=0;s<ribbon.length;s+=1){
         const p=ribbon.point(s,0,.4);
         assert.ok(!updated.pushOut(p.clone(),.8)||old.pushOut(p.clone(),.8),plan.id+' clear route '+s);

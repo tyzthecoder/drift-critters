@@ -65,8 +65,8 @@ export function buildDecor(track) {
   }
 
   // ---- the way into every shortcut: two flags, arrows painted on it and a sign beside the main road
-  const cut = track.shortcut;
-  if (cut && !track.plan.split) {
+  for (const cut of track.cuts) {
+    if (track.plan.split && cut === track.shortcut) continue;
     const flag = (s, d) => {
       const at = cut.point(s, d), y = at.y - 0.3, here = cut.sample(s);
       slab(build, at.setY(y), v(here.tx, 0, here.tz), v(here.lx, 0, here.lz), null, -0.07, 0.07, -0.07, 0.07, 0, 3.6, white);
@@ -79,7 +79,7 @@ export function buildDecor(track) {
     const onMain = (p) => { for (let i = 0; i < main.segments; i++) if (main.inside(i, p.x, p.z) && Math.abs(main.hit.d) < main.edge + 0.8) return true; return false; };
     let gate = 2;
     while (gate < 40 && [-1, 1].some((sgn) => onMain(cut.point(gate, sgn * (cut.half + DECOR.flagOut))))) gate++;
-    if (track.plan.shortcut?.flags !== false) for (const sgn of [-1, 1]) flag(gate, sgn * (cut.half + DECOR.flagOut));
+    if (cut.plan.flags !== false) for (const sgn of [-1, 1]) flag(gate, sgn * (cut.half + DECOR.flagOut));
     for (const s of DECOR.arrows.map((a) => a + gate - 3)) { // a fat chevron pointing along it
       const at = (d, k) => cut.point(s + k, d, 0.05);
       const w = cut.half * 0.7;

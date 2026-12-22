@@ -9,7 +9,7 @@ export const POST = {
   colour: 1.07,     // 1 = unchanged
   contrast: 1.06,
   corners: 0.2,     // how much darker the corners get
-  haze: { strength: 0.0021, waves: 70, speed: 4.2 },
+  haze: { strength: 0.0005, waves: 60, speed: 2.4 }, // the heat shimmer on desert tracks: keep it tiny, more than this makes people feel sick,
 };
 
 const VERTEX = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
