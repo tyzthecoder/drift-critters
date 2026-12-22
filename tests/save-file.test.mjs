@@ -8,12 +8,12 @@ const store = data => {
 };
 const get=(s,k)=>JSON.parse(s.getItem(p+k));
 test('portable saves omit private credentials and copy preferences and records',()=>{
- const src=store({settings:{pixelSize:2,driver:'frog',playerName:'private'},'world-profile':{device:'secret',nickname:'Private'},'best-laps':{city:42},'career-v1':{finishes:5,tracks:{city:{finishes:5,medal:2}}}});
+ const src=store({settings:{pixelSize:2,shadowQuality:'low',driver:'frog',playerName:'private'},'world-profile':{device:'secret',nickname:'Private'},'best-laps':{city:42},'career-v1':{finishes:5,tracks:{city:{finishes:5,medal:2}}}});
  const raw=exportSave(src);
  assert(!raw.includes('secret'));assert(!raw.includes('private'));assert(!raw.includes('world-profile'));
  const dest=store({'world-profile':{device:'other'},settings:{pixelSize:0}});
  importSave(raw,dest);
- assert.equal(get(dest,'settings').pixelSize,2);assert.equal(get(dest,'career-v1').finishes,5);
+ assert.equal(get(dest,'settings').pixelSize,2);assert.equal(get(dest,'settings').shadowQuality,'low');assert.equal(get(dest,'career-v1').finishes,5);
  assert.equal(get(dest,'best-laps').city,42);assert.equal(get(dest,'world-profile').device,'other');
 });
 test('merges better records and highest progress, repeated imports are idempotent',()=>{

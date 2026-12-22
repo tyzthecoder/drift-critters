@@ -53,14 +53,15 @@ export class Particles {
   emitFrom(racers, dust, dt) {
     this.owed = Math.min(this.owed + dt * 60, 4);
     for (; this.owed >= 1; this.owed--) {
-      for (const { car, view } of racers) {
+      for (const { car, view, ghost } of racers) {
+        if (!view.root.visible) continue;
         const { x: vx, z: vz } = car.velocity;
-        const dusty = car.rough > 0.4 && car.speed > 5;
+        const dusty = !ghost && car.rough > 0.4 && car.speed > 5;
         const ground = dust[car.surface] ?? SMOKE;
         // a light trail of dust off unpaved ground even when driving straight
-        const trail = car.grounded && car.speed > 8 && car.surface !== 'road' && Math.random() < 0.25;
+        const trail = !ghost && car.grounded && car.speed > 8 && car.surface !== 'road' && Math.random() < 0.25;
         if (car.grounded && (car.drifting || dusty || trail)) {
-          const tier = car.tier;
+          const tier = THREE.MathUtils.clamp(Math.floor(car.tier || 0),0,3);
           for (const { part, front } of view.wheels) {
             if (front) continue;
             this.point.set(part.position.x, 0.08, part.position.z - 0.15);
@@ -69,7 +70,7 @@ export class Particles {
               this.spawn(this.point, vx * 0.35 + r() * 5, 1.5 + Math.random() * (2 + tier), vz * 0.35 + r() * 5,
                 SPARKS[tier], tier ? 0.07 + tier * 0.018 : 0.05, 0.28 + tier * 0.05, 14);
             }
-            if (Math.random() < (car.drifting ? 0.45 : 0.3)) {
+            if (!ghost && Math.random() < (car.drifting ? 0.45 : 0.3)) {
               const big = car.drifting ? 0.26 + car.tier * 0.03 : 0.22;
               this.spawn(this.point, vx * 0.15 + r() * 2, 0.7 + Math.random(), vz * 0.15 + r() * 2, any(car.surface === 'road' ? SMOKE : ground), big, 0.5, -1, 1);
             }
@@ -80,16 +81,16 @@ export class Particles {
           for (const side of [-0.22, 0.22]) {
             this.point.set(side + r() * 0.15, 0.42 + r() * 0.1, -1.05);
             view.rig.localToWorld(this.point);
-            this.spawn(this.point, vx * 0.55 + r() * 2, 0.4 + Math.random(), vz * 0.55 + r() * 2, any(FLAMES), 0.12 + power * 0.07, 0.2 + power * 0.07, 0);
+            this.spawn(this.point, vx * 0.55 + r() * 2, 0.4 + Math.random(), vz * 0.55 + r() * 2, car.boostTier && Math.random() < .8 ? SPARKS[car.boostTier] : any(FLAMES), 0.12 + power * 0.07, 0.2 + power * 0.07, 0);
           }
         }
       }
     }
   }
 
-  boostBurst(car, view, power) {
+  boostBurst(car, view, power, tier = car.boostTier) {
     const sin = Math.sin(car.heading), cos = Math.cos(car.heading);
-    const color = power >= 13 ? SPARKS[3] : power >= 10 ? SPARKS[2] : SPARKS[1];
+    const color = tier ? SPARKS[tier] : power >= 13 ? SPARKS[3] : power >= 10 ? SPARKS[2] : SPARKS[1];
     for (let i = 0; i < 14; i++) {
       this.point.set(r() * 0.75, 0.35 + r() * 0.3, -1.05);
       view.rig.localToWorld(this.point);
@@ -128,6 +129,14 @@ export class Particles {
   confetti(position) {
     this.point.copy(position).setY(position.y + 2);
     for (let i = 0; i < 120; i++) this.spawn(this.point, r() * 14, 4 + Math.random() * 9, r() * 14, any(CONFETTI), 0.14, 1.6 + Math.random(), 8);
+  }
+
+  clear() {
+    this.owed = 0;
+    for (const { items, mesh } of [this.bits, this.puffs]) {
+      items.forEach((p, i) => { p.life = 0; mesh.setMatrixAt(i, this.dummy.matrix.makeScale(0, 0, 0)); });
+      mesh.instanceMatrix.needsUpdate = true;
+    }
   }
 
   dispose() { for (const { mesh } of [this.bits, this.puffs]) { mesh.dispose(); mesh.geometry.dispose(); mesh.material.dispose(); } }

@@ -17,11 +17,12 @@ export function setRacingNickname(name) {
 export function disableWorld() { profile.enabled=false; persist(); }
 async function request(path, body) {
   const response = await fetch(ROOT+path, {method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:undefined,
-    body:body?JSON.stringify({version:VERSION,device:profile.device,...body}):undefined,signal:AbortSignal.timeout(4500)});
+    body:body?JSON.stringify({version:VERSION,device:profile.device,...body}):undefined,signal:AbortSignal.timeout(path.startsWith('/api/replay') || path === '/api/submit' ? 15000 : 4500)});
   const data = await response.json();
   if(!response.ok) throw Error(data.error ?? 'Leaderboard unavailable');
   return data;
 }
+export const fetchWorldReplay = id => request('/api/replay?id='+encodeURIComponent(id));
 export const fetchWorldTimes = track => request('/api/records?track='+encodeURIComponent(track));
 export async function beginWorldTrial(track,driver,vehicle) {
   if(!worldEnabled()) return null;

@@ -26,7 +26,16 @@ export const VEHICLES = [
     paint: [{}, { sky: '#e8bd66' }, { sky: '#d66a60' }, { sky: '#58aea6' }] },
   { id: 'truck', name: 'Grape Crusher', about: 'Shoves everybody out of the way', stats: { topSpeed: 0.985, acceleration: 1.12, grip: 0.95, drift: 1.06, weight: 2 },
     paint: [{}, { grape: '#6a9653', yellow: '#f3e6cc' }, { grape: '#c4674f' }, { grape: '#59658c' }] },
+  { id: 'roadster', name: 'Mint Roadster', price: 300, about: 'Light drift special; less grip and speed', stats: { topSpeed: .975, acceleration: 1.08, grip: .90, drift: 1.20, weight: .80 },
+    paint: [{}, { teal: '#e8bd66', teal_dark: '#a36a43' }, { teal: '#b683c4', teal_dark: '#68517f' }] },
+  { id: 'rally', name: 'Sunburst Rally', price: 700, about: 'Fast and planted; slower drift charge', stats: { topSpeed: 1.035, acceleration: 1.06, grip: 1.12, drift: .84, weight: 1.18 },
+    paint: [{}, { yellow: '#84b8d5', red_dark: '#4e789d' }, { yellow: '#e59aab', red_dark: '#ac657f' }] },
+  { id: 'vortex', name: 'Vortex R-10', price: 10000, elite: true, about: 'Open-wheel prototype · extreme speed & launch, demanding drifts', stats: { topSpeed: 1.125, acceleration: 1.42, grip: 1.04, drift: .89, weight: 1.04 },
+    paint: [{ iron: '#343d5b', yellow: '#ffce65' }, { iron: '#1e645e', yellow: '#f0efda' }, { iron: '#6a4056', yellow: '#eeb0ac' }] },
 ];
+
+// The endgame chassis is exclusive to human-owned garages, never randomly assigned to AI.
+export const BOT_VEHICLES = VEHICLES.filter(v => !v.elite);
 
 // pace: share of full speed. drift: how often bots drift a corner. shortcut: how often they take it.
 export const DIFFICULTIES = [
@@ -35,16 +44,20 @@ export const DIFFICULTIES = [
   { id: 'hard', name: 'Hard', pace: 1, drift: 1, shortcut: 0.55, wobble: 0.7 },
 ];
 
-const STAT_NAMES = { topSpeed: 'Speed', acceleration: 'Acceleration', grip: 'Handling', drift: 'Drift', weight: 'Weight' };
+export const STAT_NAMES = { topSpeed: 'Speed', acceleration: 'Acceleration', grip: 'Handling', drift: 'Drift', weight: 'Weight' };
 const product = (driver, vehicle, key) => driver.stats[key] * vehicle.stats[key];
 
 export const combine = (driver, vehicle) => Object.fromEntries(Object.keys(STAT_NAMES).map((key) => [key, product(driver, vehicle, key)]));
 
-// [{ name, value 0.1..1 }] for the stat bars, stretched between the worst and best combination there is
+// Keep the original range stable when new elite cars enter the roster.
+// Only the Vortex speed/acceleration bars can extend beyond their track.
 export function statBars(driver, vehicle) {
   return Object.entries(STAT_NAMES).map(([key, name]) => {
-    const all = DRIVERS.flatMap((d) => VEHICLES.map((v) => product(d, v, key)));
+    const all = DRIVERS.flatMap((d) => BOT_VEHICLES.map((v) => product(d, v, key)));
     const low = Math.min(...all), high = Math.max(...all);
-    return { name, value: 0.15 + 0.85 * (product(driver, vehicle, key) - low) / (high - low) };
+    const raw = .15 + .85 * (product(driver, vehicle, key) - low) / (high - low);
+    const overflow = !!vehicle.elite && ['topSpeed','acceleration'].includes(key) && raw > 1;
+    // Compress the excess to fit the available UI, without rescaling ordinary cars.
+    return { name, value: overflow ? 1 + Math.min(.24, .08 + (raw-1)*.20) : Math.min(1,Math.max(.08,raw)), overflow };
   });
 }

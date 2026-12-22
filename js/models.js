@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { COLORED } from './builder.js';
-import { PROPS } from './props.js';
-import { rimLight } from './shading.js';
+import { COLORED } from './builder.js?v=20261222-zwip';
+import { PROPS } from './props.js?v=20261222-zwip';
+import { rimLight } from './shading.js?v=20261222-zwip';
 
 const loader = new GLTFLoader();
 const files = new Map();     // path -> promise, so every file is fetched once
@@ -105,6 +105,7 @@ export async function instancedProp(name, spots, paint = {}) {
     const mesh = new THREE.InstancedMesh(PROPS[name](), COLORED, spots.length);
     spots.forEach((spot, i) => place(mesh, spot, i));
     mesh.castShadow = true;
+    mesh.receiveShadow = true;
     mesh.frustumCulled = !spots.some((s) => s.breakable);
     group.add(mesh);
     return group;
@@ -122,7 +123,7 @@ export async function instancedProp(name, spots, paint = {}) {
     mine.forEach((spot, i) => place(mesh, spot, i));
     if (mine.some((s) => s.breakable)) mesh.frustumCulled = false; // smashed bits fly off
     mesh.castShadow = name !== 'boost_pad';
-    mesh.receiveShadow = name === 'boost_pad';
+    mesh.receiveShadow = true;
     group.add(mesh);
   }
   return group;

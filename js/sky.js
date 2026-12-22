@@ -3,14 +3,74 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const { smoothstep } = THREE.MathUtils;
 
-// The sun's shadow: one small map that follows the car.
+// One stable directional shadow map: quality trades resolution for GPU cost.
 export const SHADOWS = {
-  size: 3072,     // shadow map pixels: higher = sharper, slower
-  reach: 32,      // metres around the car that get shadows: smaller = sharper
-  softness: 3,    // blur of the shadow edge, in shadow map pixels
-  bias: -0.0004,  // nudges to stop stripes on surfaces facing the sun
-  normalBias: 0.03,
+  high: { size: 2048, reach: 39 },
+  low: { size: 1024, reach: 26 },
+  off: { size: 1024, reach: 26 },
 };
+export function shadowQuality(value) {
+  return Object.hasOwn(SHADOWS, value) ? value : 'high';
+}
+export function lightingProfile(look) {
+  return {
+    ambient: look.ambientPower * (look.night ? 0.57 : 0.39),
+    sun: look.sunPower * (look.night ? 1.17 : 1.23),
+    fill: look.night ? 0.50 : 0.91,
+  };
+}
+
+// Cheap, soft ambient occlusion where a kart meets the ground, even with
+// dynamic shadows off. Shared geometry, one small texture, no extra render pass.
+const UP = new THREE.Vector3(0, 1, 0);
+export class ContactShadows {
+  constructor() {
+    this.group = new THREE.Group();
+    this.geometry = new THREE.PlaneGeometry(2.6, 3.9).rotateX(-Math.PI / 2);
+    const size = 32, pixels = new Uint8Array(size * size * 4);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const radius = Math.hypot((x + .5) / size * 2 - 1, (y + .5) / size * 2 - 1);
+      const i = (y * size + x) * 4;
+      pixels.set([255, 255, 255, Math.round(255 * (1 - smoothstep(radius, .15, .98)) ** 1.5)], i);
+    }
+    this.texture = new THREE.DataTexture(pixels, size, size);
+    this.texture.magFilter = this.texture.minFilter = THREE.LinearFilter;
+    this.texture.needsUpdate = true;
+    this.meshes = [];
+    this.yaw = new THREE.Quaternion();
+  }
+  update(track, racers, camera, quality) {
+    for (let i = 0; i < racers.length; i++) {
+      const { car, view } = racers[i], p = view.root.position;
+      if (!this.meshes[i]) {
+        const mesh = new THREE.Mesh(this.geometry, new THREE.MeshBasicMaterial({
+          map: this.texture, color: '#17232b', transparent: true, opacity: .36,
+          depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+        }));
+        this.group.add(mesh);
+        this.meshes.push(mesh);
+      }
+      const mesh = this.meshes[i];
+      mesh.visible = false;
+      if (car.carryLeft > 0 || p.distanceToSquared(camera.position) > 60 ** 2) continue;
+      const hit = track.raycastDown(p.x, p.y + .35, p.z, 4.5);
+      if (!hit || hit.y < track.water + .025) continue;
+      const gap = Math.max(0, p.y - hit.y);
+      if (gap > 3.5) continue;
+      mesh.position.set(p.x, hit.y, p.z).addScaledVector(hit.normal, .055);
+      mesh.quaternion.setFromUnitVectors(UP, hit.normal).multiply(this.yaw.setFromAxisAngle(UP, car.heading));
+      mesh.scale.setScalar(1 + gap * .10);
+      mesh.material.opacity = (quality === 'off' ? .6 : .40) * (1 - gap / 3.5);
+      mesh.visible = true;
+    }
+    for (let i = racers.length; i < this.meshes.length; i++) this.meshes[i].visible = false;
+  }
+  dispose() {
+    this.geometry.dispose(); this.texture.dispose();
+    for (const mesh of this.meshes) mesh.material.dispose();
+    this.group.clear();
+  }
+}
 
 function softDot() {
   const canvas = document.createElement('canvas');
@@ -26,17 +86,26 @@ function softDot() {
 
 // Everything that sets the mood of a track: sky, fog, clouds or stars, sun or moon, glowing lamps.
 export class Sky {
-  constructor(look, lamps = []) {
+  constructor(look, lamps = [], quality = 'high') {
     this.group = new THREE.Group();
     this.far = new THREE.Group(); // moves along with the camera
-    this.group.add(this.far);
+    this.contacts = new ContactShadows();
+    this.group.add(this.far, this.contacts.group);
     this.fog = new THREE.Fog(look.horizon, ...look.fog);
 
-    const dome = new THREE.SphereGeometry(340, 20, 18);
+    const dome = new THREE.SphereGeometry(340, 48, 28);
     const horizon = new THREE.Color(look.horizon), top = new THREE.Color(look.skyTop), color = new THREE.Color();
     const at = dome.attributes.position, colors = [];
+    // Warm/cool atmospheric scattering, baked into the dome instead of a full-screen effect.
+    const sunward = new THREE.Vector3(...(look.night ? [-19,27,24] : [-23,29,-17])).normalize();
+    const direction = new THREE.Vector3(), glow = new THREE.Color(look.sun);
+    const zenith=top.clone().multiplyScalar(look.night?.72:.84);
     for (let i = 0; i < at.count; i++) {
-      color.copy(horizon).lerp(top, smoothstep(at.getY(i) / 340, 0.02, 0.6));
+      direction.fromBufferAttribute(at,i).normalize();
+      color.copy(horizon).lerp(top,smoothstep(direction.y,0,.65)).lerp(zenith,smoothstep(direction.y,.55,1));
+      const facing=Math.max(0,direction.dot(sunward));
+      color.lerp(glow,Math.pow(facing,12)*(look.night?.12:.35));
+      color.lerp(glow,Math.pow(facing,85)*(look.night?.10:.33));
       colors.push(color.r, color.g, color.b);
     }
     dome.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -44,29 +113,25 @@ export class Sky {
     this.dome = new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, ...paint }));
     this.far.add(this.dome);
 
+    if (!look.night) {
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(10,32),new THREE.MeshBasicMaterial({color:look.sun,...paint}));
+      disc.position.copy(sunward).multiplyScalar(308);disc.lookAt(0,0,0);
+      this.far.add(disc);
+    }
     if (look.clouds) {
       const puff = (x, y, z, size) => new THREE.IcosahedronGeometry(size, 1).scale(1, 0.55, 1).translate(x, y, z);
-      const shape = mergeGeometries([puff(0, 0, 0, 12), puff(12, -1.5, 2, 9), puff(-12, -2, -1, 8), puff(4, 4.5, 1, 8), puff(-6, 3, 2, 7), puff(21, -2.5, 0, 5), puff(-20, -2.8, 1, 5)]);
-      const clouds = this.clouds = new THREE.InstancedMesh(shape, new THREE.MeshLambertMaterial({ color: look.clouds, emissive: look.clouds, emissiveIntensity: 0.35, flatShading: true, fog: false }), 14);
+      const shape = mergeGeometries([puff(0, 0, 0, 13), puff(13, -1.5, 2, 9), puff(-13, -2, -1, 8), puff(4, 4, 1, 8)]);
+      const clouds = this.clouds = new THREE.InstancedMesh(shape, new THREE.MeshLambertMaterial({ color: look.clouds, emissive: look.clouds, emissiveIntensity: 0.42, flatShading: true, fog: false }), 18);
       const dummy = new THREE.Object3D();
-      for (let i = 0; i < 14; i++) {
-        const a = i / 14 * Math.PI * 2 + Math.sin(i * 7) * 0.2, reach = 215 + Math.sin(i * 3.1) * 40;
+      for (let i = 0; i < 18; i++) {
+        const a = i / 18 * Math.PI * 2 + Math.sin(i * 7) * 0.2, reach = 215 + Math.sin(i * 3.1) * 40;
         dummy.position.set(Math.sin(a) * reach, 62 + Math.sin(i * 5.7) * 22, Math.cos(a) * reach);
         dummy.rotation.y = a + Math.PI / 2;
-        dummy.scale.setScalar(0.8 + 0.35 * Math.sin(i * 2.3));
+        dummy.scale.set(0.9 + 0.4*Math.sin(i*2.3),0.7+0.18*Math.cos(i*3.3),0.85+0.27*Math.sin(i*4.1));
         dummy.updateMatrix();
         clouds.setMatrixAt(i, dummy.matrix);
       }
       this.far.add(clouds);
-    }
-    if (!look.night) { // the sun itself, with a soft glow round it
-      const toSun = new THREE.Vector3(-14, 15, -12).normalize().multiplyScalar(320), dot = softDot();
-      for (const [size, opacity] of [[210, 0.5], [60, 1]]) {
-        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: look.sun, opacity, transparent: true, blending: THREE.AdditiveBlending, ...paint }));
-        glow.position.copy(toSun);
-        glow.scale.setScalar(size);
-        this.far.add(glow);
-      }
     }
     if (look.stars) {
       const spots = [];
@@ -82,27 +147,23 @@ export class Sky {
       this.far.add(moon);
     }
 
-    this.ambient = new THREE.AmbientLight(new THREE.Color().setRGB(...look.ambient), look.ambientPower);
-    this.group.add(this.ambient);
-    const fill = new THREE.HemisphereLight(look.skyTop, look.grass[0], look.night ? 0.12 : 0.28);
-    this.group.add(fill);
-    this.base = { fog: this.fog.color.clone(), ambient: look.ambientPower, sun: look.sunPower }; // for weather to change and restore
-    const sun = this.sun = new THREE.DirectionalLight(look.sun, look.sunPower);
-    this.sunOffset = new THREE.Vector3(...(look.night ? [-12, 24, 18] : [-14, 26, -12]));
-    sun.castShadow = true;
+    const profile = lightingProfile(look);
+    this.ambient = new THREE.AmbientLight(new THREE.Color().setRGB(...look.ambient), profile.ambient);
+    this.fill = new THREE.HemisphereLight(look.skyTop, look.grass[0], profile.fill);
+    this.group.add(this.ambient, this.fill);
+    this.base = { fog: this.fog.color.clone(), ...profile }; // weather restores this palette
+    const sun = this.sun = new THREE.DirectionalLight(look.sun, profile.sun);
+    this.sunOffset = new THREE.Vector3(...(look.night ? [-19, 27, 24] : [-23, 29, -17]));
     // the direction the shadow camera looks, for snapping it to its pixel grid
     this.sunTurn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(this.sunOffset, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)));
     this.toSun = new THREE.Quaternion();
     this.snap = new THREE.Vector3();
-    sun.shadow.mapSize.set(SHADOWS.size, SHADOWS.size);
-    const r = SHADOWS.reach;
-    Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, far: 70 });
-    Object.assign(sun.shadow, { radius: SHADOWS.softness, bias: SHADOWS.bias, normalBias: SHADOWS.normalBias });
+    this.setQuality(quality);
     this.group.add(sun, sun.target);
 
     if (look.night) {
       // the lamps are painted light, not real lights, which would be slow
-      const dot = softDot(), add = { map: dot, color: '#ffce7a', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false };
+      const dot = this.lampTexture = softDot(), add = { map: dot, color: '#ffce7a', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false };
       const heads = new THREE.BufferGeometry().setFromPoints(lamps);
       this.group.add(new THREE.Points(heads, new THREE.PointsMaterial({ ...add, size: 5, opacity: 0.8 })));
       const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(13, 13).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ ...add, opacity: 0.3 }), lamps.length);
@@ -113,12 +174,27 @@ export class Sky {
     }
   }
 
+  setQuality(value) {
+    const quality = shadowQuality(value);
+    if (quality === this.quality) return;
+    this.quality = quality;
+    const { size, reach } = SHADOWS[quality], { shadow } = this.sun;
+    this.sun.castShadow = quality !== 'off';
+    shadow.dispose();
+    shadow.map = shadow.mapPass = null;
+    shadow.mapSize.set(size, size);
+    Object.assign(shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: 96 });
+    shadow.camera.updateProjectionMatrix();
+    Object.assign(shadow, { radius: 2.5, bias: -0.00025, normalBias: 0.035, needsUpdate: true });
+  }
+
   update(camera, view, time) {
     const p = view.root.position;
     this.far.position.copy(camera.position);
     if (this.clouds) this.clouds.rotation.y = time * 0.004;
     // move the shadow in whole shadow-map pixels, so its edges don't crawl and flicker as you drive
-    const texel = SHADOWS.reach * 2 / SHADOWS.size;
+    const { reach, size } = SHADOWS[this.quality];
+    const texel = reach * 2 / size;
     const snapped = this.snap.copy(p).applyQuaternion(this.toSun.copy(this.sunTurn).invert());
     snapped.x = Math.round(snapped.x / texel) * texel;
     snapped.y = Math.round(snapped.y / texel) * texel;
@@ -132,6 +208,9 @@ export class Sky {
   }
 
   dispose() {
+    this.contacts.dispose();
+    this.contacts.group.removeFromParent();
+    this.lampTexture?.dispose();
     this.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); o.dispose?.(); });
   }
 }

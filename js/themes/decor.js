@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Builder, COLORED } from '../builder.js';
+import { Builder, COLORED } from '../builder.js?v=20261222-zwip';
 
 // Things every track gets, drawn from its own layout:
 //   chevron signs and tyre stacks on the outside of the big drift corners, so you can see them coming,
@@ -45,7 +45,7 @@ export function buildDecor(track) {
     if (turn >= DECOR.cornerTurn && !track.plan.floating) {
       const s0 = i * main.step, s1 = j * main.step, outside = -side; // the outside of a left turn is on the right
       for (let s = s0 - 6; s < (s0 + s1) / 2 + 4; s += DECOR.signGap) {
-        if (!flat(s)) continue;
+        if (!flat(s) || track.barrierGap(s, outside)) continue;
         const at = main.point(s, outside * (main.edge + DECOR.signOut));
         if (!clear(at.x, at.z, DECOR.signOut - 0.6)) continue;
         const here = main.sample(s);
@@ -79,7 +79,7 @@ export function buildDecor(track) {
     const onMain = (p) => { for (let i = 0; i < main.segments; i++) if (main.inside(i, p.x, p.z) && Math.abs(main.hit.d) < main.edge + 0.8) return true; return false; };
     let gate = 2;
     while (gate < 40 && [-1, 1].some((sgn) => onMain(cut.point(gate, sgn * (cut.half + DECOR.flagOut))))) gate++;
-    for (const sgn of [-1, 1]) flag(gate, sgn * (cut.half + DECOR.flagOut));
+    if (track.plan.shortcut?.flags !== false) for (const sgn of [-1, 1]) flag(gate, sgn * (cut.half + DECOR.flagOut));
     for (const s of DECOR.arrows.map((a) => a + gate - 3)) { // a fat chevron pointing along it
       const at = (d, k) => cut.point(s + k, d, 0.05);
       const w = cut.half * 0.7;

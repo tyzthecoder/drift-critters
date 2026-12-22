@@ -15,10 +15,18 @@ const LAKESIDE = {
   ],
   bridges: [[[24, -24], [-30, -28]]],
   lakes: [{ at: [-4, 34], size: [66, 50] }, { at: [-2, -30], size: [26, 24] }],
-  shortcut: { width: 6, points: [[-44, -36], [-62, -46], [-80, -52], [-96, -54], [-104, -46]] }, // a dirt track along the lake shore
+  shortcut: { width: 6, flags: false, points: [[-44, -36], [-62, -46], [-80, -52], [-96, -54], [-104, -46]] }, // a dirt track along the lake shore
+  // The grassy finish approach is an alternate checkpoint corridor, not a paved road.
+  // It joins before the start line, so the real line still has to be crossed.
+  progressRoutes: [{
+    from: { point: 16 }, to: { point: 0, offset: -6 }, width: 50,
+    points: [[-59, -26], [-79, -23], [-94, -22]],
+  }],
   ramps: [{ at: [104, 4], length: 11, height: 1.9 }],
   pads: [{ at: [-104, 22], side: 3 }, { at: [-20, 115.5], side: -3 }, { at: [44, -38], side: 0 }],
   rails: [[[-60, 110], [40, 98], -1]],
+  // Shorten the dry outside barrier at the left bend before the bridge.
+  barrierGaps: [{ from: { point: 13, offset: -21 }, to: { point: 13, offset: -4 }, side: -1 }],
   houses: [[-126, 4], [-128, 24, 1.7], [-126, 46], [-84, 10], [-82, 32, 1.4], [-118, 70, 1.6], [64, -44, 1.4], [86, -40, 1.5], [128, 30], [-34, 138, 1.6], [0, 134, 1.4]],
   fences: [[[-104, -24], [-103, 52], 1], [[-104, -24], [-103, 52], -1], [[70, 78], [100, 30], 1], [[-66, 108], [-20, 116], 1]],
   lamps: [[[-105, -60], [-96, 80], 1], [[-105, -48], [-98, 72], -1], [[-30, 116], [50, 93], 1], [[106, -20], [100, -60], -1]],

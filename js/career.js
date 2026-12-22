@@ -1,33 +1,9 @@
-// Local progression: cosmetic paints, and coins from racing that unlock drivers. Never real money.
-import { DRIVERS } from './roster.js';
+// Local, cosmetic-only progression. No randomness, paid currency or stat upgrades.
 const KEY = 'drift-critters-career-v1';
 const counter = (n) => Number.isFinite(n) && n >= 0 ? Math.min(n, 1e9) : 0;
-const prices = Object.fromEntries(DRIVERS.filter((d) => d.price).map((d) => [d.id, d.price]));
-
-// coins is everything ever earned; what you have left is that minus what you bought (so merging two saves can't make coins)
-export const COINS = {
-  place: [500, 400, 320, 260, 210, 170, 130, 100], // per finishing place in a full race
-  sprint: 0.4,                                       // share of that for a one-lap sprint
-  solo: 150, medal: 100,                             // time trial or drift challenge, and extra per medal tier
-  trick: 10, drift: 5, styleMost: 150,               // extras for driving with style
-  level: { easy: 0.75, normal: 1, hard: 1.3 },
-  cup: [1000, 600, 300],                             // for the podium of a Grand Prix
-};
-export const balance = (p) => Math.max(0, p.coins - Object.keys(p.owned).reduce((sum, id) => sum + (prices[id] ?? 0), 0));
-export const owns = (p, id) => !prices[id] || p.owned[id] === 1;
-export function buy(p, id) {
-  if (owns(p, id) || balance(p) < prices[id]) return null;
-  return { ...p, owned: { ...p.owned, [id]: 1 } };
-}
-export function coinsFor({ place = 8, competitive, sprint, medal = 0, tricks = 0, driftBoosts = 0, level = 'normal' }) {
-  const base = competitive ? (COINS.place[place - 1] ?? 100) * (sprint ? COINS.sprint : 1) * (COINS.level[level] ?? 1) : COINS.solo + medal * COINS.medal;
-  return Math.round((base + Math.min(COINS.styleMost, tricks * COINS.trick + driftBoosts * COINS.drift)) / 5) * 5;
-}
-export const earn = (p, coins) => ({ ...p, coins: p.coins + counter(coins) });
-
 export function freshCareer() {
   return { finishes: 0, wins: 0, podiums: 0, clean: 0, driftBoosts: 0, purpleBoosts: 0,
-    tricks: 0, rocketStarts: 0, distance: 0, coins: 0, tracks: {}, cups: {}, owned: {} };
+    tricks: 0, rocketStarts: 0, distance: 0, tracks: {}, cups: {} };
 }
 export function loadCareer(storage) {
   const profile = freshCareer();
@@ -35,16 +11,14 @@ export function loadCareer(storage) {
     const saved = JSON.parse((storage ?? globalThis.localStorage)?.getItem(KEY));
     if (!saved || typeof saved !== 'object') return profile;
     for (const k of Object.keys(profile)) {
-      if (k === 'tracks' || k === 'cups' || k === 'owned') {
+      if (k === 'tracks' || k === 'cups') {
         if (saved[k] && typeof saved[k] === 'object' && !Array.isArray(saved[k])) {
           for (const [id, value] of Object.entries(saved[k])) {
             if (!/^[a-z][a-z0-9-]{0,39}$/.test(id) || !value || typeof value !== 'object') continue;
-            if (k === 'owned') continue;
             profile[k][id] = k === 'tracks' ? { finishes: counter(value.finishes), wins: counter(value.wins), clean: counter(value.clean), medal: Math.min(3, Math.floor(counter(value.medal))) } : { gold: value.gold ? 1 : 0 };
           }
         }
       } else profile[k] = counter(saved[k]);
-      if (k === 'owned') for (const id of Object.keys(prices)) if (saved.owned?.[id] === 1) profile.owned[id] = 1;
     }
   } catch { /* storage may be blocked or corrupted */ }
   return profile;
@@ -99,6 +73,9 @@ export function paintFor(vehicle, id, profile) {
   if (!m) return vehicle.paint[0];
   const [main, dark, accent] = m.colors;
   if (vehicle.id === 'kart') return { red: main, red_dark: dark, cream: accent };
+  if (vehicle.id === 'roadster') return { teal: main, teal_dark: dark, cream: accent };
+  if (vehicle.id === 'vortex') return { iron: main, yellow: accent, metal_dark: dark };
+  if (vehicle.id === 'rally') return { yellow: main, red_dark: dark, cream: accent };
   if (vehicle.id === 'car') return { sky: main, metal_dark: dark, cream: accent };
   return { grape: main, yellow: accent, metal_dark: dark };
 }

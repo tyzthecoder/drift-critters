@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { Builder, COLORED, onMap, seeded, TUFTS } from './builder.js';
-import { instancedProp } from './models.js';
-import { THEMES } from './themes.js';
-import { buildDecor } from './themes/decor.js';
-import { buildGimmicks } from './themes/gimmicks.js';
-import { buildScenery } from './themes/scenery.js';
-import { TRACKS } from './tracks.js';
+import { Builder, COLORED, onMap, seeded, TUFTS } from './builder.js?v=20261222-zwip';
+import { instancedProp } from './models.js?v=20261222-zwip';
+import { THEMES } from './themes.js?v=20261222-zwip';
+import { buildDecor } from './themes/decor.js?v=20261222-zwip';
+import { buildGimmicks } from './themes/gimmicks.js?v=20261222-zwip';
+import { buildScenery } from './themes/scenery.js?v=20261222-zwip';
+import { TRACKS } from './tracks.js?v=20261222-zwip';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -223,14 +223,22 @@ export class Track extends World {
     this.length = this.main.length;
     this.ribbons = [this.main];
     this.addShortcut(plan.shortcut);
+    // Invisible checkpoint corridors do not change road surfaces, scenery, barriers or bot path planning.
+    this.progressRoutes = (plan.progressRoutes ?? []).map(route => {
+      const from = this.along(route.from), to = this.along(route.to);
+      const points = [this.main.point(from), ...route.points.map(onMap), this.main.point(to)];
+      const ribbon = new Ribbon(points, { half: route.width / 2 });
+      return Object.assign(ribbon, { from, span: (to - from + this.length) % this.length, progressOnly: true });
+    });
     this.checkpoints = Math.round(this.length / CHECKPOINT_GAP);
 
     this.near = new Map(); // road pieces a wheel could be standing on
     this.far = new Map();  // road pieces that could be the closest one
-    for (const ribbon of this.ribbons) {
+    for (const ribbon of [...this.ribbons, ...this.progressRoutes]) {
       for (let i = 0; i < ribbon.segments; i++) {
         const { x, z } = ribbon.samples[i];
-        for (const [cells, r] of [[this.near, ribbon.edge + SHOULDER + 3], [this.far, ribbon.edge + REACH + 3]]) {
+        const indexes = ribbon.progressOnly ? [[this.far, ribbon.edge + 3]] : [[this.near, ribbon.edge + SHOULDER + 3], [this.far, ribbon.edge + REACH + 3]];
+        for (const [cells, r] of indexes) {
           addToCells(cells, { ribbon, i }, x - r, z - r, x + r, z + r);
         }
       }
@@ -380,26 +388,55 @@ export class Track extends World {
 
   // Where along the lap is (x, z)? `near` is the last known answer, so cutting across the map doesn't count.
   // Returns { s, d, off, ok } or null when far away from every road.
-  locate(x, z, near) {
+  locate(x, z, near, cut = null) {
     let best = null, honest = null;
     for (const { ribbon, i } of this.far.get(cellKey(x, z)) ?? NOTHING) {
       if (!ribbon.inside(i, x, z)) continue;
       const { u, d } = ribbon.hit, off = Math.max(0, Math.abs(d) - ribbon.edge);
-      if (off > REACH) continue;
+      if (off > (ribbon.progressOnly ? 0 : REACH)) continue;
       const along = (i + u) * ribbon.step;
-      const s = ribbon === this.main ? along : this.cutLap(along);
+      const s = ribbon.progressOnly ? (ribbon.from + ribbon.span * along / ribbon.length) % this.length
+        : ribbon === this.main ? along : this.cutLap(along);
       const a = ribbon.samples[i];
-      const y = lerp(a.y, ribbon.samples[(i + 1) % ribbon.samples.length].y, u); // over a hole too, so falling in is noticed
+      const y = ribbon.progressOnly ? this.groundHeight(x, z) : lerp(a.y, ribbon.samples[(i + 1) % ribbon.samples.length].y, u); // over a hole too, so falling in is noticed
       const main = ribbon === this.main; // standing on both: the main road's own s is exact, a shortcut's is only stretched to fit
+      // An invisible corridor must not block a real road or a nearby honest
+      // grass projection merely because the corridor overlaps it.
       const better = (than) => !than || off < than.off ||
         (off === than.off && (main !== than.main ? main : Math.abs(this.gap(near, s)) < Math.abs(this.gap(near, than.s))));
       const tx = a.tx, tz = a.tz; // which way this road runs here
-      if (better(best)) best = { s, d, off, y, main, tx, tz, raised: !!(a.deck || a.bridge) };
-      if (better(honest) && Math.abs(this.gap(near, s)) < 45) honest = { s, d, off, y, main, tx, tz, raised: !!(a.deck || a.bridge) };
+      if (better(best)) best = { s, d, off, y, main, tx, tz, raised: !!(a.deck || a.bridge), progressOnly: !!ribbon.progressOnly };
+      const delta = Math.abs(this.gap(near, s));
+      // A short ground-level corner cut may cross the projection of a tight hairpin.
+      // Only extend the normal window after actual off-road travel; never for distant
+      // track sections, raised roads, bridges or a player who simply teleports.
+      const past = cut ? this.gap(cut.start, s) : 0;
+      const rejoin = cut && !this.plan.floating && !a.deck && !a.bridge && !a.tunnel && !a.gap
+        && off <= 5 && cut.distance >= 12 && cut.distance <= 85
+        && delta <= 110 && past >= 0 && past <= Math.min(110, cut.distance * 2.4 + 12);
+      if (better(honest) && (delta < 45 || rejoin)) honest = { s, d, off, y, main, tx, tz, raised: !!(a.deck || a.bridge), progressOnly: !!ribbon.progressOnly };
     }
     if (!best) return null;
     // standing on a piece of road you shouldn't have reached yet is cheating, grass is just grass
-    return honest && (honest.off === 0 || best.off > 0) ? { ...honest, ok: true } : { ...best, ok: false };
+    return honest && (honest.off === 0 || best.off > 0 || best.progressOnly) ? { ...honest, ok: true } : { ...best, ok: false };
+  }
+
+  // A real forward crossing can complete the last checkpoint even when
+  // a wide shortcut briefly loses the road projection near the finish.
+  finishCrossing(previous, position) {
+    if (!previous) return false;
+    const gate = this.main.samples[0];
+    const along = (p) => (p.x - gate.x) * gate.tx + (p.z - gate.z) * gate.tz;
+    const a = along(previous), b = along(position);
+    if (a >= 0 || b < 0 || b <= a) return false;
+    const u = -a / (b - a);
+    const x = lerp(previous.x, position.x, u), z = lerp(previous.z, position.z, u);
+    const d = (x - gate.x) * gate.lx + (z - gate.z) * gate.lz;
+    const width = this.main.edge + (this.plan.floating || gate.deck ? 2 : REACH);
+    if (Math.abs(d) > width) return false;
+    const y = lerp(previous.y, position.y, u);
+    const ground = this.main.height(gate, clamp(d, -this.main.edge, this.main.edge));
+    return y >= ground - (this.plan.floating || gate.deck ? 2.5 : 5);
   }
 
   // metres along the lap for a place `at` metres along the shortcut, and back again
@@ -481,6 +518,8 @@ export class Track extends World {
         const a = corner(i, j), b = corner(i + 1, j), c = corner(i, j + 1), d = corner(i + 1, j + 1);
         for (const [p, q, r] of [[a, d, b], [a, c, d]]) {
           shade.copy(light).lerp(dark, clamp(0.5 + hills(p.x * 1.3, p.z * 1.3) * 0.4 + (this.random() - 0.5) * 0.5, 0, 1));
+          // Broad, low-contrast terrain patches add depth without a texture or new geometry.
+          shade.multiplyScalar(0.96+0.085*hills(p.x*.16,p.z*.16)+0.045*hills(p.x*.68,p.z*.68));
           if (shore[j * (nx + 1) + i] && Math.min(p.y, q.y, r.y) < this.water + 0.7) shade.lerp(sand, 0.9);
           build.tri(p, q, r, shade);
         }
@@ -491,14 +530,22 @@ export class Track extends World {
     if (plan.water === undefined) return;
     const w = nx * size, d = nz * size;
     const surface = new THREE.PlaneGeometry(w, d, Math.round(w / 9), Math.round(d / 9)).rotateX(-Math.PI / 2);
-    this.waves = new THREE.Mesh(surface, new THREE.MeshLambertMaterial({ color: look.water, flatShading: true, transparent: true, opacity: 0.88 }));
+    const waterColor=new THREE.Color(look.water), waterTint=new THREE.Color(), horizonTint=new THREE.Color(look.horizon), waterColors=[];
+    const positions=surface.attributes.position;
+    for(let i=0;i<positions.count;i++){
+      const x=positions.getX(i),z=positions.getZ(i);
+      waterTint.copy(waterColor).multiplyScalar(.92+.15*hills(x*.7,z*.7)).lerp(horizonTint,.07+.055*Math.sin(x*.12+z*.08));
+      waterColors.push(waterTint.r,waterTint.g,waterTint.b);
+    }
+    surface.setAttribute('color',new THREE.Float32BufferAttribute(waterColors,3));
+    this.waves = new THREE.Mesh(surface, new THREE.MeshPhongMaterial({ vertexColors:true, specular:look.sun, shininess:35, flatShading:true, transparent:true, opacity:.90 }));
     this.waves.position.set(x0 + w / 2, this.water, z0 + d / 2);
     this.group.add(this.waves);
   }
 
   buildRoads() {
     const { look, main } = this;
-    const build = new Builder();
+    const build = new Builder(), structures = new Builder();
     const [roadA, roadB] = look.road, grass = look.grass[1];
     const roadTint = new THREE.Color();
     const shoulderTint = new THREE.Color(grass).lerp(new THREE.Color(roadA), 0.17);
@@ -510,9 +557,9 @@ export class Track extends World {
       }
     };
     // a block beside or across the road: from s0 to s1 and d0 to d1, h0 to h1 above the road surface
-    const block = (s0, s1, d0, d1, h0, h1, color) => {
+    const block = (s0, s1, d0, d1, h0, h1, color, target = structures) => {
       const around = [[s0, d0], [s0, d1], [s1, d1], [s1, d0]];
-      build.box(around.map(([s, d]) => main.point(s, d, h0)), around.map(([s, d]) => main.point(s, d, h1)), color);
+      target.box(around.map(([s, d]) => main.point(s, d, h0)), around.map(([s, d]) => main.point(s, d, h1)), color);
     };
     const pillar = look.pillar ?? look.planks;
     for (let i = 0; i < main.segments; i++) {
@@ -575,7 +622,7 @@ export class Track extends World {
         if (cut.samples[i].deck) {
           const a = i * cut.step, b = a + cut.step, under = this.plan.floating ? -2.4 : -0.9;
           const ring = [[a, -h - CURB], [a, h + CURB], [b, h + CURB], [b, -h - CURB]];
-          build.box(ring.map(([s, d]) => cut.point(s, d, under)), ring.map(([s, d]) => cut.point(s, d, -0.02)), pillar[i % 2]);
+          structures.box(ring.map(([s, d]) => cut.point(s, d, under)), ring.map(([s, d]) => cut.point(s, d, -0.02)), pillar[i % 2]);
         }
       }
     } else if (this.shortcut) {
@@ -637,6 +684,9 @@ export class Track extends World {
       this.addWall(l.x, l.z, r.x, r.z, l.y + height, r.y + height, Math.min(l.y, r.y) - 0.5);
     }
     this.group.add(build.mesh(COLORED));
+    const solid = structures.mesh(COLORED);
+    solid.castShadow = true;
+    this.group.add(solid);
     const tunnels = new Builder();
     this.buildTunnels(tunnels);
     if (tunnels.positions.length) { // the camera stays inside them
@@ -721,13 +771,26 @@ export class Track extends World {
     }
   }
 
+  // Designer-specified openings on dry, ground-level road edges.
+  barrierGap(s, side) {
+    return (this.plan.barrierGaps ?? []).some(g => {
+      if (g.side !== side) return false;
+      const from = this.along(g.from), to = this.along(g.to);
+      return (s - from + this.length) % this.length < (to - from + this.length) % this.length;
+    });
+  }
+
   // walls on the outside of sharp turns, along bridges, and wherever the plan asks for one
   buildBarriers() {
     const { main, plan, look } = this;
     const build = new Builder();
     const index = (s) => Math.floor(s / main.step + 0.001) % main.segments;
     for (const side of [1, -1]) {
-      const wanted = main.samples.map((p) => p.curve * side < -1 / 40);
+      // Urban circuits need longer catch walls and protection on the inside
+      // of their tightest bends. Existing shortcut mouths and ramp gaps stay open.
+      const urban = plan.theme === 'city' && plan.cityBarriers !== false;
+      const wanted = main.samples.map((p) => p.curve * side < -(urban ? 1 / 65 : 1 / 40)
+        || (urban && p.curve * side > 1 / 27));
       for (const [from, to, rail] of plan.rails ?? []) {
         if (rail !== side) continue;
         for (let i = index(main.nearest(onMap(from))), end = index(main.nearest(onMap(to))); i !== end; i = (i + 1) % main.segments) wanted[i] = true;
@@ -761,6 +824,13 @@ export class Track extends World {
         const climbing = this.plan.flat && !this.plan.floating && [-3, 0, 3].some((k) => main.samples[(i + k + main.segments) % main.segments].y > this.groundY + RAMP_FENCE);
         const fenced = bridge || deck || climbing;
         if (!fenced && !grown[i]) continue;
+        if (!fenced && this.barrierGap((i + 0.5) * main.step, side)) {
+          const wet = plan.water !== undefined && [3, 6, 10].some(m => {
+            const p = main.point((i + 0.5) * main.step, side * (main.edge + m));
+            return this.groundHeight(p.x, p.z) < this.water + 0.2;
+          });
+          if (!wet) continue;
+        }
         const a = spot(i), b = spot(i + 1, i); // both ends the same distance out; a short piece joins it to the next one
         if (!fenced && (blocked(a) || blocked(b) || mouthOpen[i])) continue;
         if (fenced && mouthOpen[i] && !deck && !bridge) continue;
@@ -978,6 +1048,7 @@ export class Track extends World {
   }
 
   dispose() {
+    this.waves?.material.dispose();
     this.group.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
       else if (o.isMesh) o.geometry.dispose();

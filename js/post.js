@@ -9,7 +9,7 @@ export const POST = {
   colour: 1.07,     // 1 = unchanged
   contrast: 1.06,
   corners: 0.2,     // how much darker the corners get
-  haze: { strength: 0.0035, waves: 70, speed: 5 },
+  haze: { strength: 0.0021, waves: 70, speed: 4.2 },
 };
 
 const VERTEX = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';

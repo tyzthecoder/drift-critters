@@ -1,7 +1,7 @@
 // All sound goes through here. Files live in /sounds, see sounds/make_sounds.mjs.
 // Anything without a file is made in code instead (synth.js).
-import { makeMusic, MENU_MUSIC } from './music.js';
-import { synthesize } from './synth.js';
+import { makeMusic, MENU_MUSIC } from './music.js?v=20261222-zwip';
+import { synthesize } from './synth.js?v=20261222-zwip';
 
 const MADE = ['ting', 'whoosh', 'land', 'wall', 'trick', 'thunder', 'smash', 'motor', 'roadroll', 'gravel', 'gear', 'wind']; // always made in code
 const FILES = ['engine', 'screech', 'boost', 'thud', 'splash', 'hop', 'click', 'charge', 'beep', 'go', 'lap', 'finish'];

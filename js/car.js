@@ -1,5 +1,5 @@
-import { DriverPose } from './driver-pose.js';
-import { Ragdoll } from './ragdoll.js';
+import { DriverPose } from './driver-pose.js?v=20261222-zwip';
+import { Ragdoll } from './ragdoll.js?v=20261222-zwip';
 import * as THREE from 'three';
 
 // Every driving number lives here. Units are metres, seconds and radians.
@@ -167,6 +167,7 @@ export class Car {
     this.keepTime = 0;
     this.boostLeft = 0;
     this.boostExtra = 0;
+    this.boostTier = 0;
     this.airTime = 0;
     this.trick = 0;         // tricks done in this jump
     this.trickLeft = 0;     // seconds until the running trick is finished
@@ -369,7 +370,7 @@ export class Car {
     this.keepTime = TUNING.driftExit;
     this.gripLeft = TUNING.gripRecovery;
     if (withBoost && tier) {
-      this.boost(TUNING.boostSpeed[tier - 1], TUNING.boostTime[tier - 1]);
+      this.boost(TUNING.boostSpeed[tier - 1], TUNING.boostTime[tier - 1], tier);
       this.events.push({ type: 'driftboost', tier, power: TUNING.boostSpeed[tier - 1] });
     }
   }
@@ -423,13 +424,15 @@ export class Car {
     this.yawRate = 0;
     this.draft = 0;
     this.boostLeft = 0;
+    this.boostTier = 0;
     this.events.push({ type: 'spin', power: 1 });
   }
 
-  boost(extraSpeed, seconds) {
+  boost(extraSpeed, seconds, tier = 0) {
+    if (this.boostLeft <= 0 || extraSpeed >= this.boostExtra) this.boostTier = tier;
     this.boostExtra = this.boostLeft > 0 ? Math.max(this.boostExtra, extraSpeed) : extraSpeed;
     this.boostLeft = Math.max(this.boostLeft, seconds);
-    this.events.push({ type: 'boost', power: extraSpeed });
+    this.events.push({ type: 'boost', power: extraSpeed, tier });
   }
 
   turn(dt) {
@@ -472,6 +475,7 @@ export class Car {
     const top = this.topSpeed * (this.grounded ? this.surfaceSpeed : 1);
     const speed = Math.hypot(forward, sideways);
     this.boostLeft = Math.max(0, this.boostLeft - dt);
+    if (!this.boostLeft) this.boostTier = 0;
     if (this.boostLeft > 0) {
       // the boost tops up the whole speed, not just the forward part: drifting sideways through the air must not add to it
       const most = Math.sqrt(Math.max(0, (this.topSpeed + this.boostExtra) ** 2 - sideways * sideways));
@@ -636,8 +640,6 @@ export class CarView {
     this.corners = [];
     for (const x of [box.min.x, box.max.x]) for (const y of [0, box.max.y]) for (const z of [box.min.z, box.max.z]) this.corners.push(new THREE.Vector3(x, y, z));
     this.middle = new THREE.Vector3(0, box.max.y * 0.62, 0); // what a trick turns around
-    this.shade = groundShade(box);
-    if (this.shade) this.root.add(this.shade);
     this.squash = 0;
     this.squashSpeed = 0;
     this.lean = 0;
@@ -817,11 +819,6 @@ export class CarView {
     this.rig.position.copy(this.middle).sub(point.copy(this.middle).applyQuaternion(this.rig.quaternion));
     this.rig.position.y += Math.max(0, -low);
 
-    if (this.shade) { // fades as the kart leaves the ground
-      this.air0 = grounded ? 0 : Math.min(1, (this.air0 ?? 0) + dt * 4);
-      this.shade.visible = this.air0 < 0.5;
-    }
-
     for (const wheel of this.wheels) {
       const { part, front, radius, baseY, corner } = wheel;
       const travel = car.wheelTravel?.[corner] ?? 0;
@@ -831,26 +828,5 @@ export class CarView {
       if (front) part.rotation.y = this.wheelTurn;
     }
   }
-}
-// a soft dark patch under the kart, so it sits on the road instead of floating over it
-let shadeMaterial = null;
-function groundShade(box) {
-  if (typeof document === 'undefined' || !document.createElement) return null;
-  if (!shadeMaterial) {
-    const canvas = document.createElement('canvas'), pen = canvas.getContext?.('2d');
-    if (!pen?.createRadialGradient) return null;
-    canvas.width = canvas.height = 64;
-    const dark = pen.createRadialGradient(32, 32, 6, 32, 32, 32);
-    dark.addColorStop(0, 'rgba(24,18,34,.62)');
-    dark.addColorStop(0.55, 'rgba(24,18,34,.4)');
-    dark.addColorStop(1, 'rgba(24,18,34,0)');
-    pen.fillStyle = dark;
-    pen.fillRect(0, 0, 64, 64);
-    shadeMaterial = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-  }
-  const shade = new THREE.Mesh(new THREE.PlaneGeometry((box.max.x - box.min.x) * 1.25, (box.max.z - box.min.z) * 1.2).rotateX(-Math.PI / 2), shadeMaterial);
-  shade.position.set((box.min.x + box.max.x) / 2, 0.03, (box.min.z + box.max.z) / 2);
-  shade.renderOrder = 2;
-  return shade;
 }
 const spun = new THREE.Euler(0, 0, 0, 'YXZ'), point = new THREE.Vector3();

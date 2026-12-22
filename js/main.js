@@ -1,23 +1,25 @@
-import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js';
+import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261222-zwip';
+import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261222-zwip';
 import * as THREE from 'three';
-import { Sound } from './audio.js';
-import { MENU_MUSIC } from './music.js';
-import { garageViewport, turnStudio } from './garage.js';
-import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js';
-import { driftTargets } from './drift-score.js';
-import { BOTS } from './bots.js';
-import { CarView, TUNING } from './car.js';
-import { CAMERA, ChaseCamera } from './camera.js';
-import { Particles, SkidMarks, SpeedLines } from './effects.js';
-import { listen } from './input.js?v=20261221-controls';
+import { Sound } from './audio.js?v=20261222-zwip';
+import { MENU_MUSIC } from './music.js?v=20261222-zwip';
+import { garageViewport, turnStudio } from './garage.js?v=20261222-zwip';
+import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js?v=20261222-zwip';
+import { driftTargets } from './drift-score.js?v=20261222-zwip';
+import { BOTS } from './bots.js?v=20261222-zwip';
+import { CarView, TUNING } from './car.js?v=20261222-zwip';
+import { CAMERA, ChaseCamera } from './camera.js?v=20261222-zwip';
+import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261222-zwip';
+import { listen } from './input.js?v=20261222-zwip';
 import { loadModel } from './models.js?v=20261222-zwip';
-import { Post } from './post.js';
-import { LAPS, POINTS, Race } from './race.js';
-import { combine, DIFFICULTIES, DRIVERS, VEHICLES } from './roster.js';
-import { Lobby } from './online.js';
-import { Sky } from './sky.js';
-import { CUPS, TRACKS } from './tracks.js';
-import { loadTrack } from './track.js';
+import { Post } from './post.js?v=20261222-zwip';
+import { LAPS, POINTS, Race } from './race.js?v=20261222-zwip';
+import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261222-zwip';
+import { Lobby } from './online.js?v=20261222-zwip';
+import { modeName,startSetup,roundStandings,nextCupSetup,cupOrder,driftOrder,driftPoints } from './online-modes.js?v=20261222-zwip';
+import { Sky, shadowQuality } from './sky.js?v=20261222-zwip';
+import { CUPS, TRACKS } from './tracks.js?v=20261222-zwip';
+import { loadTrack } from './track.js?v=20261222-zwip';
 import * as ui from './ui.js?v=20261222-zwip';
 
 const STEP = 1 / 60;
@@ -31,7 +33,7 @@ catch (error) {
   document.getElementById('tip').textContent = 'Drift Critters needs WebGL. Try a browser with hardware acceleration enabled, then reload.';
   throw error;
 }
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = shadowQuality(ui.settings.shadowQuality) !== 'off';
 renderer.shadowMap.type = THREE.PCFShadowMap; // soft edges, see SHADOWS in sky.js
 const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.1, 400);
 const chase = new ChaseCamera(camera);
@@ -67,6 +69,7 @@ let paused = false;
 let newRecord = false;
 let resultsAt = Infinity;
 let busy = false;
+let replayViewer = null, selectedWorldGhost = null;
 
 // a little floating label with a player's name, always facing the camera
 const NAMETAG = { height: 2.7, size: 0.5 }; // metres above the kart, metres tall
@@ -98,12 +101,14 @@ function nameTag(text, color = '#d66a60') {
 }
 
 async function makeView({ driver, vehicle, paint }) {
-  return new CarView(...await Promise.all([loadModel(`vehicles/${vehicle.id}`, paint), loadModel(`drivers/${driver.id}`)]), driver);
+  const view = new CarView(...await Promise.all([loadModel(`vehicles/${vehicle.id}`, paint), loadModel(`drivers/${driver.id}`)]), driver);
+  view.root.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
+  return view;
 }
 
 // player = null: only bots, as a moving picture behind the title
 // entries: a fixed line-up (a Grand Prix keeps the same racers), otherwise a new one is drawn
-async function startRace(trackId, player, level, entries = lineUp(player, ['trial', 'drift', 'practice'].includes(ui.settings.mode) && !!player)) {
+async function startRace(trackId, player, level, entries = lineUp(player, ['trial', 'drift', 'practice'].includes(ui.settings.mode) && !!player), setup = null) {
   if (busy) return;
   busy = true;
   ui.show('loading');
@@ -119,12 +124,13 @@ async function startRace(trackId, player, level, entries = lineUp(player, ['tria
     game.skids.mesh.dispose();
   }
   const race = new Race(track, entries, level);
-  const challenge = player && !online?.racing && ui.settings.mode === 'drift';
+  const challenge = player && (setup ? setup.mode==='drift' : !online?.racing && ui.settings.mode === 'drift');
   const practice = player && !online?.racing && ui.settings.mode === 'practice';
   if (challenge) race.enableDriftChallenge();
+  race.onlineDrift=!!setup && challenge;
   if (practice) race.enablePractice();
   if (player && !online?.racing && ui.settings.mode === 'sprint') race.enableSprint();
-  const scene = new THREE.Scene(), particles = new Particles(), skids = new SkidMarks(), sky = new Sky(track.look, track.lamps);
+  const scene = new THREE.Scene(), particles = new Particles(), skids = new SkidMarks(), sky = new Sky(track.look, track.lamps, ui.settings.shadowQuality);
   race.racers.forEach((racer, i) => {
     racer.view = views[i];
     if (racer.human && !racer.player) racer.view.root.add(nameTag(racer.name)); // your friends, online
@@ -142,9 +148,10 @@ async function startRace(trackId, player, level, entries = lineUp(player, ['tria
     snow: [pale('#ffffff', 0), pale('#dfe8f2', 0)],
   };
   game = { race, track, scene, sky, particles, skids, dust, subject: race.player ?? race.racers[2], tier: 0, entries, newRace: false };
-  if (online?.racing && player) { online.attach(race); game.online = true; game.waiting = !online.going; }
+  if (online?.racing && player) { online.attach(race); game.online = true; game.onlineSetup=setup; game.waiting = !online.going; }
   // time trial: record this run, and race the saved best one as a see-through ghost
-  game.recording = player && race.racers.length === 1 && !challenge && !practice ? { driver: player.driver.id, vehicle: player.vehicle.id, frames: [] } : null;
+  game.recording = player && !game.online && race.racers.length === 1 && !challenge && !practice ? { driver: player.driver.id, vehicle: player.vehicle.id, frames: [] } : null;
+  if (selectedWorldGhost && (ui.settings.mode!=='trial' || selectedWorldGhost.track!==trackId)) selectedWorldGhost=null;
   game.ghost = game.recording ? await makeGhost(trackId) : null;
   if (game.ghost) scene.add(game.ghost.view.root);
   if (game.recording) {
@@ -173,6 +180,7 @@ async function startRace(trackId, player, level, entries = lineUp(player, ['tria
 
 let gp = null; // a Grand Prix: { cup, index, entries, totals: Map(driver id -> points) }
 function startChosen() {
+  if(!ui.canRaceRide()){ui.show('vehicle');return;}
   const { level } = ui.chosen();
   if (ui.settings.mode !== 'gp') { gp = null; startRace(ui.settings.track, ui.chosen(), level); return; }
   const cup = CUPS.find((c) => c.id === ui.settings.cup) ?? CUPS[0];
@@ -207,41 +215,153 @@ const GHOST = {
   opacity: 0.4,    // how see-through it is
 };
 async function makeGhost(trackId) {
-  const saved = ui.loadGhost(trackId);
+  const saved = selectedWorldGhost?.track === trackId ? selectedWorldGhost : ui.loadGhost(trackId);
   if (!saved?.frames?.length) return null;
   const driver = DRIVERS.find((d) => d.id === saved.driver) ?? DRIVERS[0], vehicle = VEHICLES.find((v) => v.id === saved.vehicle) ?? VEHICLES[0];
   const view = await makeView({ driver, vehicle, paint: vehicle.paint[0] });
   view.root.traverse((o) => {
     if (!o.isMesh) return;
-    o.castShadow = false;
+    o.castShadow = o.receiveShadow = false;
     o.material = [o.material].flat().map((m) => Object.assign(m.clone(), { transparent: true, opacity: GHOST.opacity, depthWrite: false }));
     if (o.material.length === 1) o.material = o.material[0];
   });
-  const car = { previousPosition: new THREE.Vector3(), position: new THREE.Vector3(), previousQuaternion: new THREE.Quaternion(), quaternion: new THREE.Quaternion(), speed: 0, steer: 0, drifting: 0, slip: 0, forwardSpeed: 0 };
-  return { view, car, frames: saved.frames, time: saved.time };
+  const car = { previousPosition: new THREE.Vector3(), position: new THREE.Vector3(), previousQuaternion: new THREE.Quaternion(), quaternion: new THREE.Quaternion(), speed: 0, steer: 0, drifting: 0, slip: 0, forwardSpeed: 0, velocity:new THREE.Vector3(), surface:'road', rough:0 };
+  return { view, car, ghost:true, frames: saved.frames, time: saved.time, rate: saved.rate ?? GHOST.rate };
 }
 function record(race) {
   const rec = game.recording;
-  if (!rec || race.time < 0 || race.player.finished !== null) return;
-  if (race.time * GHOST.rate < rec.frames.length) return;
-  const { position: p, quaternion: q, steer, speed, drifting } = race.player.car;
+  if (!rec || race.time < 0 || rec.complete) return;
+  const finished = race.player.finished !== null;
+  if (!finished && race.time * GHOST.rate < rec.frames.length) return;
+  const { position: p, quaternion: q, steer, speed, drifting, boostLeft, slip, grounded, carryLeft, tier, boostTier } = race.player.car;
   const r = (v, k = 100) => Math.round(v * k) / k;
-  rec.frames.push([r(p.x), r(p.y), r(p.z), r(q.x, 1000), r(q.y, 1000), r(q.z, 1000), r(q.w, 1000), r(steer), r(speed, 10), drifting ? 1 : 0]);
+  rec.frames.push([r(p.x), r(p.y), r(p.z), r(q.x, 1000), r(q.y, 1000), r(q.z, 1000), r(q.w, 1000), r(steer), r(speed, 10), Math.sign(drifting),
+    boostLeft > 0 ? 1 : 0, r(slip || 0), grounded ? 1 : 0, carryLeft > 0 ? 1 : 0, drifting ? tier || 0 : boostLeft > 0 ? boostTier || 0 : 0]);
+  if (finished) rec.complete = true;
+}
+function applyReplayPose(subject, time, dt) {
+  const {a,b,i,j,alpha} = replaySample(subject.frames,time,subject.rate,subject.time), { car, view } = subject;
+  car.previousPosition.set(a[0],a[1],a[2]);
+  car.position.set(b[0],b[1],b[2]);
+  car.previousQuaternion.set(a[3],a[4],a[5],a[6]).normalize();
+  car.quaternion.set(b[3],b[4],b[5],b[6]).normalize();
+  const lerp = (i, fallback=0) => THREE.MathUtils.lerp(a[i] ?? fallback,b[i] ?? fallback,alpha);
+  const f=alpha<.5?a:b, index=alpha<.5?i:j;
+  const wasBoosting=car.boostLeft>0;
+  Object.assign(car,{steer:lerp(7),speed:lerp(8),forwardSpeed:lerp(8),drifting:f[9],boostLeft:f[10] ?? 0,slip:lerp(11),grounded:f[12]!==0,carryLeft:f[13] ?? 0,tier:f[9] ? f[14] ?? 0 : 0});
+  car.boostTier=replayBoostTier(subject.frames,index,subject.rate);
+  car.boostExtra=TUNING.boostSpeed[car.boostTier-1] ?? 8;
+  car.velocity.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]).multiplyScalar(subject.rate);
+  subject.boostBegan=!wasBoosting && car.boostLeft>0;
+  view.update(car,alpha,dt);
+  // derive heading from interpolated orientation, not from movement across a drift
+  const forward=subject.forward ??= new THREE.Vector3();
+  forward.set(0,0,1).applyQuaternion(view.root.quaternion);
+  car.heading=Math.atan2(forward.x,forward.z);
+  car.rpm=Math.min(1,.22+car.speed/(car.topSpeed||30));
+  view.root.updateMatrixWorld(true);
 }
 function moveGhost(race, dt) {
   const ghost = game.ghost;
   if (!ghost) return;
-  const at = Math.max(0, race.time) * GHOST.rate, i = Math.min(Math.floor(at), ghost.frames.length - 1), j = Math.min(i + 1, ghost.frames.length - 1);
-  const [a, b] = [ghost.frames[i], ghost.frames[j]], { car } = ghost;
-  car.previousPosition.set(a[0], a[1], a[2]);
-  car.position.set(b[0], b[1], b[2]);
-  car.previousQuaternion.set(a[3], a[4], a[5], a[6]).normalize();
-  car.quaternion.set(b[3], b[4], b[5], b[6]).normalize();
-  Object.assign(car, { steer: b[7], speed: b[8], forwardSpeed: b[8], drifting: b[9] });
-  ghost.view.update(car, Math.min(1, at - i), dt);
-  ghost.view.root.visible = race.time < ghost.time + 2; // gone a moment after its finish
+  applyReplayPose(ghost,Math.max(0,race.time),dt);
+  ghost.view.root.visible = race.time < ghost.time + 2;
+  if (race.time < 0 || race.time >= ghost.time) { ghost.car.boostLeft=0; ghost.car.drifting=0; ghost.boostBegan=false; }
 }
 
+// ---------------------------------------------------------------- worldwide replay spectator
+const replayRates=[.25,.5,1,2,4], replayCameras=['Chase','Cinematic','Free'];
+function replayData(data,trackId) {
+  const driver=DRIVERS.find(d=>d.id===data.driver),vehicle=VEHICLES.find(v=>v.id===data.vehicle);
+  const time=data.time_ms/1000;
+  if(data.track!==trackId || data.version!=='handling-2' || !driver || !vehicle || typeof data.nickname!=='string' ||
+      !/^[A-Za-z][A-Za-z0-9 _-]{2,15}$/.test(data.nickname) || !TRACKS.some(t=>t.id===trackId)) throw Error('Invalid replay metadata');
+  return {track:trackId,driver:data.driver,vehicle:data.vehicle,nickname:data.nickname,time,rate:REPLAY_RATE,
+    frames:decodeReplay(data.replay,time,data.rescues)};
+}
+async function openWorldReplay(id,trackId,action) {
+  if(busy || ui.screen()!=='trialboard')return;
+  busy=true;
+  $('trial-replay-status').textContent='Loading recording…';
+  try {
+    const saved=replayData(await ui.fetchWorldReplay(id),trackId);
+    $('trial-replay-status').textContent='';
+    if(action==='ghost') { chooseWorldGhost(saved); return; }
+    ui.show('loading');
+    const driver=DRIVERS.find(d=>d.id===saved.driver),vehicle=VEHICLES.find(v=>v.id===saved.vehicle);
+    const [track,view]=await Promise.all([loadTrack(trackId),makeView({driver,vehicle,paint:vehicle.paint[0]})]);
+    const sky=new Sky(track.look,track.lamps,ui.settings.shadowQuality), scene=new THREE.Scene(), particles=new Particles();
+    scene.fog=sky.fog; scene.add(track.group,sky.group,view.root,particles.mesh);
+    const car={previousPosition:new THREE.Vector3(),position:new THREE.Vector3(),previousQuaternion:new THREE.Quaternion(),
+      quaternion:new THREE.Quaternion(),stats:combine(driver,vehicle),topSpeed:TUNING.topSpeed*combine(driver,vehicle).topSpeed,
+      speed:0,heading:0,slip:0,steer:0,drifting:0,rough:0,surface:'road',grounded:true,velocity:new THREE.Vector3()};
+    replayViewer={...saved,trackWorld:track,view,scene,sky,car,particles,at:0,playing:true,speedIndex:2,cameraIndex:0,seeked:true};
+    $('replay-course').textContent=track.plan.name+' · Time Trial';
+    $('replay-name').textContent=saved.nickname;
+    $('replay-ride').textContent=driver.name+' · '+vehicle.name;
+    $('replay-seek').max=saved.time;
+    $('replay-duration').textContent=ui.clock(saved.time);
+    $('replay-angle').value=35;$('replay-height').value=5;$('replay-distance').value=9;
+    syncReplayControls();chase.reset();sound.setSong(track.look.music??{});sound.setEnvironment(track.plan);ui.show('replay');
+  } catch(e) {
+    if(replayViewer)disposeReplay();
+    ui.show('trialboard');
+    $('trial-replay-status').textContent=e.message || 'Replay unavailable. Try again.';
+  } finally {busy=false;}
+}
+function chooseWorldGhost(saved) {
+  selectedWorldGhost=saved;
+  $('world-ghost-note').hidden=false;
+  $('world-ghost-note').textContent='Ghost queued: '+saved.nickname+' · '+TRACKS.find(t=>t.id===saved.track).name;
+  ui.settings.track=saved.track;ui.settings.mode='trial';ui.saveSettings();
+  ui.show('driver');showChoice();
+}
+function disposeReplay() {
+  if(!replayViewer)return;
+  replayViewer.view.pose.dispose();replayViewer.trackWorld.dispose();replayViewer.sky.dispose();replayViewer.particles.dispose();replayViewer=null;
+  chase.reset();sound.follow(null);sound.setSong(MENU_MUSIC);if(game?.track)sound.setEnvironment(game.track.plan);
+}
+function leaveReplay(raceGhost=false) {
+  const saved=replayViewer && {track:replayViewer.track,driver:replayViewer.driver,vehicle:replayViewer.vehicle,nickname:replayViewer.nickname,time:replayViewer.time,rate:replayViewer.rate,frames:replayViewer.frames};
+  disposeReplay();
+  if(raceGhost && saved) chooseWorldGhost(saved);
+  else {ui.show('trialboard');ui.refreshTrialBoard();}
+}
+function syncReplayControls() {
+  const r=replayViewer;if(!r)return;
+  $('replay-toggle').textContent=r.playing?'Pause':r.at>=r.time?'Replay':'Play';
+  $('replay-rate').textContent=replayRates[r.speedIndex]+'×';
+  $('replay-camera').textContent=replayCameras[r.cameraIndex];
+  $('replay-free').hidden=r.cameraIndex!==2;
+}
+function seekReplay(time) {
+  const r=replayViewer;if(!r)return;
+  r.at=Math.max(0,Math.min(time,r.time));r.seeked=true;r.particles.clear();chase.reset();
+}
+function drawReplay(dt,draw) {
+  const r=replayViewer,track=r.trackWorld;
+  const elapsed=r.playing ? dt*replayRates[r.speedIndex] : 0;
+  r.at=Math.min(r.time,r.at+elapsed);
+  if(r.at>=r.time&&r.playing){r.playing=false;syncReplayControls();}
+  const poseDt=r.seeked ? .1 : elapsed;
+  const seeked=r.seeked;
+  applyReplayPose(r,r.at,poseDt);r.seeked=false;
+  if(elapsed>0 && !seeked && r.boostBegan) r.particles.boostBurst(r.car,r.view,r.car.boostExtra);
+  if(elapsed>0){r.particles.emitFrom([r],{},elapsed);r.particles.update(elapsed);}
+  if (r.cameraIndex===2) {
+    const p=r.view.root.position,angle=THREE.MathUtils.degToRad(+$('replay-angle').value),distance=+$('replay-distance').value;
+    camera.position.set(p.x+Math.sin(angle)*distance,p.y+ +$('replay-height').value,p.z+Math.cos(angle)*distance);
+    camera.lookAt(p.x,p.y+.8,p.z);camera.fov=CAMERA.fov;camera.updateProjectionMatrix();
+  } else chase.update(r.car,r.view.root.position,track,dt,r.cameraIndex===1,{cinematic:r.cameraIndex===1,reducedMotion:ui.settings.reducedMotion,view:'chase'});
+  track.update(r.at,elapsed,[]);r.sky.update(camera,r.view,r.at);track.weather?.(camera,r.sky,r.at,elapsed);
+  sound.follow(r.playing?r.car:null,.55);
+  $('replay-clock').textContent=ui.clock(r.at);
+  $('replay-seek').value=r.at;
+  $('replay-speed').textContent=Math.round(r.car.speed*(ui.settings.mph?2.23694:3.6))+(ui.settings.mph?' mph':' km/h');
+  $('replay-motion').textContent=r.car.boostLeft?'BOOST':r.car.drifting?'DRIFTING':r.car.carryLeft?'RESCUE':'';
+  ui.updateHud(null);lines.draw(0,'#fff',dt);
+  if(draw){r.sky.contacts.update(track,[r],camera,r.sky.quality);paintPicture(r.scene,camera,{time:r.at,haze:track.look.haze??0});}
+}
 // ---------------------------------------------------------------- the podium at the end of a Grand Prix
 
 const PODIUM = {
@@ -253,8 +373,9 @@ const podium = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(P
   const { scene } = podium;
   scene.background = new THREE.Color('#87aba6');
   scene.fog = new THREE.Fog('#a9cdd0', 25, 60);
-  scene.add(new THREE.AmbientLight(new THREE.Color().setRGB(0.62, 0.74, 0.82), 2.2));
-  const sun = new THREE.DirectionalLight('#fff3df', 2.3);
+  scene.add(new THREE.AmbientLight(new THREE.Color().setRGB(0.62, 0.74, 0.82), 1.1));
+  scene.add(new THREE.HemisphereLight('#c8e9ed', '#a89c80', 0.8));
+  const sun = new THREE.DirectionalLight('#fff3df', 2.6);
   sun.position.set(5, 9, 7);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
@@ -394,7 +515,7 @@ function react() {
         if (loud) sound.play('hop', 0.35);
       } else if (type === 'boost') {
         racer.view.kick(power);
-        particles.boostBurst(racer.car, racer.view, power);
+        particles.boostBurst(racer.car, racer.view, power, event.tier ?? racer.car.boostTier);
         if (power >= 9) racer.view.cheer();
         if (mine) { chase.shake(0.06 + power * 0.008); chase.punch(power); }
         if (loud) sound.play('boost', 0.9, 0.85 + power * 0.03);
@@ -439,15 +560,17 @@ function react() {
       sound.play('whoosh', 0.6, 0.7);
     } else if (event.type === 'respawn' && mine) {
       chase.reset();
+    } else if (event.type === 'checkpointMissed' && mine) {
+      ui.message('Checkpoint missed — lap not counted', 2);
     } else if ((event.type === 'lap' || event.type === 'finish') && mine) {
-      if (race.practice) { ui.message(`Lap ${you.laps.length + 1}`, 1); continue; }
+      if (race.practice) { ui.message(`Lap ${event.lap + 1}`, 1); continue; }
       const previous = ui.bestLap(race.track.id);
       if (!race.driftScore) race.lastLapDelta = previous ? event.time - previous : null;
       const record = !race.driftScore && !race.sprint && ui.submitLap(race.track.id, event.time);
       newRecord ||= record;
       if (event.type === 'lap') {
         sound.play('lap');
-        ui.message(you.laps.length === LAPS - 1 ? 'Final lap!' : `Lap ${you.laps.length + 1}`, 1.6);
+        ui.message(event.lap === race.lapLimit - 1 ? 'Final lap!' : `Lap ${event.lap + 1}`, 1.6);
       } else {
         sound.play('finish');
         ui.message('Finish!', 2.5, true);
@@ -461,20 +584,20 @@ function react() {
           if (game.worldTicket) {
             const completed = game;
             completed.worldStatus = 'Submitting worldwide time…';
-            ui.submitWorldTrial(completed.worldTicket, {time:you.finished, laps:you.laps, rescues:race.stats.rescues}).then(result => {
-              completed.worldStatus = result.improved ? `Worldwide rank #${result.rank} · time submitted!` : `Worldwide rank #${result.rank} · your best time still stands`;
+            const replay=encodeReplay(completed.recording.frames,you.finished);
+            ui.submitWorldTrial(completed.worldTicket, {time:you.finished, laps:you.laps, rescues:race.stats.rescues, ...(replay?{replay}:{})}).then(result => {
+              completed.worldStatus = result.nickname_best_ms < result.best_ms ? `Worldwide rank #${result.rank} · faster time under this nickname still stands` : result.improved ? `Worldwide rank #${result.rank} · time submitted!${result.replaySaved?' · Replay saved':''}` : `Worldwide rank #${result.rank} · your best time still stands`;
             }).catch(() => { completed.worldStatus = 'Worldwide submission failed · personal time saved'; });
           }
         } else if (race.sprint) game.newRace = ui.submitSprint(race.track.id, you.finished);
         else game.newRace = ui.submitRace(race.track.id, you.finished);
-        const medal = race.driftScore ? driftTargets(race.track.length, LAPS).filter(t => race.driftScore.score >= t).length : 0;
-        const event = { ...race.stats, track: race.track.id, competitive: race.racers.length > 1, sprint: race.sprint, level: race.level.id,
-          place: you.place, medal, clean: race.stats.hardHits === 0 && race.stats.rescues === 0 };
-        if (!game.careerAwarded) game.coins = ui.coinsWon(event);
-        if (game.online && !game.careerAwarded) { game.careerAwarded = true; ui.awardCoins(event); }
+        const coinMode = game.online ? 'online' : gp ? 'gp' : ui.settings.mode;
+        if (!game.online || game.onlineSetup?.mode==='single') game.coinsEarned = ui.awardRaceCoins(race, coinMode) || game.coinsEarned;
         if (!game.online && !game.careerAwarded) {
           game.careerAwarded = true;
-          game.unlocks = ui.awardEvent(event);
+          const medal = race.driftScore ? driftTargets(race.track.length, LAPS).filter(t => race.driftScore.score >= t).length : 0;
+          game.unlocks = ui.awardEvent({ ...race.stats, track: race.track.id, competitive: race.racers.length > 1,
+            place: you.place, medal, clean: race.stats.hardHits === 0 && race.stats.rescues === 0 });
         }
         ui.refreshRecords();
       }
@@ -484,9 +607,8 @@ function react() {
   if (you.car.tier > game.tier) sound.play('ting', 0.55, [1, 1, 1.26, 1.5][you.car.tier]); // a rising ting per tier
   game.tier = you.car.tier;
   if (you.wrongFor > 1 && you.finished === null) ui.message('Wrong way!', 0.3);
-  else if (you.lostFor > 0.6) ui.message('Back to the road!', 0.3);
   if (race.time > resultsAt && !['results', 'loading'].includes(ui.screen())) {
-    if (game.online && spectatorCandidates(race).length) spectate();
+    if (game.online && !game.spectatorEnded && spectatorCandidates(race).length) spectate();
     else showResults();
   }
   if (ui.screen() === 'spectate') {
@@ -496,17 +618,25 @@ function react() {
       ui.updateSpectator(race, game.subject, spectatorCandidates(race).length);
     }
   }
+  if(game.online && game.onlineSetup && game.onlineSetup.mode!=='single' && online?.isHost && !game.onlineResult && lobbyReady()){
+    race.rank();
+    online.publishRound(roundStandings(game.onlineSetup,race,online.players));
+  }
   if (ui.screen() === 'results') { // the others may still be crossing the line
-    const table = race.order.map((r) => r.name + r.ride + r.finished).join();
+    const table = race.order.map((r) => r.name + r.ride + r.finished + (race.onlineDrift?driftPoints(r):'')).join()+JSON.stringify(game.onlineResult??null);
     if (table !== game.table) {
-      ui.fillResults(race, newRecord, { mode: game.online ? 'online' : race.driftScore ? 'drift' : game.recording ? 'trial' : race.sprint ? 'sprint' : gp ? 'gp' : 'single', newRace: game.newRace,
-        gp: gp && { number: gp.index + 1, of: gp.cup.tracks.length, totals: gp.totals }, unlocks: game.unlocks, trialRank: game.trialRank, coins: game.coins });
+      if(game.online && game.onlineSetup?.mode!=='single' && game.onlineSetup) ui.fillOnlineModeResults(race,game.onlineSetup,game.onlineResult,online?.players??[],game.coinsEarned??0,game.cupBonus??0);
+      else ui.fillResults(race, newRecord, { mode: game.online ? 'online' : race.driftScore ? 'drift' : game.recording ? 'trial' : race.sprint ? 'sprint' : gp ? 'gp' : 'single', newRace: game.newRace,
+        gp: gp && { number: gp.index + 1, of: gp.cup.tracks.length, totals: gp.totals }, unlocks: game.unlocks, trialRank: game.trialRank, coinsEarned: game.coinsEarned });
     }
     game.table = table;
     $('results-spectate').hidden = !game.online || game.spectatorEnded || !spectatorCandidates(race).length;
-    $('results-lobby').disabled = !!game.online && !lobbyReady();
+    const mode=game.onlineSetup?.mode, inCup=game.online&&mode==='gp';
+    $('results-online-next').hidden=!(inCup&&online?.isHost&&game.onlineResult&&!game.onlineResult.final);
+    $('results-lobby').hidden=!!(inCup&&(!game.onlineResult||!game.onlineResult.final));
+    $('results-lobby').disabled = !!game.online && (!lobbyReady() || (mode==='drift' && !game.onlineResult));
     if (game.spectatorEnded) for (const r of $('results-rows').querySelectorAll('td')) if (r.textContent === 'still racing') r.textContent = 'Unfinished';
-    if (game.online) $('results-note').textContent = lobbyReady() ? 'All connected players have finished.' : 'Waiting for other players to finish.';
+    if (game.online) $('results-note').textContent = inCup&&game.onlineResult&&!game.onlineResult.final ? (online?.isHost?'Next race is ready.':'Waiting for the host to start the next race.') : lobbyReady() ? 'All connected players have finished.' : 'Waiting for other players to finish.';
     if (game.recording) document.getElementById('results-world').textContent = game.worldStatus ?? '';
   }
 }
@@ -517,8 +647,9 @@ const studio = { scene: new THREE.Scene(), spot: new THREE.Group(), camera: new 
 {
   const { scene, spot } = studio;
   scene.background = new THREE.Color('#87aba6');
-  scene.add(new THREE.AmbientLight(new THREE.Color().setRGB(0.62, 0.74, 0.82), 2.3));
-  const sun = new THREE.DirectionalLight('#fff3df', 2.2);
+  scene.add(new THREE.AmbientLight(new THREE.Color().setRGB(0.62, 0.74, 0.82), 1.1));
+  scene.add(new THREE.HemisphereLight('#c8e9ed', '#a89c80', 0.8));
+  const sun = new THREE.DirectionalLight('#fff3df', 2.6);
   sun.position.set(4, 7, 5);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 });
@@ -534,7 +665,7 @@ const studio = { scene: new THREE.Scene(), spot: new THREE.Group(), camera: new 
 }
 
 async function showChoice() {
-  const { driver, vehicle, paint } = ui.chosen();
+  const { driver, vehicle, paint } = ui.previewChoice();
   if (!driver || !vehicle) return;
   const key = JSON.stringify([driver.id, vehicle.id, ui.screen() === 'online' ? vehicle.paint[0] : paint]);
   if (studio.key === key && studio.view) { studio.wanted = Symbol('preview'); studio.pending = null; return; }
@@ -613,16 +744,44 @@ let online = null;
 const $ = (id) => document.getElementById(id);
 // your name in the lobby, on the results and on the tag above your kart: what you typed, or your driver's name
 const myself = () => ({ name: $('online-name').value.trim().slice(0, 12) || DRIVERS.find((d) => d.id === ui.settings.driver)?.name,
-  driver: ui.settings.driver, vehicle: ui.settings.vehicle });
+  driver: ui.settings.driver, vehicle: ui.canRaceRide()?ui.settings.vehicle:'kart' });
 $('online-name').value = ui.settings.playerName ?? '';
 $('online-name').onchange = () => { ui.settings.playerName = $('online-name').value.trim(); ui.saveSettings(); online?.update(myself()); };
-// the host's track choice: a list, and arrows to step through it
-const trackBox = $('online-track');
-for (const plan of TRACKS) trackBox.append(new Option(plan.name, plan.id));
-trackBox.value = ui.settings.track;
-const pickTrack = (id) => { ui.settings.track = id; ui.saveSettings(); online?.setTrack(id); showLobby(); };
-trackBox.onchange = () => pickTrack(trackBox.value);
-const stepTrack = (by) => pickTrack(TRACKS[(TRACKS.findIndex((t) => t.id === trackBox.value) + by + TRACKS.length) % TRACKS.length].id);
+const modeBox=$('online-mode');
+modeBox.onchange=()=>online?.setMode(modeBox.value);
+const voteCatalog=()=>online.mode==='gp'?CUPS:TRACKS;
+let displayedBallot=null;
+function showBallot() {
+  const vote=online?.vote, panel=$('online-ballot'), choices=$('vote-choices');
+  panel.hidden=!vote;
+  if(!vote){displayedBallot=null;choices.replaceChildren();return;}
+  $('vote-title').textContent=online.mode==='gp'?'Vote for a cup':'Vote for a track';
+  if(displayedBallot!==vote.id){
+    displayedBallot=vote.id;
+    choices.replaceChildren(...vote.options.map(id=>{
+      const item=voteCatalog().find(x=>x.id===id), plan=online.mode==='gp'?TRACKS.find(t=>t.id===item.tracks[0]):item;
+      const button=document.createElement('button');button.className='vote-card';button.dataset.choice=id;
+      button.innerHTML=ui.trackPicture(plan);
+      const name=document.createElement('strong');name.textContent=item.name;
+      const count=document.createElement('small');
+      button.append(name,count);button.onclick=()=>online?.castVote(id);return button;
+    }));
+    choices.firstElementChild?.focus({preventScroll:true});
+  }
+  for(const button of choices.children){
+    const id=button.dataset.choice, n=online.players.filter(p=>vote.ballots[p.id]===id).length;
+    button.querySelector('small').textContent=n+' vote'+(n===1?'':'s');
+    button.setAttribute('aria-pressed',String(vote.ballots[online.id]===id));
+    button.classList.toggle('winner',vote.winner===id);
+    button.disabled=!!vote.winner;
+  }
+  $('vote-status').textContent=vote.winner?voteCatalog().find(x=>x.id===vote.winner).name+' wins!':online.players.filter(p=>vote.options.includes(vote.ballots[p.id])).length+' / '+online.players.length+' voted';
+  updateVoteClock();
+}
+function updateVoteClock(){
+  const vote=online?.vote;if(vote)$('vote-clock').textContent=vote.winner?'Starting…':Math.max(0,Math.ceil((vote.until-Date.now())/1000))+'s';
+}
+setInterval(updateVoteClock,250);
 
 function showLobby() {
   const inside = !!online?.code && (online.isHost || online.link);
@@ -632,14 +791,19 @@ function showLobby() {
   $('online').classList.toggle('inside', inside);
   if (!inside) return;
   $('online-shown-code').textContent = online.code;
-  // the track: its layout, name and cup, for everybody
-  const plan = TRACKS.find((t) => t.id === online.track) ?? TRACKS[0];
-  trackBox.value = plan.id;
-  $('online-map').innerHTML = ui.trackPicture(plan);
-  $('online-cup').textContent = CUPS.find((c) => c.id === plan.cup)?.name ?? 'Classic';
-  $('online-track-name').textContent = plan.name;
-  $('online-blurb').textContent = plan.blurb;
-  $('online-wait').textContent = 'Waiting for the host to start...';
+  modeBox.value=online.mode;modeBox.disabled=!!online.vote;
+  $('online-rule').textContent=online.mode==='drift'?'Human-only · highest drift score wins after 3 laps.':'Up to 8 racers · empty places filled with bots.';
+  $('online-map').hidden=true;
+  $('online-cup').textContent=modeName(online.mode);
+  $('online-track-name').textContent=online.mode==='gp'?'Cup vote':'Map vote';
+  $('online-blurb').textContent='Everyone gets one vote before racing.';
+  const outdated=online.players.filter(p=>p.protocol!==3);
+  $('online-wait').textContent=outdated.length?'Refresh and rejoin: '+outdated.map(p=>p.name).join(', '):'Waiting for the host to start…';
+  $('online-wait').classList.toggle('version-warning',outdated.length>0);
+  $('online-start-race').hidden=!!online.vote;
+  const startButton=document.querySelector('[data-do=startonline]');startButton.disabled=outdated.length>0||!!online.vote;startButton.textContent=online.mode==='single'?'Start race':'Start '+modeName(online.mode);
+  $('online').classList.toggle('voting',!!online.vote);
+  showBallot();
   // everybody in the lobby: name, driver, vehicle and their stats
   $('online-players').replaceChildren(...online.players.map((p) => {
     const driver = DRIVERS.find((d) => d.id === p.driver) ?? DRIVERS[0], vehicle = VEHICLES.find((v) => v.id === p.vehicle) ?? VEHICLES[0];
@@ -660,7 +824,7 @@ function showLobby() {
 }
 function leaveOnline() {
   online?.close();
-  online = null;
+  online = null;displayedBallot=null;
 }
 // the same line-up for everybody: the real players at the back, bots in front, at most 8
 function onlineLineUp() {
@@ -668,7 +832,7 @@ function onlineLineUp() {
   const humans = online.players.map((p) => ({ driver: p.driver, vehicle: p.vehicle, owner: p.id, nick: p.name }));
   const taken = new Set(humans.map((h) => h.driver));
   const bots = DRIVERS.filter((d) => !taken.has(d.id)).sort(() => Math.random() - 0.5)
-    .slice(0, Math.max(0, RACERS - humans.length)).map((d) => ({ driver: d.id, vehicle: pick(VEHICLES).id, owner: 'bot' }));
+    .slice(0, Math.max(0, RACERS - humans.length)).map((d) => ({ driver: d.id, vehicle: pick(BOT_VEHICLES).id, owner: 'bot' }));
   const painted = new Map();
   return [...bots, ...humans.sort(() => Math.random() - 0.5)].map((e) => {
     const n = painted.get(e.vehicle) ?? 0;
@@ -677,9 +841,9 @@ function onlineLineUp() {
   });
 }
 function entriesFrom(setup) {
-  return setup.entries.map(({ driver: d, vehicle: v, paint, owner, nick }) => {
+  return setup.entries.map(({ driver: d, vehicle: v, paint, owner, nick, slot },i) => {
     const driver = DRIVERS.find((x) => x.id === d) ?? DRIVERS[0], vehicle = VEHICLES.find((x) => x.id === v) ?? VEHICLES[0];
-    return { name: owner === 'bot' ? driver.name : nick || driver.name, ride: vehicle.name, stats: combine(driver, vehicle), driver, vehicle, owner, human: owner !== 'bot',
+    return { name: owner === 'bot' ? driver.name : nick || driver.name, ride: vehicle.name, stats: combine(driver, vehicle), driver, vehicle, owner, slot:slot??i, human: owner !== 'bot',
       paint: vehicle.paint[paint % vehicle.paint.length], player: owner === online.id || undefined };
   });
 }
@@ -688,7 +852,7 @@ async function onlineAct(what) {
   try {
     if (what === 'online' || what === 'lobby') {
       if (what === 'lobby') {
-        if (game?.online && !lobbyReady()) return;
+        if (game?.online && (!lobbyReady() || (game.onlineSetup?.mode==='gp' && !game.onlineResult?.final) || (game.onlineSetup?.mode==='drift'&&!game.onlineResult))) return;
         online?.finished();
         // stop the finished race behind the menu: no more results popping back up, no more sending, less work for the computer
         resultsAt = Infinity;
@@ -709,8 +873,23 @@ async function onlineAct(what) {
       if (what === 'join' && code.trim().length !== 4) throw new Error('Type the 4-letter code from your friend');
       $('online-error').textContent = 'Connecting...';
       online = new Lobby(myself(), {
-        change: showLobby,
-        start: (setup) => { gp = null; startRace(setup.track, ui.chosen(), DIFFICULTIES[1], entriesFrom(setup)); },
+        change: () => {
+          // A host can open a new vote while a guest is still reading results.
+          if(online?.vote&&!online.isHost&&ui.screen()==='results'&&game?.online&&lobbyReady()){
+            online.finished();resultsAt=Infinity;paused=true;game.online=false;sound.follow(null);ui.show('online');
+          }
+          showLobby();
+        },
+        voted: (id) => {if(online?.isHost)online.start(startSetup(online.mode,online.mode==='gp'?online.track:id,online.mode==='gp'?id:online.cup,onlineLineUp()));},
+        start: (setup) => { gp = null; setup={...setup,mode:setup.mode??'single'};startRace(setup.track, ui.chosen(), DIFFICULTIES[1], entriesFrom(setup), setup); },
+        round: (result) => {
+          if(!game?.online || result.roundId!==game.onlineSetup?.roundId || game.onlineResult) return;
+          game.onlineResult=result;game.table=null;game.spectatorEnded=true;
+          if(ui.screen()==='spectate')showResults();
+          const you=game.race.player, setup=game.onlineSetup;
+          if(you.finished!==null){const rank=result.rows.find(r=>r.slot===you.slot)?.place;if(rank)game.coinsEarned=ui.awardRaceCoins(game.race,'online',rank);}
+          if(setup.mode==='gp' && result.final && you.finished!==null){const place=cupOrder(result.rows,result.totals).findIndex(r=>r.slot===you.slot)+1;game.cupBonus=ui.awardOnlineCup(place);}
+        },
         go: () => { if (game?.online) { game.waiting = false; ui.message('', 0); } },
         ended: () => { if (game?.online) { game.spectatorEnded = true; showResults(); react(); paused = true; } },
         left: (reason) => { leaveOnline(); startDemo().then(() => { ui.show('online'); showLobby(); $('online-error').textContent = reason; }); },
@@ -718,10 +897,10 @@ async function onlineAct(what) {
       if (what === 'host') { online.track = ui.settings.track; await online.host(); } else await online.join(code);
       $('online-error').textContent = '';
       showLobby();
-    } else if (what === 'trackprev' || what === 'tracknext') {
-      if (online?.isHost) stepTrack(what === 'tracknext' ? 1 : -1);
     } else if (what === 'startonline' && online?.isHost) {
-      online.start({ track: online.track, entries: onlineLineUp() });
+      online.beginVote(voteCatalog().map(x=>x.id));
+    } else if (what==='onlinenext' && online?.isHost && game?.onlineResult && lobbyReady()) {
+      const next=nextCupSetup(game.onlineSetup,game.onlineResult,online.players);if(next)online.start(next);
     }
   } catch (error) {
     leaveOnline();
@@ -735,6 +914,15 @@ async function onlineAct(what) {
 // the menus in order, which depend on the mode: a Grand Prix picks a cup, the others a track
 const steps = () => ['title', 'mode', 'driver', 'vehicle', ui.settings.mode === 'gp' ? 'cup' : 'track'];
 function toggle(setting) {
+  if (setting === 'shadowQuality') {
+    const order = ['high', 'low', 'off'];
+    const quality = ui.settings.shadowQuality = order[(order.indexOf(shadowQuality(ui.settings.shadowQuality)) + 1) % order.length];
+    renderer.shadowMap.enabled = quality !== 'off';
+    game?.sky.setQuality(quality);
+    replayViewer?.sky.setQuality(quality);
+    ui.saveSettings(); ui.refreshToggles();
+    return;
+  }
   if (setting === 'pixelsize') ui.settings.pixelSize = ((ui.settings.pixelSize ?? 2) + 1) % ui.PIXEL_SIZES.length;
   else if (setting === 'fancy') ui.settings.fancy = ui.settings.fancy === false;
   else ui.settings[setting] = !ui.settings[setting];
@@ -742,7 +930,7 @@ function toggle(setting) {
   ui.refreshToggles();
   if (setting === 'pixels' || setting === 'pixelsize') resize();
   else if (setting === 'music') sound.setMusicOn(ui.settings.music);
-  else if (['mph', 'reducedMotion', 'fancy'].includes(setting)) return;
+  else if (setting === 'mph' || setting === 'reducedMotion' || setting === 'fancy') return;
   else sound.setOn(ui.settings.sound);
 }
 
@@ -752,14 +940,21 @@ function refreshControlHints() {
   if (mode !== displayedMode) {
     $('keyboard-hints').hidden = mode !== 'keyboard';
     $('gamepad-hints').hidden = mode !== 'gamepad';
+    $('touch-hints').hidden = mode !== 'touch';
     displayedMode = mode;
   }
+  const driving=mode==='touch' && !busy && !ui.screen() && !replayViewer && !paused && !!game?.race.player && game.race.player.finished===null;
+  readInput.setTouchEnabled(driving);
+  document.body.classList.toggle('touch-driving',driving);
 }
 function act(what) {
   if (busy) return;
   const at = steps().indexOf(ui.screen());
   sound.play('click', 0.6);
-  if (what === 'play') ui.show('mode');
+  if (what === 'play') { selectedWorldGhost=null; $('world-ghost-note').hidden=true;ui.show('mode'); }
+  else if (what === 'garage') { ui.show('garage'); showChoice(); }
+  else if (what === 'garageback') ui.show('title');
+  else if (['buyride','resetmods'].includes(what)) ui.workshopAction(what);
   else if (what === 'career') { ui.refreshCareer(); ui.show('career'); }
   else if (what === 'careerback') ui.show('title');
   else if (what === 'trialboard') { ui.refreshWorldProfile(); ui.refreshTrialBoard(ui.settings.track); ui.show('trialboard'); }
@@ -775,15 +970,26 @@ function act(what) {
     } catch (e) { $('save-status').textContent = e.message; }
   }
   else if (what === 'importsave') $('save-file').click();
-  else if (what === 'boardrace') { ui.settings.track = ui.selectedBoardTrack(); ui.settings.mode = 'trial'; ui.saveSettings(); ui.show('driver'); showChoice(); }
+  else if (what === 'boardrace') { selectedWorldGhost=null; $('world-ghost-note').hidden=true; ui.settings.track = ui.selectedBoardTrack(); ui.settings.mode = 'trial'; ui.saveSettings(); ui.show('driver'); showChoice(); }
   else if (what === 'next' && ui.screen() === 'driver' && !ui.takeDriver()) sound.play('ting', 0.6);
-  else if (what === 'next') { if (at === steps().length - 1) startChosen(); else { const next = steps()[at + 1]; ui.show(next); if (next === 'driver' || next === 'vehicle') showChoice(); } }
+  else if (what === 'next') { if(ui.screen()==='vehicle'&&!ui.canRaceRide())return; if (at === steps().length - 1) startChosen(); else { const next = steps()[at + 1]; ui.show(next); if (next === 'driver' || next === 'vehicle') showChoice(); } }
   else if (what === 'back') ui.show(steps()[at - 1]);
   else if (what === 'restart') { if (!game?.online) restart(); }
   else if (what === 'nextrace' && gp) nextRace();
-  else if (what === 'quit') { gp = null; leaveOnline(); startDemo(); }
-  else if (['online', 'host', 'join', 'startonline', 'lobby', 'leave', 'trackprev', 'tracknext'].includes(what)) onlineAct(what);
+  else if (what === 'quit') { selectedWorldGhost=null; $('world-ghost-note').hidden=true; gp = null; leaveOnline(); startDemo(); }
+  else if (['online', 'host', 'join', 'startonline', 'lobby', 'leave', 'onlinenext'].includes(what)) onlineAct(what);
   else if (what === 'viewleft' || what === 'viewright') { studio.goal += (what === 'viewleft' ? -1 : 1) * Math.PI/3; studio.hold = 6; }
+  else if (what.startsWith('replay') && replayViewer) {
+    const r=replayViewer;
+    if(what==='replayexit')leaveReplay();
+    else if(what==='replayghost')leaveReplay(true);
+    else if(what==='replaypause'){if(r.at>=r.time)seekReplay(0);r.playing=!r.playing;}
+    else if(what==='replayrewind')seekReplay(r.at-10);
+    else if(what==='replayforward')seekReplay(r.at+10);
+    else if(what==='replayspeed')r.speedIndex=(r.speedIndex+1)%replayRates.length;
+    else if(what==='replaycamera'){r.cameraIndex=(r.cameraIndex+1)%replayCameras.length;chase.reset();}
+    syncReplayControls();
+  }
   else if (what === 'spectate') spectate();
   else if (what === 'spectateprev' || what === 'spectatenext') spectate(what === 'spectateprev' ? -1 : 1);
   else if (what === 'spectateresults') showResults();
@@ -793,6 +999,8 @@ function act(what) {
   else toggle(what);
 }
 
+ui.onReplayAction(openWorldReplay);
+$('replay-seek').oninput=e=>seekReplay(+e.target.value);
 $('trial-track-select').onchange = e => ui.refreshTrialBoard(e.target.value);
 $('save-file').onchange = async e => {
   const file = e.target.files[0]; e.target.value = '';
@@ -807,6 +1015,7 @@ $('save-file').onchange = async e => {
 let settingsFrom = null; // the screen Settings was opened from, to go back to
 function setPaused(on) {
   paused = on && !game?.online;
+  readInput.clearTouch();
   ui.show(on ? 'pause' : null);
   if (on) sound.follow(null);
 }
@@ -817,6 +1026,7 @@ const readInput = listen((action) => {
   if (action === 'pixels') {
     toggle('pixels');
     ui.message(`Pixel look ${ui.settings.pixels ? 'on' : 'off'}`, 1.2);
+  } else if (menu === 'replay' && ['back','pause','camera'].includes(action)) { if(action==='back')leaveReplay();else act(action==='camera'?'replaycamera':'replaypause');
   } else if (menu === 'spectate' && ['left','right','back','pause'].includes(action)) {
     if (action === 'left' || action === 'right') spectate(action === 'left' ? -1 : 1);
     else showResults();
@@ -836,11 +1046,13 @@ const readInput = listen((action) => {
   else if (action === 'back' || action === 'pause') {
     if (menu === 'pause') setPaused(false);
     else if (menu === 'settings') act('done');
+    else if (menu === 'garage') act('garageback');
     else if (menu === 'career' || menu === 'trialboard') act('careerback');
     else if (steps().indexOf(menu) > 0) act('back');
   }
-}, () => ui.screen() !== null);
+}, () => ui.screen() !== null, $('touch-controls'));
 document.addEventListener('visibilitychange', () => {
+  if(document.hidden && replayViewer){replayViewer.playing=false;syncReplayControls();}
   if (document.hidden && game?.race.player && !ui.screen()) setPaused(true);
 });
 
@@ -851,16 +1063,19 @@ let owed = 0;
 function frame(now, draw = true) {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
+  refreshControlHints();
   const input = window.game.forceInput ?? readInput(); // also in menus, so a gamepad can use them (tests can force one)
   refreshControlHints();
-  if (busy || !game) return;
+  if(busy)return;
+  if(replayViewer){drawReplay(dt,draw);return;}
+  if (!game) return;
   if (ui.screen() === 'podium') {
     ui.updateHud(null);
     lines.draw(0, '#fff', dt);
     if (draw) drawPodium(dt);
     return;
   }
-  if (['driver', 'vehicle', 'online'].includes(ui.screen())) { // the turntable: your driver in your ride
+  if (['driver', 'vehicle', 'garage', 'online'].includes(ui.screen())) { // the turntable: your driver in your ride
     ui.updateHud(null);
     lines.draw(0, '#fff', dt);
     if (draw) drawStudio(dt, now / 1000);
@@ -870,7 +1085,7 @@ function frame(now, draw = true) {
   if (!paused) {
     if (game.waiting) owed = 0; // online: everybody starts the countdown together
     for (owed += game.waiting ? 0 : dt; owed >= STEP; owed -= STEP) { race.step(input, STEP); record(race); }
-    if (game.online) online?.tick(dt);
+    if (game.online) {race.onlinePlayers=online?.players;online?.tick(dt);}
     react();
     const subject = game.subject;
     moveGhost(race, dt);
@@ -878,7 +1093,9 @@ function frame(now, draw = true) {
       view.update(car, owed / STEP, dt);
       view.root.updateMatrixWorld();
     }
-    particles.emitFrom(race.racers, game.dust, dt);
+    const ghost = game.ghost;
+    if (ghost?.boostBegan && ghost.view.root.visible) particles.boostBurst(ghost.car,ghost.view,ghost.car.boostExtra);
+    particles.emitFrom(ghost?.view.root.visible ? [...race.racers,ghost] : race.racers, game.dust, dt);
     particles.update(dt);
     game.skids.emitFrom(race.racers);
     game.skids.update(dt);
@@ -896,6 +1113,7 @@ function frame(now, draw = true) {
   const rush = you && !ui.screen() ? Math.max(Math.max(0, you.speed / you.topSpeed - 0.75) * 2.2, you.boostLeft > 0 ? 1 : 0, Math.min(1, you.draft / 1.5) * 0.7) : 0;
   lines.draw(paused || ui.settings.reducedMotion ? 0 : Math.min(1, rush), you?.boostLeft > 0 ? '#fff3c4' : '#ffffff', dt);
   if (!draw) return;
+  sky.contacts.update(track,race.racers,camera,sky.quality);
   paintPicture(scene, camera, { time: race.time, haze: track.look.haze ?? 0 });
 }
 

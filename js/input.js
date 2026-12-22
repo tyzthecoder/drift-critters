@@ -1,3 +1,4 @@
+import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261222-zwip';
 const KEYS = {
   up: ['KeyW', 'ArrowUp'],
   down: ['KeyS', 'ArrowDown'],
@@ -10,24 +11,32 @@ const ACTIONS = { KeyR: 'reset', Escape: 'pause', KeyP: 'pixels', KeyV: 'camera'
 // Consoles may send pointer clicks until their browser hands the controller to the game.
 // Prefer actual input over device guesses; a desktop with a controller works the same way.
 export const isConsole = (ua = '') => /Xbox|PlayStation|Nintendo/i.test(ua);
-export function controlState(consoleDevice) {
-  let mode = consoleDevice ? 'gamepad' : 'keyboard';
+export function controlState(consoleDevice, touchDevice = false) {
+  const fallback = consoleDevice ? 'gamepad' : touchDevice ? 'touch' : 'keyboard';
+  let mode = fallback;
   let ready = !consoleDevice;
   return {
     get mode() { return mode; },
     get ready() { return ready; },
     use(device) { mode = device; ready = true; },
-    disconnect() { if (mode === 'gamepad') { ready = !consoleDevice; mode = consoleDevice ? 'gamepad' : 'keyboard'; } },
+    disconnect() { if (mode === 'gamepad') { ready = !consoleDevice; mode = fallback; } },
   };
 }
 const PAD_ACTIONS = { 0: 'accept', 1: 'back', 3: 'reset', 9: 'pause', 11: 'camera', 12: 'up', 13: 'down', 14: 'left', 15: 'right' }; // A, B, Y, Start, d-pad
 
 // onAction(name) is called once per press: the actions above.
 // inMenu() tells whether the keys belong to the menu right now, then Space presses buttons as usual.
-export function listen(onAction, inMenu) {
+export function listen(onAction, inMenu, touchRoot = null) {
   const held = new Set();
   const consoleDevice = isConsole(navigator.userAgent);
-  const controls = controlState(consoleDevice);
+  const touchDevice = !consoleDevice && isTouchDevice(navigator.userAgent,navigator.maxTouchPoints ?? 0,
+    globalThis.matchMedia?.('(pointer: coarse)')?.matches ?? false);
+  const controls = controlState(consoleDevice,touchDevice);
+  const touch = touchState();
+  const touchUI = bindTouchControls(touchRoot,touch,()=>controls.use('touch'),onAction);
+  let touchEnabled=false;
+  // Menu taps on a touch-capable hybrid select touch controls before a race.
+  addEventListener('pointerdown',e=>{if(!consoleDevice && e.pointerType==='touch')controls.use('touch');});
   let padBlocked = false, padIndex = null;
   addEventListener('gamepadconnected', () => { padBlocked = false; });
   addEventListener('focus', () => { padBlocked = false; });
@@ -37,12 +46,13 @@ export function listen(onAction, inMenu) {
     // Pointer-generated clicks on a console don't establish that driving input works.
     const keyboardInput = Object.values(KEYS).some((keys) => keys.includes(e.code)) || ACTIONS[e.code] || e.code === 'Enter';
     // Console browser navigation may synthesize arrows/Enter; a letter key proves a keyboard is present.
-    if (keyboardInput && (!consoleDevice || /^Key[A-Z]$/.test(e.code))) controls.use('keyboard');
+    if (keyboardInput && (!consoleDevice || /^Key[A-Z]$/.test(e.code))) { controls.use('keyboard'); touchUI.clear(); }
     held.add(e.code);
     if (!e.repeat && ACTIONS[e.code]) onAction(ACTIONS[e.code]);
   });
   addEventListener('keyup', (e) => held.delete(e.code));
-  addEventListener('blur', () => held.clear());
+  addEventListener('blur', () => { held.clear(); touchUI.clear(); });
+  globalThis.document?.addEventListener?.('visibilitychange',()=>{if(document.hidden){held.clear();touchUI.clear();}});
   const wasDown = {};
   const press = (key, down, action) => {
     if (down && !wasDown[key]) onAction(action);
@@ -51,13 +61,14 @@ export function listen(onAction, inMenu) {
   function readInput() {
     const on = (name) => (KEYS[name].some((code) => held.has(code)) ? 1 : 0);
     const input = { throttle: on('up'), brake: on('down'), steer: on('left') - on('right'), drift: on('drift') === 1, lookBack: on('lookBack') === 1 };
+    if(inMenu() && touch.active)touchUI.clear();
     let pad;
     if (!padBlocked) {
       try {
         const connected = Array.from(navigator.getGamepads?.() ?? []).filter((p) => p?.connected);
         const active = (p) => p.buttons.some((b) => b.value > 0.2 || b.pressed) || p.axes.some((a) => Math.abs(a) > 0.25);
         pad = connected.find((p) => p.index === padIndex && active(p)) ?? connected.find(active) ?? connected.find((p) => p.index === padIndex) ?? connected[0];
-        if (pad && active(pad)) controls.use('gamepad');
+        if (pad && active(pad) && !touch.active) { controls.use('gamepad'); touchUI.clear(); }
       } catch { padBlocked = true; } // Browser denied/unavailable: keyboard must keep working.
     }
     if (padIndex !== (pad?.index ?? null)) {
@@ -65,6 +76,7 @@ export function listen(onAction, inMenu) {
       for (const key of Object.keys(wasDown)) delete wasDown[key];
       padIndex = pad?.index ?? null;
     }
+    if(controls.mode==='touch')return touchEnabled && !inMenu() ? touch.read() : {throttle:0,brake:0,steer:0,drift:false,lookBack:false};
     if (!pad) return input;
     const [x = 0, y = 0] = pad.axes;
     if (Math.abs(x) > 0.15) input.steer = -Math.sign(x) * (Math.abs(x) - 0.15) / 0.85;
@@ -84,6 +96,8 @@ export function listen(onAction, inMenu) {
     }
     return input;
   }
+  readInput.setTouchEnabled=value=>{touchEnabled=!!value;touchUI.setEnabled(touchEnabled);};
+  readInput.clearTouch=()=>touchUI.clear();
   readInput.controls = controls;
   readInput.consoleDevice = consoleDevice;
   return readInput;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Builder, COLORED } from '../builder.js';
-import * as S from '../shapes.js';
+import { Builder, COLORED } from '../builder.js?v=20261222-zwip';
+import * as S from '../shapes.js?v=20261222-zwip';
 
 // Moving things and toys that any track can ask for, whatever its theme:
 //   crossers:  [{ kind, at: [right, up] | point, count, speed, gap }]  animals or traffic going back and forth across the road

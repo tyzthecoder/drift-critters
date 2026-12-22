@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { groundDetail } from './shading.js';
+import { groundDetail } from './shading.js?v=20261222-zwip';
 
 const UP = new THREE.Vector3(0, 1, 0);
 

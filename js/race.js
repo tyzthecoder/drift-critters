@@ -1,11 +1,11 @@
-import { bump, Car, TUNING } from './car.js';
-import { Bot } from './bots.js';
-import { DriftScore } from './drift-score.js';
+import { bump, Car, TUNING } from './car.js?v=20261222-zwip';
+import { Bot } from './bots.js?v=20261222-zwip';
+import { DriftScore } from './drift-score.js?v=20261222-zwip';
 
 export const LAPS = 3;
 export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1]; // per finishing place, in a Grand Prix
 const COUNTDOWN = 3;        // seconds of 3, 2, 1
-const LOST_TIME = 2;        // seconds off the map (or on the wrong piece of road) before you are put back
+const LOST_TIME = 2;        // rescue lost bots or a player falling off the floating track
 const FALL_DEPTH = 5;       // metres under the road that count as falling off it
 const FALL_TIME = 0.7;      // seconds of falling before you are carried back
 const RESCUE_TIME = 1.4;    // seconds hanging under the rescue balloon
@@ -43,7 +43,7 @@ export class Race {
   }
 
   enableDriftChallenge() {
-    if (this.player) this.driftScore = new DriftScore(this.player.progress);
+    if (this.player) this.player.driftScore = this.driftScore = new DriftScore(this.player.progress);
   }
 
   step(playerInput, dt) {
@@ -157,8 +157,32 @@ export class Race {
       this.respawn(racer);
       return;
     }
-    const spot = track.locate(x, z, racer.progress);
-    if (spot?.ok && spot.y - y > (spot.raised ? 2.8 : FALL_DEPTH) && spot.off < 30) { // fell off a raised road
+    let spot = track.locate(x, z, racer.progress);
+    // Track the real distance travelled during a grass/sand/pavement excursion.
+    // This permits tight corner cuts, but not jumps to a distant section of the map.
+    const previous = racer.cutPosition;
+    const moved = previous ? Math.hypot(x - previous.x, z - previous.z) : 0;
+    racer.cutPosition = { x, y, z };
+    const continuous = previous && moved <= car.speed * dt + 0.5;
+    const gate = continuous && !car.carryLeft && track.finishCrossing(previous, car.position);
+    const completed = racer.laps.length;
+    const nextLap = (completed + 1) * track.length;
+    const missedGate = gate && racer.finished === null && racer.progress > completed * track.length + 30;
+    const nextCheckpoint = (racer.laps.length + 1) * track.checkpoints;
+    // A nearby, connected approach may miss the final projection when cutting
+    // through the grass. Never award a lap from a remote track jump or reversal.
+    const eligible = gate && racer.finished === null &&
+      racer.checkpoint >= nextCheckpoint - 2 &&
+      racer.progress >= nextLap - 75 && racer.progress < nextLap;
+
+    if (moved > car.speed * dt + 0.5 || track.plan.floating) racer.cornerCut = null;
+    else if (car.grounded && (car.surface === track.offroad || spot?.off > 0)) {
+      racer.cornerCut ??= { start: racer.progress, distance: 0 };
+      racer.cornerCut.distance += moved;
+    }
+    if (!spot?.ok && racer.cornerCut) spot = track.locate(x, z, racer.progress, racer.cornerCut);
+    if (spot?.ok && spot.off === 0 && car.surface !== track.offroad) racer.cornerCut = null;
+    if (spot?.ok && spot.y - y > (spot.raised ? 2.8 : FALL_DEPTH) && (spot.raised ? spot.off < 30 : spot.off === 0)) { // fell off a raised road
       racer.fallFor = (racer.fallFor ?? 0) + dt;
       if (racer.fallFor > FALL_TIME) {
         this.events.push({ type: 'fall', racer });
@@ -168,12 +192,24 @@ export class Race {
       }
       return; // never advance checkpoints while driving on a lower level or falling
     } else racer.fallFor = 0;
-    if (spot?.ok) {
-      racer.progress += track.gap(racer.progress, spot.s);
+    if (spot?.ok || eligible) {
+      if (spot?.ok) racer.progress += track.gap(racer.progress, spot.s);
+      if (eligible) racer.progress = Math.max(racer.progress, nextLap + 0.001);
       racer.lostFor = 0;
-    } else if ((racer.lostFor += dt) > LOST_TIME) {
-      this.respawn(racer);
-      return;
+    } else {
+      racer.lostFor += dt;
+      // Human drivers can explore dry land indefinitely. Lost progress is frozen
+      // until they rejoin a valid section, so a long track skip never earns a lap.
+      const fallingOffSky = track.plan.floating && (!car.grounded || y < track.groundY + 5);
+      if (racer.lostFor > LOST_TIME && (racer.autopilot || fallingOffSky)) {
+        this.respawn(racer);
+        return;
+      }
+      if (!racer.autopilot) {
+        if (missedGate) this.events.push({ type: 'checkpointMissed', racer });
+        racer.wrongFor = 0;
+        return;
+      }
     }
 
     const step = track.length / track.checkpoints;
@@ -181,6 +217,8 @@ export class Race {
       racer.checkpoint++;
       if (racer.checkpoint % track.checkpoints === 0) this.finishLap(racer);
     }
+
+    if (missedGate && !racer.autopilot && racer.laps.length === completed) this.events.push({ type: 'checkpointMissed', racer });
 
     const road = spot?.ok ? spot : track.main.sample(racer.progress); // on a shortcut, its own direction counts
     const along = car.velocity.x * road.tx + car.velocity.z * road.tz;
@@ -199,7 +237,7 @@ export class Race {
       racer.finished = this.time;
       racer.autopilot = true; // the player's car drives a lap of honour by itself
     }
-    this.events.push({ type: racer.finished === null ? 'lap' : 'finish', racer, time });
+    this.events.push({ type: racer.finished === null ? 'lap' : 'finish', racer, time, lap: racer.laps.length });
   }
 
   // back to the last checkpoint
@@ -217,7 +255,7 @@ export class Race {
     const spots = [0, 2.2, -2.2, 4.4, -4.4].map((d) => track.main.point(s, d, 0.4));
     const free = spots.find((p) => this.cars.every((c) => c === racer.car || Math.hypot(c.position.x - p.x, c.position.z - p.z) > 2)) ?? spots[0];
     racer.car.placeAt(free, track.main.sample(s + 0.01).heading);
-    Object.assign(racer, { progress: s, lostFor: 0, stuckFor: 0, wrongFor: 0, fallFor: 0 });
+    Object.assign(racer, { progress: s, lostFor: 0, stuckFor: 0, wrongFor: 0, fallFor: 0, cornerCut: null, cutPosition: null });
     racer.bot.driftSide = 0;
     this.events.push({ type: 'respawn', racer });
   }
