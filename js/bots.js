@@ -6,19 +6,19 @@ const { clamp } = MathUtils, spot = new Vector3();
 
 // How bots drive. They press the same pedals as the player, on the same car.
 export const BOTS = {
-  lookAhead: 6,          // aims this many metres ahead, plus lookSpeed * speed
+  lookAhead: 5.6,          // aims this many metres ahead, plus lookSpeed * speed
   lookSpeed: 0.34,
   steerGain: 2.6,        // how hard they turn towards that point
   cornerCut: 0.55,       // how far they move to the inside of a corner, 1 = onto the curb
-  driftFrom: 1 / 56,     // corners tighter than this radius get drifted
+  driftFrom: 1 / 65,     // corners tighter than this radius get drifted
   cornering: 1.8,       // metres a second they take a corner at for each metre of its radius
   brakeMargin: 0.92,     // lower = brakes earlier for tight corners
   overtake: 15,          // metres behind somebody slower where they start to move out
-  stayOnLine: 0.8,       // how much they dislike leaving their line
+  stayOnLine: 0.5,       // how much they dislike leaving their line
   passRoom: 2.7,         // metres sideways they aim to pass at
   catchUpDistance: 120,  // metres of gap for the full effect
   openCare: 0.5,         // on roads with no barriers: brake for corners this much earlier, and keep to the middle
-  openDare: 14,          // plus this much for somebody who knows the racing line well
+  openDare: 14.5,          // plus this much for somebody who knows the racing line well
   openSpeed: 23,         // and never go faster than this into a bend there (m/s)
   missedBy: 5,           // metres off the side of a shortcut before a bot gives up on it and goes back to the main road
   stuckAfter: 0.6,       // seconds pushing at a standstill before backing out...
@@ -32,7 +32,9 @@ export const BOTS = {
   besideLong: 3,         // ...when it is no further ahead or behind than this
   dodgeRoom: 1.6,        // metres they leave between their kart and them
   boostLift: 9,          // m/s too fast for a corner coming up before a bot gives up its boost to brake: a boost ignores the brakes
-  slideDare: 1.1,        // a drift takes a corner this much faster
+  letGo: 0.35,            // lets go of a drift when the nose points this far (radians) past where it wants to go
+  slideAim: 0.2,         // in a drift: how far it lets the back hang out before steering against it
+  slideDare: 1.15,        // a drift takes a corner this much faster
   boostWits: 7,          // clever ones notice this much sooner
 };
 
@@ -216,7 +218,8 @@ export class Bot {
       const p = ribbon.sample(this.road(s).at), tight = here.ribbon === ribbon && this.time - this.driftStart > 0.4 && input.steer * this.driftSide < -0.6
         && ((car.position.x - p.x) * p.lx + (car.position.z - p.z) * p.lz - lineAt(line, this.road(s).at)) * this.driftSide > 1;
       const full = wits > 0.8 && car.tier === 3 && car.charge > T.boostCharge[2] + 0.1;
-      if (lost || full || tight || (bendSoon < 1 / 110 && !nearly) || off < -0.3 || car.rough > 0.5) {
+      const past = wrapAngle(wanted - car.heading) * this.driftSide < -B.letGo && this.time - this.driftStart > 0.3 && (off < 0 || !nearly);
+      if (lost || full || tight || past || (bendSoon < 1 / 110 && !nearly) || off < -0.3 || car.rough > 0.5) {
         this.driftSide = 0;
         this.restUntil = this.time + (full ? 0.12 : 0.5);
       }
@@ -227,7 +230,7 @@ export class Bot {
       // while drifting, steering only makes the curve tighter or wider: compare with the turn that is needed
       const off = wrapAngle(wanted - travel) * this.driftSide;
       const starting = this.time - this.driftStart < 0.12;
-      input.steer = this.driftSide * (starting ? 1 : clamp((off - 0.2) * 4.5, -1, 1));
+      input.steer = this.driftSide * (starting ? 1 : clamp((off - B.slideAim) * 4.5, -1, 1));
     } else {
       input.steer = clamp(wrapAngle(wanted - car.heading) * B.steerGain, -1, 1);
     }

@@ -190,7 +190,7 @@ const CITY_SCRAMBLE = {
     road: ['#76727c', '#706c76'], line: '#f2e2b8', curbs: ['#ece6da', '#a59f96'], dirt: ['#b3a593', '#9e917f'],
     planks: ['#b9ab98', '#a39582'], pillar: ['#c9c1b4', '#aaa295'], ramp: ['#e8bd66', '#d9a951'], gate: ['#f3e6cc', '#d66a60'],
     barrier: { height: 0.95, colors: ['#ece6da', '#d66a60'] }, rail: { height: 1.05, colors: ['#e8bd66', '#4f5f7d'] },
-    tunnel: ['#b7aea2', '#a2998d', '#ffe2a0'],
+    tunnel: ['#b7aea2', '#a2998d', '#ffe2a0'], tunnelLights: ['#ffe9b0', '#fff6dc'],
     buildings: ['#f0d9b5', '#e9b9a0', '#c9dcc4', '#d6c7e3', '#f3e6cc', '#e5a88f', '#b9d3da', '#efc77f'],
     trim: ['#8f6748', '#5e6f8d', '#d66a60', '#7a8a6c'], window: '#56667f', windowLit: '#ffe3a1', shopWindow: '#7fb2cc',
     awnings: [['#d66a60', '#f7efdf'], ['#58aea6', '#f7efdf'], ['#e8bd66', '#f7efdf'], ['#8573a8', '#f7efdf']],
@@ -362,7 +362,7 @@ const NEON_NIGHTS = {
     barrier: { height: 0.95, colors: ['#ff6fa8', '#2f2836'] }, rail: { height: 1.05, colors: ['#5ce1e6', '#2f2836'] },
     buildings: ['#5b5280', '#6a4f78', '#4d5f80', '#7a5a7a', '#4f4a6e', '#5f6a8a'], window: '#2f2c48', windowLit: '#ffe08a',
     ads: [['#2f2836', '#ff6fa8', '#5ce1e6'], ['#1b1840', '#ffd97a', '#ff6fa8'], ['#2f2836', '#5ce1e6', '#b56bff']],
-    tunnel: ['#4f4a6e', '#45405f', '#ff6fa8'],
+    tunnel: ['#5b5580', '#4a4568', '#ff6fa8'], tunnelLights: ['#ff7ab4', '#6fe3ff', '#ffe9a8'],
   },
 };
 

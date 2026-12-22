@@ -147,7 +147,7 @@ export function buildLandscape(track) {
   const tar = new THREE.Color(look.road[0]);
   if (plan.theme !== 'desert') for (let k = 0; k < main.length / 26; k++) { // patches where the road was mended, a bit darker or lighter
     const s = random() * main.length, d = (random() - 0.5) * main.half * 1.5, long = 1.6 + random() * 3.4, wide = 0.8 + random() * 1.4;
-    if (!plain(s) || Math.abs(d) + wide > main.half - 0.8) continue;
+    if (!plain(s) || Math.abs(d) + wide > main.half - 0.8 || Math.abs(main.sample(s + long / 2).curve) > 1 / 24) continue;
     const step = 1, tone = tar.clone().multiplyScalar(random() < 0.7 ? 0.87 : 1.08);
     for (let a = 0; a < long; a += step) strip(s + a, s + Math.min(long, a + step), d - wide, d + wide, tone, 0.012);
   }

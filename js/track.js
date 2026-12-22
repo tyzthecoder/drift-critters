@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Builder, COLORED, onMap, seeded } from './builder.js?v=20261222-fast';
+import * as S from './shapes.js?v=20261222-fast';
 import { instancedProp } from './models.js?v=20261222-fast';
 import { THEMES } from './themes.js?v=20261222-fast';
 import { buildDecor } from './themes/decor.js?v=20261222-fast';
@@ -10,7 +11,8 @@ import { prepare } from './ray-grid.js?v=20261222-fast';
 import { TRACKS } from './tracks.js?v=20261222-fast';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
-const UP = new THREE.Vector3(0, 1, 0);
+const UP = new THREE.Vector3(0, 1, 0), spare = new THREE.Vector3(), WHITE = new THREE.Color('#ffffff'), capTint = new THREE.Color();
+const LAMPLIGHT = new THREE.MeshBasicMaterial({ vertexColors: true }); // glows by itself
 const CELL = 12;
 const cellKey = (x, z) => (Math.floor(x / CELL) + 500) * 1000 + Math.floor(z / CELL) + 500;
 const NOTHING = [];
@@ -580,6 +582,7 @@ export class Track extends World {
       }
     }
 
+    this.lowerGround();
     if (plan.floating) return; // up in the sky: nothing down there
     const build = new Builder(), shade = new THREE.Color(), sand = new THREE.Color(look.sand ?? look.grass[0]);
     const [light, dark] = look.grass.map((c) => new THREE.Color(c));
@@ -612,6 +615,36 @@ export class Track extends World {
     this.waves = new THREE.Mesh(surface, new THREE.MeshPhongMaterial({ vertexColors:true, specular:look.sun, shininess:35, flatShading:true, transparent:true, opacity:.90 }));
     this.waves.position.set(x0 + w / 2, this.water, z0 + d / 2);
     this.group.add(this.waves);
+  }
+
+  // the land is made of big triangles: on a bend or a hill one of them can stick up through the road, or through the planks of a
+  // bridge. Push those corners down until every bit of road lies clear of it
+  lowerGround() {
+    const { x0, z0, size, nx, nz, heights } = this.ground, row = nx + 1;
+    for (const { at, radius } of this.plan.pits ?? []) { // a sand pit is as flat as the road beside it
+      const c = onMap(at), y = this.main.sample(this.main.nearest(c)).y;
+      for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+        const near = 1 - smoothstep(Math.hypot(x0 + i * size - c.x, z0 + j * size - c.z), radius + 3, radius + 14), k = j * row + i;
+        if (near > 0) heights[k] = lerp(heights[k], Math.min(heights[k], y - 0.12), near);
+      }
+    }
+    for (let again = 0; again < 3; again++) {
+      let clear = true;
+      for (const ribbon of this.ribbons) {
+        for (let s = 0; s < ribbon.length; s += 1.5) {
+          const here = ribbon.sample(s);
+          if (here.gap) continue;
+          for (let d = -1; d <= 1; d += 0.25) {
+            const x = here.x + here.lx * d * ribbon.edge, z = here.z + here.lz * d * ribbon.edge, y = ribbon.point(s, d * ribbon.edge, 0, spare).y - (here.bridge || here.deck ? 0.35 : 0.06), over = this.groundHeight(x, z) - y;
+            if (over <= 0) continue;
+            clear = false;
+            const i = Math.floor(clamp((x - x0) / size, 0, nx - 0.001)), j = Math.floor(clamp((z - z0) / size, 0, nz - 0.001));
+            for (const k of [j * row + i, j * row + i + 1, (j + 1) * row + i, (j + 1) * row + i + 1]) if (heights[k] > y - 0.02) heights[k] = Math.max(y - 0.05, heights[k] - over * 1.5);
+          }
+        }
+      }
+      if (clear) return;
+    }
   }
 
   buildRoads() {
@@ -682,7 +715,9 @@ export class Track extends World {
       }
       const curb = look.curbs[(i >> 1) % 2], line = i % 4 < 2 ? look.line : tone;
       const colors = [shoulderTint, curb, tone, look.line, tone, line, tone, look.line, tone, curb, shoulderTint];
-      strips(main, i, [-o, -e, -w, -w + 0.35, -w + 0.6, -0.14, 0.14, w - 0.6, w - 0.35, w, e, o], (k) => colors[k]);
+      // no grass verge where a tight bend folds back on itself: it would lie across the road
+      const free = (side) => [s, s + main.step].every((q) => { const p = main.point(q, side * o); return !main.samples.some((r) => Math.abs(r.y - p.y) < 3 && (r.x - p.x) ** 2 + (r.z - p.z) ** 2 < (e - 0.2) ** 2); });
+      strips(main, i, [free(-1) ? -o : -e, -e, -w, -w + 0.35, -w + 0.6, -0.14, 0.14, w - 0.6, w - 0.35, w, e, free(1) ? o : e], (k) => colors[k]);
     }
     for (const cut of this.cuts) if (!cut.dirt) {
       const h = cut.half;
@@ -855,7 +890,7 @@ export class Track extends World {
   // tunnels: walls both sides and a roof, for every stretch tagged 'tunnel'
   buildTunnels(build) {
     const { main, look } = this, e = main.edge, height = 5.2;
-    const wall = look.tunnel ?? ['#8f8a86', '#7c7773', '#f0c76a'];
+    const wall = look.tunnel ?? ['#8f8a86', '#7c7773', '#f0c76a'], lamps = new Builder();
     for (let i = 0; i < main.segments; i++) {
       if (!main.samples[i].tunnel) continue;
       const s = i * main.step, t = s + main.step;
@@ -871,7 +906,19 @@ export class Track extends World {
         this.addWall(a.x, a.z, b.x, b.z, a.y + height, b.y + height, Math.min(a.y, b.y) - 1);
       }
       box(-e - 1.2, e + 1.2, height, height + 1.2, wall[1]);
+      if (!look.tunnelLights) continue;
+      const deep = new THREE.Color(wall[1]).multiplyScalar(0.8), piece = (d0, d1, h0, h1, s0, s1, color, b = build) => {
+        const c = [[s0, d0], [s0, d1], [s1, d1], [s1, d0]];
+        b.box(c.map(([a, d]) => main.point(a, d, h0)), c.map(([a, d]) => main.point(a, d, h1)), color);
+      };
+      if (i % 3 === 0) { // a rib across the ceiling and down both walls
+        piece(-e, e, height - 0.35, height, s, s + 0.5, deep);
+        for (const side of [-1, 1]) piece(side * (e - 0.3), side * e, 0, height, s, s + 0.5, deep);
+      }
+      if (i % 3 === 1) for (const d of [-e * 0.45, e * 0.45]) piece(d - 0.28, d + 0.28, height - 0.12, height - 0.02, s, s + 2.4, look.tunnelLights[Math.floor(i / 3) % look.tunnelLights.length], lamps); // lamps
+      for (const side of [-1, 1]) for (const [h, color] of [[2.22, look.tunnelLights[0]], [2.5, look.tunnelLights[1]]]) piece(side * (e - 0.12), side * (e - 0.04), h, h + 0.1, s, t, color, lamps); // neon tubes along the walls
     }
+    if (lamps.positions.length) this.group.add(lamps.mesh(LAMPLIGHT));
   }
 
   // Designer-specified openings on dry, ground-level road edges.
@@ -921,6 +968,7 @@ export class Track extends World {
       // where a split path or shortcut leaves or joins a raised road at the same height, the rail must open up
       const mouth = (p) => this.ribbons.some((r) => r !== main && r.samples.some((q) =>
         Math.abs(q.y - p.y) < 3 && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < (r.edge - 0.5) ** 2)); // only where its road surface really reaches the rail
+      const drawn = new Map(); // the pieces on this side
       for (let i = 0; i < main.segments; i++) {
         const { bridge, deck, tunnel, gap, stairs, open, lx, lz } = main.samples[i];
         if (gap || tunnel || open || main.samples[(i + 1) % main.segments].gap) continue;
@@ -948,11 +996,27 @@ export class Track extends World {
         if (!bridge) this.barrierSpots.push({ i, side, offset: offset(i), height: deck ? (look.rail?.height ?? 1.0) + (stairs ? 0.5 : 0) : look.barrier.height });
         const thick = new THREE.Vector3(lx, 0, lz).multiplyScalar(side * 0.45);
         const corners = [a, b, b.clone().add(thick), a.clone().add(thick)];
+        drawn.set(i, { a, b, thick, fenced });
         const height = bridge ? 0.8 : deck ? (look.rail?.height ?? 1.0) + (stairs ? 0.5 : 0) : look.barrier.height;
         const color = bridge ? look.planks[i % 2] : deck ? (look.rail?.colors ?? look.barrier.colors)[(i >> 1) % 2] : look.barrier.colors[(i >> 1) % look.barrier.colors.length];
         build.box(corners.map((p) => p.clone().setY(p.y - (deck ? 0.3 : 1.2))), corners.map((p) => p.clone().setY(p.y + height)), color);
+        if (!bridge) { // a lighter ledge along the top and a foot along the bottom, so it looks like a cast barrier and not like a plank
+          const lip = thick.clone().multiplyScalar(0.18), pale = capTint.set(color).lerp(WHITE, 0.4).clone(), deep = capTint.set(color).multiplyScalar(0.72).clone();
+          const around = (grow, y0, y1, tone) => { const m = lip.clone().multiplyScalar(grow), c = [a.clone().sub(m), b.clone().sub(m), b.clone().add(thick).add(m), a.clone().add(thick).add(m)]; build.box(c.map((p) => p.clone().setY(p.y + y0)), c.map((p) => p.clone().setY(p.y + y1)), tone); };
+          around(1, height, height + 0.1, pale);
+          if (!deck) around(1.6, -0.5, 0.24, deep);
+        }
         // the wall the cars feel is taller than the rail you see, so a kart bouncing off a bump can't hop over it
         this.addWall(a.x, a.z, b.x, b.z, a.y + height + RAIL_REACH, b.y + height + RAIL_REACH, Math.min(a.y, b.y) - 1.5);
+      }
+      for (const [i, { a, b, thick, fenced }] of drawn) { // a stack of tyres where a barrier begins or ends: no more bare corners to run into
+        if (fenced) continue;
+        for (const [next, end, on] of [[i - 1, a, -1], [i + 1, b, 1]]) {
+          if (drawn.has((next + main.segments) % main.segments)) continue;
+          const along = b.clone().sub(a).setY(0).normalize().multiplyScalar(on * 0.45), p = end.clone().addScaledVector(thick, 0.5).add(along), y = Math.max(this.groundHeight(p.x, p.z), end.y - 0.2) - 0.03;
+          for (let k = 0; k < 3; k++) S.lathe(build, [[0.2, k * 0.3 + 0.34], [0.46, k * 0.3 + 0.3], [0.54, k * 0.3 + 0.22], [0.54, k * 0.3 + 0.08], [0.46, k * 0.3], [0.2, k * 0.3 - 0.04]], k === 1 ? '#e8e2d6' : '#35323c', { sides: 10, at: new THREE.Vector3(p.x, y, p.z) });
+          this.addPost(p.x, p.z, 0.4, y + 2.4, y - 1);
+        }
       }
     }
     const mesh = build.mesh(COLORED);

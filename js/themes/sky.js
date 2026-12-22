@@ -176,7 +176,9 @@ export function buildSky(track) {
   rain.frustumCulled = false;
   track.group.add(rain);
   const seeds = Array.from({ length: SKY.rain }, () => [random() * 60 - 30, random() * 30, random() * 60 - 30, 0.6 + random() * 0.4]);
-  const dark = new THREE.Color(look.stormFog), stormTop = new THREE.Color('#3a3f5c'), white = new THREE.Color('#ffffff');
+  // from above, in the sunshine, the storm is a soft shadow under the clouds; dive into it and it turns dark
+  const haze = new THREE.Color(look.clouds).lerp(new THREE.Color(look.horizon), 0.45), hazyFloor = new THREE.Color(look.horizon).lerp(new THREE.Color('#8f86b4'), 0.25), stormGrey = new THREE.Color(look.stormClouds), floorGrey = new THREE.Color(look.stormFloor);
+  const dark = new THREE.Color(look.stormFog), stormTop = new THREE.Color('#33507e'), white = new THREE.Color('#ffffff');
   let nextFlash = 3, flash = 0;
   track.weather = (camera, sky, time, dt) => {
     const storm = 1 - smoothstep(camera.position.y, SKY.stormBelow, SKY.cloudHeight + 2);
@@ -194,7 +196,10 @@ export function buildSky(track) {
     sky.sun.intensity = lerp(sky.base.sun, sky.base.sun * 0.15, storm);
     sky.fog.near = lerp(look.fog[0], 20, storm);
     sky.fog.far = lerp(look.fog[1], 140, storm);
-    stormClouds.material.emissive.setRGB(bright, bright, bright * 1.2);
+    stormClouds.material.color.copy(haze).multiplyScalar(0.8).lerp(stormGrey, storm);
+    stormClouds.material.emissive.copy(haze).multiplyScalar(0.3 * (1 - storm)); stormClouds.material.emissive.r += bright; stormClouds.material.emissive.g += bright; stormClouds.material.emissive.b += bright * 1.2;
+    floor.material.color.copy(hazyFloor).multiplyScalar(0.6).lerp(floorGrey, storm);
+    floor.material.emissive.copy(hazyFloor).multiplyScalar(0.55 * (1 - storm));
     rain.material.opacity = storm * 0.7;
     if (storm <= 0) return;
     const c = camera.position;

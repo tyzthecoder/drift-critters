@@ -5,7 +5,7 @@ import { TUNING } from './car.js?v=20261222-fast';
 export const LINE = {
   edge: 2.7,     // metres it stays away from the edge of the road
   brakes: 24,    // metres a second squared a good driver counts on when braking
-  gentle: 0.75,  // 1 = the gentlest bends, 0 = the shortest way
+  gentle: 0.62,  // 1 = the gentlest bends, 0 = the shortest way
   grip: 0.9,     // share of what the wheel can do that a corner is planned with
 };
 const lines = new WeakMap();

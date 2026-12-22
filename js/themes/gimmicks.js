@@ -311,14 +311,27 @@ export function buildGimmicks(track) {
     const here = main.sample(s);
     const x = -at[0], z = at[1], y = track.groundHeight(x, z);
     const b = new Builder();
-    const r0 = 3.2, r1 = 2.2, sides = 8;
-    for (let k = 0; k < sides; k++) {
-      const a0 = k / sides * Math.PI * 2, a1 = (k + 1) / sides * Math.PI * 2;
-      const p = (r, a, yy) => v(x + Math.sin(a) * r, yy, z + Math.cos(a) * r);
-      b.quad(p(r0, a0, y - 0.5), p(r0, a1, y - 0.5), p(r1, a1, y + height), p(r1, a0, y + height), k % 2 ? '#f3e6cc' : '#e8dcc6', v(Math.sin(a0 + 0.4), 0, Math.cos(a0 + 0.4)));
-      b.tri(v(x, y + height + 3, z), p(r1 + 0.4, a0, y + height), p(r1 + 0.4, a1, y + height), '#d66a60');
+    const r0 = 3.2, r1 = 2.2, at0 = v(x, y, z), wide = (h) => r0 + (r1 - r0) * h / height, wood = '#7d5a43', trim = '#fdf5e4';
+    S.lathe(b, [[r0 + 0.35, -1.5], [r0 + 0.3, 0.5], [wide(1.1) + 0.12, 1.1]], (i, j) => (j % 3 ? '#a9a39c' : '#948d88'), { sides: 14, at: at0 }); // stone foot
+    S.lathe(b, [[wide(1), 1], [wide(4), 4], [wide(7.4), 7.4], [wide(7.6), 7.6], [wide(height), height]], (i, j) => (j % 2 ? '#f6ead2' : '#ece0ca'), { sides: 14, at: at0 });
+    S.lathe(b, [[r1 + 0.55, height - 0.15], [r1 + 0.5, height + 0.2], [r1 * 0.82, height + 1.5], [r1 * 0.42, height + 2.6], [0.08, height + 3.2]], (i, j) => (j % 2 ? '#d66a60' : '#c75d54'), { sides: 14, at: at0 }); // the cap
+    S.ball(b, v(x, y + height + 3.3, z), 0.2, '#e8bd66', { sides: 8, rings: 4 });
+    const deck = height * 0.42; // a balcony all the way round on wooden struts
+    S.lathe(b, [[wide(deck), deck - 0.12], [wide(deck) + 1.15, deck - 0.05], [wide(deck) + 1.15, deck + 0.12], [wide(deck), deck + 0.2]], wood, { sides: 14, at: at0 });
+    const round = (a, r, h) => [x + Math.sin(a) * r, y + h, z + Math.cos(a) * r];
+    for (let k = 0; k < 14; k++) {
+      const a = k / 14 * Math.PI * 2, next = (k + 1) / 14 * Math.PI * 2, r = wide(deck) + 1.05;
+      S.tube(b, [[...round(a, r, deck + 0.1), 0.06], [...round(a, r, deck + 0.95), 0.06]], wood, 5);
+      S.tube(b, [[...round(a, r, deck + 0.9), 0.06], [...round(next, r, deck + 0.9), 0.06]], '#94705a', 5);
+      if (k % 2) S.tube(b, [[...round(a, wide(deck - 1.3), deck - 1.3), 0.08], [...round(a, r - 0.15, deck - 0.05), 0.08]], wood, 5);
     }
-    block(b, x - 0.7, x + 0.7, y, y + 2.2, z + r0 - 0.3, z + r0 + 0.05, '#7d6455'); // a door, facing +Z on the map
+    const front = Math.atan2(here.x - x, here.z - z); // the door and the windows look at the road
+    const pane = (a, h, w, tall, color, out) => { // a flat box against the round wall
+      const r = wide(h + tall / 2) + out, side = v(Math.cos(a), 0, -Math.sin(a)), o = v(Math.sin(a), 0, Math.cos(a)), c = v(x, y + h, z).addScaledVector(o, r), q = (i, d, up) => c.clone().addScaledVector(side, i * w / 2).addScaledVector(o, d).setY(y + h + up);
+      b.box([q(-1, -0.6, 0), q(1, -0.6, 0), q(1, 0.06, 0), q(-1, 0.06, 0)], [q(-1, -0.6, tall), q(1, -0.6, tall), q(1, 0.06, tall), q(-1, 0.06, tall)], color);
+    };
+    pane(front + 0.5, 0.2, 1.9, 2.75, trim, 0.05); pane(front + 0.5, 0.2, 1.45, 2.5, wood, 0.12); pane(front + 0.5, 1.5, 0.5, 0.5, '#ffd98a', 0.17);
+    for (const [a, h] of [[front - 0.55, 2.6], [front + 0.35, deck + 2], [front - 0.8, deck + 3.4], [front + Math.PI, 3], [front + 2.2, deck + 2.4]]) { pane(a, h, 1.05, 1.3, trim, 0.05); pane(a, h + 0.14, 0.76, 1.02, '#5d7f96', 0.1); pane(a, h + 0.6, 0.8, 0.09, trim, 0.14); pane(a, h + 0.14, 0.09, 1.02, trim, 0.14); }
     track.group.add(b.mesh(COLORED));
     track.addPost(x, z, r0, y + height);
     // the sails face the road
@@ -331,9 +344,11 @@ export function buildGimmicks(track) {
     for (let k = 0; k < 4; k++) {
       const a = k * Math.PI / 2, dir = v(Math.cos(a), Math.sin(a), 0), side = v(-Math.sin(a), Math.cos(a), 0);
       const p = (along, across) => dir.clone().multiplyScalar(along).addScaledVector(side, across);
-      sb.quad(p(1, -0.15), p(height * 0.62, -0.15), p(height * 0.62, 0.15), p(1, 0.15), '#8f6748', v(0, 0, 1));
-      sb.quad(p(2, 0.2), p(height * 0.6, 0.2), p(height * 0.6, 1.8), p(2, 1.8), k % 2 ? '#fff8ee' : '#f3e6cc', v(0, 0, 1));
-      sb.quad(p(2, 0.2), p(height * 0.6, 0.2), p(height * 0.6, 1.8), p(2, 1.8), '#e8dcc6', v(0, 0, -1));
+      const long = height * 0.62, bar = (a0, a1, c0, c1, color, z0 = -0.06, z1 = 0.06) => { const q = (i, j, zz) => p(i, j).setZ(zz); sb.box([q(a0, c0, z0), q(a1, c0, z0), q(a1, c1, z0), q(a0, c1, z0)], [q(a0, c0, z1), q(a1, c0, z1), q(a1, c1, z1), q(a0, c1, z1)], color); };
+      bar(0.4, long, -0.14, 0.14, '#8f6748', -0.1, 0.1);                                   // the beam
+      for (const c of [0.95, 1.72]) bar(1.9, long, c, c + 0.09, '#a67b58');                 // a frame of laths with cloth stretched behind it
+      for (let r = 0; r <= 7; r++) { const o = 1.9 + (long - 1.99) * r / 7; bar(o, o + 0.09, 0.1, 1.8, '#a67b58'); }
+      bar(2, long - 0.05, 0.16, 1.7, k % 2 ? '#fff8ee' : '#f1e2c4', -0.035, -0.01);
     }
     block(sb, -0.6, 0.6, -0.6, 0.6, -0.4, 0.6, '#7d6455');
     const sailMesh = sb.mesh(COLORED);

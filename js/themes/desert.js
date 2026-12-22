@@ -58,14 +58,16 @@ export function palm(build, x, y, z, height, lean, random, look) {
   boxAt(build, px, py - 0.5, pz, 0.5, 0.5, 0.5, look.trunk[0]); // coconuts
 }
 
+// ribbed, round on top, with arms that bend upwards and here and there a flower
 function cactus(build, x, y, z, size, random, look) {
-  const c = look.cactus;
-  prism(build, x, y - 0.2, z, 0.38 * size, y + 3.2 * size, 0.32 * size, 6, c[0], c[1]);
+  const c = look.cactus, turn = random() * 6.3, sin = Math.sin(turn), cos = Math.cos(turn), rib = (i, j) => c[j % 2];
+  const limb = (points) => S.tube(build, points.map(([out, up, r]) => [x + sin * out * size, y + up * size, z + cos * out * size, r * size]), rib, 10);
+  limb([[0, -0.3, 0.36], [0, 0.4, 0.4], [0, 2.2, 0.38], [0, 2.9, 0.33], [0, 3.2, 0.2], [0, 3.28, 0.05]]);
+  if (random() < 0.4) S.ball(build, v(x, y + 3.32 * size, z), [0.2 * size, 0.12 * size, 0.2 * size], '#e88aa0', { sides: 7, rings: 3 });
   for (const side of [-1, 1]) {
-    if (random() < 0.3) continue;
-    const h = (1.2 + random() * 0.9) * size, out = side * 0.95 * size;
-    boxAt(build, x + out / 2, y + h, z, Math.abs(out), 0.42 * size, 0.42 * size, c[1]);
-    prism(build, x + out, y + h, z, 0.24 * size, y + h + (0.9 + random() * 0.6) * size, 0.2 * size, 5, c[0], c[1]);
+    if (random() < 0.25) continue;
+    const h = 1.1 + random() * 0.8, up = 0.8 + random() * 0.6;
+    limb([[side * 0.2, h, 0.2], [side * 0.68, h + 0.02, 0.23], [side * 0.9, h + 0.2, 0.24], [side * 0.95, h + 0.55, 0.25], [side * 0.95, h + up, 0.22], [side * 0.95, h + up + 0.2, 0.05]]);
   }
 }
 
@@ -286,12 +288,27 @@ export function buildDesert(track) {
       }
     }
     for (let k = 0; k < 12; k++) swirl.tri(v(0, 0.01, 0), v(Math.sin(k / 12 * 6.283) * core, 0.01, Math.cos(k / 12 * 6.283) * core), v(Math.sin((k + 1) / 12 * 6.283) * core, 0.01, Math.cos((k + 1) / 12 * 6.283) * core), look.pit[2]);
-    const mesh = swirl.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
-    const road = track.raycastDown(c.x, 50, c.z, 100);
-    mesh.position.set(c.x, (road?.y ?? 0) + 0.06, c.z);
+    const mesh = swirl.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+    // it lies on whatever is there, road or sand: heights all round it, looked up again as it turns
+    const turns = 48, steps = 14, far = radius + 2.2, high = track.main.sample(track.main.nearest(c)).y + 8, table = new Float32Array((turns + 1) * (steps + 1));
+    for (let a = 0; a <= turns; a++) for (let r = 0; r <= steps; r++) {
+      const x = c.x + Math.sin(a / turns * Math.PI * 2) * r / steps * far, z = c.z + Math.cos(a / turns * Math.PI * 2) * r / steps * far;
+      table[a * (steps + 1) + r] = track.raycastDown(x, high, z, 60)?.y ?? high - 8;
+    }
+    const spots = mesh.geometry.attributes.position, polar = Array.from({ length: spots.count }, (_, i) => [Math.atan2(spots.getX(i), spots.getZ(i)) / (Math.PI * 2) + 1, Math.min(steps - 0.001, Math.hypot(spots.getX(i), spots.getZ(i)) / far * steps)]);
+    const lay = (turned) => {
+      for (let i = 0; i < polar.length; i++) {
+        const a = ((polar[i][0] + turned / (Math.PI * 2)) % 1 + 1) % 1 * turns, r = polar[i][1], a0 = Math.floor(a), r0 = Math.floor(r), fa = a - a0, fr = r - r0, k = a0 * (steps + 1) + r0, n = k + steps + 1;
+        spots.array[i * 3 + 1] = (table[k] * (1 - fr) + table[k + 1] * fr) * (1 - fa) + (table[n] * (1 - fr) + table[n + 1] * fr) * fa;
+      }
+      spots.needsUpdate = true;
+    };
+    lay(0);
+    mesh.geometry.computeBoundingSphere();
+    mesh.position.set(c.x, 0.07, c.z);
     mesh.renderOrder = 1;
     track.group.add(mesh);
-    track.animations.push((time) => { mesh.rotation.y = -time * 0.9; });
+    track.animations.push((time) => { mesh.rotation.y = -time * 0.9; lay(-time * 0.9); });
     return { x: c.x, z: c.z, radius, core };
   });
   if (pits.length) {

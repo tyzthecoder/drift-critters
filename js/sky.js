@@ -126,14 +126,15 @@ export class Sky {
       this.group.add(this.air.mesh);
     }
     if (look.clouds) {
-      const puff = (x, y, z, size) => new THREE.IcosahedronGeometry(size, 1).scale(1, 0.55, 1).translate(x, y, z);
-      const shape = mergeGeometries([puff(0, 0, 0, 13), puff(13, -1.5, 2, 9), puff(-13, -2, -1, 8), puff(4, 4, 1, 8)]);
+      const flat = (g) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < -2.2) p.setY(i, -2.2 - (p.getY(i) + 2.2) * -0.12); return g; }; // flat underneath, heaped up on top
+      const puff = (x, y, z, size) => flat(new THREE.IcosahedronGeometry(size, 1).scale(1, 0.8, 0.8).translate(x, y, z));
+      const shape = mergeGeometries([puff(-1, 1.5, 0, 9), puff(9, 0, 2, 7.2), puff(-11, -0.5, -1, 6.6), puff(4, 5, -1, 6.4), puff(17.5, -1.6, 0, 4.4), puff(-18.5, -1.8, 1, 3.8), puff(-6, 4, 2, 5)]);
       const clouds = this.clouds = new THREE.InstancedMesh(shape, new THREE.MeshLambertMaterial({ color: look.clouds, emissive: look.clouds, emissiveIntensity: 0.42, flatShading: true, fog: false }), 18);
       const dummy = new THREE.Object3D();
       for (let i = 0; i < 18; i++) {
         const a = i / 18 * Math.PI * 2 + Math.sin(i * 7) * 0.2, reach = 215 + Math.sin(i * 3.1) * 40;
         dummy.position.set(Math.sin(a) * reach, 62 + Math.sin(i * 5.7) * 22, Math.cos(a) * reach);
-        dummy.rotation.y = a + Math.PI / 2;
+        dummy.rotation.y = a + (i % 2) * Math.PI; // their long side to you
         dummy.scale.set(0.9 + 0.4*Math.sin(i*2.3),0.7+0.18*Math.cos(i*3.3),0.85+0.27*Math.sin(i*4.1));
         dummy.updateMatrix();
         clouds.setMatrixAt(i, dummy.matrix);
