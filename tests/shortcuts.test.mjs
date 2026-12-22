@@ -77,3 +77,12 @@ test('Lakeside left bend has a clear dry barrier opening, with the rest of the r
     assert.ok(track.pushOut(p,0.8),'missing protective wall at '+s);
   }
 });
+
+test('Lakeside shortcut flags and both collision posts are removed without affecting other tracks', () => {
+  const old = new Track({...track.plan, shortcut:{...track.plan.shortcut, flags:true}});
+  const walls = t => new Set([...t.walls.values()].flat()).size;
+  assert.equal(walls(old)-walls(track),2);
+  assert.equal(old.shortcut.length,track.shortcut.length);
+  assert.equal(old.shortcut.span,track.shortcut.span);
+  assert.ok(TRACKS.filter(t=>t.id!=='lakeside').every(t=>t.shortcut?.flags!==false));
+});

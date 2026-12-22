@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { Builder, COLORED, onMap, seeded, TUFTS } from './builder.js';
 import { instancedProp } from './models.js';
 import { THEMES } from './themes.js';
-import { buildDecor } from './themes/decor.js?v=20261222-lakeside-gap';
+import { buildDecor } from './themes/decor.js?v=20261222-no-flags';
 import { buildGimmicks } from './themes/gimmicks.js';
 import { buildScenery } from './themes/scenery.js';
-import { TRACKS } from './tracks.js?v=20261222-lakeside-gap';
+import { TRACKS } from './tracks.js?v=20261222-no-flags';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const UP = new THREE.Vector3(0, 1, 0);
