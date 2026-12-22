@@ -10,7 +10,7 @@ import { BOTS } from './bots.js';
 import { CarView, TUNING } from './car.js';
 import { CAMERA, ChaseCamera } from './camera.js';
 import { Haze, Particles, SkidMarks, SpeedLines } from './effects.js';
-import { listen } from './input.js?v=20261221-controls';
+import { listen } from './input.js?v=20261222-touch';
 import { loadModel } from './models.js?v=20261222-rig';
 import { LAPS, POINTS, Race } from './race.js';
 import { combine, DIFFICULTIES, DRIVERS, VEHICLES } from './roster.js';
@@ -849,8 +849,12 @@ function refreshControlHints() {
   if (mode !== displayedMode) {
     $('keyboard-hints').hidden = mode !== 'keyboard';
     $('gamepad-hints').hidden = mode !== 'gamepad';
+    $('touch-hints').hidden = mode !== 'touch';
     displayedMode = mode;
   }
+  const driving=mode==='touch' && !busy && !ui.screen() && !replayViewer && !paused && !!game?.race.player && game.race.player.finished===null;
+  readInput.setTouchEnabled(driving);
+  document.body.classList.toggle('touch-driving',driving);
 }
 function act(what) {
   if (busy) return;
@@ -916,6 +920,7 @@ $('save-file').onchange = async e => {
 let settingsFrom = null; // the screen Settings was opened from, to go back to
 function setPaused(on) {
   paused = on && !game?.online;
+  readInput.clearTouch();
   ui.show(on ? 'pause' : null);
   if (on) sound.follow(null);
 }
@@ -949,7 +954,7 @@ const readInput = listen((action) => {
     else if (menu === 'career' || menu === 'trialboard') act('careerback');
     else if (steps().indexOf(menu) > 0) act('back');
   }
-}, () => ui.screen() !== null);
+}, () => ui.screen() !== null, $('touch-controls'));
 document.addEventListener('visibilitychange', () => {
   if(document.hidden && replayViewer){replayViewer.playing=false;syncReplayControls();}
   if (document.hidden && game?.race.player && !ui.screen()) setPaused(true);
@@ -962,6 +967,7 @@ let owed = 0;
 function frame(now, draw = true) {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
+  refreshControlHints();
   const input = window.game.forceInput ?? readInput(); // also in menus, so a gamepad can use them (tests can force one)
   refreshControlHints();
   if(busy)return;

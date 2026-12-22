@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Drift Critters</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
-<link rel="stylesheet" href="style.css?v=20261222-replays">
+<link rel="stylesheet" href="style.css?v=20261222-touch">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
@@ -32,6 +32,23 @@
   </div>
 </div>
 <div id="message" role="status"></div>
+<div id="touch-controls" hidden aria-label="Touch driving controls">
+  <div class="touch-utilities">
+    <button type="button" data-touch-group="look" data-touch="lookBack" aria-label="Hold to look behind">Rear</button>
+    <button type="button" data-touch-action="camera" aria-label="Change camera">Cam</button>
+    <button type="button" data-touch-action="reset" aria-label="Reset to the track">Reset</button>
+    <button type="button" data-touch-action="pause" aria-label="Pause race">Ⅱ</button>
+  </div>
+  <div class="touch-steer" data-touch-group="steer" aria-label="Steering">
+    <button type="button" data-touch="left" aria-label="Steer left">◀</button>
+    <button type="button" data-touch="right" aria-label="Steer right">▶</button>
+  </div>
+  <div class="touch-pedals" data-touch-group="pedals" aria-label="Pedals">
+    <button type="button" data-touch="drift" class="touch-drift" aria-label="Drift and accelerate, release to boost">Drift <small>+ gas</small></button>
+    <button type="button" data-touch="brake" class="touch-brake" aria-label="Brake or reverse">Brake</button>
+    <button type="button" data-touch="gas" class="touch-gas" aria-label="Accelerate">Gas</button>
+  </div>
+</div>
 
 <section class="screen" id="title" hidden>
   <div class="title-mark"><h1>drift<span>critters</span></h1></div>
@@ -41,6 +58,7 @@
     <b>V</b> change camera, <b>R</b> back on the road, <b>Esc</b> pause. A gamepad works too.</p>
   <p class="keys" id="gamepad-hints" hidden><b>Left stick</b> steer, <b>RT / A</b> accelerate, <b>LT / B</b> brake, <b>RB / LB / X</b> drift<br>
     <b>Y</b> back on the road, <b>Right stick click</b> camera, <b>Start</b> pause.</p>
+  <p class="keys" id="touch-hints" hidden>Touch controls appear automatically in races. Steer with your left thumb, hold Gas or Drift with your right. Release Drift to boost. Landscape recommended.</p>
 </section>
 
 <section class="screen pick" id="mode" hidden>
@@ -188,6 +206,7 @@
   <div class="row"><button data-do="pixels"></button><button data-do="pixelsize"></button></div>
   <div class="row"><button data-do="mph"></button><button data-do="reducedMotion"></button></div>
   <div class="save-panel"><h3>Portable save</h3><p>Transfer career, personal records and settings. Worldwide login stays on this device.</p><div class="row"><button data-do="exportsave">Export Save</button><button data-do="importsave">Import Save</button></div><input id="save-file" type="file" accept=".json,application/json" hidden><p id="save-status" role="status"></p></div>
+  <p class="touch-settings-help">On phones and tablets, use the on-screen steering and pedals. Hold Drift to accelerate and drift; slide to Gas to release the boost.</p>
   <table class="controls"><tbody>
     <tr><td></td><td>Keyboard</td><td>Gamepad</td></tr>
     <tr><td>Drive</td><td>W A S D / arrows</td><td>Stick, RT or A to go, LT or B to brake</td></tr>
@@ -227,7 +246,7 @@
 
 <section class="screen" id="loading"><h2>Loading...</h2><p id="tip"></p></section>
 
-<script type="module" src="js/main.js?v=20261222-replays"></script>
+<script type="module" src="js/main.js?v=20261222-touch"></script>
 </body>
 </html>
 
