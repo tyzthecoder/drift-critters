@@ -107,6 +107,7 @@ function place(mesh, spot, i) {
 // paint: { swatch name: [colours] }, the first colours go together, then the second ones...
 // Spread over map squares, so a square full of trees that nobody is looking at isn't drawn at all.
 const SQUARE = 55; // metres
+const drawn = {};
 function squares(spots) {
   const found = new Map();
   for (const spot of spots) {
@@ -124,7 +125,7 @@ export async function instancedProp(name, spots, paint = {}) {
   const schemes = name === 'round_tree' || name === 'bush' || name === 'pine' ? Math.max(1, ...Object.values(paint).map((c) => c.length)) : 1;
   const group = new THREE.Group();
   if (PROPS[name]) { // made in code, see props.js
-    const shape = PROPS[name]();
+    const shape = drawn[name] ??= PROPS[name](); // drawn once, used by every track
     for (const near of squares(spots)) {
       const mesh = new THREE.InstancedMesh(shape, COLORED, near.length);
       near.forEach((spot, i) => place(mesh, spot, i));

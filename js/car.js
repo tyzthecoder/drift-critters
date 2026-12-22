@@ -129,6 +129,7 @@ export class Car {
     this.previousPosition = new THREE.Vector3();
     this.previousQuaternion = new THREE.Quaternion();
     this.normal = new THREE.Vector3(0, 1, 0);
+    this.ease = null; // Driving Assist, set every step by assist.js
     this.pace = 1;    // bots go a little slower or faster with this
     this.events = []; // { type: 'land' | 'hit' | 'boost' | 'hop', power }, emptied by whoever draws the car
     this.placeAt(this.position, 0);
@@ -346,7 +347,8 @@ export class Car {
     }
     if (!input.drift) this.wantsDrift = false;
 
-    if (!this.drifting && this.wantsDrift && Math.abs(input.steer) > 0.3 && this.speed > T.driftMinSpeed
+    const { ease } = this; // Driving Assist, nothing when it's off (assist.js)
+    if (!this.drifting && this.wantsDrift && Math.abs(input.steer) > (ease ? ease.driftSteer : 0.3) && this.speed > T.driftMinSpeed * (ease ? ease.driftSpeed : 1)
         && Math.abs(this.slip) < 1.5) {
       this.drifting = Math.sign(input.steer);
       this.slide = this.slip;
@@ -416,7 +418,7 @@ export class Car {
 
   spinOut(direction = 1) {
     if (this.drifting) this.endDrift(false);
-    this.spinLeft = TUNING.spinTime;
+    this.spinLeft = TUNING.spinTime * (this.ease ? this.ease.spin : 1);
     this.spinDirection = direction;
     this.wantsDrift = false;
     this.keepTime = 0;
@@ -812,11 +814,14 @@ export class CarView {
       if (u === 1) this.move = null;
     }
     this.ragdoll.apply(body, share);
-    this.pose.update(body, dt);
+    // karts far away move their arms and legs a little less often; nobody can tell, and it saves a lot on slow computers
+    this.poseOwed = (this.poseOwed ?? 0) + dt;
+    const posed = !this.poseEvery || (this.poseTurn = ((this.poseTurn ?? 0) + 1) % this.poseEvery) === 0;
+    if (posed) { this.pose.update(body, this.poseOwed); this.poseOwed = 0; }
 
     // Everything turns around the middle of the kart and is then held up so nothing ever goes below the wheels.
     this.rig.quaternion.setFromEuler(spun.set(twist[0] + this.nose, twist[1], twist[2] + this.tilt));
-    let low = this.pose.lowest(this.rig.quaternion, this.middle);
+    let low = !posed && !this.move && !this.air ? 0 : this.pose.lowest(this.rig.quaternion, this.middle);
     for (const corner of this.corners) low = Math.min(low, point.subVectors(corner, this.middle).applyQuaternion(this.rig.quaternion).y + this.middle.y);
     this.rig.position.copy(this.middle).sub(point.copy(this.middle).applyQuaternion(this.rig.quaternion));
     this.rig.position.y += Math.max(0, -low);

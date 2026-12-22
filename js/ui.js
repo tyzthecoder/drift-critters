@@ -5,6 +5,7 @@ import { LAPS, POINTS } from './race.js?v=20261222-maps';
 import { driftOrder,driftPoints,cupOrder,roundStandings } from './online-modes.js?v=20261222-maps';
 import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261222-maps';
 import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261222-maps';
+import { defaultAssist } from './assist.js?v=20261222-maps';
 import { CUPS, TRACKS } from './tracks.js?v=20261222-maps';
 import * as worldTrials from './world-trials.js?v=20261222-maps';
 import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261222-maps';
@@ -27,12 +28,15 @@ const read = (key, fallback) => {
 const write = (key, value) => {
   try { localStorage.setItem(`drift-critters-${key}`, JSON.stringify(value)); } catch { /* private window: just don't remember */ }
 };
+const storedBefore = (() => { try { return localStorage.getItem('drift-critters-settings') !== null; } catch { return false; } })();
 export const settings = read('settings', { pixels: true, pixelSize: 2, shadowQuality: 'high', sound: true, music: true, driver: 'cat', vehicle: 'kart', track: 'lakeside', level: 'normal', mode: 'single', cup: 'city' });
 // The game used to start with chunky pixels. From the graphics update on it is smooth unless you switch pixels on yourself.
+if (settings.newcomer === undefined) settings.newcomer = !storedBefore && !(read('career-v1', {}).finishes > 0); // first time here?
 if (settings.look !== 2) Object.assign(settings, { look: 2, pixels: false, fancy: true });
 // how many rows of pixels the game is drawn with when the pixel look is on
 export const PIXEL_SIZES = [{ name: 'chunky', lines: 240 }, { name: 'medium', lines: 320 }, { name: 'fine', lines: 440 }];
 export const saveSettings = () => write('settings', settings);
+if (!storedBefore) saveSettings();
 let career = loadCareer(), garage = loadGarage();
 let refreshWorkshopStats = () => {};
 let workshopRide = settings.vehicle;
@@ -350,6 +354,7 @@ export const screen = () => current;
 
 // shows one screen, or none during the race
 const TIPS = [
+  'Driving Assist in Settings helps with steering, drifts and corners. You can switch it any time.',
   'Steer into a drift to charge blue, orange, then purple sparks faster.',
   'Press accelerate just as the 2 shows for a rocket start. Too early and you spin!',
   'Press drift in the air off a jump to do a trick, then land it for a boost.',
@@ -361,8 +366,13 @@ const TIPS = [
   'Buses, cows and crabs don\'t stop for anybody. Go round them!',
   'In Time Trial your best run comes back as a see-through ghost to race.',
 ];
+let loads = 0; // the first one is only the moving picture behind the title
 export function show(name) {
-  if (name === 'loading') $('tip').textContent = `Tip: ${TIPS[Math.floor(Math.random() * TIPS.length)]}`;
+  if (name === 'loading') {
+    const news = loads++ > 0 && !settings.newcomer && settings.assist === undefined && !settings.assistNews; // people who raced before it existed hear about it once
+    $('tip').textContent = news ? 'New: is the driving too hard? Turn on Driving Assist in Settings.' : `Tip: ${TIPS[Math.floor(Math.random() * TIPS.length)]}`;
+    if (news) { settings.assistNews = true; saveSettings(); }
+  }
   for (const section of document.querySelectorAll('.screen')) section.hidden = section.id !== name;
   current = name;
   if (name !== 'driver' && locked(settings.driver)) { settings.driver = lastOwned; saveSettings(); refreshWorkshopStats(); } // only looked at him: back to one you own
@@ -383,6 +393,7 @@ export function show(name) {
   if(name==='driver')refreshWorkshopStats();
   if(name==='garage'){workshopRide=canRaceRide()?settings.vehicle:VEHICLES[0].id;refreshWorkshop();refreshWorkshopStats();}
   if(name==='online')refreshWorkshop();
+  if (name === 'settings') { section.scrollTop = 0; section.querySelector('[data-do=assist]').focus({ focusVisible: true }); return; }
   (section.querySelector('[aria-pressed=true]') ?? [...section.querySelectorAll('.go')].find(b => b.offsetParent && !b.disabled) ?? [...section.querySelectorAll('button')].find(b => b.offsetParent && !b.disabled))?.focus({ focusVisible: true });
 }
 
@@ -465,7 +476,14 @@ function updateBars(id,driver,vehicle){
   });
 }
 
+// Driving Assist: what the player picked, or for somebody new what suits the controls in their hands (see assist.js).
+// Somebody who already raced before it existed keeps the driving they know until they choose.
+let controls = 'keyboard';
+export const assistLevel = () => settings.assist ?? (settings.newcomer ? defaultAssist(controls) : 'off');
+export function assistFor(device) { if (controls === device) return; controls = device; refreshToggles(); }
+
 export function refreshToggles() {
+  for (const b of document.querySelectorAll('[data-do=assist]')) b.textContent = `Driving Assist: ${assistLevel()}${settings.assist ? '' : settings.newcomer ? ' (automatic)' : ''}`;
   for (const b of document.querySelectorAll('[data-do=graphics]')) b.textContent = `Graphics: ${settings.graphics ?? 'auto'}`;
   for (const b of document.querySelectorAll('[data-do=shadowQuality]')) b.textContent = `Shadows: ${['high','low','off'].includes(settings.shadowQuality) ? settings.shadowQuality : 'high'}`;
   for (const b of document.querySelectorAll('[data-do=pixels]')) b.textContent = `Pixel look: ${settings.pixels ? 'on' : 'off'}`;
@@ -589,26 +607,32 @@ export function prepareHud(track) {
   map = { picture, place, pen: $('minimap').getContext('2d') };
 }
 
+// The page is only touched where something changed: rewriting it all every frame cost phones more than the driving.
+const parts = {}, part = (id) => (parts[id] ??= $(id));
+let mapDrawn = 0;
+function say(id, text) { const e = part(id); text = String(text); if (e.textContent !== text) e.textContent = text; }
+function style(id, name, value) { const e = part(id), key = `was_${name}`; if (e[key] !== value) { e[key] = value; e.style[name] = value; } }
+function hide(id, hidden) { const e = part(id); if (e.hidden !== !!hidden) e.hidden = !!hidden; }
 export function updateHud(race) {
-  if (performance.now() > hideAt || current === 'results') $('message').textContent = '';
+  if (performance.now() > hideAt || current === 'results') say('message', '');
   const racer = race?.player;
-  $('hud').hidden = !racer || current === 'results' || current === 'loading' || current === 'spectate';
+  hide('hud', !racer || current === 'results' || current === 'loading' || current === 'spectate');
   if (!racer || current === "spectate") return;
   const { car } = racer;
   const alone = race.racers.length === 1; // time trial
-  $('place').hidden = alone;
+  hide('place', alone);
   const driftRanking=race.onlineDrift?driftOrder(race.racers,race.onlinePlayers):null;
   const place=driftRanking?driftRanking.indexOf(racer)+1:racer.place;
-  $('place-number').textContent = place;
-  $('place-rest').textContent = `${ordinal(place)} / ${driftRanking?.length??race.racers.length}`;
+  say('place-number', place);
+  say('place-rest', `${ordinal(place)} / ${driftRanking?.length??race.racers.length}`);
   const ahead = (driftRanking??race.order)?.[place-2];
-  $('rival-gap').textContent = driftRanking ? (ahead ? `${ahead.name}: ${Math.max(0,driftPoints(ahead)-driftPoints(racer)).toLocaleString()} pts ahead` : 'Score leader') : ahead && !alone && racer.finished === null ? `${ahead.name}: ${Math.max(0, Math.round(ahead.progress - racer.progress))} m ahead` : !alone && racer.finished === null ? 'Race leader' : '';
+  say('rival-gap', driftRanking ? (ahead ? `${ahead.name}: ${Math.max(0,driftPoints(ahead)-driftPoints(racer)).toLocaleString()} pts ahead` : 'Score leader') : ahead && !alone && racer.finished === null ? `${ahead.name}: ${Math.max(0, Math.round(ahead.progress - racer.progress))} m ahead` : !alone && racer.finished === null ? 'Race leader' : '');
   const length = race.track.length;
   const progress = race.practice ? (Math.max(0, racer.progress) % length) / length : Math.max(0, Math.min(1, racer.progress / (length * race.lapLimit)));
-  $('race-progress-fill').style.width = `${Math.round(progress * 100)}%`;
-  $('lap').textContent = race.practice ? String(racer.laps.length + 1) : `${race.lapOf(racer)}/${race.lapLimit}`;
-  $('timer').textContent = clock(Math.max(0, racer.finished ?? race.time), 1);
-  $('practice-coach').hidden = !race.practice;
+  style('race-progress-fill', 'width', `${Math.round(progress * 100)}%`);
+  say('lap', race.practice ? String(racer.laps.length + 1) : `${race.lapOf(racer)}/${race.lapLimit}`);
+  say('timer', clock(Math.max(0, racer.finished ?? race.time), 1));
+  hide('practice-coach', !race.practice);
   if (race.practice) {
     const stats = race.stats;
     const tip = car.carryLeft > 0 ? 'Returning to the track…'
@@ -619,36 +643,40 @@ export function updateHud(race) {
       : !stats.purpleBoosts ? 'Nice! Hold a longer drift for purple sparks'
       : !stats.tricks ? 'Press drift while airborne off a ramp for a trick'
       : 'Great work — try a clean lap or explore a shortcut';
-    $('practice-tip').textContent = tip;
-    $('practice-stats').textContent = `${stats.driftBoosts} drift boosts · ${stats.tricks} tricks · ${stats.rescues} resets`;
+    say('practice-tip', tip);
+    say('practice-stats', `${stats.driftBoosts} drift boosts · ${stats.tricks} tricks · ${stats.rescues} resets`);
   }
   const drift = race.driftScore;
   const best = race.sprint ? bestSprint(race.track.id) : alone ? bestTrial(race.track.id) : bestLap(race.track.id);
-  $('best').textContent = race.practice ? 'Free practice' : drift ? `Best ${bestDrift(race.track.id).toLocaleString()} pts` : best ? `${alone || race.sprint ? 'Record' : 'Best lap'} ${clock(best)}` : '';
+  say('best', race.practice ? 'Free practice' : drift ? `Best ${bestDrift(race.track.id).toLocaleString()} pts` : best ? `${alone || race.sprint ? 'Record' : 'Best lap'} ${clock(best)}` : '');
   const split = $('lap-split');
   const delta = race.lastLapDelta;
-  split.textContent = !drift && !race.practice && !race.sprint && racer.laps.length ? (delta == null ? 'First lap recorded' : `${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${Math.abs(delta).toFixed(2)}s vs best`) : '';
-  split.className = delta < 0 ? 'faster' : delta > 0 ? 'slower' : '';
-  $('drift-score').hidden = !drift;
+  const splitText = !drift && !race.practice && !race.sprint && racer.laps.length ? (delta == null ? 'First lap recorded' : `${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${Math.abs(delta).toFixed(2)}s vs best`) : '';
+  say('lap-split', splitText);
+  const pace = delta < 0 ? 'faster' : delta > 0 ? 'slower' : '';
+  if (split.className !== pace) split.className = pace;
+  hide('drift-score', !drift);
   if (drift) {
     const targets = driftTargets(race.track.length, LAPS);
-    $('drift-total').textContent = drift.score.toLocaleString();
-    $('drift-chain').textContent = drift.pending > 0 ? `+${drift.chainPoints.toLocaleString()} · ×${drift.multiplier}` : 'Start a slide to build a chain';
+    say('drift-total', drift.score.toLocaleString());
+    say('drift-chain', drift.pending > 0 ? `+${drift.chainPoints.toLocaleString()} · ×${drift.multiplier}` : 'Start a slide to build a chain');
     const next = targets.find((t) => t > drift.score);
-    $('drift-target').textContent = next ? `${['Bronze', 'Silver', 'Gold'][targets.indexOf(next)]} at ${next.toLocaleString()}` : 'Gold target reached!';
-    $('drift-grace').style.width = `${drift.pending > 0 ? 100 * (1 - drift.idle / DRIFT_RULES.grace) : 0}%`;
+    say('drift-target', next ? `${['Bronze', 'Silver', 'Gold'][targets.indexOf(next)]} at ${next.toLocaleString()}` : 'Gold target reached!');
+    style('drift-grace', 'width', `${drift.pending > 0 ? 100 * (1 - drift.idle / DRIFT_RULES.grace) : 0}%`);
   }
-  $('gear').textContent = car.forwardSpeed < -0.5 ? 'R' : String(car.gear ?? 1);
-  $('rev-fill').style.width = `${Math.min(1, car.rpm ?? 0.22) * 100}%`;
-  $('rev-fill').style.background = car.rpm > 0.88 ? '#ffb16b' : '#86d6bd';
-  $('speed').textContent = Math.round(car.speed * (settings.mph ? 2.237 : 3.6)); // metres a second to mph or km/h
-  $('speed-unit').textContent = settings.mph ? 'mph' : 'km/h';
+  say('gear', car.forwardSpeed < -0.5 ? 'R' : String(car.gear ?? 1));
+  style('rev-fill', 'width', `${Math.round(Math.min(1, car.rpm ?? 0.22) * 50) * 2}%`);
+  style('rev-fill', 'background', car.rpm > 0.88 ? '#ffb16b' : '#86d6bd');
+  say('speed', Math.round(car.speed * (settings.mph ? 2.237 : 3.6))); // metres a second to mph or km/h
+  say('speed-unit', settings.mph ? 'mph' : 'km/h');
   const drafting = !car.drifting && car.draft > 0.1 && car.boostLeft <= 0 && car.spinLeft <= 0;
-  $('charge').style.width = drafting ? `${Math.min(1, car.draft / TUNING.draftTime) * 100}%` : `${Math.min(1, car.charge / TUNING.boostCharge.at(-1)) * 100}%`;
-  $('charge').style.background = drafting ? '#9bdedb' : TIER_COLORS[car.tier];
-  $('boost-label').textContent = car.spinLeft > 0 ? 'Recovering' : car.boostLeft > 0 ? 'BOOST!' : car.drifting ? ['Charging', 'Blue · release to boost', 'Orange · release to boost', 'Purple · max charge'][car.tier] : drafting ? 'Slipstream · stay behind' : 'Hold drift while turning';
-  $('boost-label').style.color = car.tier ? TIER_COLORS[car.tier] : '';
+  style('charge', 'width', `${Math.round(Math.min(1, drafting ? car.draft / TUNING.draftTime : car.charge / TUNING.boostCharge.at(-1)) * 100)}%`);
+  style('charge', 'background', drafting ? '#9bdedb' : TIER_COLORS[car.tier]);
+  say('boost-label', car.spinLeft > 0 ? 'Recovering' : car.boostLeft > 0 ? 'BOOST!' : car.drifting ? ['Charging', 'Blue · release to boost', 'Orange · release to boost', 'Purple · max charge'][car.tier] : drafting ? 'Slipstream · stay behind' : 'Hold drift while turning');
+  style('boost-label', 'color', car.tier ? TIER_COLORS[car.tier] : '');
 
+  if (performance.now() - mapDrawn < 45) return; // the little map moves slowly enough
+  mapDrawn = performance.now();
   const { pen, picture, place: mapPosition } = map;
   pen.clearRect(0, 0, 200, 200);
   pen.drawImage(picture, 0, 0);

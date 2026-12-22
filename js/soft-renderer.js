@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { allTriangles, paint, simplify } from './simple-shapes.js?v=20261222-maps';
 
 // Draws the game without WebGL: every pixel is worked out by the processor and put on an ordinary 2D canvas.
 // Used by itself when a browser has no WebGL, only a pretend one, or keeps losing it, and from Settings > No WebGL mode.
@@ -7,86 +8,17 @@ import * as THREE from 'three';
 export const SOFT = {
   near: 0.2,
   chunk: 24,          // big meshes are cut into map squares this many metres wide, squares out of view are skipped
-  smallest: 1.1,      // triangles smaller than this many pixels are left out
+  smallest: 1.5,      // triangles smaller than this many pixels are left out
   full: 38,           // things with a radius of more pixels than this get every triangle...
   middle: 20,         // ...and between these two a simpler shape, smaller ones a very simple one
   cells: [20, 6],     // how fine those simpler shapes are: blocks along the longest side
 };
 const { lerp, clamp, smoothstep } = THREE.MathUtils;
 
-const toLinear = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
 const STEPS = 2047, toScreen = new Uint8Array(STEPS + 1).map((_, i) => { const c = i / STEPS; return Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)); });
 const byte = (c) => toScreen[c <= 0 ? 0 : c >= 1 ? STEPS : (c * STEPS) | 0];
 
 // ---------------------------------------------------------------- getting shapes ready, once each
-
-const pictures = new WeakMap(); // image -> its pixels
-function pixels(image) {
-  if (!pictures.has(image)) {
-    const canvas = document.createElement('canvas'), w = canvas.width = Math.min(256, image.width), h = canvas.height = Math.min(256, image.height);
-    const pen = canvas.getContext('2d', { willReadFrequently: true });
-    pen.drawImage(image, 0, 0, w, h);
-    pictures.set(image, { w, h, data: pen.getImageData(0, 0, w, h).data });
-  }
-  return pictures.get(image);
-}
-
-// a colour for every triangle: painted corners times the picture in its middle
-function paint(geometry, material, tris) {
-  const { color, uv } = geometry.attributes, n = tris.length / 3, out = new Float32Array(n * 3).fill(1);
-  const map = material.map?.image && !material.map.isDataTexture && uv ? pixels(material.map.image) : null, turned = material.map?.flipY;
-  for (let t = 0; t < n; t++) {
-    const a = tris[t * 3], b = tris[t * 3 + 1], c = tris[t * 3 + 2];
-    if (color && material.vertexColors) {
-      out[t * 3] = (color.getX(a) + color.getX(b) + color.getX(c)) / 3; out[t * 3 + 1] = (color.getY(a) + color.getY(b) + color.getY(c)) / 3; out[t * 3 + 2] = (color.getZ(a) + color.getZ(b) + color.getZ(c)) / 3;
-    }
-    if (map) {
-      const u = (uv.getX(a) + uv.getX(b) + uv.getX(c)) / 3, v = (uv.getY(a) + uv.getY(b) + uv.getY(c)) / 3;
-      const x = clamp(Math.floor((u - Math.floor(u)) * map.w), 0, map.w - 1), y = clamp(Math.floor((turned ? 1 - v : v) * map.h), 0, map.h - 1), i = (y * map.w + x) * 4;
-      for (let k = 0; k < 3; k++) out[t * 3 + k] *= toLinear[map.data[i + k]];
-    }
-  }
-  return out;
-}
-
-function allTriangles(geometry) {
-  const { index } = geometry, n = index ? index.count : geometry.attributes.position.count;
-  const out = new Uint32Array(n - n % 3);
-  for (let i = 0; i < out.length; i++) out[i] = index ? index.getX(i) : i;
-  return out;
-}
-
-// a simpler shape: corners that share a block become one corner, triangles that fall flat disappear
-function simplify(geometry, tris, cells) {
-  const { position: p } = geometry.attributes;
-  geometry.boundingBox ?? geometry.computeBoundingBox();
-  const { min, max } = geometry.boundingBox, size = Math.max(max.x - min.x, max.y - min.y, max.z - min.z) / cells || 1;
-  const blocks = new Map(), block = new Uint32Array(p.count), used = new Uint8Array(p.count);
-  for (const i of tris) {
-    if (used[i]) continue;
-    used[i] = 1;
-    const key = Math.floor((p.getX(i) - min.x) / size) + Math.floor((p.getY(i) - min.y) / size) * 512 + Math.floor((p.getZ(i) - min.z) / size) * 262144;
-    let b = blocks.get(key);
-    if (!b) blocks.set(key, b = { x: 0, y: 0, z: 0, list: [] });
-    b.x += p.getX(i); b.y += p.getY(i); b.z += p.getZ(i); b.list.push(i);
-  }
-  for (const { x, y, z, list } of blocks.values()) { // the corner closest to the middle of them stands in for all
-    const n = list.length;
-    let best = list[0], least = Infinity;
-    for (const i of list) { const d = (p.getX(i) - x / n) ** 2 + (p.getY(i) - y / n) ** 2 + (p.getZ(i) - z / n) ** 2; if (d < least) { least = d; best = i; } }
-    for (const i of list) block[i] = best;
-  }
-  const out = [], seen = new Set();
-  for (let t = 0; t < tris.length; t += 3) {
-    const a = block[tris[t]], b = block[tris[t + 1]], c = block[tris[t + 2]];
-    if (a === b || b === c || c === a) continue;
-    const [i, j, k] = a < b && a < c ? [a, b, c] : b < c ? [b, c, a] : [c, a, b], key = i * 1e10 + j * 1e5 + k;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push([a, b, c, t]);
-  }
-  return out;
-}
 
 const shapes = new WeakMap(); // geometry -> { material id: [full, middle, simple] }
 function levels(geometry, material) {
@@ -209,6 +141,7 @@ export class SoftRenderer {
     const solid = [], clear = [], dots = [], tags = [], a = new THREE.Vector3(), b = new THREE.Vector3();
     const gather = (o) => {
       if (!o.visible) return;
+      if (o.isMesh && o.layers.mask === 0) { for (const child of o.children) gather(child); return; } // only a bone of a lean kart
       if (o.isDirectionalLight) {
         a.setFromMatrixPosition(o.matrixWorld).sub(b.setFromMatrixPosition(o.target.matrixWorld)).normalize();
         const k = o.intensity / Math.PI;
@@ -232,6 +165,10 @@ export class SoftRenderer {
 
     this.paintSky(scene, m);
     this.depth.fill(0);
+    // nearest first: what's behind it is then skipped instead of painted over
+    const far = (o) => { if (!o.userData.still) return o.isSkinnedMesh ? -1 : 1e3; const c = o.geometry.boundingSphere; return Math.hypot(c.center.x - this.eye.x, c.center.z - this.eye.z) - c.radius; };
+    for (const o of solid) o.farAway = far(o);
+    solid.sort((p, q) => p.farAway - q.farAway);
     for (const mesh of solid) this.drawMesh(mesh, 0);
     for (const mesh of clear) this.drawMesh(mesh, 1);
     for (const points of dots) this.drawDots(points);
@@ -272,6 +209,7 @@ export class SoftRenderer {
     if (mesh.isInstancedMesh) { this.drawCopies(mesh); return; }
     if (mesh.isSkinnedMesh) { this.drawSkinned(mesh); return; }
     const count = geometry.index ? geometry.index.count : geometry.attributes.position.count;
+    if (mesh.userData.still) { this.drawLand(mesh); return; } // a piece from lean.js
     // big and standing still in the world: the land, the road, buildings
     if (count > 1500 && !mesh.userData.moves && geometry.attributes.position.usage === THREE.StaticDrawUsage && !geometry.attributes.uv && isStill(mesh)) { this.drawLand(mesh); return; }
     if (material.map?.isDataTexture) { // the soft shadow under a kart: an oval, as there's no fading out here
@@ -425,6 +363,13 @@ export class SoftRenderer {
     const { sx, sy, screen, depth, w, style } = this;
     let wa = 1 / az, wb = 1 / bz, wc = 1 / cz;
     let xa = this.cx + ax * sx * wa, ya = this.cy - ay * sy * wa, xb = this.cx + bx * sx * wb, yb = this.cy - by * sy * wb, xc = this.cx + cx * sx * wc, yc = this.cy - cy * sy * wc, t;
+    // most triangles far away are tiny or beside the screen: throw those out before doing any real work
+    let low = ya < yb ? ya : yb, high = ya < yb ? yb : ya;
+    if (yc < low) low = yc; if (yc > high) high = yc;
+    if (high <= this.y0 || low >= this.y1 || Math.ceil(low - 0.5) > high - 0.5) return;
+    low = xa < xb ? xa : xb; high = xa < xb ? xb : xa;
+    if (xc < low) low = xc; if (xc > high) high = xc;
+    if (high <= this.x0 || low >= this.x1 || Math.ceil(low - 0.5) > high - 0.5) return;
     const area = (xb - xa) * (yc - ya) - (xc - xa) * (yb - ya);
     if (area > -0.02 && area < 0.02) return;
     // 1 / distance changes evenly across the screen
@@ -437,25 +382,27 @@ export class SoftRenderer {
     if (first > last) return;
     this.info.render.triangles++;
     const long = (xc - xa) / (yc - ya), up = yb > ya ? (xb - xa) / (yb - ya) : 0, down = yc > yb ? (xc - xb) / (yc - yb) : 0, { clear, keep, faint } = style;
-    for (let y = first; y <= last; y++) {
-      const m = y + 0.5, p = xa + (m - ya) * long, q = m < yb ? xa + (m - ya) * up : xb + (m - yb) * down;
-      let from = Math.ceil((p < q ? p : q) - 0.5), to = Math.ceil((p < q ? q : p) - 0.5);
-      if (from < this.x0) from = this.x0;
-      if (to > this.x1) to = this.x1;
+    const left = this.x0, right = this.x1;
+    let one = xa + (first + 0.5 - ya) * long;
+    for (let y = first; y <= last; y++, one += long) {
+      const m = y + 0.5, two = m < yb ? xa + (m - ya) * up : xb + (m - yb) * down;
+      let from = Math.ceil((one < two ? one : two) - 0.5), to = Math.ceil((one < two ? two : one) - 0.5);
+      if (from < left) from = left;
+      if (to > right) to = right;
+      if (from >= to) continue;
       let i = y * w + from, z = base + dx * (from + 0.5) + dy * m;
+      const end = y * w + to;
       if (clear) { // see-through: halfway between the two colours, or a quarter of the way for faint things
-        for (let x = from; x < to; x++, i++, z += dx) {
+        for (; i < end; i++, z += dx) {
           if (z <= depth[i]) continue;
           const old = screen[i] >>> 1 & 0x7f7f7f;
           let mix = (color >>> 1 & 0x7f7f7f) + old;
           if (faint) mix = (mix >>> 1 & 0x7f7f7f) + old;
           screen[i] = 0xff000000 | mix;
         }
-      } else {
-        const end = y * w + to;
-        if (keep) for (; i < end; i++, z += dx) { if (z > depth[i]) { depth[i] = z; screen[i] = color; } }
-        else for (; i < end; i++, z += dx) if (z > depth[i]) screen[i] = color;
-      }
+      } else if (keep) {
+        for (; i < end; i++, z += dx) if (z > depth[i]) { depth[i] = z; screen[i] = color; }
+      } else for (; i < end; i++, z += dx) if (z > depth[i]) screen[i] = color;
     }
   }
 

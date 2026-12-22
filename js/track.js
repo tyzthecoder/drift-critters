@@ -412,7 +412,7 @@ export class Track extends World {
       const better = (than) => !than || off < than.off ||
         (off === than.off && (main !== than.main ? main : Math.abs(this.gap(near, s)) < Math.abs(this.gap(near, than.s))));
       const tx = a.tx, tz = a.tz; // which way this road runs here
-      if (better(best)) best = { s, d, off, y, main, tx, tz, raised: !!(a.deck || a.bridge), progressOnly: !!ribbon.progressOnly };
+      if (better(best)) best = { s, d, off, y, main, tx, tz, ribbon, along, raised: !!(a.deck || a.bridge), progressOnly: !!ribbon.progressOnly };
       const delta = Math.abs(this.gap(near, s));
       // A short ground-level corner cut may cross the projection of a tight hairpin.
       // Only extend the normal window after actual off-road travel; never for distant
@@ -421,7 +421,7 @@ export class Track extends World {
       const rejoin = cut && !this.plan.floating && !a.deck && !a.bridge && !a.tunnel && !a.gap
         && off <= 5 && cut.distance >= 12 && cut.distance <= 85
         && delta <= 110 && past >= 0 && past <= Math.min(110, cut.distance * 2.4 + 12);
-      if (better(honest) && (delta < 45 || rejoin)) honest = { s, d, off, y, main, tx, tz, raised: !!(a.deck || a.bridge), progressOnly: !!ribbon.progressOnly };
+      if (better(honest) && (delta < 45 || rejoin)) honest = { s, d, off, y, main, tx, tz, ribbon, along, raised: !!(a.deck || a.bridge), progressOnly: !!ribbon.progressOnly };
     }
     if (!best) return null;
     // standing on a piece of road you shouldn't have reached yet is cheating, grass is just grass
@@ -472,8 +472,9 @@ export class Track extends World {
     for (const ribbon of this.ribbons) {
       for (const p of ribbon.samples) {
         if (p.bridge || p.deck) continue;
-        const d = Math.hypot(x - p.x, z - p.z) - ribbon.edge;
-        if (d >= off) continue;
+        const ex = x - p.x, ez = z - p.z, reach = off + ribbon.edge, square = ex * ex + ez * ez;
+        if (reach <= 0 || square >= reach * reach) continue; // further than what we have: no need for the exact distance
+        const d = Math.sqrt(square) - ribbon.edge;
         off = d;
         y = ribbon.height(p, clamp((x - p.x) * p.lx + (z - p.z) * p.lz, -ribbon.edge, ribbon.edge));
       }
@@ -1049,7 +1050,8 @@ export class Track extends World {
   update(time, dt = 1 / 60, cars = []) {
     this.updateBreakables(time, dt);
     for (const animate of this.animations) animate(time, dt, cars);
-    if (!this.waves) return;
+    if (!this.waves || !this.waves.visible) return;
+    if (this.lean && (this.waveTurn = ((this.waveTurn ?? 0) + 1) % 4)) return; // light graphics: slower ripples
     const spots = this.waves.geometry.attributes.position;
     for (let i = 0; i < spots.count; i++) {
       spots.setY(i, Math.sin(time * 1.1 + spots.getX(i) * 0.35) * 0.09 + Math.cos(time * 0.9 + spots.getZ(i) * 0.31) * 0.09);

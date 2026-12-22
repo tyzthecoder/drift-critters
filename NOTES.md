@@ -210,3 +210,28 @@ test.html also runs in Node with a tiny fake `document`.
 - B on a console controller no longer leaves the page.
 - Only tried with a pretend Xbox in desktop Chrome, never on a real console.
 
+## Speed pass for phones, consoles, Chromebooks and old laptops (22 December 2026)
+
+- **js/lean.js** (medium, low, lowest and no WebGL): everything that stands still is melted into about a hundred coloured pieces with the light painted on, each kart is one skin instead of seven parts, small details only show close by, the haze comes closer. `LEAN` has the numbers per level. Collisions don't change. Things that move by themselves are found by running the animations a moment; something that only moves when touched needs `mesh.userData.moves = true`.
+- About three times fewer things to draw per frame and four times fewer triangles on low than the old low.
+- The aim is 120 frames a second on 120 Hz screens and 60 on 60 Hz ones (`GOVERNOR`). Too slow: one level lighter, then fewer pixels, then without WebGL from the next title screen.
+- First visit: gaming cards start on high, other computers on medium, consoles, phones, Chromebooks and machines with 4 cores or 4 GB on low.
+- The HUD only touches what changed, the little map is drawn 20 times a second, tyre marks and smoke only cost something while there are any, karts far away move their arms less often.
+- Measured on 2 processor cores without a graphics chip, 1366x768: live version 3 fps, no WebGL mode 64 to 74 fps.
+
+## Driving Assist (22 December 2026)
+
+- **js/assist.js**: off, light, full. It changes the player's input before the car gets it (`race.assist.help`), plus two limits in car.js through `car.ease` (how a drift starts, how long a spin lasts). Off returns the very same input: compared with the version before it, 8 minutes of driving on 4 maps came out identical to the last digit.
+- It nudges steering towards where the road goes, catches slides, makes the stick finer at speed, and on full brakes a little before sharp corners. It lets go near shortcuts, sand pits and things crossing the road, and does next to nothing when you don't steer.
+- New players: full with a controller or touch, light with a keyboard. Anybody who raced before keeps off and is told about it once. Changing it in Settings or on the pause screen is saved.
+- Pretend drivers on 8 maps, average of 3 races of 3 laps: good hands 87.9 s off, 90.2 s light, 92.4 s full. A beginner with a stick 193 s off, 161 s light, 143 s full. Only holding the gas: nobody finishes on any level. Not tried by real people yet.
+
+## White screens (22 December 2026)
+
+- Most likely cause: on a 4K screen the old version asked for about 832 MB of graphics memory (edge smoothing on 8 million pixels, twice). Now 294 MB at most on a PC, a few MB on consoles. Also a small leak: every race left shapes behind on the graphics chip. `js/cleanup.js` gives everything back; after 25 races on 6 maps the count is the same as after the first.
+- **js/crash-log.js**: errors, lost graphics, failed shaders and races that didn't load are kept on the device (last 25). Settings > Copy crash report. Nothing is sent anywhere.
+- Lost graphics: recovery screen, race paused. If the browser gives them back the race goes on lighter; if not, or the second time, without WebGL. Broken code or a race that won't load: same screen with Try again.
+- A race by yourself is saved every 2 seconds. After a crash of the whole browser the title screen offers "Carry on". Not for Grand Prix, time trials or online.
+- Bots that get wedged somewhere are put back after 9 seconds.
+- **Not tested on a real Xbox or PlayStation.**
+

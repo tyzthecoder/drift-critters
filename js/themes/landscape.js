@@ -238,7 +238,7 @@ export function buildLandscape(track) {
       shirts.instanceMatrix = crowd.instanceMatrix; // always in the same place
       shirts.frustumCulled = false;
       crowd.castShadow = shirts.castShadow = true;
-      for (const m of [crowd, shirts]) { m.userData.all = list.length; track.extras.push(m); }
+      for (const m of [crowd, shirts]) { m.userData.all = list.length; m.userData.least = 0.4; track.extras.push(m); }
       const place = (time) => {
         list.forEach((f, i) => {
           if (i >= crowd.count) return;

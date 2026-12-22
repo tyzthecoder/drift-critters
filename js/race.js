@@ -1,5 +1,6 @@
 import { bump, Car, TUNING } from './car.js?v=20261222-maps';
 import { Bot } from './bots.js?v=20261222-maps';
+import { Assist } from './assist.js?v=20261222-maps';
 import { DriftScore } from './drift-score.js?v=20261222-maps';
 
 export const LAPS = 3;
@@ -10,6 +11,7 @@ const FALL_DEPTH = 5;       // metres under the road that count as falling off i
 const FALL_TIME = 0.7;      // seconds of falling before you are carried back
 const RESCUE_TIME = 1.4;    // seconds hanging under the rescue balloon
 const STUCK_TIME = 3.5;     // seconds a bot can sit still (after trying to back out) before it is put back
+const WEDGED_TIME = 9;      // seconds a bot can go on without getting 6 metres further
 const IDLE = { throttle: 0, brake: 0, steer: 0, drift: false };
 
 // One race: cars, bots, laps, checkpoints and positions. Draws nothing, so it can also run in a test.
@@ -19,6 +21,7 @@ export class Race {
     Object.assign(this, { track, level });
     this.time = -COUNTDOWN;
     this.lapLimit = LAPS;
+    this.assist = new Assist(); // Driving Assist for the player, off until somebody sets it
     this.events = []; // { type: 'count' | 'go' | 'lap' | 'finish' | 'respawn' | 'splash', racer, ... }
     this.racers = entries.map((entry, i) => {
       const grid = track.gridSpot(i);
@@ -63,7 +66,8 @@ export class Race {
       let input = IDLE;
       if (racing) {
         const gap = this.player && racer !== this.player ? this.player.progress - racer.progress : 0;
-        input = racer.autopilot ? racer.bot.think(racer.progress, dt, this.cars, gap) : playerInput;
+        input = racer.autopilot ? racer.bot.think(racer.progress, dt, this.cars, gap) : this.assist.help(playerInput, racer, this.track);
+        if (racer.autopilot) racer.car.ease = null;
       }
       if (racer.remote) racer.remote.step(racer, dt); // driven on somebody else's computer, see online.js
       else racer.car.step(input, dt, this.track);
@@ -224,6 +228,11 @@ export class Race {
     const along = car.velocity.x * road.tx + car.velocity.z * road.tz;
     racer.wrongFor = along < -3 ? racer.wrongFor + dt : 0;
     racer.stuckFor = racer.autopilot && car.speed < 2 && !(car.carryLeft > 0) ? racer.stuckFor + dt : 0;
+    // wedged somewhere, pushing and pushing: not standing still, but not getting anywhere either
+    if (racer.autopilot && !(car.carryLeft > 0)) {
+      if (!racer.last || Math.abs(racer.progress - racer.last.progress) > 6) racer.last = { progress: racer.progress, time: this.time };
+      else if (this.time - racer.last.time > WEDGED_TIME) { racer.last = null; this.respawn(racer); return; }
+    }
     if (racer.stuckFor > STUCK_TIME || (racer.autopilot && racer.bot.wantsRescue)) { racer.bot.wantsRescue = false; this.respawn(racer); }
   }
 

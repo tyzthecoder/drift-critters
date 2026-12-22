@@ -3,7 +3,7 @@
 @font-face{font-family:"Nunito";src:url("fonts/Nunito_700Bold.woff") format("woff");font-weight:500 900;font-display:swap}
 @font-face{font-family:"Barlow Condensed";src:url("fonts/BarlowCondensed_700Bold_Italic.woff") format("woff");font-weight:700;font-style:italic;font-display:swap}
 :root { --ink: #2f2836; --cream: #fff8e8; --coral: #d66a60; --teal: #58aea6; --yellow: #e8bd66; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #c9dbe2; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1f3638; }
 body { font-family: Fredoka, sans-serif; font-weight: 700; color: var(--cream); user-select: none; }
 [hidden] { display: none !important; }
 #game { display: block; width: 100vw; height: 100vh; }
@@ -516,3 +516,11 @@ body.touch-driving #drift-score,body.touch-driving #practice-coach{top:60px;font
 #driver-cards .card.locked img { opacity: .55; }
 #driver-cards .card.locked[aria-pressed=true] img { opacity: 1; }
 #driver-next:disabled, #online-drivers .card:disabled { opacity: .55; cursor: default; }
+.assist-help{max-width:440px;margin-top:-8px}
+/* the recovery screen: solid, so there is never just white behind it */
+#crash{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;text-align:center;background:#1f3638;color:var(--cream,#fff8e8)}
+#crash h2{margin:0;font:600 clamp(26px,5vh,42px) Nunito,"DM Sans",sans-serif}
+#crash p{margin:0 0 6px;max-width:440px;font-weight:500;line-height:1.5}
+#crash button{min-width:260px}
+#crash-report{width:min(560px,90vw);height:28vh;font:12px monospace}
+

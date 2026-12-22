@@ -258,6 +258,7 @@ export function buildGimmicks(track) {
     }
     const mesh = b.mesh(COLORED);
     mesh.castShadow = true;
+    mesh.userData.moves = true; // only when somebody bounces on it
     track.group.add(mesh);
     return { p, mesh, squash: 0 };
   });

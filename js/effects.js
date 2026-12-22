@@ -27,9 +27,10 @@ class Pool {
   }
 }
 export class Particles {
-  constructor() {
+  // simple: rounder things get fewer sides
+  constructor(simple = false) {
     this.bits = new Pool(new THREE.TetrahedronGeometry(1), new THREE.MeshBasicMaterial(), COUNT);
-    this.puffs = new Pool(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.42, depthWrite: false }), PUFFS);
+    this.puffs = new Pool(new THREE.IcosahedronGeometry(1, simple ? 0 : 1), new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.42, depthWrite: false }), PUFFS);
     this.puffs.mesh.renderOrder = 3;
     this.mesh = new THREE.Group();
     this.mesh.add(this.bits.mesh, this.puffs.mesh);
@@ -145,9 +146,10 @@ export class Particles {
   update(dt) { this.move(this.bits, dt); this.move(this.puffs, dt); }
 
   move(pool, dt) {
-    let changed = false;
+    let changed = false, last = -1;
     pool.items.forEach((p, i) => {
       if (p.life <= 0) return;
+      last = i;
       changed = true;
       if (p.life > 0) {
         p.life -= dt;
@@ -162,6 +164,9 @@ export class Particles {
       pool.mesh.setMatrixAt(i, this.dummy.matrix);
     });
     if (changed) pool.mesh.instanceMatrix.needsUpdate = true;
+    pool.mesh.count = last + 1; // nothing after the last live one
+    if (last < 0) pool.next = 0;
+    pool.mesh.visible = last >= 0;
   }
 }
 
@@ -200,6 +205,7 @@ export class SkidMarks {
         item.turn = contiguous ? Math.atan2(this.point.x - before.x, this.point.z - before.z) : car.heading - car.slip;
         item.length = contiguous ? Math.max(0.7, Math.min(1.8, before.distanceTo(this.point))) : 0.7;
         item.life = MARK_LIFE;
+        item.drawn = null; // put it down on the next update
         this.next = (this.next + 1) % MARKS;
         this.last.set(wheel, this.point.clone());
       }
@@ -207,8 +213,13 @@ export class SkidMarks {
   }
 
   update(dt) {
+    let changed = false;
     this.items.forEach((m, i) => {
-      if (m.life > 0) m.life -= dt;
+      if (m.life <= 0 && !m.drawn) return;
+      m.life -= dt;
+      if (m.drawn && m.life > 1.2) return; // lying still, not shrinking yet
+      m.drawn = m.life > 0;
+      changed = true;
       this.dummy.position.copy(m.position);
       this.dummy.rotation.set(0, m.turn, 0);
       const fade = Math.min(1, Math.max(0, m.life) / 1.2);
@@ -216,6 +227,7 @@ export class SkidMarks {
       this.dummy.updateMatrix();
       this.mesh.setMatrixAt(i, this.dummy.matrix);
     });
+    if (!changed) return;
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
@@ -241,10 +253,14 @@ export class SpeedLines {
   // power 0..1, color for boost tint
   draw(power, color, dt) {
     const { canvas, pen } = this;
-    const w = canvas.width = Math.round(innerWidth / this.pixel), h = canvas.height = Math.round(innerHeight / this.pixel);
     this.power += (power - this.power) * Math.min(1, dt * 8);
-    pen.clearRect(0, 0, w, h);
-    if (this.power < 0.02) return;
+    if (this.power < 0.02) { // nothing to draw: an empty layer costs nothing
+      if (!this.empty) { pen.clearRect(0, 0, canvas.width, canvas.height); canvas.style.display = 'none'; this.empty = true; }
+      return;
+    }
+    if (this.empty !== false) { canvas.style.display = ''; this.empty = false; }
+    const w = Math.round(innerWidth / this.pixel), h = Math.round(innerHeight / this.pixel);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } else pen.clearRect(0, 0, w, h);
     pen.strokeStyle = color;
     pen.lineWidth = this.pixel > 1 ? 1 : 2.5;
     pen.lineCap = 'round';

@@ -32,8 +32,8 @@ test('a start that never finished comes back lighter, once', () => {
   assert.ok(!new Graphics({ storage }).crashed);
 });
 test('shadows never go above what the level allows or the player wants', () => {
-  const g = new Graphics({ choice: 'medium' });
-  assert.equal(g.shadows('high'), 'low'); assert.equal(g.shadows('off'), 'off');
+  const g = new Graphics({ choice: 'high' });
+  assert.equal(g.shadows('low'), 'low'); assert.equal(g.shadows('off'), 'off');
   assert.equal(new Graphics({ choice: 'low' }).shadows('high'), LEVELS.low.shadows);
 });
 test('the quick wall check gives the same answers as three.js', () => {
@@ -58,4 +58,16 @@ test('the one-file game for older browsers was rebuilt after the last change', a
   });
   walk(new URL('../js', import.meta.url).pathname);
   assert.ok(readFileSync(new URL('../js/old-browsers.js', import.meta.url), 'utf8').slice(0, 200).includes(hash.digest('hex').slice(0, 16)), 'run node tools/build-old-browsers.mjs');
+});
+
+test('aims for 120 a second on fast screens and 60 on normal ones, and never blames the screen', () => {
+  const normal = new Graphics({ storage: store() }); drive(normal, 16.7, 30);
+  assert.equal(normal.level, 'high'); assert.ok(Math.abs(normal.goal - 16.67) < 0.1);
+  const fast = new Graphics({ storage: store() }); drive(fast, 8.3, 30);
+  assert.equal(fast.level, 'high'); assert.ok(fast.goal < 8.5);
+  drive(fast, 13, 6); assert.notEqual(fast.level, 'high'); // 77 a second on a 120 screen isn't good enough
+});
+test('when even the lightest picture crawls, it gives up on WebGL', () => {
+  const g = new Graphics({ storage: store() }); drive(g, 90, 40);
+  assert.equal(g.level, 'lowest'); assert.ok(g.now.rows < LEVELS.lowest.rows); assert.ok(g.hopeless);
 });

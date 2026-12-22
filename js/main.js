@@ -17,7 +17,11 @@ import { LAPS, POINTS, Race } from './race.js?v=20261222-maps';
 import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261222-maps';
 import { Lobby } from './online.js?v=20261222-maps';
 import { modeName,startSetup,roundStandings,nextCupSetup,cupOrder,driftOrder,driftPoints } from './online-modes.js?v=20261222-maps';
+import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261222-maps';
+import { freeScene } from './cleanup.js?v=20261222-maps';
+import { ASSIST_LEVELS } from './assist.js?v=20261222-maps';
 import { Graphics, CHOICES, chip } from './graphics.js?v=20261222-maps';
+import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261222-maps';
 import { SoftRenderer } from './soft-renderer.js?v=20261222-maps';
 import { isConsole } from './input.js?v=20261222-maps';
 import { Sky, shadowQuality } from './sky.js?v=20261222-maps';
@@ -31,7 +35,7 @@ const RACERS = 8;
 let canvas = document.getElementById('game');
 window.DRIFT_CRITTERS_STARTED = true; // the page can stop waiting for the game to load, see index.html
 const testing = new URLSearchParams(location.search).has('test');
-const weak = isConsole(navigator.userAgent) || (!!globalThis.matchMedia?.('(pointer: coarse)')?.matches && !globalThis.matchMedia?.('(pointer: fine)')?.matches);
+const weak = isConsole(navigator.userAgent) || /CrOS/.test(navigator.userAgent) || (navigator.deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4 || (!!globalThis.matchMedia?.('(pointer: coarse)')?.matches && !globalThis.matchMedia?.('(pointer: fine)')?.matches);
 const graphics = new Graphics({ choice: ui.settings.graphics ?? 'auto', weak: weak && !testing, storage: testing ? null : localStorageOrNothing(), onChange: () => applyGraphics() });
 if (graphics.crashed && ui.settings.graphics) { ui.settings.graphics = 'auto'; ui.saveSettings(); }
 function localStorageOrNothing() { try { return localStorage; } catch { return null; } }
@@ -42,7 +46,7 @@ const remembered = () => { try { return localStorage.getItem(SOFT_KEY); } catch 
 const noWebgl = new URLSearchParams(location.search).has('nowebgl') || (!testing && remembered() === 'on');
 if (!noWebgl) {
   // smooth edges come from post.js on high graphics, so the canvas doesn't need its own as well
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: ui.settings.pixels !== true && !graphics.now.post, powerPreference: 'high-performance' }); }
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: ui.settings.pixels !== true && !!graphics.now.smooth && !graphics.now.post, stencil: false, powerPreference: 'high-performance' }); }
   catch { renderer = null; }
   if (renderer && !testing) {
     const kind = chip(renderer.getContext());
@@ -92,6 +96,13 @@ const resize = () => {
 };
 const HUD_SIZE = { width: 1150, height: 680, smallest: 0.45 }; // pixels the HUD is drawn for, and the most it shrinks
 addEventListener('resize', resize);
+// swaps the world and the karts for their light versions, see lean.js. Heavier graphics come back with the next race
+function makeLean(world, views, you) {
+  const track = world.trackWorld ?? world.track;
+  if (track.lean || !graphics.now.lean) return;
+  leanTrack(track, world.sky, world.sky.fog, graphics.level);
+  for (const view of views) leanView(view, graphics.level, view === you);
+}
 // after the graphics level changed: by hand, or because the game was too slow
 function applyGraphics() {
   resize();
@@ -102,32 +113,99 @@ function applyGraphics() {
     world.sky.setQuality(shadows);
     world.sky.setDetail(graphics.now.detail);
     (world.trackWorld ?? world.track).setDetail?.(graphics.now.detail);
+    if (world === game && !busy) makeLean(game, game.race.racers.map((r) => r.view), game.subject.view);
     world.particles.rate = 0.35 + graphics.now.detail * 0.65;
   }
 }
-// The browser threw our graphics away, usually because it ran out of memory: that is the white screen.
-// Come back by ourselves with a lighter picture instead of staying stuck.
-canvas.addEventListener('webglcontextlost', (event) => {
-  event.preventDefault();
-  if (testing && !window.game?.tryRecovery) return;
-  graphics.stepDown(false);
-  ui.settings.graphics = 'auto'; ui.saveSettings();
-  let tries = 0;
-  try { tries = +(sessionStorage.getItem('drift-critters-recoveries') ?? 0); sessionStorage.setItem('drift-critters-recoveries', tries + 1); } catch { /* private window */ }
-  ui.show('loading');
-  if (tries >= 1) setNoWebgl(true); // the second time: stop relying on it
-  document.querySelector('#loading h2').textContent = 'The graphics crashed';
-  document.getElementById('tip').textContent = tries < 1 ? 'Restarting with lighter graphics...' : 'Restarting without WebGL...';
-  busy = true;
+// ---- when the graphics crash. The browser takes them away when it runs out of memory: that was the white screen.
+// First we wait for the browser to give them back, and carry on lighter. If it doesn't, or it happens again, the rest of the race
+// is drawn without WebGL. The race itself lives on the processor, so nothing of it is lost either way.
+let losses = 0, waitingForGraphics = 0;
+function showCrash(title, text) {
+  document.getElementById('crash-title').textContent = title;
+  document.getElementById('crash-text').textContent = text;
+  document.getElementById('crash').hidden = false;
+  document.querySelector('#crash [data-crash=retry]').textContent = stuck ? 'Try again' : 'Keep racing';
+  document.querySelector('#crash [data-crash=simple]').hidden = !!renderer.soft;
+  document.querySelector('#crash [data-crash=retry]').focus();
+  if (game && !game.online) paused = true; // your race waits for you
   sound.follow(null);
-  if (tries < 4) setTimeout(() => location.reload(), 1200);
+}
+function hideCrash(back = true) {
+  const box = document.getElementById('crash');
+  if (box.hidden) return;
+  box.hidden = true;
+  last = performance.now();
+  if (back && game?.race.player && !ui.screen() && !game.online) setPaused(true); // press Keep racing when you're ready
+  else paused = paused && ui.screen() === 'pause';
+}
+function withoutWebgl(why) {
+  if (renderer.soft) return;
+  logCrash('switched to drawing without WebGL', why);
+  clearTimeout(waitingForGraphics);
+  const old = renderer, plain = canvas.cloneNode();
+  old.setAnimationLoop(null);
+  canvas.replaceWith(plain);
+  canvas = plain;
+  renderer = new SoftRenderer(canvas);
+  graphics.soft = true;
+  try { old.dispose(); } catch { /* it's gone already */ }
+  setNoWebgl(true); // and next time straight away. Settings can switch it back
+  window.game.renderer = renderer;
+  for (const b of document.querySelectorAll('[data-do=nowebgl]')) b.textContent = 'No WebGL mode: on';
+  applyGraphics();
+  if (!testing) renderer.setAnimationLoop(safeFrame);
+}
+function watchGraphics() {
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault(); // yes, we'd like them back
+    losses++;
+    logCrash('graphics lost', `number ${losses}`);
+    if (losses > 1) { withoutWebgl('lost twice'); showCrash('The graphics crashed again', 'Now drawing in a simpler way that can\'t run out of graphics memory. Your race is still here.'); return; }
+    showCrash('The graphics crashed', 'Your race is safe. Getting the graphics back...');
+    waitingForGraphics = setTimeout(() => { withoutWebgl('not given back'); showCrash('Got it working again', 'Now drawing in a simpler way. Your race is still here.'); }, 4000);
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    clearTimeout(waitingForGraphics);
+    logCrash('graphics came back');
+    graphics.stepDown(false); graphics.stepDown(false);
+    ui.settings.graphics = 'auto'; ui.saveSettings(); ui.refreshToggles();
+    applyGraphics();
+    showCrash('Got the graphics back', 'They are a bit lighter now, so it shouldn\'t happen again. Your race is still here.');
+  });
+  // a graphics program this device can't build would draw nothing at all
+  if (renderer.debug) renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
+    logCrash('shader failed', [gl.getProgramInfoLog(program), gl.getShaderInfoLog(vertex), gl.getShaderInfoLog(fragment)].filter(Boolean).join(' ').slice(0, 300));
+    if (!gl.isContextLost()) setTimeout(() => withoutWebgl('shader failed'));
+  };
+}
+if (!renderer.soft) watchGraphics();
+document.getElementById('crash').addEventListener('click', (event) => {
+  const what = event.target.closest('[data-crash]')?.dataset.crash;
+  if (what === 'retry') { if (stuck) location.reload(); else hideCrash(); }
+  if (what === 'simple') { withoutWebgl('chosen on the crash screen'); if (stuck) location.reload(); else hideCrash(); }
+  if (what === 'copy') copyReport(event.target);
 });
+let stuck = false; // the game itself broke, not just the picture: only loading it again helps
+function copyReport(button) {
+  const text = crashReport(), done = () => { button.textContent = 'Copied! Paste it in a message'; };
+  const show = () => { const box = document.getElementById('crash-report'); box.value = text; box.hidden = false; box.select(); };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, show); else show();
+}
+describe(() => ({ version: '20261222-maps', track: game?.track.id ?? '-', mode: game?.online ? 'online' : ui.settings.mode, screen: ui.screen() ?? 'racing', seconds: Math.round(performance.now() / 1000), races: racesRun,
+  graphics: graphics.level, size: `${canvas.width}x${canvas.height}`, card: cardName(), geometries: renderer.info?.memory?.geometries ?? 0, textures: renderer.info?.memory?.textures ?? 0,
+  memory: performance.memory ? `${Math.round(performance.memory.usedJSHeapSize / 1e6)} MB` : '?' }));
+let racesRun = 0;
+function cardName() { try { const gl = renderer.getContext(), more = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 80); } catch { return 'none'; } }
+watchErrors();
+if (graphics.crashed) logCrash('the last visit ended while a race was starting', 'the browser probably ran out of memory');
 addEventListener('pagehide', () => graphics.running()); // left on purpose, not crashed
 
 // ---------------------------------------------------------------- a race on a track
 
 let game = null; // what is being driven and drawn right now: { race, track, scene, sky, particles }
 let paused = false;
+let resume = null; // a race to carry on with after a crash, see crash-log.js
 let newRecord = false;
 let resultsAt = Infinity;
 let busy = false;
@@ -170,8 +248,24 @@ async function makeView({ driver, vehicle, paint }) {
 
 // player = null: only bots, as a moving picture behind the title
 // entries: a fixed line-up (a Grand Prix keeps the same racers), otherwise a new one is drawn
-async function startRace(trackId, player, level, entries = lineUp(player, ['trial', 'drift', 'practice'].includes(ui.settings.mode) && !!player), setup = null) {
+// a race that can't be loaded gets the recovery screen, never an endless Loading
+async function startRace(...how) {
+  let slow;
+  try {
+    slow = setTimeout(() => { logCrash('loading takes very long'); stuck = true; showCrash('This is taking long', 'The connection may be slow. You can wait, or try again.'); }, 45000);
+    await loadRace(...how);
+    racesRun++;
+    if (stuck) { stuck = false; hideCrash(false); }
+  } catch (error) {
+    busy = false;
+    logCrash('race did not load', error);
+    stuck = true;
+    showCrash('The race didn\'t load', 'Your coins and records are safe. Try again.');
+  } finally { clearTimeout(slow); }
+}
+async function loadRace(trackId, player, level, entries = lineUp(player, ['trial', 'drift', 'practice'].includes(ui.settings.mode) && !!player), setup = null) {
   if (busy) return;
+  if (graphics.hopeless && !player && !online) { setNoWebgl(true); location.reload(); return; } // back at the title: come back without WebGL
   busy = true;
   graphics.starting();
   runningFor = 0;
@@ -180,21 +274,26 @@ async function startRace(trackId, player, level, entries = lineUp(player, ['tria
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r))); // let "Loading" appear first
   const [track, ...views] = await Promise.all([loadTrack(trackId), ...entries.map(makeView)]);
   if (game) {
+    const old = game.scene;
     if (game.track !== track) game.track.dispose();
     game.sky.dispose();
     for (const racer of game.race.racers) racer.view.pose.dispose();
     game.ghost?.view.pose.dispose();
     game.particles.dispose();
-    game.skids.mesh.dispose();
+    freeScene(old, renderer);
+    game.skids.mesh.material.dispose();
+    game = null; // so that nothing of the last race stays in memory while the next one is put together
   }
+  forgetSkins();
   const race = new Race(track, entries, level);
+  race.assist.set(ui.assistLevel());
   const challenge = player && (setup ? setup.mode==='drift' : !online?.racing && ui.settings.mode === 'drift');
   const practice = player && !online?.racing && ui.settings.mode === 'practice';
   if (challenge) race.enableDriftChallenge();
   race.onlineDrift=!!setup && challenge;
   if (practice) race.enablePractice();
   if (player && !online?.racing && ui.settings.mode === 'sprint') race.enableSprint();
-  const scene = new THREE.Scene(), particles = new Particles(), skids = new SkidMarks(), sky = new Sky(track.look, track.lamps, shadowsNow());
+  const scene = new THREE.Scene(), particles = new Particles(!!graphics.now.lean || renderer.soft), skids = new SkidMarks(), sky = new Sky(track.look, track.lamps, shadowsNow());
   race.racers.forEach((racer, i) => {
     racer.view = views[i];
     if (racer.human && !racer.player) racer.view.root.add(nameTag(racer.name)); // your friends, online
@@ -214,6 +313,8 @@ async function startRace(trackId, player, level, entries = lineUp(player, ['tria
   track.setDetail(graphics.now.detail);
   sky.setDetail(graphics.now.detail);
   particles.rate = 0.35 + graphics.now.detail * 0.65;
+  const you = (race.player ?? race.racers[2]).view;
+  makeLean({ track, sky }, views, you);
   game = { race, track, scene, sky, particles, skids, dust, subject: race.player ?? race.racers[2], tier: 0, entries, newRace: false };
   if (online?.racing && player) { online.attach(race); game.online = true; game.onlineSetup=setup; game.waiting = !online.going; }
   // time trial: record this run, and race the saved best one as a see-through ghost
@@ -239,6 +340,9 @@ async function startRace(trackId, player, level, entries = lineUp(player, ['tria
   resultsAt = Infinity;
   owed = 0;
   chase.reset();
+  if (renderer.compile && !testing) { track.lean?.update(camera); renderer.compile(scene, camera); } // now, not in the first corner
+  if (resume && player) { carryOn(race, resume); chase.reset(); }
+  resume = null;
   busy = false;
   ui.show(player ? null : 'title');
   if (game.online) { online.loaded(); if (game.waiting) ui.message('Waiting for everybody...', 30); }
@@ -640,6 +744,7 @@ function react() {
         ui.message(event.lap === race.lapLimit - 1 ? 'Final lap!' : `Lap ${event.lap + 1}`, 1.6);
       } else {
         sound.play('finish');
+        saveUnfinished(null);
         ui.message('Finish!', 2.5, true);
         particles.confetti(you.car.position);
         resultsAt = race.time + 2.6;
@@ -981,6 +1086,12 @@ async function onlineAct(what) {
 // the menus in order, which depend on the mode: a Grand Prix picks a cup, the others a track
 const steps = () => ['title', 'mode', 'driver', 'vehicle', ui.settings.mode === 'gp' ? 'cup' : 'track'];
 function toggle(setting) {
+  if (setting === 'assist') {
+    ui.settings.assist = ASSIST_LEVELS[(ASSIST_LEVELS.indexOf(ui.assistLevel()) + 1) % ASSIST_LEVELS.length];
+    ui.saveSettings(); ui.refreshToggles();
+    game?.race.assist.set(ui.assistLevel()); // straight away, also in the middle of a race
+    return;
+  }
   if (setting === 'nowebgl') { setNoWebgl(!renderer.soft); location.reload(); return; }
   if (setting === 'graphics') {
     ui.settings.graphics = CHOICES[(CHOICES.indexOf(ui.settings.graphics ?? 'auto') + 1) % CHOICES.length];
@@ -1013,6 +1124,8 @@ let displayedMode = '';
 function refreshControlHints() {
   const { mode } = readInput.controls;
   if (mode !== displayedMode) {
+    ui.assistFor(mode); // new players get what suits their controls, until they choose
+    game?.race.assist.set(ui.assistLevel());
     $('keyboard-hints').hidden = mode !== 'keyboard';
     $('gamepad-hints').hidden = mode !== 'gamepad';
     $('touch-hints').hidden = mode !== 'touch';
@@ -1051,7 +1164,15 @@ function act(what) {
   else if (what === 'back') ui.show(steps()[at - 1]);
   else if (what === 'restart') { if (!game?.online) restart(); }
   else if (what === 'nextrace' && gp) nextRace();
-  else if (what === 'quit') { selectedWorldGhost=null; $('world-ghost-note').hidden=true; gp = null; leaveOnline(); startDemo(); }
+  else if (what === 'carryon') {
+    const saved = unfinished();
+    saveUnfinished(null); $('carry-on').hidden = true;
+    if (!saved) return;
+    for (const key of ['track', 'mode', 'level', 'driver', 'vehicle']) ui.settings[key] = saved[key];
+    resume = saved; startChosen();
+  }
+  else if (what === 'crashreport') copyReport(document.querySelector('[data-do=crashreport]'));
+  else if (what === 'quit') { saveUnfinished(null); selectedWorldGhost=null; $('world-ghost-note').hidden=true; gp = null; leaveOnline(); startDemo(); }
   else if (['online', 'host', 'join', 'startonline', 'lobby', 'leave', 'onlinenext'].includes(what)) onlineAct(what);
   else if (what === 'viewleft' || what === 'viewright') { studio.goal += (what === 'viewleft' ? -1 : 1) * Math.PI/3; studio.hold = 6; }
   else if (what.startsWith('replay') && replayViewer) {
@@ -1096,6 +1217,12 @@ function setPaused(on) {
 }
 
 const readInput = listen((action) => {
+  if (!$('crash').hidden) { // a controller works on the recovery screen too
+    const buttons = [...$('crash').querySelectorAll('button')], at = buttons.indexOf(document.activeElement);
+    if (action === 'accept') (buttons[at] ?? buttons[0]).click();
+    if (action === 'up' || action === 'down') buttons[(at + (action === 'down' ? 1 : buttons.length - 1) + buttons.length) % buttons.length].focus({ focusVisible: true });
+    return;
+  }
   if (busy) return;
   const menu = ui.screen();
   if (action === 'pixels') {
@@ -1135,7 +1262,28 @@ document.addEventListener('visibilitychange', () => {
 
 let last = performance.now();
 let owed = 0;
+let kept = 0;
+// where you are in a race on your own, every 2 seconds, so a crash of the whole browser doesn't cost you the race either
+function keepUnfinished(now) {
+  if (now - kept < 2000 || testing || paused) return;
+  const { race } = game, you = race.player;
+  if (!you || game.online || gp || race.practice || race.time <= 1 || !['single', 'sprint', 'drift'].includes(ui.settings.mode)) return;
+  kept = now;
+  if (you.finished !== null) { saveUnfinished(null); return; }
+  const { score, lapBase, laps, bestChain } = race.driftScore ?? {};
+  saveUnfinished({ track: race.track.id, mode: ui.settings.mode, level: ui.settings.level, driver: ui.settings.driver, vehicle: ui.settings.vehicle, time: race.time, progress: you.progress, laps: you.laps, lapStart: you.lapStart,
+    gaps: race.racers.filter((r) => r !== you).map((r) => Math.round(r.progress - you.progress)), stats: race.stats, ...(race.driftScore ? { drift: { score, lapBase, laps, bestChain } } : {}) });
+}
 let runningFor = 0; // seconds since the last race was loaded
+// One bad frame is skipped and written down. When every frame fails the recovery screen comes up instead of a frozen or white picture.
+let failures = 0;
+function safeFrame(now) {
+  try { frame(now); failures = Math.max(0, failures - 0.02); }
+  catch (error) {
+    logCrash('frame', error);
+    if (++failures >= 5 && document.getElementById('crash').hidden) { stuck = true; showCrash('Something went wrong', 'Your coins and records are safe. Try again to carry on.'); }
+  }
+}
 function frame(now, draw = true) {
   const dt = Math.min((now - last) / 1000, 0.1);
   if (!busy && game && !testing) {
@@ -1149,6 +1297,7 @@ function frame(now, draw = true) {
   if(busy)return;
   if(replayViewer){drawReplay(dt,draw);return;}
   if (!game) return;
+  keepUnfinished(now);
   if (ui.screen() === 'podium') {
     ui.updateHud(null);
     lines.draw(0, '#fff', dt);
@@ -1170,6 +1319,7 @@ function frame(now, draw = true) {
     const subject = game.subject;
     moveGhost(race, dt);
     for (const { car, view } of race.racers) {
+      view.poseEvery = track.lean && view !== subject.view ? (view.root.position.distanceToSquared(camera.position) > 900 ? 5 : 2) : 0;
       view.update(car, owed / STEP, dt);
       view.root.updateMatrixWorld();
     }
@@ -1194,6 +1344,7 @@ function frame(now, draw = true) {
   lines.draw(paused || ui.settings.reducedMotion ? 0 : Math.min(1, rush), you?.boostLeft > 0 ? '#fff3c4' : '#ffffff', dt);
   if (!draw) return;
   sky.contacts.update(track,race.racers,camera,sky.quality);
+  track.lean?.update(camera);
   paintPicture(scene, camera, { time: race.time, haze: track.look.haze ?? 0 });
 }
 
@@ -1228,13 +1379,14 @@ sound.setOn(ui.settings.sound, (ui.settings.volume ?? 80) / 100);
 sound.setMusicOn(ui.settings.music !== false, (ui.settings.musicVolume ?? 80) / 100);
 resize();
 refreshControlHints();
-if (!wish.has('test')) renderer.setAnimationLoop(frame);
+if (!wish.has('test')) renderer.setAnimationLoop(safeFrame);
 else { last = fakeNow = performance.now(); }
 // B on a console controller also means "back" to the browser, which threw people out of the game
 if (isConsole(navigator.userAgent)) {
   history.pushState({ game: true }, '');
   addEventListener('popstate', () => history.pushState({ game: true }, ''));
 }
+{ const saved = !testing && unfinished(); if (saved) { $('carry-on').hidden = false; $('carry-on').textContent = `Carry on: ${TRACKS.find((t) => t.id === saved.track)?.name ?? 'your race'}, lap ${saved.laps.length + 1}`; } }
 if (wish.has('quick')) startChosen();
 else startDemo();
 

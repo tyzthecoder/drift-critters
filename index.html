@@ -52,6 +52,7 @@
 
 <section class="screen" id="title" hidden>
   <div class="title-mark"><h1>drift<span>critters</span></h1></div>
+  <button class="carry-on" id="carry-on" data-do="carryon" hidden></button>
   <button class="go" data-do="play">Race now <span aria-hidden="true">→</span></button>
   <div class="row"><button data-do="garage" class="garage-entry">Garage <small id="menu-coins"></small></button><button data-do="online">Online</button><button data-do="career">Career</button><button data-do="trialboard">Time Trial Records</button><button data-do="settings">Settings</button></div>
   <p class="keys" id="keyboard-hints"><b>WASD</b> or arrows to drive, hold <b>Space</b> or <b>Shift</b> while turning to drift, let go to boost<br>
@@ -157,6 +158,7 @@
   <h2>Paused</h2>
   <button class="go" data-do="resume">Keep racing</button>
   <button data-do="restart">Start over</button>
+  <button data-do="assist"></button>
   <button data-do="settings">Settings</button>
   <button data-do="quit">Quit to menu</button>
 </section>
@@ -226,9 +228,12 @@
   <label class="slider">Music <input type="range" id="music-volume" min="0" max="100" step="5"></label>
   <div class="row"><button data-do="sound"></button><button data-do="music"></button></div>
   <div class="row"><button data-do="pixels"></button><button data-do="pixelsize"></button></div>
+  <div class="row"><button data-do="assist"></button></div>
+  <p class="assist-help">Driving Assist helps you steer, drift and brake. <b>Off</b>: all you. <b>Light</b>: a little help. <b>Full</b>: the most help. You earn the same coins on all three.</p>
   <div class="row"><button data-do="graphics"></button><button data-do="nowebgl"></button></div>
   <div class="row"><button data-do="fancy"></button><button data-do="shadowQuality"></button></div>
   <div class="row"><button data-do="mph"></button><button data-do="reducedMotion"></button></div>
+  <div class="row"><button data-do="crashreport">Copy crash report</button></div>
   <div class="save-panel"><h3>Portable save</h3><p>Transfer career, garage unlocks, coins, modifications, records and settings. Worldwide login stays on this device.</p><div class="row"><button data-do="exportsave">Export Save</button><button data-do="importsave">Import Save</button></div><input id="save-file" type="file" accept=".json,application/json" hidden><p id="save-status" role="status"></p></div>
   <p class="touch-settings-help">On phones and tablets, use the on-screen steering and pedals. Hold Drift to accelerate and drift; slide to Gas to release the boost.</p>
   <table class="controls"><tbody>
@@ -267,6 +272,15 @@
     </div>
   </div>
 </section>
+
+<div id="crash" role="alertdialog" aria-labelledby="crash-title" hidden>
+  <h2 id="crash-title">Something went wrong</h2>
+  <p id="crash-text"></p>
+  <button class="go" data-crash="retry">Try again</button>
+  <button data-crash="simple">Play without WebGL</button>
+  <button data-crash="copy">Copy crash report</button>
+  <textarea id="crash-report" readonly hidden></textarea>
+</div>
 
 <section class="screen" id="loading"><h2>Loading...</h2><p id="tip"></p></section>
 

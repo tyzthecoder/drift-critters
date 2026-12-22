@@ -60,7 +60,7 @@ export function listen(onAction, inMenu, touchRoot = null) {
   };
   function readInput() {
     const on = (name) => (KEYS[name].some((code) => held.has(code)) ? 1 : 0);
-    const input = { throttle: on('up'), brake: on('down'), steer: on('left') - on('right'), drift: on('drift') === 1, lookBack: on('lookBack') === 1 };
+    const input = { device: 'keyboard', throttle: on('up'), brake: on('down'), steer: on('left') - on('right'), drift: on('drift') === 1, lookBack: on('lookBack') === 1 };
     if(inMenu() && touch.active)touchUI.clear();
     let pad;
     if (!padBlocked) {
@@ -79,6 +79,7 @@ export function listen(onAction, inMenu, touchRoot = null) {
     if(controls.mode==='touch')return touchEnabled && !inMenu() ? touch.read() : {throttle:0,brake:0,steer:0,drift:false,lookBack:false};
     if (!pad) return input;
     const [x = 0, y = 0] = pad.axes;
+    if (Math.abs(x) > 0.15) input.device = 'gamepad'; // see assist.js: only a stick can be turned halfway
     if (Math.abs(x) > 0.15) input.steer = -Math.sign(x) * (Math.abs(x) - 0.15) / 0.85;
     const b = (i) => pad.buttons[i]?.value ?? 0;
     input.throttle = Math.max(input.throttle, b(7), b(0));        // RT or A
