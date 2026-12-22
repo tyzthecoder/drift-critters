@@ -1,7 +1,7 @@
 // Online cups use a stable grid-slot ID, not character IDs (friends may pick
 // the same driver). The host publishes one immutable result for each round.
-import { CUPS, TRACKS } from './tracks.js?v=20261222-driftcoins';
-import { POINTS } from './race.js?v=20261222-driftcoins';
+import { CUPS, TRACKS } from './tracks.js?v=20261222-starsky2';
+import { POINTS } from './race.js?v=20261222-starsky2';
 export const ONLINE_MODES = ['single','gp','drift'];
 export const modeName = mode => ({single:'Single race',gp:'Grand Prix',drift:'Drift Challenge'})[mode] ?? 'Single race';
 export const driftPoints = racer => Math.max(0,Math.floor(racer.driftScore?.score ?? racer.netDrift ?? 0));

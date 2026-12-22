@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { COLORED } from './builder.js?v=20261222-driftcoins';
-import { PROPS } from './props.js?v=20261222-driftcoins';
-import { rimLight } from './shading.js?v=20261222-driftcoins';
+import { COLORED } from './builder.js?v=20261222-starsky2';
+import { PROPS } from './props.js?v=20261222-starsky2';
+import { rimLight } from './shading.js?v=20261222-starsky2';
 
 const loader = new GLTFLoader();
 const files = new Map();     // path -> promise, so every file is fetched once
@@ -20,6 +20,13 @@ function retroMaterial(source, paint = {}) {
   const key = source.uuid + JSON.stringify(paint);
   if (!materials.has(key)) {
     let { map } = source;
+    if (map?.image?.width > 128) { // a finely painted model (Starsky): smooth close up, and no shimmer far away
+      map.magFilter = THREE.LinearFilter;
+      map.minFilter = THREE.LinearMipmapLinearFilter;
+      map.generateMipmaps = true;
+      map.anisotropy = 4;
+      map.needsUpdate = true;
+    }
     if (Object.keys(paint).length) {
       const canvas = document.createElement('canvas');
       const size = canvas.width = canvas.height = map.image.width;
@@ -66,7 +73,7 @@ function placeholder(path) {
 // name is 'drivers/cat', 'vehicles/kart', 'props/pine'... Every call returns a fresh copy.
 const missing = new Set(); // asked for once and not there: don't ask the server again
 export async function loadModel(name, paint) {
-  const path = `models/${name}.glb${name.startsWith("drivers/") ? "?v=20261222-driftcoins" : ""}`;
+  const path = `models/${name}.glb${name.startsWith("drivers/") ? "?v=20261222-starsky2" : ""}`;
   if (missing.has(path)) return placeholder(path);
   if (!files.has(path)) files.set(path, loader.loadAsync(path));
   try {

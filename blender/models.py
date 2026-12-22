@@ -720,66 +720,242 @@ def build_zwip():
     return root
 
 
+class FurCanvas(Canvas):
+    """A bigger, finer texture for Starsky: painted fur for the head (front, back), body, limbs and tail.
+    Everything is drawn from masks over real distances, so edges are smooth and stripes taper."""
+    PX = 320                      # pixels per metre on the head
+    SHADES = {"fur": "9B7D5A", "light": "BFA078", "pale": "D9C29C", "mid": "7F6446", "dark": "33271F", "warm": "BE8850", "white": "FBF6EC",
+              "shade": "DDD0BC", "nose": "C07A66", "nose_dark": "8E5348", "pink": "E2A29B", "pad": "3B302E", "red": "D0524E", "gold": "F0C456", "ink": "231B1B",
+              "amber": "E3B53C", "amber_dark": "A8741F", "amber_light": "F6DD7E", "green": "B9BE58"}
+
+    def __init__(self, name):
+        self.name, self.size = name, 512
+        self.px = np.ones((512, 512, 4), dtype=np.float32)
+        self.names = list(self.SHADES)
+        for i, n in enumerate(self.names):
+            self.px[i // 16 * 32:i // 16 * 32 + 32, i % 16 * 32:i % 16 * 32 + 32, :3] = self.rgb(n)
+        self.noise = np.random.default_rng(7)
+
+    def rgb(self, n):
+        return np.array([int(self.SHADES[n][i:i + 2], 16) / 255 for i in (0, 2, 4)], dtype=np.float32)
+
+    def swatch(self, color):
+        i = self.names.index(color)
+        return (i % 16 * 32 + 16) / 512, (i // 16 * 32 + 16) / 512
+
+    def open(self, x, y, w, h):
+        self.at = self.px[y:y + h, x:x + w, :3]
+
+    def put(self, mask, color, power=1.0):
+        m = np.clip(mask, 0, 1)[..., None] * power
+        self.at[:] = self.at * (1 - m) + self.rgb(color) * m
+
+    def fur(self, along, across, tick=.05):
+        """Little hairs: noise stretched along one direction."""
+        h, w = along.shape
+        grid = self.noise.random((64, 256))
+        hairs = grid[(along * 45).astype(int) % 64, (across * 300).astype(int) % 256] - .5
+        self.at[:] = np.clip(self.at * (1 + hairs[..., None] * tick * 2), 0, 1)
+
+
+def soft_edge(d, blur=.004):
+    """1 inside (d < 0), 0 outside, smooth in between."""
+    return np.clip(.5 - d / blur, 0, 1)
+
+
+def oval(x, z, cx, cz, rx, rz, tilt=0):
+    c, s = math.cos(tilt), math.sin(tilt)
+    u, v = (x - cx) * c + (z - cz) * s, -(x - cx) * s + (z - cz) * c
+    return (np.sqrt((u / rx) ** 2 + (v / rz) ** 2) - 1) * min(rx, rz)
+
+
+def stroke(x, z, points, width):
+    """A curved stripe through points, thick in the middle and pointed at the ends."""
+    path = smooth_path([(*q, 0, 0) for q in points], 8)
+    best = np.full(x.shape, 9.)
+    for i, (a, b) in enumerate(zip(path, path[1:])):
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        t = np.clip(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz + 1e-9), 0, 1)
+        at = (i + t) / (len(path) - 1)
+        best = np.minimum(best, np.hypot(x - a[0] - dx * t, z - a[1] - dz * t) - width * np.sin(np.pi * (.12 + .8 * at)) ** .7)
+    return best
+
+
+def starsky_texture():
+    c = FurCanvas("dc_starsky")
+    ys, xs = np.mgrid[0:256, 0:256]
+    x, z = (xs + .5 - 128) / c.PX, (ys + .5 - 128) / c.PX
+    m = np.abs(x)                                             # both sides the same
+    wave = .006 * np.sin(z * 60) + .004 * np.sin(m * 90 + 1)
+
+    # ---- face
+    c.open(0, 256, 256, 256)
+    c.at[:] = c.rgb("fur")
+    c.put(soft_edge(oval(m, z, .19, -.1, .13, .1), .08), "light", .7)
+    c.put(soft_edge(oval(m, z, .125, .115, .055, .03, .2), .03), "pale", .75)      # pale brows and under the eyes
+    c.put(soft_edge(oval(m, z, .15, -.055, .08, .03, -.1), .03), "pale", .7)
+    c.put(soft_edge(oval(x, z, 0, .02, .042, .12), .03), "warm", .85)              # warm bridge of the nose
+    c.fur(np.hypot(x, z + .05), np.arctan2(x, z + .05) + 4, .1)
+    for points, w in ((((.018, .1), (.02, .17), (.03, .27)), .011), (((.05, .085), (.052, .15), (.075, .25)), .011), # the M on his forehead
+                      (((.018, .105), (.034, .083), (.05, .1)), .008), (((.09, .12), (.095, .165), (.125, .235)), .011),
+                      (((.052, .1), (.072, .105), (.092, .135)), .007), (((.135, .135), (.15, .17), (.18, .21)), .01),
+                      (((.21, .02), (.26, .012), (.34, .04)), .011), (((.2, -.03), (.255, -.045), (.34, -.02)), .012),   # cheeks
+                      (((.17, -.08), (.235, -.105), (.33, -.085)), .011), (((.15, -.15), (.21, -.17), (.29, -.15)), .010),
+                      (((.22, .075), (.27, .085), (.34, .12)), .009)):
+        c.put(soft_edge(stroke(m, z + wave, points, w), .007), "dark", .93)
+    c.put(soft_edge(stroke(x, z, ((0, .15), (0, .2), (0, .29)), .008), .007), "dark", .9)
+    white = np.minimum(np.minimum(oval(m, z, .05, -.105, .07, .052), oval(x, z, 0, -.17, .085, .05)), oval(m, z, .012, -.05, .022, .035))
+    c.put(soft_edge(white + .004 * np.sin(m * 260), .014), "white")
+    c.put(soft_edge(oval(x, z, 0, -.152, .05, .012), .02), "shade", .8)            # shadow under the lip
+    c.put(soft_edge(stroke(x, z, ((0, -.085), (0, -.105), (0, -.125)), .004), .004), "ink")
+    c.put(soft_edge(stroke(m, z, ((0, -.124), (.028, -.139), (.062, -.131)), .0045), .004), "ink")   # not impressed
+    for k, (px, pz) in enumerate(((.045, -.088), (.066, -.092), (.086, -.1), (.05, -.106), (.072, -.112))):
+        c.put(soft_edge(oval(m, z, px, pz, .0042, .0042), .003), "mid")            # whisker spots
+    # eyes: dark rim, amber iris that is lighter at the bottom, upright pupil, two shines, heavy lid
+    ex, ez = .128, .022
+    rim = np.maximum(oval(m, z, ex, ez, .072, .058, .12), z - (ez + .034 + (m - ex) * .16))
+    c.put(soft_edge(np.minimum(rim - .009, stroke(m, z, ((.075, .005), (.058, -.02), (.05, -.04)), .008)), .005), "ink")
+    c.put(soft_edge(stroke(m, z, ((.18, .03), (.205, .036), (.235, .03)), .010), .005), "ink")
+    eye = soft_edge(rim, .004)
+    c.put(eye, "amber")
+    c.put(eye * soft_edge(-oval(m, z, ex, ez, .056, .048), .02), "amber_dark", .8)
+    c.put(eye * soft_edge(oval(m, z, ex, ez - .022, .04, .024), .022), "amber_light", .85)
+    c.put(eye * soft_edge(oval(m, z, ex, ez, .03, .036), .012), "green", .75)
+    c.put(eye * soft_edge(oval(m, z, ex - .002, ez - .002, .0175, .036), .004), "ink")
+    c.put(eye * np.clip((z - (ez + .012 + (m - ex) * .16)) / .022, 0, 1), "ink", .5)   # shade under the lid
+    for s in (1, -1):                                         # light comes from one side, so these are not mirrored
+        c.put(soft_edge(oval(x, z, s * ex + .014, ez + .012, .0105, .0105), .004), "white")
+        c.put(soft_edge(oval(x, z, s * ex - .014, ez - .02, .005, .005), .004), "white", .85)
+
+    # ---- back of the head
+    c.open(256, 256, 256, 256)
+    c.at[:] = c.rgb("fur")
+    c.put(soft_edge(oval(x, z, 0, -.2, .3, .1), .1), "light", .5)
+    c.fur(z + 1, x + 2, .1)
+    c.put(soft_edge(stroke(x + wave * .5, z, ((0, .3), (0, .1), (0, -.3)), .017), .008), "dark", .93)
+    for k in range(6):
+        top = .2 - k * .085
+        c.put(soft_edge(stroke(m, z + wave, ((.05, top), (.15, top + .012), (.36, top - .045)), .0125), .008), "dark", .92)
+
+    # ---- body: angle round it (0 = front) and height
+    c.open(0, 64, 256, 192)
+    a, h = (xs[:192] + .5 - 128) / 256 * 7.1, (ys[:192] + .5) / 192 * .5
+    r = np.abs(np.arctan2(np.sin(a), np.cos(a)))
+    c.at[:] = c.rgb("fur")
+    c.put(np.clip(1.25 - r, 0, 1), "warm", .75)               # ginger tummy
+    c.fur(h * 1.4, a * .16 + 3, .12)
+    for k in range(6):
+        at = .05 + k * .07
+        band = np.abs(h - at - .02 * np.cos(r * 1.5) - .005 * np.sin(a * 9 + k)) - .0135 * np.clip((r - .62) / .6, 0, 1)
+        c.put(soft_edge(band, .008) * (r > .62), "dark", .92)
+    c.put(soft_edge(np.abs(np.pi - r) * .15 - .02, .01), "dark", .92)               # line down his back
+    c.put(soft_edge(np.hypot(r * .16, (h - .36) * .75) - .075 + .008 * np.sin(a * 16), .02), "white")  # white bib
+
+    # ---- legs and arms, then the tail: distance along (up) and round
+    for left, rings, tip in ((256, 5, .9), (384, 7, .74)):
+        c.open(left, 64, 128, 192)
+        u, t = (xs[:192, :128] + .5) / 128, (ys[:192, :128] + .5) / 192
+        c.at[:] = c.rgb("fur")
+        c.put(np.clip(np.abs(u - .5) * 2 - .2, 0, 1), "light", .6)
+        c.fur(t * 1.5, u * .5, .12)
+        for k in range(rings):
+            c.put(soft_edge(np.abs(t - (k + .6) / rings * tip - .012 * np.sin(u * 12.57 + k)) - .032, .02), "dark", .9)
+        if left == 384:
+            c.put(np.clip((t - .84) / .03, 0, 1), "dark")     # black tip
+        else:
+            c.put(np.clip((t - .9) / .06, 0, 1), "light", .8)
+    return c
+
+
+def fur_head(co, mid):
+    """Flat projection like on_head, onto the finer texture."""
+    p, m = ((v - Vector((0, 0, NECK))) / HEAD_SCALE - HEAD for v in (co, mid))
+    x, z = (max(-126, min(126, q * FurCanvas.PX)) for q in (p.x, p.z))
+    return (128 if m.y < .03 else 384) + x, 384 + z
+
+
+def fur_body(co, mid):
+    a, m = (math.atan2(v.x, -(v.y - .02)) for v in (co, mid))
+    a += math.tau * round((m - a) / math.tau)
+    return 128 + a / 7.1 * 256, 64 + max(1, min(191, co.z / .5 * 192))
+
+
+def fur_along(points, left):
+    """Rings round a limb or tail: how far along the path a point is."""
+    points = [Vector(p[:3]) for p in points]
+    whole = sum((b - a).length for a, b in zip(points, points[1:]))
+
+    def to_pixel(co, mid):
+        best, run = (9, 0), 0
+        for a, b in zip(points, points[1:]):
+            d = b - a
+            t = max(0, min(1, (co - a).dot(d) / d.length_squared))
+            best = min(best, ((co - a - d * t).length, run + t * d.length))
+            run += d.length
+        return left + 64 + max(-60, min(60, (co.z - mid.z) * 500)), 64 + 2 + best[1] / whole * 188
+    return Project(to_pixel)
+
+
 def build_starsky():
-    """The real Starsky: a brown tabby with an M on his forehead, a white chin and chest, a ringed tail and a nick in his left ear."""
+    """The real Starsky: a brown tabby with an M on his forehead, amber eyes, a white chin and bib, a ginger tummy,
+    a ringed tail with a black tip, black toe beans and a nick in his left ear."""
     root, arm = new_driver("starsky", TAIL | {"scarf": SCARF, "ear_L": (.14, 0, .69), "ear_R": (-.14, 0, .69)})
-    c = Canvas("dc_starsky", 128)
-    c.rect(0, 64, 128, 64, "tabby")
-
-    def both(mid, x, y, w, h, color="tabby_dark"):
-        c.rect(mid + x, y, w, h, color)
-        c.rect(mid - x - w, y, w, h, color)
-    c.ellipse(32, 96, 5, 10, "tabby_belly")                   # warm bridge of the nose
-    c.ellipse(32, 86.5, 12, 6.5, "white")                     # white muzzle and chin
-    both(32, 1, 107, 2, 8)                                    # the M
-    both(32, 5, 105, 2, 6)
-    both(32, 9, 106, 2, 7)
-    both(32, 3, 104, 2, 3)
-    both(32, 7, 104, 2, 2)
-    for k in range(12):                                       # line from the corner of each eye, and cheek stripes
-        both(32, 17 + k, 98 - k // 3, 1, 2)
-        both(32, 15 + k, 90 - k // 4, 1, 2)
-    both(32, 22, 84, 9, 1)
-    c.rect(95, 100, 3, 18, "tabby_dark")                      # back of the head: one down the middle, bars either side
-    for y in (112, 105, 98, 91, 84):
-        both(96, 6, y, 16, 2)
-        both(96, 20, y - 2, 6, 2)
-    for s in (1, -1):                                         # amber eyes under heavy lids: he is judging you
-        ex = 32 + s * 11
-        c.ellipse(ex, 98, 6.6, 5.6, "tabby_dark")
-        c.ellipse(ex, 97.5, 5.6, 4.6, "amber")
-        c.ellipse(ex - s * .5, 97, 2.2, 3.4, "ink")
-        c.rect(ex - (1 if s > 0 else 0), 98, 1, 1, "white")
-        for x in range(-6, 7):
-            top = 100 + (1 if x * s > 2 else 0)
-            for y in range(top, 105):
-                if ((x + .5) / 6.6) ** 2 + ((y + .5 - 98) / 5.6) ** 2 <= 1:
-                    c.rect(ex + x, y, 1, 1, "tabby_dark" if y == top else "tabby")
-    c.rect(30, 90, 5, 2, "nose")
-    c.rect(31, 89, 3, 1, "nose")
-    for x, y in ((0, 88), (0, 87), (-1, 86), (1, 86), (-2, 85), (2, 85), (-3, 85), (3, 85), (-4, 85), (4, 85)):
-        c.rect(32 + x, y, 1, 1, "ink")                        # flat, unimpressed mouth
-    both(32, 6, 88, 1, 1, "tabby_dark")
-    both(32, 8, 87, 1, 1, "tabby_dark")
+    c = starsky_texture()
     b = Solid(c)
-
-    def coat(i, j):
-        if j in (5, 6):                                       # down the front: white bib, ginger tummy
-            return "white" if i >= 4 else "tabby_belly"
-        return "tabby_dark" if i in (1, 3, 5) else "tabby"
-    critter_body(b, "tabby", "tabby_dark", "tabby_dark", lambda i, j: "tabby_dark" if i % 2 else "tabby", "tabby",
-                 sleeve="tabby", cuff="tabby_dark", bands=coat)
+    b.rig = torso
+    rows = [(0, .13, .12), (.04, .19, .172), (.09, .205, .188), (.14, .203, .185), (.19, .187, .172), (.25, .168, .155), (.31, .148, .14), (.42, .1, .1)]
+    b.loft([[(x, y + .02, z) for x, y in superellipse(w, d, 2.1, 14)] for z, w, d in rows], Project(fur_body))
+    for s in (1, -1):
+        reach = [(s * .1, .01, .3, .062), (s * .215, -.1, .25, .07), (s * .18, -.29, .295, .056)]
+        limb(b, s, ("arm", "fore", "hand"), JOINTS, [(s * p[0], *p[1:]) for p in reach], fur_along(reach, 256), 8, 4, start="chest")
+        b.rig = "hand_L" if s > 0 else "hand_R"
+        b.ball((s * .165, -.33, .315), (.068, .075, .068), "light", 8, 4)
+        b.ball((s * .118, -.338, .352), (.03, .042, .026), "light", 6, 3)            # thumb over the rim
+        for k in (-1, 0, 1):                                                          # knuckles
+            b.ball((s * .172 + k * .036, -.372, .345 - abs(k) * .008), (.022, .032, .025), "pale", 6, 3)
+        leg = [(s * .08, -.02, .08, .09), (s * .14, -.22, .1, .086), (s * .152, -.36, .085, .07)]
+        limb(b, s, ("thigh", "shin", "foot"), JOINTS, [(s * p[0], *p[1:]) for p in leg], fur_along(leg, 256), 8, 4, start="hips")
+        b.rig = "foot_L" if s > 0 else "foot_R"
+        b.ball((s * .155, -.385, .1), (.08, .068, .1), "light", 8, 5)
+        b.ball((s * .155, -.443, .082), (.04, .02, .033), "pad", 7, 3)               # toe beans
+        for x in (-.05, -.018, .018, .05):
+            z = .176 - abs(x) * .45
+            b.ball((s * .155 + x, -.412, z), (.022, .034, .029), "light", 6, 3)
+            b.ball((s * .155 + x, -.441, z - .004), (.012, .012, .015), "pad", 5, 3)
     neckwear(b, "red")
+    b.rig = "chest"                                                                    # a gold star on his collar, for Starsky
+    star = [(math.sin(math.tau * i / 10) * (.034 if i % 2 == 0 else .015), math.cos(math.tau * i / 10) * (.034 if i % 2 == 0 else .015)) for i in range(10)]
+    b.loft([[(x * k, y, .362 + z * k) for x, z in star] for y, k in ((-.11, 1), (-.166, 1), (-.176, .6))], "gold")
+    tail_path = [(.1, .06, .2, .052), (.17, .22, .36, .056), (.21, .35, .4, .06), (.23, .44, .31, .063), (.25, .47, .18, .06), (.28, .5, .09, .028)]
+    b.rig = chain(["hips", "tail_1", "tail_2", "tail_3"], [(.06, 0, .12), *TAIL.values(), (.28, .5, .09)], .07)
+    b.tube(tail_path, fur_along(tail_path, 384), 8, 3, up=(1, 0, 0))
+
+    head = Project(fur_head)
     for s in (1, -1):
         b.rig = ear_rig(s, .42, .56)
-        tip = [(s * .215, 0, .5, .085), (s * .238, 0, .565, .05)] if s > 0 else [(s * .215, 0, .5, .085), (s * .25, 0, .62, .016)]
-        head_tube(b, [(s * .16, 0, .36, .135), *tip], "tabby_dark", 5, 1, .55)
-        top = (s * .226, -.036, .535, .036) if s > 0 else (s * .238, -.02, .575, .01)
-        head_tube(b, [(s * .17, -.045, .4, .085), (s * .213, -.037, .5, .052), top], "pink", 5, 1, .45)
-    tail(b, lambda i, j: "tabby_dark" if i in (1, 3, 5) or i >= 7 else "tabby")
-    b.rig = "head"
-    head_ball(b, HEAD, (.31, .27, .27), 10, 7, skull)
-    head_ball(b, (0, -.255, .135), (.12, .1, .075), 7, 4)
+        nicked = s > 0
+        tip = [(s * .214, 0, .5, .088), (s * .236, 0, .56, .052)] if nicked else [(s * .214, 0, .5, .088), (s * .238, 0, .565, .052), (s * .252, 0, .625, .012)]
+        dark = 2 if nicked else 3
+        head_tube(b, [(s * .155, .005, .34, .145), *tip], lambda i, j: "dark" if i >= dark else "mid", 7, 2, .5)
+        top = (s * .226, -.038, .535, .034) if nicked else (s * .24, -.024, .58, .01)
+        head_tube(b, [(s * .168, -.05, .39, .088), (s * .212, -.043, .5, .054), top], "pink", 6, 1, .42)
+        for x, z, lean in ((.135, .4, .055), (.165, .385, .035)):                      # white fluff inside his ears
+            head_tube(b, [(s * x, -.075, z, .026), (s * (x + lean * .5), -.088, z + .055, .016), (s * (x + lean), -.08, z + .105, .004)], "pale", 4, 1, .6)
+        b.rig = "head"
+        for y, z, out, drop, w in ((-.02, .13, .04, .045, .075), (.04, .195, .034, .03, .07), (-.05, .065, .022, .055, .07)):   # fluffy cheeks
+            head_tube(b, [(s * .26, y, z, w), (s * (.31 + out * .4), y + .015, z - drop * .4, w * .62), (s * (.315 + out), y + .035, z - drop, .006)],
+                      "light" if z < .1 else "fur", 6, 1, .7)
+        b.ball(head_point((s * .046, -.292, .128)), Vector((.062, .062, .046)) * HEAD_SCALE, head, 9, 5)                   # whisker pads
+        b.ball(head_point((s * .127, -.212, .252)), Vector((.074, .05, .062)) * HEAD_SCALE, head, 12, 6)                    # eyes stand out a little
+        for k, (dz, up) in enumerate(((.012, .03), (-.002, 0), (-.016, -.035))):                                               # whiskers
+            root_at = (s * .085, -.325, .125 + dz)
+            b.tube([(*head_point(root_at), .0045), (*head_point((s * .21, -.345, .135 + dz + up * .8)), .0038),
+                    (*head_point((s * .345, -.3, .122 + dz + up * 1.7)), .0012)], "white", 3, 2)
+    b.ball(head_point((0, -.262, .07)), Vector((.066, .068, .042)) * HEAD_SCALE, head, 8, 4)                                   # chin
+    b.ball(head_point((0, -.34, .17)), Vector((.03, .024, .02)) * HEAD_SCALE, "nose", 7, 4,
+           lambda v: Vector((v.x * (1.1 if v.z > 0 else .62), v.y, v.z)))                                                       # nose
+    b.tube([(*head_point((0, -.2, .285)), .035), (*head_point((0, -.285, .225)), .034), (*head_point((0, -.325, .178)), .024)], head, 7, 2, .8, (1, 0, 0))
+    b.ball(head_point(HEAD), Vector((.305, .268, .268)) * HEAD_SCALE, head, 18, 11, skull)
     b.build("body", arm, c.material())
     return root
 
@@ -1470,7 +1646,7 @@ for i, (name, make) in enumerate(VEHICLES.items()):
 for i, (name, make) in enumerate(DRIVERS.items()):
     if ONLY and name not in ONLY: continue
     root = make()
-    export(root, "drivers", DRIVER_BUDGET)
+    export(root, "drivers", (3000, 7000) if name == "starsky" else DRIVER_BUDGET)    # he is the star: more detail
     root.location = (i * 1.0 - .3, 8, 0)
 props = Canvas("dc_props", 64)
 prop_material = props.material()

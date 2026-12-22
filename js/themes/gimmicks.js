@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Builder, COLORED } from '../builder.js?v=20261222-driftcoins';
-import * as S from '../shapes.js?v=20261222-driftcoins';
+import { Builder, COLORED } from '../builder.js?v=20261222-starsky2';
+import * as S from '../shapes.js?v=20261222-starsky2';
 
 // Moving things and toys that any track can ask for, whatever its theme:
 //   crossers:  [{ kind, at: [right, up] | point, count, speed, gap }]  animals or traffic going back and forth across the road

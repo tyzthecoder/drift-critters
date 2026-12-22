@@ -1,5 +1,5 @@
 import { MathUtils } from 'three';
-import { TUNING, wrapAngle } from './car.js?v=20261222-driftcoins';
+import { TUNING, wrapAngle } from './car.js?v=20261222-starsky2';
 
 const { clamp } = MathUtils;
 

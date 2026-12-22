@@ -180,4 +180,5 @@ test.html also runs in Node with a tiny fake `document`.
 - **Drift Challenge coins:** 1 coin for every 100 banked drift points (`DRIFT_POINTS_PER_COIN` in garage-economy.js), solo and in online drift battles.
 - **Zwip** replaced Pebble: 5,000 coins, best drift and handling. He keeps the id `otter`, so Pebble's old records now show his name.
 - **Starsky:** Biscuit variant modelled on the real cat, 7,500 coins, strong at everything. The worldwide leaderboard server may not know his id yet; then his times are only saved on your own computer.
+- Starsky has his own finer texture (`FurCanvas` in blender/models.py) and about 5,000 triangles: whiskers, nose, toe beans, star on his collar.
 - There are now 9 drivers and 8 places on the grid, so one driver sits out each race.

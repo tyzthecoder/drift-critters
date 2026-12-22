@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { damp, wrapAngle } from './car.js?v=20261222-driftcoins';
+import { damp, wrapAngle } from './car.js?v=20261222-starsky2';
 
 export const CAMERA = {
   distance: 4.6,      // metres behind the car
