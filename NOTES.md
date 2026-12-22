@@ -202,7 +202,9 @@ test.html also runs in Node with a tiny fake `document`.
 ## Consoles: white screens and lag (22 December 2026)
 
 - **js/graphics.js**: levels lowest, low, medium, high and auto (Settings > Graphics). Consoles and phones start on low. Auto steps down when frames are slow, after the browser drops the graphics, or when a race never got going last time. Pixel rows are capped, so a 4K TV no longer means 8 million pixels.
-- **White screen**: when the browser drops the graphics (`webglcontextlost`) the game says so and reloads by itself with lighter graphics, three times at most. The glow is skipped where it isn't supported.
+- **White screen**: when the browser drops the graphics (`webglcontextlost`) the game says so and reloads by itself with lighter graphics; the second time it comes back without WebGL. The glow is skipped where it isn't supported.
+- **No WebGL needed**: js/soft-renderer.js draws everything with the processor on a plain 2D canvas (numbers in `SOFT`). Used by itself when WebGL is missing, pretend (SwiftShader) or keeps crashing, or by hand in Settings > No WebGL mode, or with `?nowebgl`. Simpler look: 300 pixel rows, no shadows or glow; it lowers the rows itself when slow. No rain in Aviator Danger's storm. WebGL stays the first choice, as it uses the graphics chip.
+- Computers without a known gaming card start on medium the first time.
 - **js/ray-grid.js**: the camera's wall check looks at nearby triangles only. With script speed-ups switched off, City Scramble went from 84 ms a frame (live version) to 5 ms.
 - **js/old-browsers.js**: the whole game in one file, for browsers without import maps or when the three.js download is blocked. index.html picks it when needed (`?onefile` forces it). **Rebuild it after changing anything in js/**: `npm install --no-save esbuild three@0.187.0 && node tools/build-old-browsers.mjs`. A test fails if you forget.
 - B on a console controller no longer leaves the page.

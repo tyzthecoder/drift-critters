@@ -17,7 +17,8 @@ import { LAPS, POINTS, Race } from './race.js?v=20261222-maps';
 import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261222-maps';
 import { Lobby } from './online.js?v=20261222-maps';
 import { modeName,startSetup,roundStandings,nextCupSetup,cupOrder,driftOrder,driftPoints } from './online-modes.js?v=20261222-maps';
-import { Graphics, CHOICES } from './graphics.js?v=20261222-maps';
+import { Graphics, CHOICES, chip } from './graphics.js?v=20261222-maps';
+import { SoftRenderer } from './soft-renderer.js?v=20261222-maps';
 import { isConsole } from './input.js?v=20261222-maps';
 import { Sky, shadowQuality } from './sky.js?v=20261222-maps';
 import { CUPS, TRACKS } from './tracks.js?v=20261222-maps';
@@ -27,21 +28,40 @@ import * as ui from './ui.js?v=20261222-maps';
 const STEP = 1 / 60;
 const RACERS = 8;
 
-const canvas = document.getElementById('game');
+let canvas = document.getElementById('game');
 window.DRIFT_CRITTERS_STARTED = true; // the page can stop waiting for the game to load, see index.html
 const testing = new URLSearchParams(location.search).has('test');
 const weak = isConsole(navigator.userAgent) || (!!globalThis.matchMedia?.('(pointer: coarse)')?.matches && !globalThis.matchMedia?.('(pointer: fine)')?.matches);
 const graphics = new Graphics({ choice: ui.settings.graphics ?? 'auto', weak: weak && !testing, storage: testing ? null : localStorageOrNothing(), onChange: () => applyGraphics() });
 if (graphics.crashed && ui.settings.graphics) { ui.settings.graphics = 'auto'; ui.saveSettings(); }
 function localStorageOrNothing() { try { return localStorage; } catch { return null; } }
-let renderer;
-// smooth edges come from post.js on high graphics, so the canvas doesn't need its own as well
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: ui.settings.pixels !== true && !graphics.now.post, powerPreference: 'high-performance' }); }
-catch (error) {
-  document.querySelector('#loading h2').textContent = '3D graphics unavailable';
-  document.getElementById('tip').textContent = 'Drift Critters needs WebGL. Try a browser with hardware acceleration enabled, then reload.';
-  throw error;
+let renderer = null;
+// No WebGL: when the browser hasn't got it, only fakes it with the processor, lost it several times, or the player says so.
+const SOFT_KEY = 'drift-critters-no-webgl';
+const remembered = () => { try { return localStorage.getItem(SOFT_KEY); } catch { return null; } };
+const noWebgl = new URLSearchParams(location.search).has('nowebgl') || (!testing && remembered() === 'on');
+if (!noWebgl) {
+  // smooth edges come from post.js on high graphics, so the canvas doesn't need its own as well
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: ui.settings.pixels !== true && !graphics.now.post, powerPreference: 'high-performance' }); }
+  catch { renderer = null; }
+  if (renderer && !testing) {
+    const kind = chip(renderer.getContext());
+    if (kind === 'none' && remembered() !== 'off') { renderer.dispose(); renderer.forceContextLoss(); renderer = null; }
+    else if (kind !== 'strong') graphics.startAt('medium');
+  }
 }
+if (!renderer) {
+  const plain = canvas.cloneNode(); // a canvas that was ever used for WebGL can't be used for anything else
+  canvas.replaceWith(plain);
+  canvas = plain;
+  try { renderer = new SoftRenderer(canvas); graphics.soft = true; }
+  catch (error) {
+    document.querySelector('#loading h2').textContent = 'This browser can\'t draw the game';
+    document.getElementById('tip').textContent = 'Try another browser.';
+    throw error;
+  }
+}
+function setNoWebgl(on) { try { localStorage.setItem(SOFT_KEY, on ? 'on' : 'off'); } catch { /* private window */ } }
 const shadowsNow = () => graphics.shadows(shadowQuality(ui.settings.shadowQuality));
 renderer.shadowMap.enabled = shadowsNow() !== 'off';
 renderer.shadowMap.type = THREE.PCFShadowMap; // soft edges, see SHADOWS in sky.js
@@ -95,11 +115,12 @@ canvas.addEventListener('webglcontextlost', (event) => {
   let tries = 0;
   try { tries = +(sessionStorage.getItem('drift-critters-recoveries') ?? 0); sessionStorage.setItem('drift-critters-recoveries', tries + 1); } catch { /* private window */ }
   ui.show('loading');
-  document.querySelector('#loading h2').textContent = tries < 3 ? 'Graphics ran out of memory' : 'Graphics keep stopping';
-  document.getElementById('tip').textContent = tries < 3 ? 'Restarting with lighter graphics...' : 'Close other games and tabs, then open Drift Critters again.';
+  if (tries >= 1) setNoWebgl(true); // the second time: stop relying on it
+  document.querySelector('#loading h2').textContent = 'The graphics crashed';
+  document.getElementById('tip').textContent = tries < 1 ? 'Restarting with lighter graphics...' : 'Restarting without WebGL...';
   busy = true;
   sound.follow(null);
-  if (tries < 3) setTimeout(() => location.reload(), 1500);
+  if (tries < 4) setTimeout(() => location.reload(), 1200);
 });
 addEventListener('pagehide', () => graphics.running()); // left on purpose, not crashed
 
@@ -960,6 +981,7 @@ async function onlineAct(what) {
 // the menus in order, which depend on the mode: a Grand Prix picks a cup, the others a track
 const steps = () => ['title', 'mode', 'driver', 'vehicle', ui.settings.mode === 'gp' ? 'cup' : 'track'];
 function toggle(setting) {
+  if (setting === 'nowebgl') { setNoWebgl(!renderer.soft); location.reload(); return; }
   if (setting === 'graphics') {
     ui.settings.graphics = CHOICES[(CHOICES.indexOf(ui.settings.graphics ?? 'auto') + 1) % CHOICES.length];
     ui.saveSettings(); ui.refreshToggles();
@@ -1176,6 +1198,7 @@ function frame(now, draw = true) {
 }
 
 // for tweaking in the browser console, for example game.TUNING.driftGrip = 3
+for (const b of document.querySelectorAll('[data-do=nowebgl]')) b.textContent = `No WebGL mode: ${renderer.soft ? 'on' : 'off'}`;
 window.game = { graphics, TUNING, CAMERA, BOTS, renderer, camera, sound, settings: ui.settings, nameTag, lobby: () => online };
 // ?test stops the clock so automatic tests can step the game frame by frame: game.advance(seconds, drawLast)
 let fakeNow = 0;

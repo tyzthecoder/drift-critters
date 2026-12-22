@@ -62,6 +62,7 @@ export class Post {
 
   // can this browser draw into the kind of picture the glow needs? Some console browsers can't, and showed a white screen
   works(renderer) {
+    if (renderer.soft) return false;
     if (this.able !== undefined) return this.able;
     const gl = renderer.getContext();
     this.able = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
