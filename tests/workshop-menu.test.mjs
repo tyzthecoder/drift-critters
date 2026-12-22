@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+
+// Minimal DOM for the menu wiring; no graphics context is needed.
+class Element{
+  constructor(tag='div',id=''){this.tag=tag;this.id=id;this.children=[];this.dataset={};this.style={};this.attrs={};this.hidden=false;this.disabled=false;this.className='';this.classList={toggle(){}};}
+  append(...items){this.children.push(...items.filter(i=>i instanceof Element));}
+  prepend(...items){this.children.unshift(...items.filter(i=>i instanceof Element));}
+  replaceChildren(...items){this.children=[];this.append(...items);}
+  insertAdjacentHTML(){}
+  setAttribute(k,v){this.attrs[k]=String(v);}
+  matches(s){return s==='i'?this.tag==='i':s==='button'?this.tag==='button':s==='[aria-pressed=true]'?this.attrs['aria-pressed']==='true':s.startsWith('.')?this.className.split(' ').includes(s.slice(1)):false;}
+  querySelectorAll(s){return this.children.flatMap(c=>[...(c.matches(s)?[c]:[]),...c.querySelectorAll(s)]);}
+  querySelector(s){return this.querySelectorAll(s)[0]??null;}
+  focus(){if(globalThis.document.activeElement===this)return;globalThis.document.activeElement=this;this.onfocus?.();}
+  blur(){globalThis.document.activeElement=null;}
+  get offsetParent(){return this.hidden?null:{};}
+}
+const nodes=new Map();
+for(const m of html.matchAll(/<([a-z][\w-]*)\b[^>]*\bid="([^"]+)"[^>]*>/g)){nodes.set(m[2],new Element(m[1],m[2]));}
+const sections=[];
+for(const m of html.matchAll(/<section\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)){
+ const section=nodes.get(m[1]);sections.push(section);
+ for(const id of m[2].matchAll(/\bid="([^"]+)"/g))section.append(nodes.get(id[1]));
+}
+globalThis.document={activeElement:null,createElement:t=>new Element(t),getElementById:id=>nodes.get(id)??[...nodes.values()].flatMap(n=>n.children).find(n=>n.id===id)??null,querySelectorAll:s=>s==='.screen'?sections:[]};
+const storage=new Map([['drift-critters-garage-v1',JSON.stringify({earned:1000,owned:[],mods:{}})]]);
+globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
+globalThis.confirm=()=>true;
+const ui=await import('../js/ui.js');
+const el=id=>document.getElementById(id);
+const car=(box,id)=>el(box).children.find(c=>c.dataset.value===id);
+
+test('main-menu Garage owns all shopping controls, not race selection',()=>{
+ const section=id=>html.match(new RegExp('<section[^>]*id="'+id+'"[^>]*>([\\s\\S]*?)</section>'))[1];
+ assert.match(section('title'),/data-do="garage"/);
+ assert.match(section('garage'),/id="workshop"/);
+ assert.doesNotMatch(section('vehicle'),/id="workshop"|data-do="buyride"|data-do="resetmods"/);
+});
+test('shop selection, purchase, tune and reset do not alter the race loadout',()=>{
+ ui.buildMenus(()=>{},()=>{});
+ assert.equal(ui.settings.vehicle,'kart');
+ assert.equal(car('vehicle-cards','roadster').hidden,true);
+ assert.equal(car('online-vehicles','roadster').disabled,true);
+ ui.show('garage');
+ car('workshop-cards','roadster').onclick();
+ assert.equal(ui.previewChoice().vehicle.id,'roadster');
+ assert.equal(ui.chosen().vehicle.id,'kart');
+ assert.equal(el('ride-buy').disabled,false);
+ ui.workshopAction('buyride');
+ assert.equal(car('vehicle-cards','roadster').hidden,false);
+ assert.equal(car('online-vehicles','roadster').disabled,false);
+ assert.equal(el('garage-coins').textContent,'700 coins');
+ el('mod-drift').onclick();el('mod-drift').onclick();el('mod-drift').onclick();
+ assert.equal(el('workshop-slots').textContent,'3/3 installed');
+ assert.equal(el('mod-weight').disabled,true);
+ ui.workshopAction('resetmods');
+ assert.equal(el('garage-coins').textContent,'700 coins');
+ ui.show('vehicle');
+ assert.equal(ui.chosen().vehicle.id,'kart');
+ assert.equal(ui.previewChoice().vehicle.id,'kart');
+ assert.equal(el('garage').hidden,true);
+ car('vehicle-cards','roadster').onclick({detail:1});
+ assert.equal(ui.chosen().vehicle.id,'roadster');
+ ui.settings.mode='trial';
+ assert.deepEqual(ui.chosen().vehicle.stats,ui.chosen().tunedVehicle.stats);
+});

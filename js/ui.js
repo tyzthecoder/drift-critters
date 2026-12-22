@@ -32,6 +32,7 @@ export const PIXEL_SIZES = [{ name: 'chunky', lines: 240 }, { name: 'medium', li
 export const saveSettings = () => write('settings', settings);
 let career = loadCareer(), garage = loadGarage();
 let refreshWorkshopStats = () => {};
+let workshopRide = settings.vehicle;
 export const canRaceRide = () => ownsRide(garage,settings.vehicle);
 export const ownedRide = id => ownsRide(garage,id);
 export const stockMode = () => settings.mode === 'trial' || current === 'online';
@@ -41,12 +42,12 @@ export function awardRaceCoins(place) {
   garage=earn(garage,amount);saveGarage(garage);refreshWorkshop();return amount;
 }
 export function refreshWorkshop() {
-  const panel=$('workshop'), vehicle=VEHICLES.find(v=>v.id===settings.vehicle)??VEHICLES[0];
+  const panel=$('workshop'), vehicle=VEHICLES.find(v=>v.id===workshopRide)??VEHICLES[0];
   if(!panel)return;
   const balance=coins(garage), owned=ownsRide(garage,vehicle.id), list=upgrades(garage,vehicle.id), cost=upgradeCost(list.length);
-  $('garage-coins').textContent=balance.toLocaleString()+' coins';
+  $('garage-coins').textContent=$('menu-coins').textContent=balance.toLocaleString()+' coins';
   $('workshop-slots').textContent=list.length+'/3 installed';
-  $('workshop-note').textContent=stockMode()?'Stock stats in Time Trial and online. Installed upgrades apply to offline races.':'Spend up to three slots on this car. Reset for a full refund.';
+  $('workshop-note').textContent=owned?'Three upgrades per car. Reset for a full refund. Time Trial and online use stock stats.':'Finish single races and Grand Prix races to earn coins.';
   const buy=$('ride-buy');buy.hidden=owned;buy.disabled=owned||balance<vehicle.price;
   buy.textContent=owned?'Owned':`Unlock for ${vehicle.price} coins`;
   $('workshop-mods').hidden=!owned;
@@ -56,24 +57,32 @@ export function refreshWorkshop() {
     let button=$('mod-'+key);
     if(!button){
       button=make('button','mod-row');button.id='mod-'+key;button.type='button';
-      button.onclick=()=>{const next=buyUpgrade(garage,settings.vehicle,key);if(next)saveWorkshop(next);};
+      button.onclick=()=>{const next=buyUpgrade(garage,workshopRide,key);if(next)saveWorkshop(next);};
       $('mod-list').append(button);
     }
     const n=list.filter(k=>k===key).length;button.textContent=`${label} +${Math.round(UPGRADE_BOOST[key]*100)}% · ${n}/3`;
     button.disabled=!owned||cost===null||balance<cost;
   }
-  for(const card of $('vehicle-cards').children){
+  for(const card of $('workshop-cards').children){
     const ride=VEHICLES.find(v=>v.id===card.dataset.value);
     if(!ride)continue;
     const lock=card.querySelector('.ride-lock');if(lock)lock.textContent=ownsRide(garage,ride.id)?'Owned':ride.price+' coins · locked';
     card.classList.toggle('locked-ride',!ownsRide(garage,ride.id));
+    card.setAttribute('aria-pressed',ride.id===vehicle.id);
   }
-  for(const card of $('online-vehicles').children){card.disabled=!ownsRide(garage,card.dataset.value);}
-  $('vehicle-next').disabled=!owned;
+  for(const id of ['vehicle-cards','online-vehicles'])for(const card of $(id).children){
+    card.hidden=card.disabled=!ownsRide(garage,card.dataset.value);
+  }
+  $('vehicle-next').disabled=!canRaceRide();
+  const n=upgrades(garage,settings.vehicle).length;
+  $('race-tune-note').textContent=stockMode()?'Stock stats for ranked racing':n?`Workshop tune: ${n}/3 upgrades fitted`:'Tuning and new cars are available in Garage.';
+  const driver=DRIVERS.find(d=>d.id===settings.driver)??DRIVERS[0];
+  updateBars('workshop-bars',driver,tunedRide(vehicle,garage));
   $('career-coins').textContent=balance.toLocaleString()+' coins · earn more in races';
 }
 export function workshopAction(action){
-  const id=settings.vehicle;
+  if(current!=='garage')return;
+  const id=workshopRide;
   if(action==='buyride'){const result=buyRide(garage,id);if(result)saveWorkshop(result);}
   else if(action==='resetmods'&&upgrades(garage,id).length&&confirm('Reset all upgrades on this car for a full coin refund?'))saveWorkshop(resetUpgrades(garage,id));
 }
@@ -320,7 +329,7 @@ export function show(name) {
   if (name === 'loading') $('tip').textContent = `Tip: ${TIPS[Math.floor(Math.random() * TIPS.length)]}`;
   for (const section of document.querySelectorAll('.screen')) section.hidden = section.id !== name;
   current = name;
-  if(name==='online' && !canRaceRide()){settings.vehicle='kart';saveSettings();refreshWorkshopStats();}
+  if(['driver','vehicle','online'].includes(name) && !canRaceRide()){settings.vehicle='kart';saveSettings();refreshWorkshopStats();}
   document.activeElement?.blur();
   if (!name) return;
   const section = $(name);
@@ -333,7 +342,9 @@ export function show(name) {
     section.querySelector('.go').textContent = practice ? 'Start practice' : drift ? 'Start drift challenge' : trial ? 'Start time trial' : settings.mode === 'sprint' ? 'Start sprint' : 'Start race';
     refreshRecords();
   }
-  if (name === 'vehicle') {refreshPaints();refreshWorkshop();refreshWorkshopStats();}
+  if (name === 'vehicle') {refreshPaints();refreshWorkshopStats();}
+  if(name==='driver')refreshWorkshopStats();
+  if(name==='garage'){workshopRide=canRaceRide()?settings.vehicle:VEHICLES[0].id;refreshWorkshop();refreshWorkshopStats();}
   if(name==='online')refreshWorkshop();
   (section.querySelector('[aria-pressed=true]') ?? [...section.querySelectorAll('.go')].find(b => b.offsetParent && !b.disabled) ?? [...section.querySelectorAll('button')].find(b => b.offsetParent && !b.disabled))?.focus({ focusVisible: true });
 }
@@ -395,6 +406,22 @@ export const chosen = () => ({
   paint: paintFor(VEHICLES.find(v => v.id === settings.vehicle) ?? VEHICLES[0], settings.paint, career),
 });
 
+// A showroom selection is independent of the saved race loadout.
+export function previewChoice(){
+  const selection=chosen();
+  if(current!=='garage')return selection;
+  const vehicle=VEHICLES.find(v=>v.id===workshopRide)??VEHICLES[0];
+  return {...selection,vehicle,paint:vehicle.paint[0]};
+}
+
+function updateBars(id,driver,vehicle){
+  const bars=$(id), stats=statBars(driver,vehicle);
+  if(!bars.children.length)for(const {name} of stats){
+    const bar=make('div');bar.append(make('i'));bars.append(make('span','',name),bar);
+  }
+  stats.forEach(({value},i)=>{bars.querySelectorAll('i')[i].style.width=`${value*100}%`;});
+}
+
 export function refreshToggles() {
   for (const b of document.querySelectorAll('[data-do=pixels]')) b.textContent = `Pixel look: ${settings.pixels ? 'on' : 'off'}`;
   for (const b of document.querySelectorAll('[data-do=pixelsize]')) b.textContent = `Pixels: ${PIXEL_SIZES[settings.pixelSize ?? 2].name}`;
@@ -431,15 +458,7 @@ export function buildMenus(onDo, onChoice) {
     about.replaceChildren(make('b', '', driver.name), driver.about);
     $('garage-name').textContent = driver.name;
     $('garage-ride').textContent = vehicle.name;
-    for (const id of ['driver-bars', 'vehicle-bars', 'online-bars']) {
-      const bars = $(id);
-      if (!bars.children.length) for (const { name } of statBars(driver, vehicle)) {
-        const bar = make('div');
-        bar.append(make('i'));
-        bars.append(make('span', '', name), bar);
-      }
-      statBars(driver, id==='online-bars'?vehicle:tunedVehicle).forEach(({ value }, i) => { bars.querySelectorAll('i')[i].style.width = `${value * 100}%`; });
-    }
+    for(const id of ['driver-bars','vehicle-bars','online-bars'])updateBars(id,driver,id==='online-bars'?vehicle:tunedVehicle);
     refreshWorkshop();onChoice();
   };
   refreshWorkshopStats=changed;
@@ -451,7 +470,13 @@ export function buildMenus(onDo, onChoice) {
     b.append(image, make('span', 'driver-name', d.name));
   };
   cards('driver-cards', 'driver', DRIVERS, portrait, changed, next);
-  cards('vehicle-cards','vehicle',VEHICLES,(b,v)=>{card(b,v);b.append(make('small','ride-lock'));},changed,()=>{if(canRaceRide())next();});
+  if(!canRaceRide())settings.vehicle=VEHICLES[0].id;
+  cards('vehicle-cards','vehicle',VEHICLES,card,changed,next);
+  for(const ride of VEHICLES){
+    const b=make('button','card');b.dataset.value=ride.id;card(b,ride);b.append(make('small','ride-lock'));
+    const select=()=>{workshopRide=ride.id;refreshWorkshop();onChoice();};
+    b.onfocus=select;b.onclick=select;$('workshop-cards').append(b);
+  }
   // the same pickers in the online lobby (they share the saved choice with the menus above)
   cards('online-drivers', 'driver', DRIVERS, (b, d) => { b.append(d.name); }, changed, () => {});
   cards('online-vehicles', 'vehicle', VEHICLES, (b, { name }) => b.append(name), changed, () => {});
@@ -595,7 +620,7 @@ export function fillResults(race, newRecord, { mode = 'single', gp = null, newRa
   const section = $('results');
   const stats = race.stats;
   $('results-stats').textContent = stats ? `${stats.driftBoosts} drift boosts · ${stats.tricks} tricks · ${stats.rescues} rescues · ${Math.round(stats.topSpeed * (settings.mph ? 2.237 : 3.6))} ${settings.mph ? 'mph' : 'km/h'} top speed` : '';
-  $('results-coins').textContent = coinsEarned ? `+${coinsEarned} coins · spend in the workshop` : '';
+  $('results-coins').textContent = coinsEarned ? `+${coinsEarned} coins · spend in Garage` : '';
   $('results-unlocks').textContent = unlocks.length ? `Paint unlocked: ${unlocks.map(m => m.paint).join(', ')} · Equip on the ride screen` : '';
   section.dataset.mode = mode;
   $('results-world').hidden = mode !== 'trial';

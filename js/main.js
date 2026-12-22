@@ -18,7 +18,7 @@ import { Lobby } from './online.js';
 import { Sky } from './sky.js';
 import { CUPS, TRACKS } from './tracks.js?v=20261222-workshop';
 import { loadTrack } from './track.js?v=20261222-workshop';
-import * as ui from './ui.js?v=20261222-workshop';
+import * as ui from './ui.js?v=20261222-garage-menu';
 
 const STEP = 1 / 60;
 const RACERS = 8;
@@ -633,7 +633,7 @@ const studio = { scene: new THREE.Scene(), spot: new THREE.Group(), camera: new 
 }
 
 async function showChoice() {
-  const { driver, vehicle, paint } = ui.chosen();
+  const { driver, vehicle, paint } = ui.previewChoice();
   if (!driver || !vehicle) return;
   const key = JSON.stringify([driver.id, vehicle.id, ui.screen() === 'online' ? vehicle.paint[0] : paint]);
   if (studio.key === key && studio.view) { studio.wanted = Symbol('preview'); studio.pending = null; return; }
@@ -862,6 +862,8 @@ function act(what) {
   const at = steps().indexOf(ui.screen());
   sound.play('click', 0.6);
   if (what === 'play') { selectedWorldGhost=null; $('world-ghost-note').hidden=true;ui.show('mode'); }
+  else if (what === 'garage') { ui.show('garage'); showChoice(); }
+  else if (what === 'garageback') ui.show('title');
   else if (['buyride','resetmods'].includes(what)) ui.workshopAction(what);
   else if (what === 'career') { ui.refreshCareer(); ui.show('career'); }
   else if (what === 'careerback') ui.show('title');
@@ -953,6 +955,7 @@ const readInput = listen((action) => {
   else if (action === 'back' || action === 'pause') {
     if (menu === 'pause') setPaused(false);
     else if (menu === 'settings') act('done');
+    else if (menu === 'garage') act('garageback');
     else if (menu === 'career' || menu === 'trialboard') act('careerback');
     else if (steps().indexOf(menu) > 0) act('back');
   }
@@ -981,7 +984,7 @@ function frame(now, draw = true) {
     if (draw) drawPodium(dt);
     return;
   }
-  if (['driver', 'vehicle', 'online'].includes(ui.screen())) { // the turntable: your driver in your ride
+  if (['driver', 'vehicle', 'garage', 'online'].includes(ui.screen())) { // the turntable: your driver in your ride
     ui.updateHud(null);
     lines.draw(0, '#fff', dt);
     if (draw) drawStudio(dt, now / 1000);
