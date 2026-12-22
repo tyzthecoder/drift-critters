@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Track } from '../js/track.js';
+import { TRACKS } from '../js/tracks.js';
+import { Race } from '../js/race.js';
+import { DIFFICULTIES } from '../js/roster.js';
+
+const pen = new Proxy({}, {get: (_, k) => k === 'createRadialGradient' || k === 'createLinearGradient' ? () => ({addColorStop(){}}) : () => {}});
+globalThis.document ??= {createElement(){return {getContext(){return pen;}};}};
+const track = new Track(TRACKS.find(t => t.id === 'lakeside'));
+function raceAt(s) {
+  const race = new Race(track, [{player:true}], DIFFICULTIES[1]);
+  const r = race.player;
+  race.time = 10;
+  r.progress = s;
+  r.checkpoint = Math.floor(s / (track.length / track.checkpoints));
+  r.car.placeAt(track.main.point(s,0,0.3),track.main.sample(s).heading);
+  return race;
+}
+test('a real short grass crossing between Lakeside hairpin legs rejoins without a reset', () => {
+  const start = 676, end = 751, race = raceAt(start), r = race.player;
+  const a = track.main.point(start), b = track.main.point(end);
+  const steps = Math.ceil(a.distanceTo(b)/0.3), dt = 0.025;
+  r.car.velocity.set((b.x-a.x)/(steps*dt),0,(b.z-a.z)/(steps*dt));
+  for(let k=0;k<=steps;k++){
+    const p = a.clone().lerp(b,k/steps);
+    const ground = track.raycastDown(p.x,20,p.z,100);
+    r.car.position.set(p.x,ground.y+0.3,p.z);
+    r.car.surface = ground.surface;
+    race.follow(r,dt);
+  }
+  assert.ok(Math.abs(r.progress-end)<3, 'rejoined at '+r.progress);
+  assert.equal(race.stats.rescues,0);
+  assert.equal(r.lostFor,0);
+});
+test('teleporting across the same hairpin or to a remote road still cannot earn progress', () => {
+  for(const end of [751,400]){
+    const race = raceAt(676), r=race.player;
+    race.follow(r,1/60);
+    r.car.placeAt(track.main.point(end,0,0.3),0);
+    for(let k=0;k<130;k++)race.follow(r,1/60);
+    assert.ok(r.progress<=676);
+    assert.equal(race.stats.rescues,1);
+  }
+});
+test('all authored shortcuts retain connected progress through their full length and edges', () => {
+  for(const plan of TRACKS){
+    const t=plan.id==='lakeside'?track:new Track(plan), c=t.shortcut;
+    if(!c)continue;
+    for(const offset of [-c.half*0.8,0,c.half*0.8]){
+      let s=c.from-8;
+      for(let at=-8;at<=c.length+8;at+=0.5){
+        const p=at<0?t.main.point(c.from+at):at>c.length?t.main.point(c.to+at-c.length):c.point(at,offset);
+        const spot=t.locate(p.x,p.z,s);
+        assert.ok(spot?.ok,plan.id+' shortcut '+at+' offset '+offset);
+        s+=t.gap(s,spot.s);
+      }
+      assert.ok(Math.abs(t.gap(s,c.to+8))<2,plan.id+' exit');
+    }
+  }
+});

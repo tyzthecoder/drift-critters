@@ -380,7 +380,7 @@ export class Track extends World {
 
   // Where along the lap is (x, z)? `near` is the last known answer, so cutting across the map doesn't count.
   // Returns { s, d, off, ok } or null when far away from every road.
-  locate(x, z, near) {
+  locate(x, z, near, cut = null) {
     let best = null, honest = null;
     for (const { ribbon, i } of this.far.get(cellKey(x, z)) ?? NOTHING) {
       if (!ribbon.inside(i, x, z)) continue;
@@ -395,7 +395,15 @@ export class Track extends World {
         (off === than.off && (main !== than.main ? main : Math.abs(this.gap(near, s)) < Math.abs(this.gap(near, than.s))));
       const tx = a.tx, tz = a.tz; // which way this road runs here
       if (better(best)) best = { s, d, off, y, main, tx, tz, raised: !!(a.deck || a.bridge) };
-      if (better(honest) && Math.abs(this.gap(near, s)) < 45) honest = { s, d, off, y, main, tx, tz, raised: !!(a.deck || a.bridge) };
+      const delta = Math.abs(this.gap(near, s));
+      // A short ground-level corner cut may cross the projection of a tight hairpin.
+      // Only extend the normal window after actual off-road travel; never for distant
+      // track sections, raised roads, bridges or a player who simply teleports.
+      const past = cut ? this.gap(cut.start, s) : 0;
+      const rejoin = cut && !this.plan.floating && !a.deck && !a.bridge && !a.tunnel && !a.gap
+        && off <= 3 && cut.distance >= 12 && cut.distance <= 65
+        && delta <= 85 && past >= 0 && past <= Math.min(85, cut.distance * 2.2 + 10);
+      if (better(honest) && (delta < 45 || rejoin)) honest = { s, d, off, y, main, tx, tz, raised: !!(a.deck || a.bridge) };
     }
     if (!best) return null;
     // standing on a piece of road you shouldn't have reached yet is cheating, grass is just grass

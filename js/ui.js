@@ -163,7 +163,7 @@ export function refreshTrialBoard(track = boardTrack ?? settings.track) {
   $('trial-board-local').setAttribute('aria-pressed', String(!world));
   $('world-name-panel').hidden = !world;
   if (!world || !worldTrials.worldEnabled()) $('world-name-panel').open = world;
-  $('trial-board-description').textContent = world ? 'Worldwide · best three-lap time per racing profile' : 'Personal · top 10 three-lap runs on this device';
+  $('trial-board-description').textContent = world ? 'Worldwide · best three-lap time per nickname' : 'Personal · top 10 three-lap runs on this device';
   $('trial-board-name-head').hidden = !world;
   $('trial-board-replay-head').hidden = !world;
   $('trial-replay-status').textContent = '';

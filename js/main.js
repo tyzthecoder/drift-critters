@@ -12,13 +12,13 @@ import { CAMERA, ChaseCamera } from './camera.js';
 import { Haze, Particles, SkidMarks, SpeedLines } from './effects.js';
 import { listen } from './input.js?v=20261222-touch';
 import { loadModel } from './models.js?v=20261222-rig';
-import { LAPS, POINTS, Race } from './race.js';
+import { LAPS, POINTS, Race } from './race.js?v=20261222-shortcuts';
 import { combine, DIFFICULTIES, DRIVERS, VEHICLES } from './roster.js';
 import { Lobby } from './online.js';
 import { Sky } from './sky.js';
 import { CUPS, TRACKS } from './tracks.js';
-import { loadTrack } from './track.js';
-import * as ui from './ui.js?v=20261222-replays';
+import { loadTrack } from './track.js?v=20261222-shortcuts';
+import * as ui from './ui.js?v=20261222-shortcuts';
 
 const STEP = 1 / 60;
 const RACERS = 8;
@@ -563,7 +563,7 @@ function react() {
             completed.worldStatus = 'Submitting worldwide time…';
             const replay=encodeReplay(completed.recording.frames,you.finished);
             ui.submitWorldTrial(completed.worldTicket, {time:you.finished, laps:you.laps, rescues:race.stats.rescues, ...(replay?{replay}:{})}).then(result => {
-              completed.worldStatus = result.improved ? `Worldwide rank #${result.rank} · time submitted!${result.replaySaved?' · Replay saved':''}` : `Worldwide rank #${result.rank} · your best time still stands`;
+              completed.worldStatus = result.nickname_best_ms < result.best_ms ? `Worldwide rank #${result.rank} · faster time under this nickname still stands` : result.improved ? `Worldwide rank #${result.rank} · time submitted!${result.replaySaved?' · Replay saved':''}` : `Worldwide rank #${result.rank} · your best time still stands`;
             }).catch(() => { completed.worldStatus = 'Worldwide submission failed · personal time saved'; });
           }
         } else if (race.sprint) game.newRace = ui.submitSprint(race.track.id, you.finished);

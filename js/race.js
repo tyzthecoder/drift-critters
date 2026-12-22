@@ -157,8 +157,19 @@ export class Race {
       this.respawn(racer);
       return;
     }
-    const spot = track.locate(x, z, racer.progress);
-    if (spot?.ok && spot.y - y > (spot.raised ? 2.8 : FALL_DEPTH) && spot.off < 30) { // fell off a raised road
+    let spot = track.locate(x, z, racer.progress);
+    // Track the real distance travelled during a grass/sand/pavement excursion.
+    // This permits tight corner cuts, but not jumps to a distant section of the map.
+    const moved = racer.cutPosition ? Math.hypot(x - racer.cutPosition.x, z - racer.cutPosition.z) : 0;
+    racer.cutPosition = { x, z };
+    if (moved > car.speed * dt + 0.5 || track.plan.floating) racer.cornerCut = null;
+    else if (car.grounded && (car.surface === track.offroad || spot?.off > 0)) {
+      racer.cornerCut ??= { start: racer.progress, distance: 0 };
+      racer.cornerCut.distance += moved;
+    }
+    if (!spot?.ok && racer.cornerCut) spot = track.locate(x, z, racer.progress, racer.cornerCut);
+    if (spot?.ok && spot.off === 0 && car.surface !== track.offroad) racer.cornerCut = null;
+    if (spot?.ok && spot.y - y > (spot.raised ? 2.8 : FALL_DEPTH) && (spot.raised ? spot.off < 30 : spot.off === 0)) { // fell off a raised road
       racer.fallFor = (racer.fallFor ?? 0) + dt;
       if (racer.fallFor > FALL_TIME) {
         this.events.push({ type: 'fall', racer });
@@ -217,7 +228,7 @@ export class Race {
     const spots = [0, 2.2, -2.2, 4.4, -4.4].map((d) => track.main.point(s, d, 0.4));
     const free = spots.find((p) => this.cars.every((c) => c === racer.car || Math.hypot(c.position.x - p.x, c.position.z - p.z) > 2)) ?? spots[0];
     racer.car.placeAt(free, track.main.sample(s + 0.01).heading);
-    Object.assign(racer, { progress: s, lostFor: 0, stuckFor: 0, wrongFor: 0, fallFor: 0 });
+    Object.assign(racer, { progress: s, lostFor: 0, stuckFor: 0, wrongFor: 0, fallFor: 0, cornerCut: null, cutPosition: null });
     racer.bot.driftSide = 0;
     this.events.push({ type: 'respawn', racer });
   }
