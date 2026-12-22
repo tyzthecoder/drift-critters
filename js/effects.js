@@ -69,7 +69,7 @@ export class Particles {
           const power = Math.min(1.6, (car.boostExtra ?? 8) / 9);
           for (const side of [-0.22, 0.22]) {
             this.point.set(side + r() * 0.15, 0.42 + r() * 0.1, -1.05);
-            view.root.localToWorld(this.point);
+            view.rig.localToWorld(this.point);
             this.spawn(this.point, vx * 0.55 + r() * 2, 0.4 + Math.random(), vz * 0.55 + r() * 2, any(FLAMES), 0.12 + power * 0.07, 0.2 + power * 0.07, 0);
           }
         }
@@ -82,7 +82,7 @@ export class Particles {
     const color = power >= 13 ? SPARKS[3] : power >= 10 ? SPARKS[2] : SPARKS[1];
     for (let i = 0; i < 14; i++) {
       this.point.set(r() * 0.75, 0.35 + r() * 0.3, -1.05);
-      view.root.localToWorld(this.point);
+      view.rig.localToWorld(this.point);
       this.spawn(this.point, car.velocity.x * 0.2 - sin * (5 + Math.random() * 7) + r() * 3,
         0.4 + Math.random() * 1.8, car.velocity.z * 0.2 - cos * (5 + Math.random() * 7) + r() * 3,
         i % 3 ? color : FLAMES[0], 0.09 + Math.random() * 0.09, 0.36, 2);

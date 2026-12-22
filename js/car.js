@@ -50,7 +50,8 @@ export const TUNING = {
   boostAcceleration: 60,
 
   // tricks, starts and slipstream
-  trickAir: 0.3,         // seconds in the air before pressing drift does a trick
+  trickAir: 0.3,         // a jump must last this long (seconds) to count as a trick
+  trickEarly: 0.08,      // but you can press drift for it this soon after take-off
   trickSpeed: 8,         // boost when you land a trick
   trickTime: 0.8,
   rocketSpeed: 11,       // boost for a perfect rocket start
@@ -166,7 +167,8 @@ export class Car {
     this.boostLeft = 0;
     this.boostExtra = 0;
     this.airTime = 0;
-    this.trick = 0;
+    this.trick = 0;         // tricks done in this jump
+    this.trickLeft = 0;     // seconds until the running trick is finished
     this.spinLeft = 0;
     this.hazardCooldown = 0;
     this.padCooldown = 0;
@@ -216,7 +218,7 @@ export class Car {
     this.touchPads(world);
     world.affect?.(this, dt); // track gimmicks: sand pits pulling, side panels pushing...
     if (this.spinLeft > 0) input = SPINNING;
-    this.updateDriftState(input, dt);
+    this.updateDriftState(input, dt, world);
     this.updateEngine(input, dt);
     this.turn(dt);
     this.drive(input, dt);
@@ -249,7 +251,7 @@ export class Car {
         const x = cx * T.wheelX * cos + cz * T.wheelZ * sin;
         const z = -cx * T.wheelX * sin + cz * T.wheelZ * cos;
         const hit = world.raycastDown(p.x + x, p.y + RAY_UP, p.z + z, reach);
-        this.wheelTravel[i] = damp(this.wheelTravel[i], hit ? clamp(hit.y - p.y + (hit.normal.x * x + hit.normal.z * z) / hit.normal.y, -0.14, 0.14) : -0.1, 16, dt);
+        this.wheelTravel[i] = damp(this.wheelTravel[i], hit ? clamp(hit.y - p.y + (hit.normal.x * x + hit.normal.z * z) / hit.normal.y, -0.14, 0.14) : -0.1, hit && !this.grounded ? 1000 : 16, dt); // drooping wheels meet the road at once
         if (!hit) continue;
         hits++;
         const kind = SURFACES[hit.surface] ?? SURFACES.road;
@@ -305,15 +307,33 @@ export class Car {
     }
   }
 
-  updateDriftState(input, dt) {
+  // Seconds until touchdown when nothing changes: tricks are timed to finish just before it.
+  airLeft(world) {
+    let { x, y, z } = this.position, { x: vx, y: vy, z: vz } = this.velocity;
+    const h = 0.05;
+    for (let t = h; t < 3; t += h) {
+      const before = y;
+      vy -= TUNING.gravity * h;
+      x += vx * h; y += vy * h; z += vz * h;
+      if (vy < 0 && world.raycastDown(x, before + RAY_UP, z, before - y + RAY_UP)) return t;
+    }
+    return 3;
+  }
+
+  updateDriftState(input, dt, world) {
     const T = TUNING;
     const pressed = input.drift && !this.driftHeld;
     this.driftHeld = input.drift;
     this.keepTime -= dt;
     this.gripLeft = Math.max(0, this.gripLeft - dt);
-    if (pressed && !this.grounded && this.airTime > T.trickAir && !this.trick && this.hopTime <= 0) {
-      this.trick = 1;
-      this.events.push({ type: 'trick', power: 1 });
+    this.trickLeft = this.grounded ? 0 : Math.max(0, this.trickLeft - dt);
+    if (pressed && !this.grounded && this.airTime > T.trickEarly && !this.trickLeft && this.hopTime <= 0) {
+      const air = this.airLeft(world);
+      if (this.trick ? air > 0.35 : this.airTime + air > T.trickAir) { // a long jump has room for more than one; the landing boost stays the same
+        this.trick++;
+        this.trickLeft = trickTime(air);
+        this.events.push({ type: 'trick', power: 1, air, steer: input.steer });
+      }
     }
     if (pressed && this.grounded) {
       this.wantsDrift = true;
@@ -544,6 +564,37 @@ export function bump(a, b) {
   if (closing > 2) for (const car of [a, b]) car.events.push({ type: 'bump', power: closing });
 }
 
+// How long a trick takes with this much air left: always over before the wheels touch down.
+const trickTime = (air) => clamp(air - 0.04, 0.28, 0.78);
+
+// Every trick: turn(p, side) is how the whole kart moves (x, y, z angles; p goes 0..1 with a small wind-up below 0),
+// body(w, side, u) what the driver does meanwhile (w fades in and out, see DriverPose.update for the names).
+const TAU = Math.PI * 2, swing = (p) => Math.sin(p * Math.PI);
+export const TRICKS = {
+  barrel: { air: 0.42, turn: (p, side) => [0, 0, -side * TAU * p], // tucked in tight
+    body: (w, side) => ({ pitch: 0.5 * w, lift: -0.02 * w, headYaw: side * 0.5 * w, headPitch: 0.15 * w, knee: side * w }) },
+  backflip: { air: 0.48, turn: (p) => [-TAU * p, 0, 0], // thrown back, feet up, one paw in the air
+    body: (w, side) => ({ pitch: -0.5 * w, headPitch: -0.75 * w, kick: w, lift: 0.05 * w, hands: { [side > 0 ? 'L' : 'R']: [w, 'up'] } }) },
+  spin: { air: 0.36, turn: (p, side) => [0.16 * swing(p), side * TAU * p, side * 0.3 * swing(p)], // arms out like a plane
+    body: (w, side) => ({ pitch: -0.12 * w, roll: -side * 0.25 * w, lift: 0.09 * w, headPitch: 0, hands: { L: [w, 'wide'], R: [w, 'wide'] } }) },
+  corkscrew: { air: 0.55, turn: (p, side) => [-0.45 * swing(p), side * 0.6 * Math.sin(TAU * p), -side * TAU * p], // standing, one arm out
+    body: (w, side) => ({ pitch: 0.2 * w, roll: -side * 0.3 * w, lift: 0.14 * w, headYaw: side * 0.6 * w, hands: { [side > 0 ? 'L' : 'R']: [w, 'wide'] } }) },
+  tailwhip: { air: 0, turn: (p, side) => [0.1 * swing(p), side * 1.15 * swing(p), side * 0.5 * swing(p)], // kart kicked out sideways, paw reaching for the road
+    body: (w, side) => ({ roll: -side * 0.55 * w, slide: side * 0.06 * w, lift: 0.08 * w, headRoll: -side * 0.15 * w, headYaw: -side * 0.7 * w, knee: side * w, hands: { [side > 0 ? 'L' : 'R']: [w, 'down'] } }) },
+  showoff: { air: 0, turn: (p, side) => [-0.42 * swing(p), 0, side * 0.12 * swing(p)], // standing up, both fists in the air
+    body: (w) => ({ pitch: -0.22 * w, headPitch: -0.4 * w, lift: 0.17 * w, shift: 0.04 * w, hands: { L: [w, 'up'], R: [w, 'up'] } }) },
+};
+
+// Steering picks a barrel roll that way; otherwise the show changes every time, as big as the jump has room for.
+export function pickTrick({ air = 0.6, steer = 0 } = {}, last) {
+  const fits = Object.keys(TRICKS).filter((name) => name !== last && TRICKS[name].air <= air);
+  if (Math.abs(steer) > 0.4 && fits.includes('barrel')) return 'barrel';
+  const big = fits.filter((name) => TRICKS[name].air > 0 && name !== 'barrel');
+  const from = big.length ? big : fits;
+  return from[Math.floor(Math.random() * from.length)];
+}
+
+const smooth = THREE.MathUtils.smoothstep;
 const WHEEL_TILT = new THREE.Vector3(0, Math.cos(THREE.MathUtils.degToRad(48)), Math.sin(THREE.MathUtils.degToRad(48)));
 
 // Draws a Car: places the model, spins and steers the wheels, leans, bobs and squashes.
@@ -551,7 +602,9 @@ export class CarView {
   constructor(vehicle, driver) {
     this.root = new THREE.Group();
     this.chassis = new THREE.Group(); // everything except the wheels
-    this.root.add(this.chassis);
+    this.rig = new THREE.Group();     // the whole kart: tricks and leaning on two wheels happen here, the root stays on the physics
+    this.root.add(this.rig);
+    this.rig.add(this.chassis);
     this.wheels = [];
     const parts = [];
     vehicle.traverse((o) => { if (o.name && o !== vehicle) parts.push(o); });
@@ -559,7 +612,7 @@ export class CarView {
       if (part.name.startsWith('wheel_')) {
         part.rotation.order = 'YXZ';
         this.wheels.push({ part, front: part.name[6] === 'F', radius: Math.max(0.1, part.position.y), baseY: part.position.y, travel: 0, corner: (part.position.z >= 0 ? 0 : 2) + (part.position.x >= 0 ? 0 : 1) });
-        this.root.add(part);
+        this.rig.add(part);
       } else if (part.name === 'steering_wheel') {
         this.steeringWheel = part;
         this.chassis.add(part);
@@ -575,6 +628,12 @@ export class CarView {
     this.chassis.add(this.driver);
     this.pose = new DriverPose(driver, this.steeringWheel, this.driverSeat);
     this.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    const box = new THREE.Box3();
+    for (const part of [...this.wheels.map((w) => w.part), ...this.chassis.children]) if (part !== this.driver) box.expandByObject(part);
+    if (box.isEmpty()) box.set(new THREE.Vector3(-0.6, 0, -1), new THREE.Vector3(0.6, 0.7, 1));
+    this.corners = [];
+    for (const x of [box.min.x, box.max.x]) for (const y of [0, box.max.y]) for (const z of [box.min.z, box.max.z]) this.corners.push(new THREE.Vector3(x, y, z));
+    this.middle = new THREE.Vector3(0, box.max.y * 0.62, 0); // what a trick turns around
     this.squash = 0;
     this.squashSpeed = 0;
     this.lean = 0;
@@ -589,12 +648,26 @@ export class CarView {
     this.recoil = 0;
     this.recoilSpeed = 0;
     this.time = 0;
-    this.spin = 0;      // trick spin left, in turns
+    this.move = null;   // the running trick: { name, side, time, length }
+    this.drift = 0;     // -1..1, eased in and out of a drift
+    this.tight = 0.5;
+    this.fling = 0;     // the body being thrown sideways when a drift starts or ends
+    this.flingSpeed = 0;
+    this.tilt = 0;
+    this.air = 0;
+    this.fall = 0;
+    this.nose = 0;
+    this.push = 0;      // pressed back into the seat by a boost
+    this.headYaw = 0;
     this.cheerLeft = 0;
     this.flinchLeft = 0;
   }
 
-  trick() { this.spin = 1; this.squashSpeed = 0.7; }
+  trick(event = {}) {
+    const name = this.lastTrick = pickTrick(event, this.lastTrick);
+    this.move = { name, side: Math.sign(event.steer) || (Math.random() < 0.5 ? 1 : -1), time: 0, length: trickTime(event.air ?? 0.6) };
+    this.squashSpeed = 0.7;
+  }
   cheer() { this.cheerLeft = 0.6; }
   flinch() { this.flinchLeft = 0.4; }
 
@@ -638,11 +711,6 @@ export class CarView {
     this.root.position.lerpVectors(car.previousPosition, car.position, alpha);
     this.root.quaternion.slerpQuaternions(car.previousQuaternion, car.quaternion, alpha);
 
-    if (this.spin > 0) { // a full barrel roll for a trick
-      this.spin = Math.max(0, this.spin - dt / 0.5);
-      this.root.rotateZ((1 - this.spin) * Math.PI * 2 * (this.spinSide ?? 1));
-    } else this.spinSide = Math.random() < 0.5 ? 1 : -1;
-
     // Keep the display springs stable even when a frame takes 100 ms.
     const steps = Math.max(1, Math.ceil(dt * 120)), slice = dt / steps;
     for (let n = 0; n < steps; n++) {
@@ -650,6 +718,8 @@ export class CarView {
       this.squash += this.squashSpeed * slice;
       this.recoilSpeed += (-this.recoil * 180 - this.recoilSpeed * 16) * slice;
       this.recoil += this.recoilSpeed * slice;
+      this.flingSpeed += (-this.fling * 110 - this.flingSpeed * 13) * slice;
+      this.fling += this.flingSpeed * slice;
     }
     // The chassis is rigid; suspension travel, not scaling the entire model,
     // absorbs bumps. A planted seat keeps the driver's paws close to the wheel.
@@ -659,37 +729,94 @@ export class CarView {
     const mean = (travel[0] + travel[1] + travel[2] + travel[3]) * 0.25;
     this.heave = damp(this.heave, grounded ? clamp(mean * 0.38 + this.squash, -0.075, 0.045) : 0, 15, dt);
     this.chassis.position.y = this.heave;
-    // Exaggerated, speed-sensitive arcade poses: commit to the corner,
-    // push weight into the drift, then ease back to neutral.
-    const turn = clamp((car.steer + car.drifting * 0.6) * Math.max(.18, effort), -1.4, 1.4);
-    this.lean = damp(this.lean, turn, 6.5, dt);
-    const roll = clamp((car.sideLoad ?? 0) * 0.095 + (travel[0] + travel[2] - travel[1] - travel[3]) * 0.18, -0.15, 0.15);
+    // How hard are we cornering? Speed, steering and the slide angle all count.
+    const pace = clamp(car.speed / 30, 0, 1), side = Math.sign(car.drifting);
+    if (side !== (this.wasDrifting ?? 0)) { // weight is thrown the wrong way first, then the driver catches it
+      this.flingSpeed -= (side || -this.wasDrifting) * 3.2 * effort;
+      this.wasDrifting = side;
+    }
+    this.drift = damp(this.drift, side, side ? 7 : 5.5, dt);
+    if (side) this.tight = damp(this.tight, clamp((car.steer * side + 1) / 2, 0, 1), 8, dt);
+    const sliding = Math.abs(this.drift), angle = clamp(Math.abs(car.slip || 0.45) / 0.78, 0, 1);
+    const hard = smooth(Math.abs(car.steer), 0.5, 1) * pace;
+    const steering = car.steer * effort * (1 - sliding);
+    this.lean = damp(this.lean, clamp(car.steer * Math.max(0.18, effort) + car.drifting * 0.6 * effort, -1.4, 1.4), 6.5, dt);
+
+    // The kart rolls out of the corner and, when it really bites, lifts its inside wheels.
+    const roll = clamp((car.sideLoad ?? 0) * 0.13 + (travel[0] + travel[2] - travel[1] - travel[3]) * 0.18, -0.19, 0.19);
     this.bodyRoll = damp(this.bodyRoll, grounded ? roll : 0, 12, dt);
     this.chassis.rotation.z = this.bodyRoll;
     this.pitch = damp(this.pitch, clamp((car.longLoad ?? 0) * -0.07 + (travel[2] + travel[3] - travel[0] - travel[1]) * 0.18, -0.12, 0.12), 12, dt);
     this.chassis.rotation.x = this.pitch + clamp(this.recoil, -0.09, 0.09);
+    this.tilt = damp(this.tilt, grounded ? this.drift * effort * lerp(0.02, 0.15, this.tight * angle) + steering * hard * 0.05 : 0, 8, dt);
+
+    // In the air the nose follows the jump: up on the way up, down towards the landing.
+    const flying = !grounded && (car.airTime ?? 0) > 0.12;
+    this.fall = damp(this.fall, flying ? clamp(car.velocity?.y ?? 0, -14, 14) : 0, flying ? 9 : 16, dt);
+    this.air = damp(this.air, flying ? 1 : 0, flying ? 7 : 16, dt);
+    this.nose = damp(this.nose, flying ? clamp(-this.fall * 0.016, -0.16, 0.13) : 0, flying ? 6 : 16, dt);
+    this.push = damp(this.push, car.boostLeft > 0 && grounded ? 1 : 0, car.boostLeft > 0 ? 13 : 4, dt);
 
     this.cheerLeft = Math.max(0, this.cheerLeft - dt);
     this.flinchLeft = Math.max(0, this.flinchLeft - dt);
     const cheer = Math.sin(this.cheerLeft / 0.6 * Math.PI);
     const flinch = Math.sin(this.flinchLeft / 0.4 * Math.PI);
     this.driver.position.copy(this.driverSeat);
-    this.driverRoll = damp(this.driverRoll, clamp(-this.lean * 0.34 - this.bodyRoll * 0.55, -0.48, 0.48), 7, dt);
-    this.driverPitch = damp(this.driverPitch, clamp((car.longLoad ?? 0) * 0.075 - flinch * 0.23 + cheer * 0.13 - this.squash * 0.9, -0.24, 0.24), 10, dt);
-    this.driverYaw = damp(this.driverYaw, clamp(this.lean * 0.17, -.22, .22), 7, dt);
-    this.driver.rotation.set(this.driverPitch, this.driverYaw, this.driverRoll);
 
     this.wheelTurn = damp(this.wheelTurn, clamp(car.drifting ? car.steer * 0.35 - car.slip * 0.6 : car.steer * 0.42, -0.65, 0.65), 14, dt);
     this.handTurn = damp(this.handTurn, clamp(this.wheelTurn * 2.8, -1.38, 1.38), 11, dt);
     if (this.steeringWheel) this.steeringWheel.quaternion.setFromAxisAngle(WHEEL_TILT, this.handTurn);
-    this.pose.update(this.driver.quaternion);
+
+    // Three ways through a corner: normal steering leans in a little; a tight corner digs the shoulder in; a drift hangs the
+    // whole body off the inside of the kart, further the tighter it is, and swings back over the kart when steering out.
+    const inside = steering * lerp(0.4, 0.74, hard) + this.drift * effort * (lerp(0.14, 1.02, this.tight) + angle * 0.16);
+    const swung = damp(this.driverRoll, clamp(-inside - this.bodyRoll - this.tilt, -1.35, 1.35), 7.5, dt) - this.driverRoll;
+    this.driverRoll += clamp(swung, -7 * dt, 7 * dt); // a body has weight: even a full change of direction is a swing, not a snap
+    this.driverPitch = damp(this.driverPitch, clamp((car.longLoad ?? 0) * -0.13 + hard * 0.16 * (1 - sliding) + sliding * effort * 0.13 - this.push * 0.2
+      + this.air * clamp(-this.fall * 0.022, -0.2, 0.26) - flinch * 0.3 - this.squash * 2.6, -0.42, 0.5), 11, dt);
+    this.driverYaw = damp(this.driverYaw, clamp(steering * 0.26 + this.drift * effort * lerp(0.02, 0.3, this.tight), -0.4, 0.4), 7, dt);
+    // eyes go where the kart is going: into the corner, or out over the front wheel in a slide
+    this.headYaw = damp(this.headYaw, clamp(steering * 0.5 - (car.slip ?? 0) * sliding * 0.55, -0.6, 0.6), 8, dt);
+
+    const idle = grounded ? 1 - effort : 0;
+    const body = {
+      roll: this.driverRoll + this.fling, pitch: this.driverPitch + Math.sin(this.time * 1.9) * 0.014 * idle, yaw: this.driverYaw,
+      headRoll: this.driverRoll * 0.6 + this.fling * 1.5, headPitch: this.driverPitch * 0.35 + this.push * 0.05 - flinch * 0.2 - this.squash * 1.6,
+      headYaw: this.headYaw + Math.sin(this.time * 0.55) * 0.13 * idle,
+      slide: this.drift * effort * lerp(0, 0.17, this.tight) + steering * lerp(0.03, 0.07, hard),
+      lift: this.air * 0.05 + clamp(this.squash * 0.7, -0.06, 0.03) + sliding * effort * this.tight * 0.05,
+      shift: this.push * -0.02 + hard * 0.03, knee: this.drift * effort * lerp(0.25, 1, this.tight) + steering * hard * 0.45, kick: 0,
+      hands: cheer > 0 && !this.move ? { R: [cheer, 'up'] } : {}, pace, fall: this.fall, time: this.time,
+    };
+    const twist = [0, 0, 0];
+    if (this.move) {
+      const { move } = this, { turn, body: act } = TRICKS[move.name];
+      move.time += dt * (grounded ? 4 : 1); // touched down early: get it over with
+      const u = Math.min(1, move.time / move.length);
+      // a short wind-up the other way, then the whole move in one sweep that settles before the landing
+      const p = u < 0.14 ? -0.03 * swing(u / 0.14) : smooth(u, 0.14, 1);
+      turn(p, move.side).forEach((a, i) => { twist[i] = a; });
+      const w = smooth(u, 0, 0.24) * (1 - smooth(u, 0.74, 1));
+      for (const [key, value] of Object.entries(act(w, move.side))) body[key] = key === 'hands' ? value : value + (body[key] ?? 0) * (1 - w);
+      if (u === 1) this.move = null;
+    }
+    this.pose.update(body, dt);
+
+    // Everything turns around the middle of the kart and is then held up so nothing ever goes below the wheels.
+    this.rig.quaternion.setFromEuler(spun.set(twist[0] + this.nose, twist[1], twist[2] + this.tilt));
+    let low = this.pose.lowest(this.rig.quaternion, this.middle);
+    for (const corner of this.corners) low = Math.min(low, point.subVectors(corner, this.middle).applyQuaternion(this.rig.quaternion).y + this.middle.y);
+    this.rig.position.copy(this.middle).sub(point.copy(this.middle).applyQuaternion(this.rig.quaternion));
+    this.rig.position.y += Math.max(0, -low);
+
     for (const wheel of this.wheels) {
       const { part, front, radius, baseY, corner } = wheel;
-      wheel.travel = damp(wheel.travel, car.wheelTravel?.[corner] ?? 0, 18, dt);
+      const travel = car.wheelTravel?.[corner] ?? 0;
+      wheel.travel = damp(wheel.travel, travel, travel > wheel.travel ? 60 : 18, dt); // pushed up fast, sinks back softly
       part.position.y = baseY + wheel.travel;
       part.rotation.x = (part.rotation.x + (car.forwardSpeed ?? 0) / radius * dt) % (Math.PI * 2);
       if (front) part.rotation.y = this.wheelTurn;
     }
   }
 }
-
+const spun = new THREE.Euler(0, 0, 0, 'YXZ'), point = new THREE.Vector3();

@@ -10,14 +10,14 @@ import { CarView, TUNING } from './car.js';
 import { CAMERA, ChaseCamera } from './camera.js';
 import { Haze, Particles, SkidMarks, SpeedLines } from './effects.js';
 import { listen } from './input.js?v=20261221-controls';
-import { loadModel } from './models.js?v=20261221-fitted-cap';
+import { loadModel } from './models.js?v=20261222-rig';
 import { LAPS, POINTS, Race } from './race.js';
 import { combine, DIFFICULTIES, DRIVERS, VEHICLES } from './roster.js';
 import { Lobby } from './online.js';
 import { Sky } from './sky.js';
 import { CUPS, TRACKS } from './tracks.js';
 import { loadTrack } from './track.js';
-import * as ui from './ui.js?v=20261221-fitted-cap';
+import * as ui from './ui.js?v=20261222-rig';
 
 const STEP = 1 / 60;
 const RACERS = 8;
@@ -396,7 +396,7 @@ function react() {
       } else if (type === 'driftboost') {
         if (loud) ui.message(['', 'Blue boost!', 'Orange boost!', 'Purple boost!'][event.tier], 0.75);
       } else if (type === 'trick') {
-        racer.view.trick();
+        racer.view.trick(event);
         if (loud) { sound.play('trick', 0.7); sound.play('whoosh', 0.4, 1.5); }
       } else if (type === 'trickland') {
         racer.view.cheer();
