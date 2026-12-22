@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { Builder, COLORED, onMap, seeded, TUFTS } from './builder.js?v=20261222-starsky2';
-import { instancedProp } from './models.js?v=20261222-starsky2';
-import { THEMES } from './themes.js?v=20261222-starsky2';
-import { buildDecor } from './themes/decor.js?v=20261222-starsky2';
-import { buildGimmicks } from './themes/gimmicks.js?v=20261222-starsky2';
-import { buildScenery } from './themes/scenery.js?v=20261222-starsky2';
-import { TRACKS } from './tracks.js?v=20261222-starsky2';
+import { Builder, COLORED, onMap, seeded, TUFTS } from './builder.js?v=20261222-detail';
+import { instancedProp } from './models.js?v=20261222-detail';
+import { THEMES } from './themes.js?v=20261222-detail';
+import { buildDecor } from './themes/decor.js?v=20261222-detail';
+import { buildGimmicks } from './themes/gimmicks.js?v=20261222-detail';
+import { buildScenery } from './themes/scenery.js?v=20261222-detail';
+import { TRACKS } from './tracks.js?v=20261222-detail';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const UP = new THREE.Vector3(0, 1, 0);

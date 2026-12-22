@@ -37,7 +37,7 @@ test('both new low-poly assets have a complete moving car rig',()=>{
   assert.equal(glb.toString('ascii',0,4),'glTF');
   const json=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)));
   for(const name of ['body','seat','steering_wheel','wheel_FL','wheel_FR','wheel_RL','wheel_RR'])assert.ok(json.nodes.some(n=>n.name===name),id+' '+name);
-  assert.ok(json.meshes.reduce((n,m)=>n+m.primitives.reduce((s,p)=>s+json.accessors[p.indices].count/3,0),0)<2600);
+  assert.ok(json.meshes.reduce((n,m)=>n+m.primitives.reduce((s,p)=>s+json.accessors[p.indices].count/3,0),0)<15000);
  }
 });
 

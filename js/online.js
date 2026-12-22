@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
-import { VOTE_SECONDS, voteChoices, voteWinner } from './map-vote.js?v=20261222-starsky2';
-import { TUNING } from './car.js?v=20261222-starsky2';
+import { VOTE_SECONDS, voteChoices, voteWinner } from './map-vote.js?v=20261222-detail';
+import { TUNING } from './car.js?v=20261222-detail';
 
 // Online lobbies: one player hosts and gets a 4-letter code, friends join with it.
 // Browsers talk straight to each other with PeerJS (its free public server only introduces them).

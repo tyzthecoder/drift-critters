@@ -180,5 +180,11 @@ test.html also runs in Node with a tiny fake `document`.
 - **Drift Challenge coins:** 1 coin for every 100 banked drift points (`DRIFT_POINTS_PER_COIN` in garage-economy.js), solo and in online drift battles.
 - **Zwip** replaced Pebble: 5,000 coins, best drift and handling. He keeps the id `otter`, so Pebble's old records now show his name.
 - **Starsky:** Biscuit variant modelled on the real cat, 7,500 coins, strong at everything. The worldwide leaderboard server may not know his id yet; then his times are only saved on your own computer.
-- Starsky has his own finer texture (`FurCanvas` in blender/models.py) and about 5,000 triangles: whiskers, nose, toe beans, star on his collar.
 - There are now 9 drivers and 8 places on the grid, so one driver sits out each race.
+
+## Detail pass on every model (22 December 2026)
+- **Drivers** (blender/models.py): each has a painted 512 x 512 texture (`Fine`: fur, knitting, denim, checks, faces) and 4,000 to 9,000 triangles. `fine_body`, `cat_head` and `fine_human_head` are shared.
+- **Vehicles:** `trim_kart`, `trim_car` and so on add the numbers, mirrors, lights, exhausts, springs and vents. Wheels have tread, spokes and brake discs. Paint jobs still work: they recolour the same swatches.
+- **Props:** all eleven remade. Corners and gaps are shaded with baked vertex colours (`shade_corners`).
+- **Speed:** trees and props are split over map squares (`SQUARE` in js/models.js), so squares that are out of view or out of the shadow are not drawn.
+- Rebuild with `blender -b --python blender/models.py`, or only some with the environment variable `DRIFT_MODEL_EXPORT=cat,kart`.

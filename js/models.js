@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { COLORED } from './builder.js?v=20261222-starsky2';
-import { PROPS } from './props.js?v=20261222-starsky2';
-import { rimLight } from './shading.js?v=20261222-starsky2';
+import { COLORED } from './builder.js?v=20261222-detail';
+import { PROPS } from './props.js?v=20261222-detail';
+import { rimLight } from './shading.js?v=20261222-detail';
 
 const loader = new GLTFLoader();
 const files = new Map();     // path -> promise, so every file is fetched once
@@ -43,7 +43,7 @@ function retroMaterial(source, paint = {}) {
       map.colorSpace = THREE.SRGBColorSpace;
       map.magFilter = map.minFilter = THREE.NearestFilter;
     }
-    materials.set(key, rimLight(new THREE.MeshLambertMaterial({ name: source.name, map, flatShading: true })));
+    materials.set(key, rimLight(new THREE.MeshLambertMaterial({ name: source.name, map, flatShading: true, vertexColors: source.vertexColors })));
   }
   return materials.get(key);
 }
@@ -73,7 +73,7 @@ function placeholder(path) {
 // name is 'drivers/cat', 'vehicles/kart', 'props/pine'... Every call returns a fresh copy.
 const missing = new Set(); // asked for once and not there: don't ask the server again
 export async function loadModel(name, paint) {
-  const path = `models/${name}.glb${name.startsWith("drivers/") ? "?v=20261222-starsky2" : ""}`;
+  const path = `models/${name}.glb?v=20261222-detail`;
   if (missing.has(path)) return placeholder(path);
   if (!files.has(path)) files.set(path, loader.loadAsync(path));
   try {
@@ -105,16 +105,34 @@ function place(mesh, spot, i) {
 
 // Many copies of one prop, one draw call per colour scheme. spots: [{ x, y, z, turn, size, normal }]
 // paint: { swatch name: [colours] }, the first colours go together, then the second ones...
+// Spread over map squares, so a square full of trees that nobody is looking at isn't drawn at all.
+const SQUARE = 55; // metres
+function squares(spots) {
+  const found = new Map();
+  for (const spot of spots) {
+    const key = `${Math.floor(spot.x / SQUARE)},${Math.floor(spot.z / SQUARE)}`;
+    if (!found.has(key)) found.set(key, []);
+    found.get(key).push(spot);
+  }
+  return [...found.values()];
+}
+function bounds(mesh, spots) {
+  mesh.computeBoundingSphere();
+  if (spots.some((s) => s.breakable)) mesh.boundingSphere.radius += 14; // smashed bits fly off
+}
 export async function instancedProp(name, spots, paint = {}) {
   const schemes = name === 'round_tree' || name === 'bush' || name === 'pine' ? Math.max(1, ...Object.values(paint).map((c) => c.length)) : 1;
   const group = new THREE.Group();
   if (PROPS[name]) { // made in code, see props.js
-    const mesh = new THREE.InstancedMesh(PROPS[name](), COLORED, spots.length);
-    spots.forEach((spot, i) => place(mesh, spot, i));
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = !spots.some((s) => s.breakable);
-    group.add(mesh);
+    const shape = PROPS[name]();
+    for (const near of squares(spots)) {
+      const mesh = new THREE.InstancedMesh(shape, COLORED, near.length);
+      near.forEach((spot, i) => place(mesh, spot, i));
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      bounds(mesh, near);
+      group.add(mesh);
+    }
     return group;
   }
   for (let k = 0; k < schemes; k++) {
@@ -126,12 +144,14 @@ export async function instancedProp(name, spots, paint = {}) {
       model.position.set(mine[0].x, mine[0].y ?? 0, mine[0].z);
       return model;
     }
-    const mesh = new THREE.InstancedMesh(source.geometry, source.material, mine.length);
-    mine.forEach((spot, i) => place(mesh, spot, i));
-    if (mine.some((s) => s.breakable)) mesh.frustumCulled = false; // smashed bits fly off
-    mesh.castShadow = name !== 'boost_pad';
-    mesh.receiveShadow = true;
-    group.add(mesh);
+    for (const near of squares(mine)) {
+      const mesh = new THREE.InstancedMesh(source.geometry, source.material, near.length);
+      near.forEach((spot, i) => place(mesh, spot, i));
+      mesh.castShadow = name !== 'boost_pad';
+      mesh.receiveShadow = true;
+      bounds(mesh, near);
+      group.add(mesh);
+    }
   }
   return group;
 }

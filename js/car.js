@@ -1,5 +1,5 @@
-import { DriverPose } from './driver-pose.js?v=20261222-starsky2';
-import { Ragdoll } from './ragdoll.js?v=20261222-starsky2';
+import { DriverPose } from './driver-pose.js?v=20261222-detail';
+import { Ragdoll } from './ragdoll.js?v=20261222-detail';
 import * as THREE from 'three';
 
 // Every driving number lives here. Units are metres, seconds and radians.
@@ -636,6 +636,8 @@ export class CarView {
     this.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     const box = new THREE.Box3();
     for (const part of [...this.wheels.map((w) => w.part), ...this.chassis.children]) if (part !== this.driver) box.expandByObject(part);
+    const shell = this.chassis.getObjectByName('body'); // thin aerials and flags may brush the road in a trick, the rest may not
+    if (shell?.geometry) box.max.y = Math.max(0.5, shell.position.y + solidTop(shell.geometry));
     if (box.isEmpty()) box.set(new THREE.Vector3(-0.6, 0, -1), new THREE.Vector3(0.6, 0.7, 1));
     this.corners = [];
     for (const x of [box.min.x, box.max.x]) for (const y of [0, box.max.y]) for (const z of [box.min.z, box.max.z]) this.corners.push(new THREE.Vector3(x, y, z));
@@ -828,5 +830,11 @@ export class CarView {
       if (front) part.rotation.y = this.wheelTurn;
     }
   }
+}
+function solidTop(geometry) {
+  return geometry.userData.solidTop ??= (() => {
+    const at = geometry.attributes.position, heights = Array.from({ length: at.count }, (_, i) => at.getY(i)).sort((a, b) => a - b);
+    return heights[Math.floor((heights.length - 1) * 0.985)];
+  })();
 }
 const spun = new THREE.Euler(0, 0, 0, 'YXZ'), point = new THREE.Vector3();

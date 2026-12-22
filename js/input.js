@@ -1,4 +1,4 @@
-import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261222-starsky2';
+import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261222-detail';
 const KEYS = {
   up: ['KeyW', 'ArrowUp'],
   down: ['KeyS', 'ArrowDown'],

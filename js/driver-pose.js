@@ -162,7 +162,7 @@ export class DriverPose {
     if (!this.skeleton) return Infinity;
     const { head, hand_L, hand_R } = this.bones;
     spot.set(0, .2, 0).applyQuaternion(head.quaternion).add(head.position);
-    return Math.min(this.height(spot, q, middle) - .47, this.height(hand_L.position, q, middle) - .12, this.height(hand_R.position, q, middle) - .12);
+    return Math.min(this.height(spot, q, middle) - .50, this.height(hand_L.position, q, middle) - .14, this.height(hand_R.position, q, middle) - .14);
   }
   height(point, q, middle) { return to.copy(point).add(this.seat).sub(middle).applyQuaternion(q).y + middle.y; }
 
