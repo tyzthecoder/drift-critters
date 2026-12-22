@@ -59,3 +59,21 @@ test('all authored shortcuts retain connected progress through their full length
     }
   }
 });
+
+test('Lakeside left bend has a clear dry barrier opening, with the rest of the rail and bridge intact', () => {
+  for(const s of [513,516,519]){
+    for(let d=-track.main.edge-6;d<=-track.main.edge+0.5;d+=0.25){
+      const p=track.main.point(s,d);
+      const ground=track.raycastDown(p.x,10,p.z,30);
+      assert.ok(ground.y>track.water+0.2);
+      p.y=ground.y+0.35;
+      assert.equal(track.pushOut(p,0.8),null,'blocked gap at '+s+' '+d);
+    }
+  }
+  assert.ok(!track.spots.chevron_l.some(p=>track.barrierGap(track.main.nearest(p),-1)));
+  for(const s of [533,548,580]){
+    const offset=track.main.sample(s).bridge?track.main.half+0.5:track.main.edge+1.6;
+    const p=track.main.point(s,-offset+0.3,0.3);
+    assert.ok(track.pushOut(p,0.8),'missing protective wall at '+s);
+  }
+});

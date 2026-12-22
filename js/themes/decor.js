@@ -45,7 +45,7 @@ export function buildDecor(track) {
     if (turn >= DECOR.cornerTurn && !track.plan.floating) {
       const s0 = i * main.step, s1 = j * main.step, outside = -side; // the outside of a left turn is on the right
       for (let s = s0 - 6; s < (s0 + s1) / 2 + 4; s += DECOR.signGap) {
-        if (!flat(s)) continue;
+        if (!flat(s) || track.barrierGap(s, outside)) continue;
         const at = main.point(s, outside * (main.edge + DECOR.signOut));
         if (!clear(at.x, at.z, DECOR.signOut - 0.6)) continue;
         const here = main.sample(s);

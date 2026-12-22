@@ -16,8 +16,8 @@ import { LAPS, POINTS, Race } from './race.js?v=20261222-shortcuts';
 import { combine, DIFFICULTIES, DRIVERS, VEHICLES } from './roster.js';
 import { Lobby } from './online.js';
 import { Sky } from './sky.js';
-import { CUPS, TRACKS } from './tracks.js';
-import { loadTrack } from './track.js?v=20261222-shortcuts';
+import { CUPS, TRACKS } from './tracks.js?v=20261222-lakeside-gap';
+import { loadTrack } from './track.js?v=20261222-lakeside-gap';
 import * as ui from './ui.js?v=20261222-shortcuts';
 
 const STEP = 1 / 60;

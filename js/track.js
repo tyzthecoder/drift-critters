@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { Builder, COLORED, onMap, seeded, TUFTS } from './builder.js';
 import { instancedProp } from './models.js';
 import { THEMES } from './themes.js';
-import { buildDecor } from './themes/decor.js';
+import { buildDecor } from './themes/decor.js?v=20261222-lakeside-gap';
 import { buildGimmicks } from './themes/gimmicks.js';
 import { buildScenery } from './themes/scenery.js';
-import { TRACKS } from './tracks.js';
+import { TRACKS } from './tracks.js?v=20261222-lakeside-gap';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -729,6 +729,15 @@ export class Track extends World {
     }
   }
 
+  // Designer-specified openings on dry, ground-level road edges.
+  barrierGap(s, side) {
+    return (this.plan.barrierGaps ?? []).some(g => {
+      if (g.side !== side) return false;
+      const from = this.along(g.from), to = this.along(g.to);
+      return (s - from + this.length) % this.length < (to - from + this.length) % this.length;
+    });
+  }
+
   // walls on the outside of sharp turns, along bridges, and wherever the plan asks for one
   buildBarriers() {
     const { main, plan, look } = this;
@@ -769,6 +778,13 @@ export class Track extends World {
         const climbing = this.plan.flat && !this.plan.floating && [-3, 0, 3].some((k) => main.samples[(i + k + main.segments) % main.segments].y > this.groundY + RAMP_FENCE);
         const fenced = bridge || deck || climbing;
         if (!fenced && !grown[i]) continue;
+        if (!fenced && this.barrierGap((i + 0.5) * main.step, side)) {
+          const wet = plan.water !== undefined && [3, 6, 10].some(m => {
+            const p = main.point((i + 0.5) * main.step, side * (main.edge + m));
+            return this.groundHeight(p.x, p.z) < this.water + 0.2;
+          });
+          if (!wet) continue;
+        }
         const a = spot(i), b = spot(i + 1, i); // both ends the same distance out; a short piece joins it to the next one
         if (!fenced && (blocked(a) || blocked(b) || mouthOpen[i])) continue;
         if (fenced && mouthOpen[i] && !deck && !bridge) continue;
