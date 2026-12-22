@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { Builder, COLORED } from '../builder.js?v=20261222-room';
-import * as S from '../shapes.js?v=20261222-room';
+import { Builder, COLORED } from '../builder.js?v=20261222-pick';
+import * as S from '../shapes.js?v=20261222-pick';
 
 // Moving things and toys that any track can ask for, whatever its theme:
 //   crossers:  [{ kind, at: [right, up] | point, count, speed, gap }]  animals going back and forth across the road
 //   buses:     { count, speed, from }                                 school buses doing their round in the left lane, the right one stays free
 //   windmills: [{ at: [right, up], height, blades: true }]            big turning windmills beside (or over) the road
-//   mushrooms: [{ at | point, offset, side }]                         bouncy mushrooms on the road that throw you up
+//   mushrooms: [{ at | point, offset, side }]                         squashy mushrooms on the road that shoot you forward
 export const GIMMICKS = {
   crossKnock: 0.4,     // share of speed lost when you hit something crossing
-  mushroomLift: 13,    // m/s straight up from a bouncy mushroom
-  mushroomBoost: 6,    // extra forward speed from it too
+  mushroomBoost: 13,   // extra forward speed from a mushroom: more than a boost pad gives
+  mushroomTime: 1.2,   // seconds it lasts
   mushroomRadius: 2.8, // metres from the middle: the cap (2 m) plus half a kart
   busSpeed: 8,         // metres a second, a good quarter of what you do
   busKnock: 0.25,      // share of speed lost against a bus
@@ -372,7 +372,7 @@ export function buildGimmicks(track) {
     track.animations.push((time) => { sails.rotation.z = time * GIMMICKS.windmillSpin; });
   }
 
-  // ---- bouncy mushrooms on the road
+  // ---- squashy mushrooms on the road
   const mushrooms = (plan.mushrooms ?? []).map((m) => {
     const s = track.along(m), p = main.point(s, m.side ?? 0, 0);
     const b = new Builder();
@@ -386,9 +386,9 @@ export function buildGimmicks(track) {
     }
     const mesh = b.mesh(COLORED);
     mesh.castShadow = true;
-    mesh.userData.moves = true; // only when somebody bounces on it
+    mesh.userData.moves = true; // only when somebody drives over it
     track.group.add(mesh);
-    return { p, mesh, squash: 0 };
+    return { p, mesh, squash: 0, on: new WeakSet() };
   });
   if (mushrooms.length) {
     track.mushrooms = mushrooms;
@@ -396,19 +396,18 @@ export function buildGimmicks(track) {
       if (!car.grounded) return;
       for (const m of mushrooms) {
         const dx = car.position.x - m.p.x, dz = car.position.z - m.p.z;
-        if (dx * dx + dz * dz > GIMMICKS.mushroomRadius ** 2 || Math.abs(car.position.y - m.p.y) > 1.5) continue;
-        car.position.y += 0.5;
-        car.velocity.y = GIMMICKS.mushroomLift;
-        car.grounded = false;
-        car.boost(GIMMICKS.mushroomBoost, 0.5);
-        car.events.push({ type: 'boost', power: GIMMICKS.mushroomBoost });
-        m.squash = 1;
+        if (dx * dx + dz * dz > GIMMICKS.mushroomRadius ** 2 || Math.abs(car.position.y - m.p.y) > 1.5) { m.on.delete(car); continue; }
+        m.squash = 1; // flat under your wheels
+        if (m.on.has(car)) return; // one boost for driving over it, not one every step
+        m.on.add(car);
+        car.boost(GIMMICKS.mushroomBoost, GIMMICKS.mushroomTime);
+        return;
       }
     });
     track.animations.push((time, dt) => {
       for (const m of mushrooms) {
         m.squash = Math.max(0, m.squash - dt * 3);
-        const k = 1 - Math.sin(m.squash * Math.PI) * 0.35;
+        const k = 1 - 0.85 * m.squash + Math.sin(m.squash * Math.PI * 3) * m.squash * 0.2; // springs back with a wobble
         m.mesh.scale.y = k;
         m.mesh.position.y = m.p.y * (1 - k);
       }

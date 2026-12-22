@@ -240,3 +240,6 @@ test.html also runs in Node with a tiny fake `document`.
 - Everything that moves by itself (buses, animals, windmills) is drawn at the exact moment between two physics steps (`shown` in frame(), main.js), so it is smooth above 60 Hz too.
 - Room: roads 3 m wider (Lakeside 1, Sakura Slide 2; Lakeside 15 at most, or its hairpin barrier blocks the grass corridor), karts drawn at KART_SIZE 0.88 in races, `bumpRadius` 0.7, wider grid, bots use more of the road and move over for a kart beside them (`beside`, `makeRoom` in BOTS). 8 bots bumped about 44% less on four maps.
 - Buses: `buses: { count, speed, from }` in a plan. They drive with the traffic in the left lane and never cross. The hit box is as big as the bus looks. Tuning: busSpeed, busKnock, busLane in GIMMICKS.
+- Menus: moving over a card only highlights it, a click / A / Enter picks it, and the same again goes on (`PICK_PAUSE` in ui.js). `ONE_PRESS` in main.js drops the second click when a console sends its own click as well as the A button.
+- Mushrooms (Mushroom Hollow) shoot you forward and keep you on the road: `mushroomBoost`, `mushroomTime` in GIMMICKS.
+- Left/right in menus never jumps to a button far above or below.

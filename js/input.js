@@ -1,4 +1,4 @@
-import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261222-room';
+import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261222-pick';
 const KEYS = {
   up: ['KeyW', 'ArrowUp'],
   down: ['KeyS', 'ArrowDown'],
@@ -48,6 +48,8 @@ export function listen(onAction, inMenu, touchRoot = null) {
     // Console browser navigation may synthesize arrows/Enter; a letter key proves a keyboard is present.
     if (keyboardInput && (!consoleDevice || /^Key[A-Z]$/.test(e.code))) { controls.use('keyboard'); touchUI.clear(); }
     held.add(e.code);
+    // a console may send arrow keys as well for the d-pad we already read ourselves: that moved two cards at a time
+    if (consoleDevice && controls.mode === 'gamepad' && controls.ready && e.code.startsWith('Arrow')) return;
     if (!e.repeat && ACTIONS[e.code]) onAction(ACTIONS[e.code]);
   });
   addEventListener('keyup', (e) => held.delete(e.code));

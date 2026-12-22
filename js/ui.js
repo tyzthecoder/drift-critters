@@ -1,16 +1,16 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { TUNING } from './car.js?v=20261222-room';
-import { TIER_COLORS } from './effects.js?v=20261222-room';
-import { LAPS, POINTS } from './race.js?v=20261222-room';
-import { driftOrder,driftPoints,cupOrder,roundStandings } from './online-modes.js?v=20261222-room';
-import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261222-room';
-import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261222-room';
-import { defaultAssist } from './assist.js?v=20261222-room';
-import { CUPS, TRACKS } from './tracks.js?v=20261222-room';
-import * as worldTrials from './world-trials.js?v=20261222-room';
-import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261222-room';
-import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261222-room';
-import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261222-room';
+import { TUNING } from './car.js?v=20261222-pick';
+import { TIER_COLORS } from './effects.js?v=20261222-pick';
+import { LAPS, POINTS } from './race.js?v=20261222-pick';
+import { driftOrder,driftPoints,cupOrder,roundStandings } from './online-modes.js?v=20261222-pick';
+import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261222-pick';
+import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261222-pick';
+import { defaultAssist } from './assist.js?v=20261222-pick';
+import { CUPS, TRACKS } from './tracks.js?v=20261222-pick';
+import * as worldTrials from './world-trials.js?v=20261222-pick';
+import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261222-pick';
+import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261222-pick';
+import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261222-pick';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -362,7 +362,7 @@ const TIPS = [
   'Cones, crates and fences go flying if you hit them, but they slow you down a bit.',
   'In Aviator Danger, the sharp path is faster but has no barriers.',
   'Sand pits pull you in: steer outwards to escape.',
-  'Bouncy mushrooms in Mushroom Hollow throw you up and give you a little boost.',
+  'Drive over the mushrooms in Mushroom Hollow for a big speed boost.',
   'Buses, cows and crabs don\'t stop for anybody. Go round them!',
   'In Time Trial your best run comes back as a see-through ghost to race.',
 ];
@@ -408,6 +408,7 @@ export function moveFocus(direction) {
   for (const b of buttons) {
     const [x, y] = center(b);
     const [ahead, aside] = { up: [fy - y, x - fx], down: [y - fy, x - fx], left: [fx - x, y - fy], right: [x - fx, y - fy] }[direction];
+    if (direction === 'left' || direction === 'right' ? Math.abs(aside) > ahead * 1.5 : false) continue; // that is a button above or below, not beside
     if (ahead < 5 || ahead + Math.abs(aside) * 2 >= score) continue;
     score = ahead + Math.abs(aside) * 2;
     best = b;
@@ -425,10 +426,13 @@ export function trackPicture(plan) {
   return `<svg viewBox="${(cx - half).toFixed(0)} ${(-cy - half).toFixed(0)} ${(half * 2).toFixed(0)} ${(half * 2).toFixed(0)}" aria-hidden="true">${dirt}<path d="M${line(plan.road, true)}Z"/></svg>`;
 }
 
-// A row of cards where one is chosen. Focusing a card chooses it, Enter on it goes on.
+// A row of cards where one is chosen. Moving over a card only highlights it: a click, A or Enter picks it.
+// The same again on the card that is already picked goes on, but not straight away: on consoles one press can arrive twice.
+const PICK_PAUSE = 400; // milliseconds
 function cards(id, key, list, fill, onChange, onNext) {
   const box = $(id);
   box.dataset.key = key;
+  let pickedAt = -Infinity;
   const choose = (value) => {
     settings[key] = value;
     for (const card of box.children) card.setAttribute('aria-pressed', card.dataset.value === value);
@@ -438,8 +442,11 @@ function cards(id, key, list, fill, onChange, onNext) {
     const card = make('button', 'card');
     card.dataset.value = item.id;
     fill(card, item);
-    card.onfocus = () => { if (settings[key] !== item.id) choose(item.id); };
-    card.onclick = (e) => { choose(item.id); if (e.detail === 0 || e.detail === 2) onNext(); }; // keyboard or double click
+    card.onclick = (e) => {
+      const again = settings[key] === item.id && performance.now() - pickedAt > PICK_PAUSE;
+      if (settings[key] !== item.id) { pickedAt = performance.now(); choose(item.id); }
+      if (e.detail === 2 || (e.detail === 0 && again)) onNext(); // double click, or a second press
+    };
     box.append(card);
   }
   if (!list.some((item) => item.id === settings[key])) settings[key] = list[0].id;
@@ -529,7 +536,7 @@ export function buildMenus(onDo, onChoice) {
   const next = () => onDo('next');
   const portrait = (b, d) => {
     const image = document.createElement('img');
-    image.src = `models/portraits/${d.id}.webp?v=20261222-room`;
+    image.src = `models/portraits/${d.id}.webp?v=20261222-pick`;
     image.alt = ''; image.draggable = false; image.decoding = 'async';
     b.append(image, make('span', 'driver-name', d.name), make('small', 'driver-price'));
   };
@@ -539,7 +546,7 @@ export function buildMenus(onDo, onChoice) {
   for(const ride of VEHICLES){
     const b=make('button','card');b.dataset.value=ride.id;if(ride.elite)b.classList.add('elite-ride');card(b,ride);b.append(make('small','ride-lock'));
     const select=()=>{workshopRide=ride.id;refreshWorkshop();onChoice();};
-    b.onfocus=select;b.onclick=select;$('workshop-cards').append(b);
+    b.onclick=select;$('workshop-cards').append(b);
   }
   // the same pickers in the online lobby (they share the saved choice with the menus above)
   cards('online-drivers', 'driver', DRIVERS, (b, d) => { b.append(d.name); }, changed, () => {});

@@ -511,7 +511,7 @@ const WINDMILL_MEADOWS = {
 };
 
 const MUSHROOM_HOLLOW = {
-  id: 'mushroom', name: 'Mushroom Hollow', blurb: 'A twilight forest with bouncy mushrooms', seed: 67, cup: 'grass',
+  id: 'mushroom', name: 'Mushroom Hollow', blurb: 'A twilight forest with speed-boost mushrooms', seed: 67, cup: 'grass',
   scenery: { toadstools: 40, glowshrooms: 90 },
   width: 16,
   hills: 2,
