@@ -5,7 +5,7 @@ import { DriftScore } from './drift-score.js';
 export const LAPS = 3;
 export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1]; // per finishing place, in a Grand Prix
 const COUNTDOWN = 3;        // seconds of 3, 2, 1
-const LOST_TIME = 2;        // seconds off the map (or on the wrong piece of road) before you are put back
+const LOST_TIME = 2;        // rescue lost bots or a player falling off the floating track
 const FALL_DEPTH = 5;       // metres under the road that count as falling off it
 const FALL_TIME = 0.7;      // seconds of falling before you are carried back
 const RESCUE_TIME = 1.4;    // seconds hanging under the rescue balloon
@@ -182,9 +182,19 @@ export class Race {
     if (spot?.ok) {
       racer.progress += track.gap(racer.progress, spot.s);
       racer.lostFor = 0;
-    } else if ((racer.lostFor += dt) > LOST_TIME) {
-      this.respawn(racer);
-      return;
+    } else {
+      racer.lostFor += dt;
+      // Human drivers can explore dry land indefinitely. Lost progress is frozen
+      // until they rejoin a valid section, so a long track skip never earns a lap.
+      const fallingOffSky = track.plan.floating && (!car.grounded || y < track.groundY + 5);
+      if (racer.lostFor > LOST_TIME && (racer.autopilot || fallingOffSky)) {
+        this.respawn(racer);
+        return;
+      }
+      if (!racer.autopilot) {
+        racer.wrongFor = 0;
+        return;
+      }
     }
 
     const step = track.length / track.checkpoints;

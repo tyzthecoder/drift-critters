@@ -39,7 +39,10 @@ test('teleporting across the same hairpin or to a remote road still cannot earn 
     race.follow(r,1/60);
     r.car.placeAt(track.main.point(end,0,0.3),0);
     for(let k=0;k<130;k++)race.follow(r,1/60);
-    assert.ok(r.progress<=676);
+    assert.ok(r.progress<=676.01, "progress "+r.progress);
+    assert.equal(race.stats.rescues,0);
+    assert.equal(r.laps.length,0);
+    race.respawn(r);
     assert.equal(race.stats.rescues,1);
   }
 });
@@ -85,4 +88,30 @@ test('Lakeside shortcut flags and both collision posts are removed without affec
   assert.equal(old.shortcut.length,track.shortcut.length);
   assert.equal(old.shortcut.span,track.shortcut.span);
   assert.ok(TRACKS.filter(t=>t.id!=='lakeside').every(t=>t.shortcut?.flags!==false));
+});
+
+test('off-map dry grass never auto-resets a human, and valid track resumes lap progress', () => {
+  const race=raceAt(200), r=race.player;
+  race.follow(r,1/60);
+  r.car.position.set(250,track.groundHeight(250,250)+0.3,250);
+  r.car.surface=track.offroad;
+  for(let i=0;i<1200;i++)race.follow(r,1/60);
+  assert.equal(race.stats.rescues,0);
+  assert.ok(Math.abs(r.progress-200)<0.01);
+  assert.ok(r.lostFor>19);
+  r.car.placeAt(track.main.point(205,0,0.3),track.main.sample(205).heading);
+  race.follow(r,1/60);
+  assert.ok(r.progress>203&&r.progress<207);
+  assert.equal(r.lostFor,0);
+});
+test('lost bots and players in water still recover', () => {
+  const botRace=raceAt(200), b=botRace.player;
+  b.autopilot=true;
+  b.car.position.set(250,track.groundHeight(250,250)+0.3,250);
+  for(let i=0;i<130;i++)botRace.follow(b,1/60);
+  assert.equal(botRace.stats.rescues,1);
+  const race=raceAt(200), r=race.player;
+  r.car.position.y=track.water-1;
+  race.follow(r,1/60);
+  assert.equal(race.stats.rescues,1);
 });

@@ -12,7 +12,7 @@ import { CAMERA, ChaseCamera } from './camera.js';
 import { Haze, Particles, SkidMarks, SpeedLines } from './effects.js';
 import { listen } from './input.js?v=20261222-touch';
 import { loadModel } from './models.js?v=20261222-rig';
-import { LAPS, POINTS, Race } from './race.js?v=20261222-shortcuts';
+import { LAPS, POINTS, Race } from './race.js?v=20261222-free-roam';
 import { combine, DIFFICULTIES, DRIVERS, VEHICLES } from './roster.js';
 import { Lobby } from './online.js';
 import { Sky } from './sky.js';
@@ -582,7 +582,6 @@ function react() {
   if (you.car.tier > game.tier) sound.play('ting', 0.55, [1, 1, 1.26, 1.5][you.car.tier]); // a rising ting per tier
   game.tier = you.car.tier;
   if (you.wrongFor > 1 && you.finished === null) ui.message('Wrong way!', 0.3);
-  else if (you.lostFor > 0.6) ui.message('Back to the road!', 0.3);
   if (race.time > resultsAt && !['results', 'loading'].includes(ui.screen())) {
     if (game.online && spectatorCandidates(race).length) spectate();
     else showResults();
