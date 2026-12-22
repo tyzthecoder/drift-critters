@@ -147,7 +147,7 @@ test.html also runs in Node with a tiny fake `document`.
   curly tumbleweed, lumpy boulder, crab with eye stalks and claws. Mummy in `themes/desert.js` remade (ridged bandages, legs, glowing eyes), and every third
   walker in the pyramid is now a skeleton (`skeletonGeometry`) - same hit size as a mummy.
 - Skeleton driver (blender/models.py): open ribcage over a dark core, knobbly spine, thin bones with knees and
-  elbows, bony hands, boots and a grape scarf. It has its own triangle budget (`DRIVER_BUDGET`, up to 1700).
+  elbows, bony hands, boots and a grape scarf. It has its own triangle budget (`DRIVER_BUDGET`).
 
 ## Screen sizes
 - Camera (`CAMERA.minWide`, `maxTall`, `narrowBack` in camera.js): narrow windows (4:3, phones upright) get a taller
@@ -164,3 +164,11 @@ test.html also runs in Node with a tiny fake `document`.
 - Time Trial Records has a direct track dropdown, personal-best summary and collapsible worldwide profile. The first ranked row is highlighted without implying it belongs to the local player. Publishing is still optional and aliases are recommended.
 - Settings > Export Save / Import Save transfers local career, unlocked paint progress, personal rankings/times, trophies, drift scores and preferences. Validated versioned JSON, best-record/highest-progress merge, confirmation and rollback on storage failure. No worldwide private identifier or nickname, online player name or ghost replay data is exported. Existing local ghosts are untouched. Fine is the default for new players; explicit saved pixel settings are preserved.
 - Tests: node --test tests/*.mjs covers input, portable saves and new view/effects checks; test.html covers 128 driving, track, career and records checks. Real hardware performance, live multiplayer and final visual playtesting still require a browser with WebGL.
+
+## Character and animation overhaul (December 2026)
+- Drivers are now skinned to a small skeleton (`JOINTS` in blender/models.py, still one mesh and one draw call each). `js/driver-pose.js` poses it: the torso is steered by angles, then arms and legs are solved so paws stay on the wheel and feet on the pedals. Tails, ears, scarves and hair trail on a spring.
+- Drifts and corners: three poses (normal steering, tight corner, drift) blended by speed, steering and slide angle. Drivers hang off the inside, throw a knee out and swing back when steering out; the kart lifts its inside wheels in a tight drift.
+- Tricks (`TRICKS` in car.js): barrel roll, backflip, spin, corkscrew, tailwhip and showoff each have their own pose, wind-up and settle. A trick is chosen and timed to fit the air that is left, turns around the middle of the kart and is held above the wheels, so nothing goes through the road any more (it went up to 1.6 m under). Long jumps fit several tricks; the landing boost is unchanged.
+- Models: hands with thumbs, cuffs, real shoes and proper hair for all, plus neckerchief (Biscuit), goggles (Waffles), dungarees and trucker cap (Rivet), hood and sneakers (Skate), sleep mask (Drowsy), chain and swept hair (Chad), diving mask and a now blue jersey (Pebble), longer scarf and fingers (Rattles). Portraits re-rendered with `blender/render_garage.py`.
+- Trick button counts from 0.08 s after takeoff. Online opponents and ghosts still do not show tricks: none are sent or recorded.
+- `node --test tests/*.mjs` checks grips, planted feet and ground clearance for every driver and trick. The tests that draw need `three` to be installed.
