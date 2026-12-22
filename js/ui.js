@@ -419,11 +419,10 @@ function updateBars(id,driver,vehicle){
   if(!bars.children.length)for(const {name} of stats){
     const bar=make('div');bar.append(make('i'));bars.append(make('span','',name),bar);
   }
-  bars.classList.toggle('has-overflow',stats.some(s=>s.overflow));
   stats.forEach(({value,overflow},i)=>{
     const fill=bars.querySelectorAll('i')[i], track=fill.parentElement;
-    fill.style.width=`${value*100}%`;
-    fill.style.background=overflow?`linear-gradient(to right,var(--teal) ${100/value}%,var(--yellow) ${100/value}%)`:'';
+    fill.style.width=`${Math.min(value,1)*100}%`;
+    fill.style.setProperty('--stat-excess',`${overflow ? (value-1)*100 : 0}%`);
     track?.classList.toggle('over-cap',overflow);
     fill.title=overflow?'Above the normal stock range':'';
   });

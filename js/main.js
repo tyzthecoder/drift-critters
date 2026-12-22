@@ -18,7 +18,7 @@ import { Lobby } from './online.js';
 import { Sky, shadowQuality } from './sky.js?v=20261222-lighting';
 import { CUPS, TRACKS } from './tracks.js?v=20261222-workshop';
 import { loadTrack } from './track.js?v=20261222-lighting';
-import * as ui from './ui.js?v=20261222-lighting';
+import * as ui from './ui.js?v=20261222-barspill';
 
 const STEP = 1 / 60;
 const RACERS = 8;

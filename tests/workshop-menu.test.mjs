@@ -5,8 +5,8 @@ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 
 // Minimal DOM for the menu wiring; no graphics context is needed.
 class Element{
-  constructor(tag='div',id=''){this.tag=tag;this.id=id;this.children=[];this.dataset={};this.style={};this.attrs={};this.hidden=false;this.disabled=false;this.className='';this.classList={toggle(){},add(){}};}
-  append(...items){this.children.push(...items.filter(i=>i instanceof Element));}
+  constructor(tag='div',id=''){this.tag=tag;this.id=id;this.children=[];this.dataset={};this.style={setProperty(k,v){this[k]=v;}};this.attrs={};this.hidden=false;this.disabled=false;this.className='';this.classList={toggle:(k,on)=>{const classes=new Set(this.className.split(' ').filter(Boolean));if(on)classes.add(k);else classes.delete(k);this.className=[...classes].join(' ');},add(){}};}
+  append(...items){for(const i of items.filter(i=>i instanceof Element)){i.parentElement=this;this.children.push(i);}}
   prepend(...items){this.children.unshift(...items.filter(i=>i instanceof Element));}
   replaceChildren(...items){this.children=[];this.append(...items);}
   insertAdjacentHTML(){}
@@ -75,5 +75,15 @@ test('elite car is shown in the Garage but remains hidden in race selection unti
  assert.equal(el('ride-buy').textContent,'Unlock for 10,000 coins');
  assert.equal(el('ride-buy').disabled,true);
  assert.equal(car('vehicle-cards','vortex').hidden,true);
- assert.ok(parseFloat(el('workshop-bars').querySelectorAll('i')[0].style.width)>100);
+ const fills=el('workshop-bars').querySelectorAll('i');
+ assert.equal(fills[0].style.width,'100%');
+ assert.ok(parseFloat(fills[0].style['--stat-excess'])>0);
+ assert.ok(parseFloat(fills[1].style['--stat-excess'])>0);
+ assert.ok(fills.slice(2).every(f=>f.style['--stat-excess']==='0%'));
+ assert.ok(fills[0].parentElement.className.includes('over-cap'));
+ car('workshop-cards','kart').onclick();
+ assert.ok(fills.every(f=>f.style['--stat-excess']==='0%' && !f.parentElement.className.includes('over-cap')));
+ const css=readFileSync(new URL('../style.css',import.meta.url),'utf8');
+ assert.doesNotMatch(css,/\.bars\.has-overflow[^{}]*\{[^}]*padding/);
+ assert.match(css,/\.bars \.over-cap i::after\{[^}]*left:100%/);
 });
