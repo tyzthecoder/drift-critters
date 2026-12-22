@@ -59,5 +59,20 @@ export function replaySample(frames, time, rate = REPLAY_RATE, duration = (frame
   const last=frames.length-1, i=Math.min(Math.floor(at), last), j=Math.min(i+1,last);
   // Last sample is the actual finish pose, even when the clock ends between samples.
   const fraction=j===last && j>i && duration>i/rate ? (t-i/rate)/(duration-i/rate) : at-i;
-  return {a:frames[i],b:frames[j],alpha:clamp(t===duration?1:fraction,0,1)};
+  return {a:frames[i],b:frames[j],i,j,alpha:clamp(t===duration?1:fraction,0,1)};
+}
+
+
+// Legacy recordings store the boost flag and the preceding drift charge.
+// Recover the release tier from that charge; new recordings store the active
+// tier directly while not drifting, within the same validated 20-byte format.
+export function replayBoostTier(frames, index, rate = REPLAY_RATE) {
+  const current = frames[index];
+  if (!current?.[10]) return 0;
+  for (let i=index;i>=Math.max(0,index-Math.ceil(rate*3));i--) {
+    const f=frames[i], tier=clamp(Math.round(f[14] || 0),0,3);
+    if (f[10] && !f[9] && tier) return tier;
+    if (!f[10]) return f[9] ? tier : 0;
+  }
+  return 0;
 }

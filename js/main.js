@@ -1,4 +1,4 @@
-import { encodeReplay, decodeReplay, replaySample, REPLAY_RATE } from './replay.js';
+import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261222-boostfx';
 import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261222-lighting';
 import * as THREE from 'three';
 import { Sound } from './audio.js';
@@ -6,19 +6,19 @@ import { MENU_MUSIC } from './music.js';
 import { garageViewport, turnStudio } from './garage.js';
 import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js?v=20261222-vortex';
 import { driftTargets } from './drift-score.js';
-import { BOTS } from './bots.js';
-import { CarView, TUNING } from './car.js';
-import { CAMERA, ChaseCamera } from './camera.js';
-import { Haze, Particles, SkidMarks, SpeedLines } from './effects.js';
+import { BOTS } from './bots.js?v=20261222-boostfx';
+import { CarView, TUNING } from './car.js?v=20261222-boostfx';
+import { CAMERA, ChaseCamera } from './camera.js?v=20261222-boostfx';
+import { Haze, Particles, SkidMarks, SpeedLines } from './effects.js?v=20261222-boostfx';
 import { listen } from './input.js?v=20261222-touch';
 import { loadModel } from './models.js?v=20261222-lighting';
-import { LAPS, POINTS, Race } from './race.js?v=20261222-lapfix';
+import { LAPS, POINTS, Race } from './race.js?v=20261222-boostfx';
 import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261222-vortex';
-import { Lobby } from './online.js';
+import { Lobby } from './online.js?v=20261222-boostfx';
 import { Sky, shadowQuality } from './sky.js?v=20261222-lighting';
 import { CUPS, TRACKS } from './tracks.js?v=20261222-workshop';
 import { loadTrack } from './track.js?v=20261222-cityrails';
-import * as ui from './ui.js?v=20261222-onlinecoins';
+import * as ui from './ui.js?v=20261222-boostfx';
 
 const STEP = 1 / 60;
 const RACERS = 8;
@@ -217,29 +217,34 @@ async function makeGhost(trackId) {
     o.material = [o.material].flat().map((m) => Object.assign(m.clone(), { transparent: true, opacity: GHOST.opacity, depthWrite: false }));
     if (o.material.length === 1) o.material = o.material[0];
   });
-  const car = { previousPosition: new THREE.Vector3(), position: new THREE.Vector3(), previousQuaternion: new THREE.Quaternion(), quaternion: new THREE.Quaternion(), speed: 0, steer: 0, drifting: 0, slip: 0, forwardSpeed: 0 };
-  return { view, car, frames: saved.frames, time: saved.time, rate: saved.rate ?? GHOST.rate };
+  const car = { previousPosition: new THREE.Vector3(), position: new THREE.Vector3(), previousQuaternion: new THREE.Quaternion(), quaternion: new THREE.Quaternion(), speed: 0, steer: 0, drifting: 0, slip: 0, forwardSpeed: 0, velocity:new THREE.Vector3(), surface:'road', rough:0 };
+  return { view, car, ghost:true, frames: saved.frames, time: saved.time, rate: saved.rate ?? GHOST.rate };
 }
 function record(race) {
   const rec = game.recording;
   if (!rec || race.time < 0 || rec.complete) return;
   const finished = race.player.finished !== null;
   if (!finished && race.time * GHOST.rate < rec.frames.length) return;
-  const { position: p, quaternion: q, steer, speed, drifting, boostLeft, slip, grounded, carryLeft, tier } = race.player.car;
+  const { position: p, quaternion: q, steer, speed, drifting, boostLeft, slip, grounded, carryLeft, tier, boostTier } = race.player.car;
   const r = (v, k = 100) => Math.round(v * k) / k;
   rec.frames.push([r(p.x), r(p.y), r(p.z), r(q.x, 1000), r(q.y, 1000), r(q.z, 1000), r(q.w, 1000), r(steer), r(speed, 10), Math.sign(drifting),
-    boostLeft > 0 ? 1 : 0, r(slip || 0), grounded ? 1 : 0, carryLeft > 0 ? 1 : 0, tier || 0]);
+    boostLeft > 0 ? 1 : 0, r(slip || 0), grounded ? 1 : 0, carryLeft > 0 ? 1 : 0, drifting ? tier || 0 : boostLeft > 0 ? boostTier || 0 : 0]);
   if (finished) rec.complete = true;
 }
 function applyReplayPose(subject, time, dt) {
-  const {a,b,alpha} = replaySample(subject.frames,time,subject.rate,subject.time), { car, view } = subject;
+  const {a,b,i,j,alpha} = replaySample(subject.frames,time,subject.rate,subject.time), { car, view } = subject;
   car.previousPosition.set(a[0],a[1],a[2]);
   car.position.set(b[0],b[1],b[2]);
   car.previousQuaternion.set(a[3],a[4],a[5],a[6]).normalize();
   car.quaternion.set(b[3],b[4],b[5],b[6]).normalize();
   const lerp = (i, fallback=0) => THREE.MathUtils.lerp(a[i] ?? fallback,b[i] ?? fallback,alpha);
-  const f=alpha<.5?a:b;
-  Object.assign(car,{steer:lerp(7),speed:lerp(8),forwardSpeed:lerp(8),drifting:f[9],boostLeft:f[10] ?? 0,slip:lerp(11),grounded:f[12]!==0,carryLeft:f[13] ?? 0,tier:f[14] ?? 0});
+  const f=alpha<.5?a:b, index=alpha<.5?i:j;
+  const wasBoosting=car.boostLeft>0;
+  Object.assign(car,{steer:lerp(7),speed:lerp(8),forwardSpeed:lerp(8),drifting:f[9],boostLeft:f[10] ?? 0,slip:lerp(11),grounded:f[12]!==0,carryLeft:f[13] ?? 0,tier:f[9] ? f[14] ?? 0 : 0});
+  car.boostTier=replayBoostTier(subject.frames,index,subject.rate);
+  car.boostExtra=TUNING.boostSpeed[car.boostTier-1] ?? 8;
+  car.velocity.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]).multiplyScalar(subject.rate);
+  subject.boostBegan=!wasBoosting && car.boostLeft>0;
   view.update(car,alpha,dt);
   // derive heading from interpolated orientation, not from movement across a drift
   const forward=subject.forward ??= new THREE.Vector3();
@@ -253,6 +258,7 @@ function moveGhost(race, dt) {
   if (!ghost) return;
   applyReplayPose(ghost,Math.max(0,race.time),dt);
   ghost.view.root.visible = race.time < ghost.time + 2;
+  if (race.time < 0 || race.time >= ghost.time) { ghost.car.boostLeft=0; ghost.car.drifting=0; ghost.boostBegan=false; }
 }
 
 // ---------------------------------------------------------------- worldwide replay spectator
@@ -276,12 +282,12 @@ async function openWorldReplay(id,trackId,action) {
     ui.show('loading');
     const driver=DRIVERS.find(d=>d.id===saved.driver),vehicle=VEHICLES.find(v=>v.id===saved.vehicle);
     const [track,view]=await Promise.all([loadTrack(trackId),makeView({driver,vehicle,paint:vehicle.paint[0]})]);
-    const sky=new Sky(track.look,track.lamps,ui.settings.shadowQuality), scene=new THREE.Scene();
-    scene.fog=sky.fog; scene.add(track.group,sky.group,view.root);
+    const sky=new Sky(track.look,track.lamps,ui.settings.shadowQuality), scene=new THREE.Scene(), particles=new Particles();
+    scene.fog=sky.fog; scene.add(track.group,sky.group,view.root,particles.mesh);
     const car={previousPosition:new THREE.Vector3(),position:new THREE.Vector3(),previousQuaternion:new THREE.Quaternion(),
       quaternion:new THREE.Quaternion(),stats:combine(driver,vehicle),topSpeed:TUNING.topSpeed*combine(driver,vehicle).topSpeed,
-      speed:0,heading:0,slip:0,steer:0,drifting:0,rough:0,surface:'road',grounded:true};
-    replayViewer={...saved,trackWorld:track,view,scene,sky,car,at:0,playing:true,speedIndex:2,cameraIndex:0,seeked:true};
+      speed:0,heading:0,slip:0,steer:0,drifting:0,rough:0,surface:'road',grounded:true,velocity:new THREE.Vector3()};
+    replayViewer={...saved,trackWorld:track,view,scene,sky,car,particles,at:0,playing:true,speedIndex:2,cameraIndex:0,seeked:true};
     $('replay-course').textContent=track.plan.name+' · Time Trial';
     $('replay-name').textContent=saved.nickname;
     $('replay-ride').textContent=driver.name+' · '+vehicle.name;
@@ -304,7 +310,7 @@ function chooseWorldGhost(saved) {
 }
 function disposeReplay() {
   if(!replayViewer)return;
-  replayViewer.view.pose.dispose();replayViewer.trackWorld.dispose();replayViewer.sky.dispose();replayViewer=null;
+  replayViewer.view.pose.dispose();replayViewer.trackWorld.dispose();replayViewer.sky.dispose();replayViewer.particles.mesh.geometry.dispose();replayViewer.particles.mesh.material.dispose();replayViewer.particles.mesh.dispose();replayViewer=null;
   chase.reset();sound.follow(null);sound.setSong(MENU_MUSIC);if(game?.track)sound.setEnvironment(game.track.plan);
 }
 function leaveReplay(raceGhost=false) {
@@ -322,7 +328,7 @@ function syncReplayControls() {
 }
 function seekReplay(time) {
   const r=replayViewer;if(!r)return;
-  r.at=Math.max(0,Math.min(time,r.time));r.seeked=true;chase.reset();
+  r.at=Math.max(0,Math.min(time,r.time));r.seeked=true;r.particles.clear();chase.reset();
 }
 function drawReplay(dt,draw) {
   const r=replayViewer,track=r.trackWorld;
@@ -330,7 +336,10 @@ function drawReplay(dt,draw) {
   r.at=Math.min(r.time,r.at+elapsed);
   if(r.at>=r.time&&r.playing){r.playing=false;syncReplayControls();}
   const poseDt=r.seeked ? .1 : elapsed;
+  const seeked=r.seeked;
   applyReplayPose(r,r.at,poseDt);r.seeked=false;
+  if(elapsed>0 && !seeked && r.boostBegan) r.particles.boostBurst(r.car,r.view,r.car.boostExtra);
+  if(elapsed>0){r.particles.emitFrom([r],{},elapsed);r.particles.update(elapsed);}
   if (r.cameraIndex===2) {
     const p=r.view.root.position,angle=THREE.MathUtils.degToRad(+$('replay-angle').value),distance=+$('replay-distance').value;
     camera.position.set(p.x+Math.sin(angle)*distance,p.y+ +$('replay-height').value,p.z+Math.cos(angle)*distance);
@@ -498,7 +507,7 @@ function react() {
         if (loud) sound.play('hop', 0.35);
       } else if (type === 'boost') {
         racer.view.kick(power);
-        particles.boostBurst(racer.car, racer.view, power);
+        particles.boostBurst(racer.car, racer.view, power, event.tier ?? racer.car.boostTier);
         if (power >= 9) racer.view.cheer();
         if (mine) { chase.shake(0.06 + power * 0.008); chase.punch(power); }
         if (loud) sound.play('boost', 0.9, 0.85 + power * 0.03);
@@ -1018,7 +1027,9 @@ function frame(now, draw = true) {
       view.update(car, owed / STEP, dt);
       view.root.updateMatrixWorld();
     }
-    particles.emitFrom(race.racers, game.dust, dt);
+    const ghost = game.ghost;
+    if (ghost?.boostBegan && ghost.view.root.visible) particles.boostBurst(ghost.car,ghost.view,ghost.car.boostExtra);
+    particles.emitFrom(ghost?.view.root.visible ? [...race.racers,ghost] : race.racers, game.dust, dt);
     particles.update(dt);
     game.skids.emitFrom(race.racers);
     game.skids.update(dt);

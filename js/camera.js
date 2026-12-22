@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { damp, wrapAngle } from './car.js';
+import { damp, wrapAngle } from './car.js?v=20261222-boostfx';
 
 export const CAMERA = {
   distance: 4.6,      // metres behind the car

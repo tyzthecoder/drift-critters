@@ -1,5 +1,5 @@
-import { bump, Car, TUNING } from './car.js';
-import { Bot } from './bots.js';
+import { bump, Car, TUNING } from './car.js?v=20261222-boostfx';
+import { Bot } from './bots.js?v=20261222-boostfx';
 import { DriftScore } from './drift-score.js';
 
 export const LAPS = 3;

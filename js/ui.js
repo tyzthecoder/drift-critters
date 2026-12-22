@@ -1,7 +1,7 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { TUNING } from './car.js';
-import { TIER_COLORS } from './effects.js';
-import { LAPS, POINTS } from './race.js';
+import { TUNING } from './car.js?v=20261222-boostfx';
+import { TIER_COLORS } from './effects.js?v=20261222-boostfx';
+import { LAPS, POINTS } from './race.js?v=20261222-boostfx';
 import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js';
 import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261222-vortex';
 import { CUPS, TRACKS } from './tracks.js?v=20261222-workshop';

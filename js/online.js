@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
+import { TUNING } from './car.js?v=20261222-boostfx';
 
 // Online lobbies: one player hosts and gets a 4-letter code, friends join with it.
 // Browsers talk straight to each other with PeerJS (its free public server only introduces them).
@@ -88,7 +89,7 @@ export class Lobby {
     } else if (m.type === 'car') {
       // Only the guest assigned to this grid slot may control it. Never trust a client-supplied racer index.
       const index = this.race?.racers.findIndex((racer) => racer.owner === link.peer) ?? -1;
-      if (this.going && index >= 0 && Array.isArray(m.car) && m.car[0] === index) this.apply(m.car);
+      if (this.going && index >= 0 && Array.isArray(m.car) && m.car[0] === index) this.apply(m.car,m.fx);
     }
   }
 
@@ -142,7 +143,7 @@ export class Lobby {
 
   finished() { // back in the lobby, ready for another race
     if (this.isHost && this.racing && this.race) {
-      this.send({ type: "cars", cars: this.race.racers.map(pack) });
+      this.send({ type: "cars", cars: this.race.racers.map(pack), fx: this.race.racers.map(r=>packEffects(r.car)) });
       this.send({ type: "race-ended" });
     }
     this.racing = this.going = false;
@@ -161,7 +162,7 @@ export class Lobby {
     else if (m.type === 'start') { this.racing = true; this.going = false; this.events.start(m.setup); }
     else if (m.type === 'go') { this.going = true; this.events.go(); }
     else if (m.type === 'race-ended' && this.racing) { this.going = false; this.events.ended?.(); }
-    else if (m.type === 'cars') for (const car of m.cars) if (car[0] !== this.myIndex) this.apply(car);
+    else if (m.type === 'cars') for (const car of m.cars) if (car[0] !== this.myIndex) this.apply(car,Array.isArray(m.fx)?m.fx[car[0]]:null);
   }
 
   update(me) { // a new driver or vehicle picked in the lobby
@@ -190,11 +191,11 @@ export class Lobby {
     this.clock += dt;
     if (this.clock < 1 / ONLINE.rate) return;
     this.clock = 0;
-    if (this.isHost) this.send({ type: 'cars', cars: race.racers.map((racer, i) => pack(racer, i)) });
-    else if (this.myIndex !== undefined) this.link?.send({ type: 'car', car: pack(race.racers[this.myIndex], this.myIndex) });
+    if (this.isHost) this.send({ type: 'cars', cars: race.racers.map((racer, i) => pack(racer, i)), fx: race.racers.map(r=>packEffects(r.car)) });
+    else if (this.myIndex !== undefined) this.link?.send({ type: 'car', car: pack(race.racers[this.myIndex], this.myIndex), fx: packEffects(race.racers[this.myIndex].car) });
   }
 
-  apply(packet) {
+  apply(packet, fx) {
     if (!Array.isArray(packet) || packet.length !== 17) return;
     const [i, x, y, z, qx, qy, qz, qw, vx, vy, vz, heading, steer, drifting, progress, finished, laps] = packet;
     if (!Number.isInteger(i) || ![x, y, z, qx, qy, qz, qw, vx, vy, vz, heading, steer, progress].every(Number.isFinite) || (finished !== null && (!Number.isFinite(finished) || finished < 0)) || !Array.isArray(laps) || laps.some((lap) => !Number.isFinite(lap))) return;
@@ -202,6 +203,7 @@ export class Lobby {
     if (!racer?.remote) return;
     racer.net = { p: new Vector3(x, y, z), q: new Quaternion(qx, qy, qz, qw).normalize(), v: new Vector3(vx, vy, vz), at: performance.now() };
     Object.assign(racer.car, { heading, steer, drifting });
+    applyEffects(racer.car,fx);
     racer.progress = progress;
     racer.laps = laps;
     racer.finished = finished;
@@ -212,6 +214,25 @@ export class Lobby {
     this.peer?.destroy();
     this.peer = null;
   }
+}
+
+// Optional message field: old clients retain their original 17-value
+// position packet and can still race. New clients relay effects alongside it.
+export function packEffects(car) {
+  return [car.tier, r(car.boostLeft), r(car.boostExtra), car.boostTier ?? 0, car.grounded ? 1 : 0, r(car.slip), r(car.rough)];
+}
+export function applyEffects(car, fx) {
+  if (!Array.isArray(fx) || fx.length !== 7 || fx.some(n=>!Number.isFinite(n))) return false;
+  const [tier, left, power, boostTier, grounded, slip, rough] = fx;
+  if (!Number.isInteger(tier) || tier<0 || tier>3 || !Number.isInteger(boostTier) || boostTier<0 || boostTier>3 ||
+      left<0 || left>5 || power<0 || power>40 || ![0,1].includes(grounded) || Math.abs(slip)>4 || rough<0 || rough>1) return false;
+  const started = left>0 && (car.boostLeft<=0 || left>car.boostLeft+.22);
+  Object.assign(car,{charge:tier?TUNING.boostCharge[tier-1]:0,boostLeft:left,boostExtra:power,boostTier:left?boostTier:0,grounded:!!grounded,slip,rough});
+  if (started) {
+    car.events.push({type:'boost',power,tier:boostTier});
+    if (boostTier) car.events.push({type:'driftboost',tier:boostTier,power});
+  }
+  return true;
 }
 
 function pack(racer, i) {
@@ -235,5 +256,7 @@ const REMOTE = {
     car.position.addScaledVector(car.velocity, dt).lerp(target, ONLINE.blend);
     car.quaternion.slerp(net.q, 0.3);
     car.forwardSpeed = car.speed;
+    car.boostLeft = Math.max(0,car.boostLeft-dt);
+    if (!car.boostLeft) car.boostTier=0;
   },
 };

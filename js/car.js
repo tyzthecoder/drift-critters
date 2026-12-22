@@ -166,6 +166,7 @@ export class Car {
     this.keepTime = 0;
     this.boostLeft = 0;
     this.boostExtra = 0;
+    this.boostTier = 0;
     this.airTime = 0;
     this.trick = 0;         // tricks done in this jump
     this.trickLeft = 0;     // seconds until the running trick is finished
@@ -368,7 +369,7 @@ export class Car {
     this.keepTime = TUNING.driftExit;
     this.gripLeft = TUNING.gripRecovery;
     if (withBoost && tier) {
-      this.boost(TUNING.boostSpeed[tier - 1], TUNING.boostTime[tier - 1]);
+      this.boost(TUNING.boostSpeed[tier - 1], TUNING.boostTime[tier - 1], tier);
       this.events.push({ type: 'driftboost', tier, power: TUNING.boostSpeed[tier - 1] });
     }
   }
@@ -422,13 +423,15 @@ export class Car {
     this.yawRate = 0;
     this.draft = 0;
     this.boostLeft = 0;
+    this.boostTier = 0;
     this.events.push({ type: 'spin', power: 1 });
   }
 
-  boost(extraSpeed, seconds) {
+  boost(extraSpeed, seconds, tier = 0) {
+    if (this.boostLeft <= 0 || extraSpeed >= this.boostExtra) this.boostTier = tier;
     this.boostExtra = this.boostLeft > 0 ? Math.max(this.boostExtra, extraSpeed) : extraSpeed;
     this.boostLeft = Math.max(this.boostLeft, seconds);
-    this.events.push({ type: 'boost', power: extraSpeed });
+    this.events.push({ type: 'boost', power: extraSpeed, tier });
   }
 
   turn(dt) {
@@ -471,6 +474,7 @@ export class Car {
     const top = this.topSpeed * (this.grounded ? this.surfaceSpeed : 1);
     const speed = Math.hypot(forward, sideways);
     this.boostLeft = Math.max(0, this.boostLeft - dt);
+    if (!this.boostLeft) this.boostTier = 0;
     if (this.boostLeft > 0) {
       // the boost tops up the whole speed, not just the forward part: drifting sideways through the air must not add to it
       const most = Math.sqrt(Math.max(0, (this.topSpeed + this.boostExtra) ** 2 - sideways * sideways));
