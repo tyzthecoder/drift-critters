@@ -87,3 +87,14 @@ test('elite car is shown in the Garage but remains hidden in race selection unti
  assert.doesNotMatch(css,/\.bars\.has-overflow[^{}]*\{[^}]*padding/);
  assert.match(css,/\.bars \.over-cap i::after\{[^}]*left:100%/);
 });
+
+test('online finish coins immediately persist to the Garage and cannot be awarded twice',()=>{
+ const key='drift-critters-garage-v1', before=JSON.parse(storage.get(key)).earned;
+ const race={lapLimit:3,player:{place:3,finished:null,laps:[30,31]}};
+ assert.equal(ui.awardRaceCoins(race,'online'),0);
+ race.player.finished=92;race.player.laps.push(31);
+ assert.equal(ui.awardRaceCoins(race,'online'),100);
+ assert.equal(JSON.parse(storage.get(key)).earned,before+100);
+ assert.equal(ui.awardRaceCoins(race,'online'),0);
+ assert.equal(JSON.parse(storage.get(key)).earned,before+100);
+});

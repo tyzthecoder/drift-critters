@@ -17,8 +17,8 @@ import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster
 import { Lobby } from './online.js';
 import { Sky, shadowQuality } from './sky.js?v=20261222-lighting';
 import { CUPS, TRACKS } from './tracks.js?v=20261222-workshop';
-import { loadTrack } from './track.js?v=20261222-lapfix';
-import * as ui from './ui.js?v=20261222-barspill';
+import { loadTrack } from './track.js?v=20261222-cityrails';
+import * as ui from './ui.js?v=20261222-onlinecoins';
 
 const STEP = 1 / 60;
 const RACERS = 8;
@@ -574,9 +574,10 @@ function react() {
           }
         } else if (race.sprint) game.newRace = ui.submitSprint(race.track.id, you.finished);
         else game.newRace = ui.submitRace(race.track.id, you.finished);
+        const coinMode = game.online ? 'online' : gp ? 'gp' : ui.settings.mode;
+        game.coinsEarned = ui.awardRaceCoins(race, coinMode) || game.coinsEarned;
         if (!game.online && !game.careerAwarded) {
           game.careerAwarded = true;
-          if(gp || ui.settings.mode==='single')game.coinsEarned=ui.awardRaceCoins(you.place);
           const medal = race.driftScore ? driftTargets(race.track.length, LAPS).filter(t => race.driftScore.score >= t).length : 0;
           game.unlocks = ui.awardEvent({ ...race.stats, track: race.track.id, competitive: race.racers.length > 1,
             place: you.place, medal, clean: race.stats.hardHits === 0 && race.stats.rescues === 0 });

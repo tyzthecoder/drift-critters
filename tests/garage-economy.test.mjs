@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {VEHICLES,DRIVERS,combine,statBars} from '../js/roster.js';
-import {freshGarage,earn,coins,ownsRide,buyRide,buyUpgrade,resetUpgrades,tunedRide,raceReward,cupReward,validateGarage,mergeGarage,GARAGE_KEY} from '../js/garage-economy.js';
+import {freshGarage,earn,coins,ownsRide,buyRide,buyUpgrade,resetUpgrades,tunedRide,raceReward,claimRaceReward,cupReward,validateGarage,mergeGarage,GARAGE_KEY} from '../js/garage-economy.js';
 import {exportSave,importSave} from '../js/save-file.js';
 import {lineUp} from '../js/spectate.js';
 test('coins reward finished races and cups, purchases are permanent and funds cannot go negative',()=>{
@@ -64,4 +64,18 @@ test('Vortex extends only speed and acceleration past fixed ordinary stock bars'
    const stats=statBars(d,ride);
    assert.ok(stats.filter(b=>b.value>1).every(b=>ride.elite&&['Speed','Acceleration'].includes(b.name)));
  }
+});
+
+test('multiplayer rewards completed races only, once per local race even after spectating',()=>{
+ const race={lapLimit:3,player:{finished:null,laps:[35,36],place:2}};
+ assert.equal(claimRaceReward(race,'online'),0);
+ race.player.finished=105;race.player.laps.push(34);
+ assert.equal(claimRaceReward(race,'online'),108);
+ assert.equal(claimRaceReward(race,'online'),0);
+ assert.equal(claimRaceReward(race,'single'),0);
+ const next={lapLimit:3,player:{finished:120,laps:[40,40,40],place:8}};
+ assert.equal(claimRaceReward(next,'trial'),0);
+ assert.equal(claimRaceReward(next,'online'),60);
+ assert.equal(claimRaceReward({lapLimit:3,player:{finished:90,laps:[45,45],place:1}},'online'),0);
+ assert.equal(claimRaceReward({lapLimit:3,player:{finished:90,laps:[30,30,30],place:1}},'gp'),116);
 });

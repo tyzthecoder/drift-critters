@@ -776,7 +776,11 @@ export class Track extends World {
     const build = new Builder();
     const index = (s) => Math.floor(s / main.step + 0.001) % main.segments;
     for (const side of [1, -1]) {
-      const wanted = main.samples.map((p) => p.curve * side < -1 / 40);
+      // Urban circuits need longer catch walls and protection on the inside
+      // of their tightest bends. Existing shortcut mouths and ramp gaps stay open.
+      const urban = plan.theme === 'city' && plan.cityBarriers !== false;
+      const wanted = main.samples.map((p) => p.curve * side < -(urban ? 1 / 65 : 1 / 40)
+        || (urban && p.curve * side > 1 / 27));
       for (const [from, to, rail] of plan.rails ?? []) {
         if (rail !== side) continue;
         for (let i = index(main.nearest(onMap(from))), end = index(main.nearest(onMap(to))); i !== end; i = (i + 1) % main.segments) wanted[i] = true;

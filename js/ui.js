@@ -7,7 +7,7 @@ import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.
 import { CUPS, TRACKS } from './tracks.js?v=20261222-workshop';
 import * as worldTrials from './world-trials.js?v=20261222-replays';
 import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js';
-import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyUpgrade, resetUpgrades, tunedRide, earn, raceReward, cupReward } from './garage-economy.js?v=20261222-vortex';
+import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261222-onlinecoins';
 import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261222-vortex';
 
 const $ = (id) => document.getElementById(id);
@@ -37,9 +37,10 @@ export const canRaceRide = () => ownsRide(garage,settings.vehicle);
 export const ownedRide = id => ownsRide(garage,id);
 export const stockMode = () => settings.mode === 'trial' || current === 'online';
 const saveWorkshop = next => { garage=next; saveGarage(garage); refreshWorkshop(); refreshWorkshopStats(); };
-export function awardRaceCoins(place) {
-  const amount=raceReward(place);
-  garage=earn(garage,amount);saveGarage(garage);refreshWorkshop();return amount;
+export function awardRaceCoins(race, mode) {
+  const amount=claimRaceReward(race,mode);
+  if(amount){garage=earn(garage,amount);saveGarage(garage);refreshWorkshop();}
+  return amount;
 }
 export function refreshWorkshop() {
   const panel=$('workshop'), vehicle=VEHICLES.find(v=>v.id===workshopRide)??VEHICLES[0];
@@ -47,7 +48,7 @@ export function refreshWorkshop() {
   const balance=coins(garage), owned=ownsRide(garage,vehicle.id), list=upgrades(garage,vehicle.id), cost=upgradeCost(list.length);
   $('garage-coins').textContent=$('menu-coins').textContent=balance.toLocaleString()+' coins';
   $('workshop-slots').textContent=list.length+'/3 installed';
-  $('workshop-note').textContent=owned?'Three upgrades per car. Reset for a full refund. Time Trial and online use stock stats.':'Finish single races and Grand Prix races to earn coins.';
+  $('workshop-note').textContent=owned?'Three upgrades per car. Reset for a full refund. Time Trial and online use stock stats.':'Finish single races, Grand Prix or online races to earn coins.';
   const buy=$('ride-buy');buy.hidden=owned;buy.disabled=owned||balance<vehicle.price;
   buy.textContent=owned?'Owned':`Unlock for ${vehicle.price.toLocaleString()} coins`;
   $('workshop-mods').hidden=!owned;

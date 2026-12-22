@@ -203,3 +203,19 @@ test('physical finish crossing restores a nearby missed final projection, but no
     assert.equal(r.laps.length,start>500?1:0);
   }
 });
+
+test('all four City Cup tracks gain barriers without blocking the road, shortcuts or jumps',()=>{
+  const city=TRACKS.filter(p=>p.theme==='city');
+  assert.equal(city.length,4);
+  for(const plan of city){
+    const old=new Track({...plan,cityBarriers:false}), updated=new Track(plan);
+    const count=t=>t.barriers[0].geometry.attributes.position.count;
+    assert.ok(count(updated)>count(old),plan.id+' has more barriers');
+    for(const ribbon of [updated.main,updated.shortcut]){
+      for(let s=0;s<ribbon.length;s+=1){
+        const p=ribbon.point(s,0,.4);
+        assert.ok(!updated.pushOut(p.clone(),.8)||old.pushOut(p.clone(),.8),plan.id+' clear route '+s);
+      }
+    }
+  }
+});
