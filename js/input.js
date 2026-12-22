@@ -1,4 +1,4 @@
-import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261222-zwip';
+import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261222-driftcoins';
 const KEYS = {
   up: ['KeyW', 'ArrowUp'],
   down: ['KeyS', 'ArrowDown'],

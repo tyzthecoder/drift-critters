@@ -177,6 +177,7 @@ test.html also runs in Node with a tiny fake `document`.
 - **Graphics:** smooth edges instead of chunky pixels by default (pixels are still in Settings or on their key), glow, richer colours, a sun, ground texture, round see-through smoke, light on the edges of karts and drivers, a soft shadow patch under each kart, and shadows that reach further. Numbers: `POST` in js/post.js, `SHADING` in js/shading.js. Slow computer: Settings > Fancy graphics off.
 - **Ragdolls** (js/ragdoll.js, numbers in `RAGDOLL`): bodies and heads are thrown about by what the kart really does. A crash or spin makes the driver go limp and let go of the wheel, then he recovers. `floppy` in roster.js is how loose each driver is. Only looks: driving physics are unchanged.
 - **Drivers for coins:** `price` in roster.js makes a driver cost Garage coins, bought on the driver screen and saved in `drivers` in garage-economy.js. Bots can use a driver you haven't bought.
+- **Drift Challenge coins:** 1 coin for every 100 banked drift points (`DRIFT_POINTS_PER_COIN` in garage-economy.js), solo and in online drift battles.
 - **Zwip** replaced Pebble: 5,000 coins, best drift and handling. He keeps the id `otter`, so Pebble's old records now show his name.
 - **Starsky:** Biscuit variant modelled on the real cat, 7,500 coins, strong at everything. The worldwide leaderboard server may not know his id yet; then his times are only saved on your own computer.
 - There are now 9 drivers and 8 places on the grid, so one driver sits out each race.

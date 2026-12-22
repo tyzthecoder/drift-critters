@@ -1,15 +1,15 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { TUNING } from './car.js?v=20261222-zwip';
-import { TIER_COLORS } from './effects.js?v=20261222-zwip';
-import { LAPS, POINTS } from './race.js?v=20261222-zwip';
-import { driftOrder,driftPoints,cupOrder,roundStandings } from './online-modes.js?v=20261222-zwip';
-import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261222-zwip';
-import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261222-zwip';
-import { CUPS, TRACKS } from './tracks.js?v=20261222-zwip';
-import * as worldTrials from './world-trials.js?v=20261222-zwip';
-import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261222-zwip';
-import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261222-zwip';
-import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261222-zwip';
+import { TUNING } from './car.js?v=20261222-driftcoins';
+import { TIER_COLORS } from './effects.js?v=20261222-driftcoins';
+import { LAPS, POINTS } from './race.js?v=20261222-driftcoins';
+import { driftOrder,driftPoints,cupOrder,roundStandings } from './online-modes.js?v=20261222-driftcoins';
+import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261222-driftcoins';
+import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261222-driftcoins';
+import { CUPS, TRACKS } from './tracks.js?v=20261222-driftcoins';
+import * as worldTrials from './world-trials.js?v=20261222-driftcoins';
+import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261222-driftcoins';
+import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261222-driftcoins';
+import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261222-driftcoins';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -78,7 +78,7 @@ export function refreshWorkshop() {
   const balance=coins(garage), owned=ownsRide(garage,vehicle.id), list=upgrades(garage,vehicle.id), cost=upgradeCost(list.length);
   $('garage-coins').textContent=$('menu-coins').textContent=balance.toLocaleString()+' coins';
   $('workshop-slots').textContent=list.length+'/3 installed';
-  $('workshop-note').textContent=owned?'Three upgrades per car. Reset for a full refund. Time Trial and online use stock stats.':'Finish single races, Grand Prix or online races to earn coins.';
+  $('workshop-note').textContent=owned?'Three upgrades per car. Reset for a full refund. Time Trial and online use stock stats.':'Finish races, Grand Prix, Drift Challenge or online races to earn coins.';
   const buy=$('ride-buy');buy.hidden=owned;buy.disabled=owned||balance<vehicle.price;
   buy.textContent=owned?'Owned':`Unlock for ${vehicle.price.toLocaleString()} coins`;
   $('workshop-mods').hidden=!owned;
@@ -339,7 +339,7 @@ export const MODES = [
   { id: 'single', name: 'Single Race', about: 'Three laps on any track against seven others.' },
   { id: 'sprint', name: 'Sprint', about: 'One fast lap against the pack. Every corner matters.' },
   { id: 'trial', name: 'Time Trial', about: 'Just you and the clock. Race your best run\'s ghost.' },
-  { id: 'drift', name: 'Drift Challenge', about: 'Chain clean slides for score. Earn medals on every track.' },
+  { id: 'drift', name: 'Drift Challenge', about: 'Chain clean slides for score. Every 100 points is a coin.' },
   { id: 'practice', name: 'Free Practice', about: 'Unlimited solo laps with driving tips. No timer pressure.' },
 ];
 
@@ -510,7 +510,7 @@ export function buildMenus(onDo, onChoice) {
   const next = () => onDo('next');
   const portrait = (b, d) => {
     const image = document.createElement('img');
-    image.src = `models/portraits/${d.id}.webp?v=20261222-zwip`;
+    image.src = `models/portraits/${d.id}.webp?v=20261222-driftcoins`;
     image.alt = ''; image.draggable = false; image.decoding = 'async';
     b.append(image, make('span', 'driver-name', d.name), make('small', 'driver-price'));
   };
@@ -667,7 +667,7 @@ export function fillResults(race, newRecord, { mode = 'single', gp = null, newRa
   const section = $('results');
   const stats = race.stats;
   $('results-stats').textContent = stats ? `${stats.driftBoosts} drift boosts · ${stats.tricks} tricks · ${stats.rescues} rescues · ${Math.round(stats.topSpeed * (settings.mph ? 2.237 : 3.6))} ${settings.mph ? 'mph' : 'km/h'} top speed` : '';
-  $('results-coins').textContent = coinsEarned ? `+${coinsEarned} coins · spend in Garage` : '';
+  $('results-coins').textContent = coinsEarned ? `+${coinsEarned.toLocaleString()} coins · spend in Garage` : mode === 'drift' ? 'No coins: every 100 drift points is a coin' : '';
   $('results-unlocks').textContent = unlocks.length ? `Paint unlocked: ${unlocks.map(m => m.paint).join(', ')} · Equip on the ride screen` : '';
   section.dataset.mode = mode;
   $('results-world').hidden = mode !== 'trial';

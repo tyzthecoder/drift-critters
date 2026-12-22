@@ -1,5 +1,5 @@
 // Earnable-only workshop economy. Purchased chassis keep their distinct base stats.
-import { VEHICLES, DRIVERS, STAT_NAMES } from './roster.js?v=20261222-zwip';
+import { VEHICLES, DRIVERS, STAT_NAMES } from './roster.js?v=20261222-driftcoins';
 export const GARAGE_KEY = 'drift-critters-garage-v1';
 export const MAX_UPGRADES = 3;
 export const UPGRADE_PRICES = [60,90,120];
@@ -48,15 +48,19 @@ export function earn(g, amount){
   return next;
 }
 export const raceReward = place => Number.isInteger(place)&&place>=1&&place<=8 ? 60+(8-place)*8 : 0;
+// Drift Challenge pays for the points you banked, not for your place.
+export const DRIFT_POINTS_PER_COIN = 100;
+export const driftReward = points => Number.isFinite(points)&&points>0 ? Math.floor(points/DRIFT_POINTS_PER_COIN) : 0;
 // Rewards belong to a completed local race instance, not a network packet,
 // the results screen or spectator state. Each new race gets its own claim.
 const rewardedRaces = new WeakSet();
 export function claimRaceReward(race, mode, place = race?.player?.place) {
   const player = race?.player;
-  if (!['single','gp','online'].includes(mode) || !player ||
+  if (!['single','gp','online','drift'].includes(mode) || !player ||
       !Number.isFinite(player.finished) || player.finished <= 0 ||
       player.laps?.length !== race.lapLimit || rewardedRaces.has(race)) return 0;
-  const amount = raceReward(place);
+  if (mode === 'drift' && !race.driftScore) return 0;
+  const amount = race.driftScore ? driftReward(race.driftScore.score) : raceReward(place); // online drift battles too
   if (amount) rewardedRaces.add(race);
   return amount;
 }

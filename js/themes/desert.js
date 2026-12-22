@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Builder, COLORED, onMap } from '../builder.js?v=20261222-zwip';
-import * as S from '../shapes.js?v=20261222-zwip';
+import { Builder, COLORED, onMap } from '../builder.js?v=20261222-driftcoins';
+import * as S from '../shapes.js?v=20261222-driftcoins';
 
 // Outback Oasis and the other desert tracks: a step pyramid full of treasure (and mummies),
 // ancient towers, palms round the oasis, cacti, and sand pits that suck you in.

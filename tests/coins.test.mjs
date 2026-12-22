@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { freshGarage, earn, coins, buyDriver, ownsDriver, validateGarage, mergeGarage, buyUpgrade } from '../js/garage-economy.js';
+import { freshGarage, earn, coins, buyDriver, ownsDriver, validateGarage, mergeGarage, buyUpgrade, claimRaceReward, raceReward } from '../js/garage-economy.js';
 import { DRIVERS } from '../js/roster.js';
 import { lineUp } from '../js/spectate.js';
 
@@ -30,4 +30,15 @@ test('nine drivers share eight places, and Zwip is best at drift and handling', 
   assert.ok(lineUp(you).at(-1).player);
   const zwip = DRIVERS.find((d) => d.id === 'otter');
   for (const d of DRIVERS) if (d !== zwip) assert.ok(d.stats.drift < zwip.stats.drift && d.stats.grip < zwip.stats.grip, d.name);
+});
+test('drift challenges pay a coin per 100 points, once, solo and online', () => {
+  const run = (score, more = {}) => ({ lapLimit: 3, driftScore: { score }, player: { place: 1, finished: 90, laps: [30, 30, 30] }, ...more });
+  const race = run(12345);
+  assert.equal(claimRaceReward(race, 'drift'), 123);
+  assert.equal(claimRaceReward(race, 'drift'), 0);
+  assert.equal(claimRaceReward(run(4000), 'online', 2), 40);
+  assert.equal(claimRaceReward(run(99), 'drift'), 0);
+  assert.equal(claimRaceReward(run(9000, { player: { finished: null, laps: [30] } }), 'drift'), 0);
+  assert.equal(claimRaceReward({ ...run(0), driftScore: undefined }, 'drift'), 0);
+  assert.equal(claimRaceReward({ ...run(0), driftScore: undefined }, 'single'), raceReward(1));
 });
