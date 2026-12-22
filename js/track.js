@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { Builder, COLORED, onMap, seeded, TUFTS } from './builder.js?v=20261222-detail';
-import { instancedProp } from './models.js?v=20261222-detail';
-import { THEMES } from './themes.js?v=20261222-detail';
-import { buildDecor } from './themes/decor.js?v=20261222-detail';
-import { buildGimmicks } from './themes/gimmicks.js?v=20261222-detail';
-import { buildScenery } from './themes/scenery.js?v=20261222-detail';
-import { TRACKS } from './tracks.js?v=20261222-detail';
+import { Builder, COLORED, onMap, seeded } from './builder.js?v=20261222-maps';
+import { instancedProp } from './models.js?v=20261222-maps';
+import { THEMES } from './themes.js?v=20261222-maps';
+import { buildDecor } from './themes/decor.js?v=20261222-maps';
+import { buildGimmicks } from './themes/gimmicks.js?v=20261222-maps';
+import { buildLandscape } from './themes/landscape.js?v=20261222-maps';
+import { buildScenery } from './themes/scenery.js?v=20261222-maps';
+import { TRACKS } from './tracks.js?v=20261222-maps';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -263,6 +264,7 @@ export class Track extends World {
     buildGimmicks(this);
     buildScenery(this);
     buildDecor(this);
+    buildLandscape(this);
   }
 
   // forces from the track on a car, every physics step: sand pits pull you in and slow you down,
@@ -799,6 +801,7 @@ export class Track extends World {
   buildBarriers() {
     const { main, plan, look } = this;
     const build = new Builder();
+    this.barrierSpots = []; // every piece of barrier, for what stands behind or on top of it
     const index = (s) => Math.floor(s / main.step + 0.001) % main.segments;
     for (const side of [1, -1]) {
       // Urban circuits need longer catch walls and protection on the inside
@@ -856,6 +859,7 @@ export class Track extends World {
           this.addWall(b.x, b.z, c.x, c.z, Math.max(b.y, c.y) + h + RAIL_REACH, Math.max(b.y, c.y) + h + RAIL_REACH, Math.min(b.y, c.y) - 1.5);
         }
         if (deck && !bridge && (mouth(a) || mouth(b))) continue;
+        if (!bridge) this.barrierSpots.push({ i, side, offset: offset(i), height: deck ? (look.rail?.height ?? 1.0) + (stairs ? 0.5 : 0) : look.barrier.height });
         const thick = new THREE.Vector3(lx, 0, lz).multiplyScalar(side * 0.45);
         const corners = [a, b, b.clone().add(thick), a.clone().add(thick)];
         const height = bridge ? 0.8 : deck ? (look.rail?.height ?? 1.0) + (stairs ? 0.5 : 0) : look.barrier.height;
@@ -1016,28 +1020,6 @@ export class Track extends World {
         placed++;
       }
     }
-    if (!plan.floating) this.placeTufts();
-  }
-
-  // little grass blades and flowers: they make speed visible on the grass
-  placeTufts() {
-    const { random, look } = this, { x0, z0, size, nx, nz } = this.ground;
-    if (!look.tufts?.length) return;
-    const mesh = new THREE.InstancedMesh(new THREE.ConeGeometry(0.16, 0.5, 3, 1, true).translate(0, 0.2, 0), TUFTS, 1500);
-    const dummy = new THREE.Object3D(), color = new THREE.Color();
-    let i = 0;
-    for (let tries = 0; i < 1500 && tries < 30000; tries++) {
-      const x = x0 + random() * nx * size, z = z0 + random() * nz * size, { off } = this.roadEdge(x, z);
-      if (off < 1 || off > 24 || this.groundHeight(x, z) < this.water + 0.5) continue;
-      dummy.position.set(x, this.raycastDown(x, 90, z, 200).y, z);
-      dummy.rotation.y = random() * 6;
-      dummy.scale.set(1, 0.7 + random() * 1.1, 1);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-      mesh.setColorAt(i++, color.set(look.tufts[Math.floor(random() * look.tufts.length)]));
-    }
-    mesh.count = i;
-    this.group.add(mesh);
   }
 
   async loadProps() {

@@ -4,7 +4,7 @@
 
 const LAKESIDE = {
   id: 'lakeside', name: 'Lakeside Village', blurb: 'Sunny bends around the lake', seed: 11,
-  scenery: { beach: { palms: 0, umbrellas: 10 } },
+  scenery: { beach: { palms: 0, umbrellas: 10 }, boats: 3, balloons: 4 },
   width: 14,
   hills: 1.1,
   water: -1.6,
@@ -40,6 +40,8 @@ const LAKESIDE = {
   ],
   look: {
     music: { bpm: 112, root: 48, scale: 'major', chords: [0, 4, 5, 3] },
+    backdrop: [{ kind: 'peaks', color: '#8fa9c4', height: [22, 74], snow: 57, haze: 0.34 }, { kind: 'hills', color: '#7fa58c', height: [12, 30], haze: 0.36 }],
+    air: { kind: 'pollen', colors: ['#fffbe6', '#ffffff'] },
     skyTop: '#7fb6d6', horizon: '#f0e2cb', fog: [80, 260], clouds: '#fff6ea',
     sun: '#fff1da', sunPower: 2.3, ambient: [0.62, 0.74, 0.82], ambientPower: 2.2,
     grass: ['#9cc088', '#86ad78'], sand: '#e6d3a3', water: '#6db4c4',
@@ -52,7 +54,7 @@ const LAKESIDE = {
 
 const AUTUMN = {
   id: 'autumn', name: 'Maple Ridge', blurb: 'Up and over the autumn hills', seed: 29,
-  scenery: { herd: 6 },
+  scenery: { herd: 6, leafpiles: 60, balloons: 5 },
   width: 13,
   hills: 2.2,
   road: [
@@ -77,6 +79,8 @@ const AUTUMN = {
   ],
   look: {
     music: { bpm: 100, root: 53, scale: 'major', chords: [3, 0, 1, 4], swing: 0.3 },
+    backdrop: [{ kind: 'peaks', color: '#b08fa0', height: [20, 62], haze: 0.45 }, { kind: 'hills', color: '#c98a52', height: [14, 34], haze: 0.34 }],
+    air: { kind: 'leaf', colors: ['#e08a3c', '#d9a441', '#c9563c', '#b5452f'] },
     skyTop: '#8fb0c9', horizon: '#f4d3a6', fog: [70, 240], clouds: '#fbe8d0',
     sun: '#ffdcae', sunPower: 2.6, ambient: [0.8, 0.74, 0.74], ambientPower: 2.0,
     grass: ['#bcae68', '#a3985a'],
@@ -90,6 +94,7 @@ const AUTUMN = {
 
 const GRAVEYARD = {
   id: 'graveyard', name: 'Gloomy Graveyard', blurb: 'A midnight race between the tombs', seed: 47,
+  scenery: { ghosts: 14, mausoleums: 5, deadTrees: 34, irongates: [0.045, 0.52] },
   width: 13,
   hills: 1.3,
   road: [
@@ -115,6 +120,8 @@ const GRAVEYARD = {
   ],
   look: {
     music: { bpm: 92, root: 50, scale: 'minor', chords: [0, 5, 2, 6], lead: 0.8 },
+    backdrop: [{ kind: 'peaks', color: '#3a3763', height: [24, 78], haze: 0.35 }, { kind: 'hills', color: '#2f3a52', height: [14, 30], haze: 0.25 }],
+    air: { kind: 'firefly', colors: ['#9dffc8', '#c8ffe0'], count: 45 },
     skyTop: '#1d1b3a', horizon: '#57508a', fog: [40, 190], stars: true, night: true,
     sun: '#b4c2ff', sunPower: 1.7, ambient: [0.5, 0.5, 0.82], ambientPower: 1.7,
     grass: ['#6f8a78', '#5b7569'],
@@ -146,6 +153,7 @@ const spiral = ([right, up], radius, a0, a1, h0, h1, step, tag) => {
 const PARK = [90, -82], PARK_TOP = 12.6;
 const CITY_SCRAMBLE = {
   id: 'city', name: 'City Scramble', blurb: 'Car park spiral, rooftops and a big staircase', seed: 5, cup: 'city',
+  scenery: { stringlights: true },
   theme: 'city', flat: true, ring: 0, hills: 0, offroad: 'pavement',
   width: 14,
   road: [
@@ -175,6 +183,7 @@ const CITY_SCRAMBLE = {
     ['round_tree', 16, { out: 2.5, within: 12, scale: [0.7, 1.1], room: 7 }], ['bush', 20, { out: 2, within: 8, scale: [0.6, 1], room: 4 }]],
   look: {
     music: { bpm: 126, root: 45, scale: 'dorian', chords: [0, 3, 0, 3, 5, 4, 0, 3], swing: 0.2 },
+    backdrop: [{ kind: 'skyline', color: '#a9b4cc', height: [30, 92], haze: 0.45 }, { kind: 'skyline', color: '#b7a9b8', height: [18, 58], haze: 0.35 }],
     skyTop: '#86b9dd', horizon: '#f6e1c6', fog: [90, 300], clouds: '#fff4e6',
     sun: '#fff0d6', sunPower: 2.4, ambient: [0.66, 0.72, 0.82], ambientPower: 2.2,
     grass: ['#cfc8bc', '#c3bcaf'], water: '#7fc3cf',
@@ -196,7 +205,9 @@ TRACKS.push(CITY_SCRAMBLE);
 
 const SAND_LOOK = {
     music: { bpm: 104, root: 52, scale: 'arabic', chords: [0, 1, 0, 6] },
-  skyTop: '#a98bb8', horizon: '#ffc58c', fog: [90, 300], clouds: '#ffe0c0',
+  backdrop: [{ kind: 'mesas', color: '#c08468', height: [8, 46], haze: 0.45 }, { kind: 'dunes', color: '#e0ac72', height: [10, 28], haze: 0.32 }],
+  air: { kind: 'dust', colors: ['#fff0cf', '#f3d9a6'] },
+    skyTop: '#a98bb8', horizon: '#ffc58c', fog: [90, 300], clouds: '#ffe0c0',
   sun: '#ffcf9a', sunPower: 2.6, ambient: [0.86, 0.72, 0.66], ambientPower: 2.0,
   grass: ['#ecc98c', '#ddb677'], sand: '#f3dcaa', water: '#56b6bd',
   road: ['#dca85e', '#d39e54'], line: '#fff1d4', curbs: ['#c9654a', '#f6e6c6'], dirt: ['#c99a62', '#b58654'],
@@ -212,7 +223,7 @@ const SAND_LOOK = {
 
 const OUTBACK_OASIS = {
   id: 'oasis', name: 'Outback Oasis', blurb: 'Through the pyramid, round the oasis, past the sand pit', seed: 71, cup: 'desert',
-  scenery: { mesas: 4 },
+  scenery: { mesas: 4, arches: [0.93] },
   theme: 'desert', offroad: 'sand',
   width: 13,
   hills: 1.6,
@@ -295,6 +306,7 @@ const CITY_LOOK = CITY_SCRAMBLE.look;
 
 const RUSH_HOUR = {
   id: 'rushhour', name: 'Rush Hour', blurb: 'Dodge the buses across town', seed: 13, cup: 'city',
+  scenery: { stringlights: true },
   theme: 'city', flat: true, ring: 0, hills: 0, offroad: 'pavement',
   width: 14,
   road: [
@@ -320,6 +332,7 @@ const RUSH_HOUR = {
 
 const NEON_NIGHTS = {
   id: 'neon', name: 'Neon Nights', blurb: 'The city after dark, through two tunnels', seed: 17, cup: 'city',
+  scenery: { neon: true, stringlights: true },
   theme: 'city', flat: true, ring: 0, hills: 0, offroad: 'pavement',
   width: 14,
   road: [
@@ -342,6 +355,7 @@ const NEON_NIGHTS = {
   look: {
     ...CITY_LOOK, night: true, stars: true,
     music: { bpm: 120, root: 45, scale: 'minor', chords: [0, 5, 3, 4], lead: 0.9 },
+    backdrop: [{ kind: 'skyline', color: '#2c2754', height: [34, 104], haze: 0.22 }, { kind: 'skyline', color: '#231f45', height: [18, 62], haze: 0.1 }],
     skyTop: '#1b1840', horizon: '#6a4a8a', fog: [60, 240], clouds: '#5c5488',
     sun: '#b9b8ff', sunPower: 1.5, ambient: [0.55, 0.5, 0.85], ambientPower: 1.8,
     road: ['#55526a', '#4f4c63'], line: '#ffd97a', curbs: ['#ff6fa8', '#5ce1e6'],
@@ -354,6 +368,7 @@ const NEON_NIGHTS = {
 
 const SKYWAY_WORKS = {
   id: 'skyway', name: 'Skyway Works', blurb: 'An unfinished flyover with two gaps to jump', seed: 23, cup: 'city',
+  scenery: { cranes: [[-34, 34, 42], [40, -20, 36], [66, 96, 46]] },
   theme: 'city', flat: true, ring: 0, hills: 0, offroad: 'pavement',
   width: 13,
   road: [
@@ -379,7 +394,7 @@ const SKYWAY_WORKS = {
 
 const DUNE_DRIFT = {
   id: 'dunes', name: 'Dune Drift', blurb: 'Big dunes, two sand pits and runaway tumbleweeds', seed: 37, cup: 'desert',
-  scenery: { mesas: 5 },
+  scenery: { mesas: 5, arches: [0.2, 0.62] },
   theme: 'desert', offroad: 'sand',
   width: 14,
   hills: 3,
@@ -405,7 +420,7 @@ const DUNE_DRIFT = {
 
 const CANYON_CHASE = {
   id: 'canyon', name: 'Canyon Chase', blurb: 'Through the rock tunnel, past rolling boulders', seed: 41, cup: 'desert',
-  scenery: { cliffs: { gap: 7, out: 11, height: [10, 22] }, mesas: 6 },
+  scenery: { cliffs: { gap: 7, out: 11, height: [10, 22] }, mesas: 6, arches: [0.08, 0.4] },
   theme: 'desert', offroad: 'sand',
   width: 13,
   hills: 2,
@@ -433,7 +448,7 @@ const CANYON_CHASE = {
 
 const TOMB_RUSH = {
   id: 'tomb', name: 'Tomb Rush', blurb: 'A moonlit pyramid packed with mummies', seed: 59, cup: 'desert',
-  scenery: { mesas: 4 },
+  scenery: { mesas: 4, arches: [0.55, 0.9] },
   theme: 'desert', offroad: 'sand',
   width: 13,
   hills: 1.2,
@@ -457,6 +472,8 @@ const TOMB_RUSH = {
   look: {
     ...SAND_LOOK, night: true, stars: true, haze: 0,
     music: { bpm: 96, root: 49, scale: 'arabic', chords: [0, 1, 6, 0], lead: 0.8 },
+    backdrop: [{ kind: 'mesas', color: '#3f3564', height: [8, 46], haze: 0.3 }, { kind: 'dunes', color: '#6a5a80', height: [10, 26], haze: 0.25 }],
+    air: { kind: 'dust', colors: ['#cfc4ea', '#a99ccc'] },
     skyTop: '#1c1a3e', horizon: '#5d4a7a', fog: [50, 220], clouds: '#4d4570',
     sun: '#c4c2ff', sunPower: 1.6, ambient: [0.6, 0.55, 0.85], ambientPower: 1.7,
     grass: ['#9c8aa0', '#8a7a92'], road: ['#a58a7a', '#9c8172'], sand: '#b8a3a6',
@@ -467,7 +484,7 @@ const MEADOW_LOOK = { ...LAKESIDE.look };
 
 const WINDMILL_MEADOWS = {
   id: 'windmill', name: 'Windmill Meadows', blurb: 'Windmills, hay and cows that won\'t move', seed: 61, cup: 'grass',
-  scenery: { herd: 16 },
+  scenery: { herd: 16, tulips: [[-72, -22, 40, 22], [10, 10, 40, 22], [-10, -84, 30, 14]], balloons: 5 },
   width: 14,
   hills: 1.4,
   water: -2,
@@ -495,7 +512,7 @@ const WINDMILL_MEADOWS = {
 
 const MUSHROOM_HOLLOW = {
   id: 'mushroom', name: 'Mushroom Hollow', blurb: 'A twilight forest with bouncy mushrooms', seed: 67, cup: 'grass',
-  scenery: { toadstools: 40 },
+  scenery: { toadstools: 40, glowshrooms: 90 },
   width: 13,
   hills: 2,
   road: [
@@ -518,6 +535,8 @@ const MUSHROOM_HOLLOW = {
   look: {
     ...MEADOW_LOOK,
     music: { bpm: 98, root: 52, scale: 'lydian', chords: [0, 1, 4, 3], lead: 0.9, swing: 0.2 },
+    backdrop: [{ kind: 'peaks', color: '#7a5f9c', height: [24, 80], haze: 0.4 }, { kind: 'hills', color: '#4f6f78', height: [14, 36], haze: 0.3 }],
+    air: { kind: 'firefly', colors: ['#ffe98a', '#9dffe0', '#ffb3e0'] },
     skyTop: '#5a4a92', horizon: '#f0a7a0', fog: [50, 210], clouds: '#f6cfe0',
     sun: '#ffc9b8', sunPower: 2.0, ambient: [0.72, 0.62, 0.86], ambientPower: 2.0,
     grass: ['#6f9a72', '#5f8a66'], road: ['#8a7f92', '#82778a'], curbs: ['#e2435a', '#f7efdf'], dirt: ['#9a7a62', '#856752'],
@@ -529,7 +548,7 @@ const MUSHROOM_HOLLOW = {
 
 const CRAB_COVE = {
   id: 'cove', name: 'Crab Cove', blurb: 'Along the beach and over the bay, mind the crabs', seed: 79, cup: 'grass',
-  scenery: { beach: { palms: 26, umbrellas: 18 } },
+  scenery: { beach: { palms: 26, umbrellas: 18 }, boats: 5, lighthouse: [94, 92] },
   width: 14,
   hills: 1,
   water: -1.6,
@@ -556,6 +575,7 @@ const CRAB_COVE = {
   look: {
     ...MEADOW_LOOK,
     music: { bpm: 116, root: 52, scale: 'major', chords: [0, 5, 3, 4], swing: 0.3 },
+    backdrop: [{ kind: 'hills', color: '#7fb0b8', height: [8, 40], haze: 0.45 }, { kind: 'hills', color: '#9fb87f', height: [6, 20], haze: 0.35 }],
     skyTop: '#6fc0e0', horizon: '#fbe9c9', sand: '#f3dfae', water: '#4fb8c9',
     grass: ['#c8cf8c', '#b6bf7c'], tufts: ['#a5b46a', '#e8d9a0', '#f5efe0', '#e5959e'],
   },
@@ -587,6 +607,8 @@ const SAKURA_SLIDE = {
     ['bush', 110, { out: 2.5, scale: [0.8, 1.5], room: 1.2 }], ['rock', 50, { scale: [0.8, 1.9], room: 1.6 }]],
   look: {
     music: { bpm: 128, root: 50, scale: 'minor', chords: [0, 5, 3, 6], lead: 0.9 },
+    backdrop: [{ kind: 'volcano', color: '#5f6aa0', height: [0, 112], haze: 0.22, at: -0.5 }, { kind: 'hills', color: '#66699c', height: [12, 40], haze: 0.34 }, { kind: 'hills', color: '#5a7c7c', height: [8, 24], haze: 0.24 }],
+    air: { kind: 'petal', colors: ['#ffd3e0', '#f7b0c6', '#fff0f4'] },
     skyTop: '#3b3a78', horizon: '#f2a6b4', fog: [80, 280], clouds: '#f7c6d4', night: true, stars: true,
     sun: '#ffd0d8', sunPower: 2.0, ambient: [0.74, 0.62, 0.84], ambientPower: 2.1,
     grass: ['#7f9f7c', '#6c8d70'], sand: '#cdbba6', water: '#6f8fc4',

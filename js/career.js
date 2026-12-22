@@ -45,7 +45,7 @@ export const MILESTONES = [
   { id: 'midnight', name: 'Track Champion', goal: 'Win races on 5 different tracks', target: 5, value: winCount, paint: 'Midnight', colors: ['#556786','#303d57','#f1c66d'] },
   { id: 'gold', name: 'Golden Slides', goal: 'Earn gold drift medals on 3 tracks', target: 3, value: goldCount, paint: 'Golden Hour', colors: ['#f0c761','#aa783c','#fff1bc'] },
   { id: 'aurora', name: 'Cup Champion', goal: 'Win a Grand Prix cup', target: 1, value: p => Object.values(p.cups).filter(c=>c.gold).length, paint: 'Aurora', colors: ['#61b3a8','#4f657e','#f2a8bd'] },
-  { id: 'champion', name: 'World Tour', goal: 'Complete an event on all 15 tracks', target: 15, value: trackCount, paint: 'World Tour', colors: ['#b9274a','#592f63','#ffd880'] },
+  { id: 'champion', name: 'World Tour', goal: 'Complete an event on 15 different tracks', target: 15, value: trackCount, paint: 'World Tour', colors: ['#b9274a','#592f63','#ffd880'] },
 ];
 export const unlocked = (profile, id) => id === 'original' || MILESTONES.some(m => m.id === id && m.value(profile) >= m.target);
 export const newUnlocks = (before, after) => MILESTONES.filter(m => !unlocked(before, m.id) && unlocked(after, m.id));

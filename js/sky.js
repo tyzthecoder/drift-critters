@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Air } from './air.js?v=20261222-maps';
+import { buildBackdrop } from './backdrop.js?v=20261222-maps';
 
 const { smoothstep } = THREE.MathUtils;
 
@@ -118,6 +120,11 @@ export class Sky {
       disc.position.copy(sunward).multiplyScalar(308);disc.lookAt(0,0,0);
       this.far.add(disc);
     }
+    if (look.backdrop) this.far.add(buildBackdrop(look));
+    if (look.air) {
+      this.air = new Air(look.air, this.airDot = softDot());
+      this.group.add(this.air.mesh);
+    }
     if (look.clouds) {
       const puff = (x, y, z, size) => new THREE.IcosahedronGeometry(size, 1).scale(1, 0.55, 1).translate(x, y, z);
       const shape = mergeGeometries([puff(0, 0, 0, 13), puff(13, -1.5, 2, 9), puff(-13, -2, -1, 8), puff(4, 4, 1, 8)]);
@@ -191,6 +198,7 @@ export class Sky {
   update(camera, view, time) {
     const p = view.root.position;
     this.far.position.copy(camera.position);
+    this.air?.update(camera, time);
     if (this.clouds) this.clouds.rotation.y = time * 0.004;
     // move the shadow in whole shadow-map pixels, so its edges don't crawl and flicker as you drive
     const { reach, size } = SHADOWS[this.quality];
@@ -211,6 +219,7 @@ export class Sky {
     this.contacts.dispose();
     this.contacts.group.removeFromParent();
     this.lampTexture?.dispose();
+    this.airDot?.dispose();
     this.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); o.dispose?.(); });
   }
 }

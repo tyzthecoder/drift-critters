@@ -188,3 +188,14 @@ test.html also runs in Node with a tiny fake `document`.
 - **Props:** all eleven remade. Corners and gaps are shaded with baked vertex colours (`shade_corners`).
 - **Speed:** trees and props are split over map squares (`SQUARE` in js/models.js), so squares that are out of view or out of the shadow are not drawn.
 - Rebuild with `blender -b --python blender/models.py`, or only some with the environment variable `DRIFT_MODEL_EXPORT=cat,kart`.
+
+## Map pass: looks, second routes and the drift map (22 December 2026)
+
+- **Routes:** a plan can have `routes: [...]` as well as `shortcut`, same format. `track.cuts` holds them all, `track.shortcut` is still the first. `paved: true` = full speed, otherwise dirt speed. `deck: true` = planks in the air without rails (Skyway Works). Every map but Aviator Danger (already a split road) and Sakura Slide has one. Bots pick one way per lap. Tests drive every route and check nothing stands in it.
+- **Sakura Slide** (`sakura`): the drift map, 18 m wide, no ramps, no shortcut. Not in a cup, listed with the classics.
+- **Heat shimmer** on desert maps: `POST.haze.strength` in js/post.js, about a quarter of what it was. Keep it tiny.
+- **js/backdrop.js**: far mountains, dunes, mesas, skylines (`look.backdrop`). **js/air.js**: leaves, petals, fireflies, dust (`look.air`).
+- **js/themes/landscape.js**: swaying grass, flowers, grid boxes, flags, sponsor boards, fans, foam, reeds, and each map's landmarks (`plan.scenery`). It has its own dice, so adding things there never moves the rest of a map.
+- City buildings (js/themes/city.js) have window frames, balconies, roof tanks, and neon signs at night. Canyon walls and mesas use `rockStack`.
+- Not checked: the worldwide time trial server may not know the track id `sakura` yet, and old world times were set without the new routes.
+

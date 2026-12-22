@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { Builder, COLORED, onMap } from '../builder.js?v=20261222-detail';
+import { Builder, COLORED, onMap } from '../builder.js?v=20261222-maps';
+import { LIT } from './landscape.js?v=20261222-maps';
 
 // City Scramble and the other city tracks: blocks of shops and flats, a multi-storey car park,
 // a roundabout, billboards and pigeons. All of it is plain coloured boxes in one or two draw calls.
@@ -26,13 +27,37 @@ function corners(x, y0, z, w, d, h, turn) {
 }
 
 // one building: walls, rows of windows, a roof trim and a shop front with an awning on the side facing the road
-function building(build, look, random, { x, z, y = 0, w, d, h, turn, shop = true }) {
+function building(track, build, look, random, { x, z, y = 0, w, d, h, turn, shop = true, near = true, roof = true }) {
   const [bottom, top, at] = corners(x, y, z, w, d, h, turn);
   const wall = look.buildings[Math.floor(random() * look.buildings.length)];
   build.box(bottom, top, wall);
   const [rb, rt] = corners(x, y + h, z, w + 0.5, d + 0.5, 0.6, turn); // roof edge
   build.box(rb, rt, look.trim[Math.floor(random() * look.trim.length)]);
-  const lit = look.night ? 0.55 : 0.12;
+  const slab = (a, b, y0, ww, dd, hh, color) => { const p = at(a, b, 0); build.box(...corners(p.x, y0, p.z, ww, dd, hh, turn).slice(0, 2), color); }; // a box in the building's own directions
+  const pale = new THREE.Color(wall).lerp(new THREE.Color('#ffffff'), look.night ? 0.12 : 0.45), deep = new THREE.Color(wall).multiplyScalar(0.82);
+  if (near) { // a band above the ground floor, one near the top and corner stones
+    slab(0, 0, y + CITY.floor - 0.12, w + 0.24, d + 0.24, 0.26, pale);
+    if (h > CITY.floor * 3) slab(0, 0, y + h - 0.75, w + 0.3, d + 0.3, 0.3, pale);
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) slab(a * w / 2, b * d / 2, y, 0.55, 0.55, h, deep);
+  }
+  if (roof) { // what's on the roof: a flat top, tanks, a stair hut, a mast
+    slab(0, 0, y + h + 0.5, w - 0.4, d - 0.4, 0.14, look.night ? '#4a4664' : '#b9b2a8');
+    const kind = random();
+    if (kind < 0.35) { // a water tank on legs
+      const a = (random() - 0.5) * w * 0.4, b = (random() - 0.5) * d * 0.4;
+      for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) slab(a + i * 0.8, b + j * 0.8, y + h + 0.6, 0.16, 0.16, 1.5, '#5e5148');
+      const c = at(a, b, 0);
+      for (let k = 0; k < 9; k++) {
+        const p = (r, i, yy) => v(c.x + Math.sin(i / 9 * Math.PI * 2) * r, yy, c.z + Math.cos(i / 9 * Math.PI * 2) * r), top0 = y + h + 2;
+        build.quad(p(1.25, k, top0), p(1.25, k + 1, top0), p(1.25, k + 1, top0 + 2), p(1.25, k, top0 + 2), k % 2 ? '#9c7050' : '#8a6146', p(1, k + 0.5, 0).sub(v(c.x, 0, c.z)));
+        build.quad(p(1.4, k, top0 + 2), p(1.4, k + 1, top0 + 2), p(0.02, k + 1, top0 + 2.9), p(0.02, k, top0 + 2.9), '#6b5a54');
+      }
+    } else if (kind < 0.7) {
+      slab(-w * 0.2, d * 0.1, y + h + 0.6, 2.8, 3, 2.2, deep);
+      slab(w * 0.22, -d * 0.2, y + h + 0.6, 1.5, 1.2, 0.9, '#a9adb3'); slab(w * 0.22, d * 0.12, y + h + 0.6, 1.5, 1.2, 0.9, '#9a9ea6');
+    } else { slab(0, 0, y + h + 0.6, 0.14, 0.14, 4 + random() * 3, '#6e6a72'); slab(0, 0, y + h + 3, 1.4, 0.08, 0.08, '#6e6a72'); }
+  }
+  const lit = look.night ? 0.55 : 0.12, balconies = near && random() < 0.4;
   // windows on all four sides: the face at b = +d/2 looks at the road
   const faces = [[0, d / 2, w, 1], [0, -d / 2, w, -1], [w / 2, 0, d, 2], [-w / 2, 0, d, -2]];
   for (const [fa, fb, span, side] of faces) {
@@ -47,11 +72,28 @@ function building(build, look, random, { x, z, y = 0, w, d, h, turn, shop = true
           return at(a, b, yy);
         };
         const color = random() < lit ? look.windowLit : look.window;
+        const facing = at(fa * 2, fb * 2, y0).sub(at(0, 0, y0));
+        if (near) { // a frame round it, a bar across it and a sill
+          const q = (k, yy, more) => p(k, yy).addScaledVector(facing.clone().normalize(), more);
+          build.quad(q(-1.25, y0 - 0.16, -0.03), q(1.25, y0 - 0.16, -0.03), q(1.25, y1 + 0.16, -0.03), q(-1.25, y1 + 0.16, -0.03), pale, facing);
+          build.quad(q(-1, y0 + 0.86, 0.02), q(1, y0 + 0.86, 0.02), q(1, y0 + 0.95, 0.02), q(-1, y0 + 0.95, 0.02), pale, facing);
+          if (Math.abs(side) === 1) {
+            const s = Math.sign(side);
+            if (balconies && side === 1 && f > 0 && (c + f) % 2) { slab(off, fb + s * 0.55, y0 - 0.9, 2, 1.1, 0.14, pale); slab(off, fb + s * 1.05, y0 - 0.8, 2, 0.08, 0.85, look.trim[1]); }
+            else slab(off, fb + s * 0.12, y0 - 0.3, 1.7, 0.3, 0.14, pale);
+          }
+        }
         build.quad(p(-1, y0), p(1, y0), p(1, y1), p(-1, y1), color, at(fa * 2, fb * 2, y0).sub(at(0, 0, y0)));
       }
     }
   }
   if (!shop) return;
+  if (look.night && random() < 0.7) { // an upright neon sign sticking out over the pavement
+    const colors = look.ads[Math.floor(random() * look.ads.length)], tall = Math.min(h - 4.4, 4 + random() * 4), a = (random() < 0.5 ? -1 : 1) * (w / 2 - 0.8);
+    const glow = (c) => new THREE.Color(c).multiplyScalar(1.35), into = track.neonSigns, box = (y0, hh, dd, out, thick, c) => { const p = at(a, d / 2 + out, 0); into.box(...corners(p.x, y0, p.z, thick, dd, hh, turn).slice(0, 2), glow(c)); };
+    slab(a, d / 2 + 0.95, y + 3.8, 0.3, 1.5, tall, '#2f2836');
+    for (let k = 0; k < Math.floor(tall / 1.1); k++) box(y + 4.05 + k * 1.1, k % 2 ? 0.75 : 0.5, k % 3 ? 1.0 : 0.6, 0.95, 0.36, colors[1 + k % 2]);
+  }
   // shop front: a big window, a door and a striped awning
   const front = (a, b, yy) => at(a, d / 2 + b, yy), facing = at(0, d, y).sub(at(0, 0, y));
   build.quad(front(-w / 2 + 0.8, 0.07, y + 0.3), front(w / 2 - 0.8, 0.07, y + 0.3), front(w / 2 - 0.8, 0.07, y + 2.5), front(-w / 2 + 0.8, 0.07, y + 2.5), look.shopWindow, facing);
@@ -81,6 +123,7 @@ export function buildCity(track) {
   const { main, look, random, plan } = track;
   const build = new Builder();
   const ground = track.groundY;
+  track.neonSigns = new Builder();
   const raised = track.ribbons.flatMap((r) => r.samples.map((p) => ({ p, r }))).filter(({ p }) => p.deck);
   const solid = (x, z, top, w, d, turn) => { // four walls round a box, cars higher than its top can drive over it
     const [bottom] = corners(x, 0, z, w, d, 1, turn);
@@ -97,7 +140,7 @@ export function buildCity(track) {
     const lowest = Math.min(...main.samples.slice(i, j).map((p) => p.y)) - 0.85;
     const w = main.edge * 2 + 6, d = s1 - s0, h = lowest - ground;
     // turned so its depth runs along the road
-    building(build, look, random, { x: mid.x, z: mid.z, y: ground, w, d, h, turn: here.heading, shop: false });
+    building(track, build, look, random, { x: mid.x, z: mid.z, y: ground, w, d, h, turn: here.heading, shop: false, roof: false });
     roofs.push({ x: mid.x, z: mid.z, r: Math.hypot(w, d) / 2 });
     solid(mid.x, mid.z, ground + h, w, d, here.heading);
     i = j + (main.samples[j]?.gap ? 0 : 1);
@@ -163,7 +206,8 @@ export function buildCity(track) {
     }
     return { x: c.x, z: c.z, r: radius + 4 };
   });
-  const kept = [...roofs, ...parks, ...islands];
+  const cranes = (plan.scenery?.cranes ?? []).map((spot) => ({ ...onMap(spot.slice(0, 2)), r: 5 }));
+  const kept = [...roofs, ...parks, ...islands, ...cranes];
 
   // ---- blocks of shops and flats on a grid, facing the closest road
   const { x0, z0, nx, nz, size } = track.ground;
@@ -182,7 +226,7 @@ export function buildCity(track) {
       if (h > ceiling - ground) { if (ceiling - ground < CITY.floor * 2 + 1) continue; h = Math.floor((ceiling - ground - 1) / CITY.floor) * CITY.floor + 1; }
       const near = main.sample(main.nearest({ x, z })), face = Math.atan2(near.x - x, near.z - z);
       const turn = Math.round((face - near.heading) / (Math.PI / 2)) * (Math.PI / 2) + near.heading; // square to the road
-      building(build, look, random, { x, z, y: ground, w, d, h, turn, shop: off < 22 });
+      building(track, build, look, random, { x, z, y: ground, w, d, h, turn, shop: off < 22, near: off < 34 });
       if (off < 40) solid(x, z, ground + h, w, d, turn);
       kept.push({ x, z, r: radius });
     }
@@ -207,6 +251,7 @@ export function buildCity(track) {
     build.quad(at(0.3, 0.19, y + 4.6), at(2.0, 0.19, y + 4.6), at(2.0, 0.19, y + 5.0), at(0.3, 0.19, y + 5.0), colors[0], facing);
   }
 
+  if (track.neonSigns.positions.length) track.group.add(track.neonSigns.mesh(LIT));
   const mesh = build.mesh(COLORED);
   mesh.castShadow = true;
   track.group.add(mesh);

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { Builder, COLORED } from '../builder.js?v=20261222-detail';
-import { boxAt, palm, prism } from './desert.js?v=20261222-detail';
-import { cow, sheep } from './gimmicks.js?v=20261222-detail';
+import { Builder, COLORED } from '../builder.js?v=20261222-maps';
+import { boxAt, palm, prism } from './desert.js?v=20261222-maps';
+import { rockStack } from './landscape.js?v=20261222-maps';
+import { cow, sheep } from './gimmicks.js?v=20261222-maps';
 
 // Extra scenery any track can ask for in its plan, so it looks finished:
 //   cliffs: { gap, out, height }      rock walls both sides of the road (a canyon)
@@ -11,6 +12,8 @@ import { cow, sheep } from './gimmicks.js?v=20261222-detail';
 //   herd: count                       cows and sheep grazing in the fields
 //   islands: count                    rocky islands floating below a sky track, with trees on top
 //   kites: count                      little hot air balloons drifting around a sky track
+//   balloons: count                   bigger ones, high above the hills
+// (landscape.js has more)
 export const SCENERY = {
   cliffClear: 7,      // metres of room a cliff leaves to any road
   mesaFrom: 70,       // mesas stand this far from the road at least...
@@ -46,13 +49,8 @@ export function buildScenery(track) {
         const d = side * (main.edge + out + random() * 5), p = main.point(s, d);
         if (!free(p.x, p.z, SCENERY.cliffClear) || (track.hazard?.(p))) continue;
         const y = ground(p.x, p.z) - 1, tall = THREE.MathUtils.lerp(height[0], height[1], random()), w = 5 + random() * 4;
-        let h = y, wide = w;
-        for (let k = 0; h < y + tall; k++) { // layers, a little narrower going up
-          const step = 2 + random() * 2.5;
-          boxAt(solid, p.x + (random() - 0.5) * 0.8, h, p.z + (random() - 0.5) * 0.8, wide, step, wide * (0.8 + random() * 0.4), stone[k % stone.length], here.heading + (random() - 0.5) * 0.4);
-          h += step;
-          wide *= 0.9 + random() * 0.08;
-        }
+        rockStack(solid, p.x, y, p.z, w * 1.15, w * (0.95 + random() * 0.5), tall + 1, here.heading + (random() - 0.5) * 0.4, stone, random);
+        const h = y + tall + 1;
         track.addPost(p.x, p.z, w * 0.45, h);
       }
     }
@@ -63,9 +61,7 @@ export function buildScenery(track) {
     const [x, z] = anywhere(), off = offRoad(x, z);
     if (off < SCENERY.mesaFrom || off > SCENERY.mesaTo) continue;
     const y = ground(x, z) - 2, w = 14 + random() * 22, d = w * (0.6 + random() * 0.6), tall = 14 + random() * 22, turn = random() * 3;
-    boxAt(build, x, y, z, w * 1.25, tall * 0.35, d * 1.25, stone[2], turn);   // the slope round the foot
-    boxAt(build, x, y + tall * 0.35, z, w, tall * 0.5, d, stone[0], turn);     // the cliffs
-    boxAt(build, x, y + tall * 0.85, z, w * 0.92, tall * 0.15, d * 0.92, stone[1], turn); // the cap
+    rockStack(build, x, y, z, w * 1.25, d * 1.25, tall, turn, stone, random, 11, 0.022);
     placed++;
   }
 
@@ -171,10 +167,11 @@ export function buildScenery(track) {
       placed++;
     }
   }
-  if (want.kites) {
+  const flying = want.kites ?? want.balloons;
+  if (flying) {
     const group = new THREE.Group(), kites = [];
     const colors = look.balloon ?? ['#e5959e', '#f7efdf', '#7fb2cc', '#e8bd66'];
-    for (let k = 0; k < want.kites; k++) {
+    for (let k = 0; k < flying; k++) {
       const b = new Builder();
       for (let g = 0; g < 8; g++) {
         for (let r = 0; r < 4; r++) {
@@ -190,7 +187,8 @@ export function buildScenery(track) {
       const x = x0 + random() * nx * size, z = z0 + random() * nz * size;
       const roads = track.ribbons.flatMap((r) => r.samples), near = roads.reduce((m, p) => Math.min(m, Math.hypot(p.x - x, p.z - z)), Infinity);
       if (near < 25) continue;
-      mesh.position.set(x, 8 + random() * 40, z);
+      mesh.position.set(x, want.kites ? 8 + random() * 40 : ground(x, z) + 26 + random() * 26, z);
+      if (!want.kites) mesh.scale.setScalar(2);
       kites.push({ mesh, y: mesh.position.y, phase: random() * 9 });
       group.add(mesh);
     }
