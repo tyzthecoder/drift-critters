@@ -18,8 +18,10 @@ const ring = ([r0, r1], from, to, step, [h0, h1], tag) => {
 export const MOONLIGHT = {
   id: 'moonlight', name: 'Moonlight Tavern', blurb: 'Past the old inn, through the citadel, under a moon that watches', seed: 61,
   theme: 'moonlight',
+  ownLook: true, // the theme draws everything
   width: 15,
-  hills: 1.4,
+  hills: 1.6, ring: 8, water: -2.6,
+  lakes: [{ at: [8, -58], size: [21, 40] }, { at: [-44, -42], size: [28, 7] }, { at: [-2, 92], size: [70, 46] }, { at: [-120, 40], size: [32, 60] }], // the valley under Moonfall Bridge, and the great lake to the north
   road: [
     // A. the tavern, then up past the castle's outer wall into B. the Whispering Woods, and round the hairpin
     [87, -39, 2], [93, -17, 2.4], [102, 4, 3], [101, 27, 3.8], [93, 48, 4.8], [97, 68, 5.4], [93, 88, 5.6], [76, 97, 5], [61, 87, 3.4],
@@ -53,8 +55,13 @@ export const MOONLIGHT = {
   scatter: [], scenery: {},
   look: {
     night: true, music: { bpm: 104, root: 50, scale: 'minor', chords: [0, 5, 2, 6] },
-    skyTop: '#1a1450', horizon: '#3b2a78', fog: [60, 260],
-    sun: '#c4ccff', sunPower: 2, ambient: [0.42, 0.42, 0.85], ambientPower: 1.8,
+    skyTop: '#1a1a6a', horizon: '#33307e', fog: [55, 290],
+    sun: '#cdd6ff', sunPower: 2.5, ambient: [0.5, 0.48, 0.95], ambientPower: 2.1, water: '#1c2f7a',
+    light: [9, 27, 32],                                     // where the moonlight falls from
+    painted: { sky: 'models/sky/night.webp', moon: 'models/sky/moon.webp', at: [0.2, 0.40, 1] }, // js/themes/night-sky.js
+    backdrop: [{ kind: 'peaks', color: '#2a2a72', height: [16, 46], haze: 0.55 }, { kind: 'peaks', color: '#191a4c', height: [6, 24], haze: 0.35 }],
+    air: { kind: 'firefly', colors: ['#ffd98a', '#9fd8ff', '#c9a6ff'], count: 80 },
+    rail: { height: 1, colors: ['#77738f', '#666280'] },
     grass: ['#2f6b5c', '#24524c'], road: ['#77738a', '#6e6a82'], line: '#cfc9dd', curbs: ['#6a6388', '#a7a2be'], dirt: ['#85705f', '#6f5c4f'],
     planks: ['#5d4634', '#4b382b'], pillar: ['#6c6884', '#5b5774'], ramp: ['#7a5a3c', '#5f4530'], gate: ['#4f5063', '#8573a8'],
     barrier: { height: 0.95, colors: ['#77738f', '#666280'] }, tunnel: ['#5b5774', '#4d4964', '#ffb35c'], tufts: ['#2f6b5c', '#3f8a72'],

@@ -83,6 +83,7 @@ function sow(track, geometry, spots, material) {
 }
 
 export function buildLandscape(track) {
+  if (track.plan.ownLook) return; // the theme has its own
   const { main, look, plan } = track, want = plan.scenery ?? {};
   const random = seeded((plan.seed ?? 1) * 31 + 7); // its own dice, so it never moves anything else
   const pick = (list) => list[Math.floor(random() * list.length)];

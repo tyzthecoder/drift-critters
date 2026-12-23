@@ -73,6 +73,10 @@ const PAINTINGS = {
   },
   roof(x, y) { return tiles(x, y, PALETTE.roof, 41); },
   thatch(x, y) { return tiles(x, y, PALETTE.thatch, 43); },
+  plaster(x, y) { // limewash gone patchy, with the wattle showing through here and there
+    const big = cloud(x, y, 4, 160), fine = cloud(x, y, 20, 161), bare = smoothstep(cloud(x, y, 5, 162), 0.6, 0.68), row = noise(x * 6, y * 32, 32, 7);
+    return [...blend(ramp(PALETTE.plaster, 0.15 + big * 0.6 + (fine - 0.5) * 0.6), ramp(PALETTE.timber, 0.4 + row * 0.6), bare * 0.75), 255];
+  },
   ground(x, y) { // short grass, moss and fallen leaves
     const big = cloud(x, y, 4, 80), fine = cloud(x, y, 32, 81, 2), blade = noise(x * 64, y * 21, 64, 6);
     let c = ramp(PALETTE.grass, 0.1 + big * 0.55 + (fine - 0.5) * 0.7 + (blade - 0.5) * 0.35);
@@ -162,10 +166,10 @@ function picture(name) {
     bumps[at] = bumps[at + 1] = bumps[at + 2] = clamp(high * 255, 0, 255); bumps[at + 3] = 255;
     if (a > 100) { sum[0] += (data[at] / 255) ** 2.2; sum[1] += (data[at + 1] / 255) ** 2.2; sum[2] += (data[at + 2] / 255) ** 2.2; sum[3]++; }
   }
-  const make = (pixels, color) => {
+  const make = (pixels, color) => { // the bumps are smooth: hard edges in them would shine like contour lines
     const map = new THREE.DataTexture(pixels, n, n);
     Object.assign(map, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, magFilter: THREE.NearestFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true });
-    if (color) map.colorSpace = THREE.SRGBColorSpace;
+    if (color) map.colorSpace = THREE.SRGBColorSpace; else map.magFilter = THREE.LinearFilter;
     return map;
   };
   const map = make(data, true);
@@ -181,8 +185,7 @@ export function retro(name) {
   if (materials.has(name)) return materials.get(name);
   const wet = name.endsWith(' wet'), glow = name === 'glow', { map, bumps } = glow ? {} : picture(wet ? name.slice(0, -4) : name), base = { name: `retro ${name}`, vertexColors: true, flatShading: true };
   const material = glow ? new THREE.MeshBasicMaterial({ name: 'retro glow', vertexColors: true })
-    : name === 'glowtrim' ? null
-      : wet ? new THREE.MeshPhongMaterial({ ...base, map, bumpMap: bumps, bumpScale: 1.4, specularMap: bumps, specular: '#8f9ad8', shininess: 26 })
+    : wet ? new THREE.MeshPhongMaterial({ ...base, map, bumpMap: bumps, bumpScale: 1.4, specularMap: bumps, specular: '#8f9ad8', shininess: 26 })
         : new THREE.MeshLambertMaterial({ ...base, map, ...(name === 'flora' ? { alphaTest: 0.5, side: THREE.DoubleSide } : {}) });
   materials.set(name, material);
   return material;
@@ -226,14 +229,14 @@ export class Mason {
       pile.uv.push(s, t);
       pile.c.push(...this.tint);
     });
+    return this;
   }
 
   // four corners going round; a-b is along the picture, a-d up it. metres: size of one picture
   quad(a, b, c, d, kind, towards, { metres = 4, u = 0, w = 0 } = {}) {
     const tile = tileAt[kind], wide = tile ? 1 : a.distanceTo(b) / metres, high = tile ? 1 : a.distanceTo(d) / metres, top = tile ? 1 : d.distanceTo(c) / metres, mid = (wide - top) / 2;
     const A = [u, w], B = [u + wide, w], C = [u + mid + top, w + high], D = [u + mid, w + high];
-    this.tri(a, b, c, kind, [A, B, C], towards);
-    this.tri(a, c, d, kind, [A, C, D], towards);
+    return this.tri(a, b, c, kind, [A, B, C], towards).tri(a, c, d, kind, [A, C, D], towards);
   }
 
   box(x0, x1, y0, y1, z0, z1, kind, options = {}) { // options.skip: letters of the sides to leave out (l r b t n f)

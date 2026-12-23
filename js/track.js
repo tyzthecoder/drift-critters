@@ -282,6 +282,8 @@ export class Track extends World {
     this.extras = [];     // meshes that are only decoration, see setDetail
     this.breakables = []; // smashable props, see BREAKABLE
     this.breakCells = new Map();
+    // plan.ownLook: the theme draws the ground, roads, walls and piers itself. What you drive on and bump into is made here as always
+    this.stonework = []; this.piers = [];
     this.buildGround();
     this.buildRoads();
     this.buildBarriers();
@@ -622,6 +624,7 @@ export class Track extends World {
 
     this.lowerGround();
     if (plan.floating) return; // up in the sky: nothing down there
+    if (!plan.ownLook) {
     const build = new Builder(), shade = new THREE.Color(), sand = new THREE.Color(look.sand ?? look.grass[0]);
     const [light, dark] = look.grass.map((c) => new THREE.Color(c));
     const corner = (i, j) => new THREE.Vector3(x0 + i * size, heights[j * (nx + 1) + i], z0 + j * size);
@@ -638,6 +641,7 @@ export class Track extends World {
       }
     }
     this.group.add(build.mesh(COLORED));
+    }
 
     if (plan.water === undefined) return;
     const w = nx * size, d = nz * size;
@@ -752,6 +756,7 @@ export class Track extends World {
               if (this.roadBelow(foot.x, foot.z, foot.y - 2)) continue; // never stand a pillar on another road
               block(s, s + 1.1, side * (w - 1.8), side * (w - 0.6), ground - foot.y - 0.5, -0.8, pillar[0]);
               this.addPost(foot.x, foot.z, 0.7, foot.y - 1.5);
+              this.piers.push({ s, side, foot });
             }
           }
         }
@@ -874,16 +879,15 @@ export class Track extends World {
         for (let k = 0; k < 2; k++) { const y = height + 2.2 - k * 0.75, tip = main.point(to - 1.5, side * (e + 0.35), y - 0.3); for (const n of [1, -1]) { build.tri(...(n > 0 ? [foot.clone().setY(foot.y + y), foot.clone().setY(foot.y + y - 0.6), tip] : [foot.clone().setY(foot.y + y - 0.6), foot.clone().setY(foot.y + y), tip]), k ? '#d66a60' : light); } }
       }
     }
-    this.group.add(build.mesh(COLORED));
-    const solid = structures.mesh(COLORED);
+    const show = !this.plan.ownLook, solid = structures.mesh(COLORED);
     solid.castShadow = true;
-    this.group.add(solid);
+    if (show) this.group.add(build.mesh(COLORED), solid);
     const tunnels = new Builder();
     this.buildTunnels(tunnels);
     if (tunnels.positions.length) { // the camera stays inside them
       const mesh = tunnels.mesh(COLORED);
       mesh.castShadow = true;
-      this.group.add(mesh);
+      if (show) this.group.add(mesh);
       this.solids.push(mesh);
     }
 
@@ -1049,6 +1053,7 @@ export class Track extends World {
           const c = spot(i + 1), m = c.clone().sub(b), join = [b, c, c.clone().addScaledVector(m.clone().set(-m.z, 0, m.x).normalize(), 0.45), b.clone().addScaledVector(m.clone().set(-m.z, 0, m.x).normalize(), 0.45)];
           const h = look.rail?.height ?? 1.0;
           build.box(join.map((p) => p.clone().setY(p.y - 1.2)), join.map((p) => p.clone().setY(p.y + h)), (look.rail?.colors ?? look.barrier.colors)[0]);
+          this.stonework.push({ a: b, b: c, thick: m.clone().set(-m.z, 0, m.x).normalize().multiplyScalar(0.45), height: h, deck: false });
           this.addWall(b.x, b.z, c.x, c.z, Math.max(b.y, c.y) + h + RAIL_REACH, Math.max(b.y, c.y) + h + RAIL_REACH, Math.min(b.y, c.y) - 1.5);
         }
         if (deck && !bridge && (mouth(a) || mouth(b))) continue;
@@ -1056,6 +1061,7 @@ export class Track extends World {
         const thick = new THREE.Vector3(lx, 0, lz).multiplyScalar(side * 0.45);
         const corners = [a, b, b.clone().add(thick), a.clone().add(thick)];
         drawn.set(i, { a, b, thick, fenced });
+        this.stonework.push({ a, b, thick, height: deck ? look.rail?.height ?? 1 : look.barrier.height, deck, s: i * main.step, side });
         const height = bridge ? 0.8 : deck ? (look.rail?.height ?? 1.0) + (stairs ? 0.5 : 0) : look.barrier.height;
         const color = bridge ? look.planks[i % 2] : deck ? (look.rail?.colors ?? look.barrier.colors)[(i >> 1) % 2] : look.barrier.colors[(i >> 1) % look.barrier.colors.length];
         build.box(corners.map((p) => p.clone().setY(p.y - (deck ? 0.3 : 1.2))), corners.map((p) => p.clone().setY(p.y + height)), color);
@@ -1078,6 +1084,7 @@ export class Track extends World {
           if (drawn.has((next + main.segments) % main.segments)) continue;
           const along = b.clone().sub(a).setY(0).normalize().multiplyScalar(on * 0.45), p = end.clone().addScaledVector(thick, 0.5).add(along), y = Math.max(this.groundHeight(p.x, p.z), end.y - 0.2) - 0.03;
           if (this.ribbons.some((r) => r !== main && r.samples.some((q) => Math.abs(q.y - p.y) < 3 && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < (r.edge + 3) ** 2))) continue; // not in the mouth of a shortcut
+          this.stonework.push({ end: new THREE.Vector3(p.x, y, p.z) });
           for (let k = 0; k < 3; k++) S.lathe(build, [[0.44, k * 0.3 + 0.3], [0.54, k * 0.3 + 0.21], [0.54, k * 0.3 + 0.09], [0.44, k * 0.3]], k === 1 ? '#e8e2d6' : '#35323c', { sides: 9, at: new THREE.Vector3(p.x, y, p.z) });
           this.addPost(p.x, p.z, 0.4, y + 2.4, y - 1);
         }
@@ -1088,7 +1095,7 @@ export class Track extends World {
     mesh.castShadow = true;
     this.solids.push(mesh);
     this.barriers.push(mesh);
-    this.group.add(mesh);
+    if (!plan.ownLook) this.group.add(mesh);
   }
 
   // routes have rails on their bridges and a low wall round the outside of every tight bend, just like the main road
@@ -1108,6 +1115,7 @@ export class Track extends World {
         const d = side * (cut.half + (raised ? 0 : out)), a = cut.point(i * cut.step, d), b = cut.point((i + 1) * cut.step, d);
         if (blocked(a, i, 1.4) || blocked(b, i, 1.4)) continue;
         const thick = new THREE.Vector3(here.lx, 0, here.lz).multiplyScalar(side * 0.4), height = raised ? look.rail?.height ?? 1 : look.barrier.height * 0.9;
+        this.stonework.push({ a, b, thick, height, deck: raised, side, cut, s: i * cut.step });
         const color = (raised ? rails : colors)[(i >> 1) % 2], ring = [a, b, b.clone().add(thick), a.clone().add(thick)];
         build.box(ring.map((p) => p.clone().setY(p.y - (raised ? 0.35 : 1.2))), ring.map((p) => p.clone().setY(p.y + height)), color);
         const cap = [a.clone().addScaledVector(thick, -0.15), b.clone().addScaledVector(thick, -0.15), b.clone().addScaledVector(thick, 1.15), a.clone().addScaledVector(thick, 1.15)];

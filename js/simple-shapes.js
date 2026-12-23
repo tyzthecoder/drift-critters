@@ -19,12 +19,14 @@ function pixels(image) {
 // a colour for every triangle: painted corners times the picture in its middle
 export function paint(geometry, material, tris) {
   const { color, uv } = geometry.attributes, n = tris.length / 3, out = new Float32Array(n * 3).fill(1);
-  const map = material.map?.image && !material.map.isDataTexture && uv ? pixels(material.map.image) : null, turned = material.map?.flipY;
+  const own = material.map?.userData, mean = own?.mean; // painted in code: its pixels are at hand, and a repeating pattern is one average colour
+  const map = own?.pixels ? (mean ? null : own.pixels) : material.map?.image && !material.map.isDataTexture && uv ? pixels(material.map.image) : null, turned = material.map?.flipY;
   for (let t = 0; t < n; t++) {
     const a = tris[t * 3], b = tris[t * 3 + 1], c = tris[t * 3 + 2];
     if (color && material.vertexColors) {
       out[t * 3] = (color.getX(a) + color.getX(b) + color.getX(c)) / 3; out[t * 3 + 1] = (color.getY(a) + color.getY(b) + color.getY(c)) / 3; out[t * 3 + 2] = (color.getZ(a) + color.getZ(b) + color.getZ(c)) / 3;
     }
+    if (mean) for (let k = 0; k < 3; k++) out[t * 3 + k] *= mean[k];
     if (map) {
       const u = (uv.getX(a) + uv.getX(b) + uv.getX(c)) / 3, v = (uv.getY(a) + uv.getY(b) + uv.getY(c)) / 3;
       const x = clamp(Math.floor((u - Math.floor(u)) * map.w), 0, map.w - 1), y = clamp(Math.floor((turned ? 1 - v : v) * map.h), 0, map.h - 1), i = (y * map.w + x) * 4;

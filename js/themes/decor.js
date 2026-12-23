@@ -26,6 +26,7 @@ function slab(build, at, along, out, up, a0, a1, b0, b1, y0, y1, color) {
 }
 
 export function buildDecor(track) {
+  if (track.plan.ownLook) return; // the theme has its own signs
   const { main, look, random } = track;
   const build = new Builder();
   const curbs = look.curbs, white = '#f7efdf', dark = '#2f2836';

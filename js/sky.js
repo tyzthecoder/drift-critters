@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Air } from './air.js?v=20261223-cleanse';
+import { NightSky } from './themes/night-sky.js?v=20261223-cleanse';
 import { buildBackdrop } from './backdrop.js?v=20261223-cleanse';
 
 const { smoothstep } = THREE.MathUtils;
@@ -120,6 +121,7 @@ export class Sky {
       disc.position.copy(sunward).multiplyScalar(308);disc.lookAt(0,0,0);
       this.far.add(disc);
     }
+    if (look.painted) this.far.add((this.painted = new NightSky(look, this.dome)).group);
     if (look.backdrop) this.far.add(buildBackdrop(look));
     if (look.air) {
       this.air = new Air(look.air, this.airDot = softDot());
@@ -161,7 +163,7 @@ export class Sky {
     this.group.add(this.ambient, this.fill);
     this.base = { fog: this.fog.color.clone(), ...profile }; // weather restores this palette
     const sun = this.sun = new THREE.DirectionalLight(look.sun, profile.sun);
-    this.sunOffset = new THREE.Vector3(...(look.night ? [-19, 27, 24] : [-23, 29, -17]));
+    this.sunOffset = new THREE.Vector3(...look.light ?? (look.night ? [-19, 27, 24] : [-23, 29, -17]));
     // the direction the shadow camera looks, for snapping it to its pixel grid
     this.sunTurn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(this.sunOffset, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)));
     this.toSun = new THREE.Quaternion();
@@ -202,6 +204,7 @@ export class Sky {
     const p = view.root.position;
     this.far.position.copy(camera.position);
     this.air?.update(camera, time);
+    this.painted?.update(time);
     if (this.clouds) this.clouds.rotation.y = time * 0.004;
     // move the shadow in whole shadow-map pixels, so its edges don't crawl and flicker as you drive
     const { reach, size } = SHADOWS[this.quality];
@@ -220,6 +223,7 @@ export class Sky {
 
   dispose() {
     this.contacts.dispose();
+    this.painted?.dispose();
     this.contacts.group.removeFromParent();
     this.lampTexture?.dispose();
     this.airDot?.dispose();

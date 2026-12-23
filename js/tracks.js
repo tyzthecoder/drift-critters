@@ -1,3 +1,4 @@
+import { MOONLIGHT } from './moonlight-track.js?v=20261223-cleanse';
 import { OCEAN_TRACKS } from './ocean-tracks.js?v=20261223-cleanse';
 
 // Every track. Positions are [right, up] in metres as you look at the minimap; road points add a height.
@@ -104,52 +105,7 @@ const AUTUMN = {
   },
 };
 
-const GRAVEYARD = {
-  id: 'graveyard', name: 'Gloomy Graveyard', blurb: 'A midnight race between the tombs', layout: 2, seed: 47,
-  scenery: { ghosts: 14, mausoleums: 5, deadTrees: 34, irongates: [0.045, 0.52] },
-  width: 16,
-  hills: 1.3,
-  road: [
-    [46, -90, 0], [4, -92, 0], [-44, -90, 0], [-84, -70, 1], [-96, -32, 2.5], [-78, 2, 4], [-74, 38, 5], [-92, 70, 6],
-    [-76, 102, 7], [-36, 104, 7.5], [-6, 80, 6.5], [14, 54, 5], [46, 44, 4], [70, 62, 4], [82, 94, 4.5], [110, 100, 4.5],
-    [124, 72, 4], [116, 34, 3], [90, 10, 2], [52, 6, 1.5], [32, -18, 1], [52, -42, 0.5], [92, -46, 0.3], [116, -64, 0], [98, -86, 0],
-  ],
-  routes: [
-    { name: 'Whispering Crypt', style: 'crypt', hard: 3, width: 8.5,
-      points: [[-62.8, -83.8], [-71.1, -73.7, 0.1], [-70.2, -60.5, 0.5], [-61.7, -50.8, 0.9], [-49.3, -46.2, 1.2], [-36.6, -42.2, 1.5], [-25, -35.8, 1.4], [-21.9, -23.2, 1], [-27.5, -11.5, 0.3], [-38.1, -3.5, -0.4], [-45.8, 6.9, -0.9], [-44.3, 20.1, -1], [-46.3, 32.8, -0.9], [-48.9, 45.6, -0.8], [-43.6, 57.6, -0.6], [-34.3, 67, -0.4], [-21.9, 71.6, -0.2], [-8.6, 71.7, -0.1], [3.5, 66.7]] },
-    { name: 'Lantern Walk', style: 'crypt', hard: 3, width: 8.5,
-      points: [[13.5, 54.3], [20.2, 43.3, 0.1], [27, 32.3, 0.5], [37.5, 25.4, 1], [50.4, 25.6, 1.5], [62.9, 28.9, 1.9], [72.3, 37.3, 2], [82.2, 45.5, 1.9], [88.1, 57, 1.5], [95.6, 67.5, 1], [105.7, 75.2, 0.5], [117.9, 73.1, 0.1], [124.2, 62]] },
-  ],
-  ramps: [{ at: [14, -92], length: 13, height: 2.1 }],
-  pads: [{ at: [34, -90], side: 0 }, { at: [-58, 106], side: 3 }, { at: [30, 47], side: -3 }],
-  rails: [[[-88, -66], [-82, 6], 1]],
-  houses: [[-118, 12, 1.7], [30, 82, 1.5], [0, -58, 1.5], [136, 8, 1.5]],
-  fences: [[[110, -78], [-40, -90], 1], [[96, -86], [-40, -90], -1], [[-74, 20], [-84, 56], 1], [[88, 9], [56, 7], 1]],
-  lamps: [[[98, -86], [-60, -84], -1], [[-60, -84], [-90, 72], 1], [[-70, 104], [10, 58], -1], [[46, 44], [124, 72], -1], [[120, 46], [40, -4], -1], [[60, -44], [116, -60], 1]],
-  graves: [{ at: [-30, -62], size: [9, 5] }, { at: [34, -66], size: [8, 4] }, { at: [-44, -8], size: [8, 9] }, { at: [4, 8], size: [8, 8] }, { at: [-40, 64], size: [8, 7] }, { at: [88, -16], size: [8, 5] }, { at: [96, 76], size: [4, 3] }, { at: [-120, -20], size: [5, 8] }],
-  cones: [[58, 45], [54, 56]],
-  scatter: [
-    ['barrel', 10, { out: 1, within: 5, room: 1.5 }], ['crate', 8, { out: 1, within: 5, room: 1.5 }],
-    
-    ['pine', 190, { scale: [1.1, 2.1], room: 2.4 }], ['rock', 70, { scale: [0.8, 1.8], room: 1.6 }],
-    ['pumpkin', 70, { out: 2, within: 26, scale: [1, 2], room: 1 }], ['bush', 60, { out: 2.5, scale: [0.8, 1.4], room: 1.2 }],
-  ],
-  look: {
-    music: { bpm: 92, root: 50, scale: 'minor', chords: [0, 5, 2, 6], lead: 0.8 },
-    backdrop: [{ kind: 'peaks', color: '#3a3763', height: [24, 78], haze: 0.35 }, { kind: 'hills', color: '#2f3a52', height: [14, 30], haze: 0.25 }],
-    air: { kind: 'firefly', colors: ['#9dffc8', '#c8ffe0'], count: 45 },
-    skyTop: '#1d1b3a', horizon: '#57508a', fog: [40, 190], stars: true, night: true,
-    sun: '#b4c2ff', sunPower: 1.7, ambient: [0.5, 0.5, 0.82], ambientPower: 1.7,
-    grass: ['#6f8a78', '#5b7569'],
-    road: ['#77738a', '#6e6a82'], line: '#cfc9dd', curbs: ['#8573a8', '#ddd5e6'], dirt: ['#85705f', '#6f5c4f'],
-    planks: ['#7d6455', '#6a5347'], ramp: ['#e88b4e', '#cf7338'], gate: ['#4f5063', '#8573a8'],
-    barrier: { height: 1.15, colors: ['#8d8a99', '#7f7c8c'] },
-    tufts: ['#4f685c', '#829c88', '#8573a8'],
-    paint: { leaf: ['#5f7a66'], leaf_dark: ['#4e6858'], pine: ['#4a6a66', '#57606f'], pine_dark: ['#3d5958', '#49505f'], glow: ['#ffd980'] },
-  },
-};
-
-export const TRACKS = [LAKESIDE, AUTUMN, GRAVEYARD];
+export const TRACKS = [LAKESIDE, AUTUMN, MOONLIGHT];
 
 // ---------------------------------------------------------------- City Cup
 
@@ -692,7 +648,7 @@ TRACKS.push(...OCEAN_TRACKS);
 // Grand Prix cups: four races each, run in this order, the cup's big track last. Every racing map is in one of them.
 // color, deep and light are the cup's own colours, its picture is drawn in cup-art.js.
 export const CUPS = [
-  { id: 'seasons', name: 'Four Seasons Cup', about: 'Summer lake, autumn leaves, a spooky winter night and spring blossom', color: '#e08a3c', deep: '#7d3f2c', light: '#ffe3b0', tracks: ['lakeside', 'autumn', 'graveyard', 'sakura'] },
+  { id: 'seasons', name: 'Four Seasons Cup', about: 'Summer lake, autumn leaves, a tavern under the winter moon and spring blossom', color: '#e08a3c', deep: '#7d3f2c', light: '#ffe3b0', tracks: ['lakeside', 'autumn', 'moonlight', 'sakura'] },
   { id: 'grass', name: 'Grasslands Cup', about: 'Windmills, toadstools and a road in the sky', color: '#6fae5a', deep: '#2f5a3c', light: '#e4f5c0', tracks: ['windmill', 'mushroom', 'cove', 'aviator'] },
   { id: 'city', name: 'City Cup', about: 'School buses, neon and rooftops', color: '#8573a8', deep: '#3a2f5c', light: '#ffd9ec', tracks: ['rushhour', 'neon', 'skyway', 'city'] },
   { id: 'desert', name: 'Sand Desert Cup', about: 'Dunes, boulders and busy mummies', color: '#e0a03c', deep: '#7a4524', light: '#fff0c4', tracks: ['dunes', 'canyon', 'tomb', 'oasis'] },
