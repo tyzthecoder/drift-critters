@@ -281,5 +281,19 @@ test.html also runs in Node with a tiny fake `document`.
 - **Opponents**: `choose()` in js/bots.js weighs time (`routeGain`), how crowded a route is, place and taste. `mergeLane()` finds a gap where routes meet.
 - **Sea maps**: plans in js/ocean-tracks.js, scenery in js/themes/ocean.js, `currents` and `vents` in js/themes/currents.js. Currents only depend on the race clock, so online they are the same for everybody.
 - **Records**: `layout: 2` on a map means its lap, race and sprint records start again (v2 keys) and the old ones are shown as old. Trials, ghosts and the local board are `v5`. The worldwide list has to answer with `handling-5`, and know the four new maps, before anything is sent to it.
-- **Online**: `PROTOCOL` is 6, so everybody in a lobby needs this version.
+- **Online**: `PROTOCOL` was 6 then, see the end for now.
 - **Not tested on a real phone, Xbox or PlayStation.**
+
+## Online, rebuilt (23 December 2026, night)
+- **Files**: js/online.js (`Lobby`: who is in, votes, starting, laps, losing and finding each other), js/net-link.js (`Link`: one connection, `Ticker`), js/net-packets.js (bytes, `NetClock`), js/net-kart.js (`NetKart`: a kart that is driven elsewhere), js/net-sign.js (ping sign). `PROTOCOL` is 7. PeerJS 1.5.5 comes from js/vendor, the CDN is only for when that fails.
+- **Two lanes per friend**: messages that must arrive (PeerJS, in order) and karts (`LINK.lane`, never sent again, left out when more than `LINK.full` bytes are waiting). New things that happen often go in the packet, things that happen once in a message.
+- **A kart is 42 bytes**, 30 times a second, stamped with the race clock when it was measured. The host passes packets on exactly as they came; it used to send its own smoothed picture, which made everything late twice.
+- **One clock**: `lobby.netNow()` is the same number for everybody. The race time follows from `startAt`, so `lobby.owed(race)` says how many steps of 1/60 to run. Never add picture times to a race online.
+- **While you race** a friend is predicted to now (`NetKart.predict`: the corner, the ground, barriers, jumps); **while you watch** they are shown `lag` behind, as little as the line allows. Tuning: `SMOOTH`.
+- **No news for 0.45 s**: `NetKart.act`, a computer drives that kart on this screen only. After `ONLINE.helper` the host's computer drives it for real, until its owner is back (`takeOver`, `handBack`).
+- **Host gone**: `recover()` calls the host again, then `findHost()` makes the first player in the list who can be reached the host (`promote`). `epoch` counts the changes. An old host that comes back hears `claim`, and the one with fewer players steps down.
+- **Background tabs**: a browser stops drawing there. `Ticker` is a worker that keeps calling `pulse`, and `quietly()` in main.js runs the race without a picture.
+- **Laps and finishes** only come from who drives that kart, as messages.
+- **Tests**: tests/net.test.mjs plays whole lobbies over a pretend internet and clock (tests/tools/net-table.mjs): delay, loss, interruptions, host changes. Add a test there for every online bug.
+- **Measured** with real browsers and a slowed down local line, old against new. 100 ms ping, 2 players: friends usually 1.95 m off, now 0.08 m; shown 60 ms late, now 0. 200 ms ping: 3.9 m, now 0.16 m. 8 players at 100 ms: 3.3 m, now 0.15 m; the host uploads 951 kbit/s, now 517.
+- **Not tested**: real phones and consoles, real internet between homes, networks that block direct connections (there is no relay server, so those still can't join).

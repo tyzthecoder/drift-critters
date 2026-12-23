@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three';
-import { lineAt, racingLine, routeGain } from './racing-line.js?v=20261223-grandprix';
-import { TUNING, wrapAngle } from './car.js?v=20261223-grandprix';
+import { lineAt, racingLine, routeGain } from './racing-line.js?v=20261223-online';
+import { TUNING, wrapAngle } from './car.js?v=20261223-online';
 
 const { clamp } = MathUtils, spot = new Vector3();
 
@@ -69,6 +69,22 @@ export class Bot {
     this.decided = new Set();
     this.cut = undefined; this.useShortcut = false;
     if (this.force) { this.cut = this.force; this.useShortcut = true; } // tests and tools/route-lab.mjs pick the way themselves
+  }
+
+  // Takes the wheel of a kart that somebody else drove until now, wherever it is: also halfway along another route
+  takeWheel(s) {
+    const { track, car } = this, spot = track.locate?.(car.position.x, car.position.z, s), { x, z } = car.position, { length } = track;
+    let way = spot?.ok && !spot.main && !spot.progressOnly ? spot.ribbon : null;
+    this.plan(false);
+    if (!way && car.speed > 5) for (const cut of track.cuts ?? []) { // just at a fork: whichever road it was turning into
+      const past = track.gap(cut.from, s), at = (road, k) => { const p = road.sample(k); return Math.hypot(x + car.velocity.x * 0.6 - p.x, z + car.velocity.z * 0.6 - p.z); };
+      if (past < -BOTS.forkTo || past > 30 || cut.progressOnly || !this.onRibbon(cut, Math.max(0, past), car.position)) continue;
+      const near = (road, from) => Math.min(...[0, 0.3, 0.6, 0.9, 1.2].map((t) => at(road, from + car.speed * t)));
+      if (near(cut, Math.max(0, past)) < near(track.main, ((s % length) + length) % length)) way = cut;
+    }
+    if (way && (track.cuts ?? []).includes(way)) { this.cut = way; this.useShortcut = this.mayCut = true; this.inCut = track.gap(way.from, s) > 0; this.decided.add(way); }
+    else this.inCut = this.mayCut = false;
+    Object.assign(this, { driftSide: 0, reverseLeft: 0, pushing: 0, wantsRescue: false, tries: [] });
   }
 
   // Coming up to a fork: which way? Nobody has a favourite shortcut that is always right. Each way is worth the seconds it saves

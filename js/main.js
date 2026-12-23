@@ -1,38 +1,39 @@
-import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261223-grandprix';
-import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261223-grandprix';
+import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261223-online';
+import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261223-online';
 import * as THREE from 'three';
-import { Sound } from './audio.js?v=20261223-grandprix';
-import { MENU_MUSIC } from './music.js?v=20261223-grandprix';
-import { garageViewport, turnStudio } from './garage.js?v=20261223-grandprix';
-import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js?v=20261223-grandprix';
-import { driftTargets } from './drift-score.js?v=20261223-grandprix';
-import { BOTS } from './bots.js?v=20261223-grandprix';
-import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261223-grandprix';
-import { CAMERA, ChaseCamera } from './camera.js?v=20261223-grandprix';
-import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261223-grandprix';
-import { listen } from './input.js?v=20261223-grandprix';
-import { loadModel } from './models.js?v=20261223-grandprix';
-import { Post } from './post.js?v=20261223-grandprix';
-import { addRace, cupById, freshTable, GOING_KEY, packCup, standings, TROPHIES, unpackCup } from './championship.js?v=20261223-grandprix';
-import { LAPS, Race } from './race.js?v=20261223-grandprix';
-import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261223-grandprix';
-import { PROTOCOL, Lobby } from './online.js?v=20261223-grandprix';
-import { showVote, hideVote } from './vote-screen.js?v=20261223-grandprix';
-import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,cupOrder,driftOrder,driftPoints } from './online-modes.js?v=20261223-grandprix';
-import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261223-grandprix';
-import { freeScene } from './cleanup.js?v=20261223-grandprix';
-import { ASSIST_LEVELS } from './assist.js?v=20261223-grandprix';
-import { setupMobile } from './mobile.js?v=20261223-grandprix';
-import { Graphics, CHOICES, chip, phoneLevel, cardName as chipName } from './graphics.js?v=20261223-grandprix';
-import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261223-grandprix';
-import { SoftRenderer } from './soft-renderer.js?v=20261223-grandprix';
-import { isConsole } from './input.js?v=20261223-grandprix';
-import { isTouchDevice } from './touch-input.js?v=20261223-grandprix';
-import { Sky, shadowQuality } from './sky.js?v=20261223-grandprix';
-import { sortMaterials } from './builder.js?v=20261223-grandprix';
-import { TRACKS } from './tracks.js?v=20261223-grandprix';
-import { loadTrack } from './track.js?v=20261223-grandprix';
-import * as ui from './ui.js?v=20261223-grandprix';
+import { Sound } from './audio.js?v=20261223-online';
+import { MENU_MUSIC } from './music.js?v=20261223-online';
+import { garageViewport, turnStudio } from './garage.js?v=20261223-online';
+import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js?v=20261223-online';
+import { driftTargets } from './drift-score.js?v=20261223-online';
+import { BOTS } from './bots.js?v=20261223-online';
+import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261223-online';
+import { CAMERA, ChaseCamera } from './camera.js?v=20261223-online';
+import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261223-online';
+import { listen } from './input.js?v=20261223-online';
+import { loadModel } from './models.js?v=20261223-online';
+import { Post } from './post.js?v=20261223-online';
+import { addRace, cupById, freshTable, GOING_KEY, packCup, standings, TROPHIES, unpackCup } from './championship.js?v=20261223-online';
+import { LAPS, Race } from './race.js?v=20261223-online';
+import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261223-online';
+import { PROTOCOL, Lobby } from './online.js?v=20261223-online';
+import { showNet, noteNet } from './net-sign.js?v=20261223-online';
+import { showVote, hideVote } from './vote-screen.js?v=20261223-online';
+import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,cupOrder,driftOrder,driftPoints } from './online-modes.js?v=20261223-online';
+import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261223-online';
+import { freeScene } from './cleanup.js?v=20261223-online';
+import { ASSIST_LEVELS } from './assist.js?v=20261223-online';
+import { setupMobile } from './mobile.js?v=20261223-online';
+import { Graphics, CHOICES, chip, phoneLevel, cardName as chipName } from './graphics.js?v=20261223-online';
+import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261223-online';
+import { SoftRenderer } from './soft-renderer.js?v=20261223-online';
+import { isConsole } from './input.js?v=20261223-online';
+import { isTouchDevice } from './touch-input.js?v=20261223-online';
+import { Sky, shadowQuality } from './sky.js?v=20261223-online';
+import { sortMaterials } from './builder.js?v=20261223-online';
+import { TRACKS } from './tracks.js?v=20261223-online';
+import { loadTrack } from './track.js?v=20261223-online';
+import * as ui from './ui.js?v=20261223-online';
 
 const STEP = 1 / 60;
 const KART_SIZE = 0.88; // on the track, so there is room to get past each other (the garage shows them full size)
@@ -200,7 +201,7 @@ function copyReport(button) {
   const show = () => { const box = document.getElementById('crash-report'); box.value = text; box.hidden = false; box.select(); };
   if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, show); else show();
 }
-describe(() => ({ version: '20261223-grandprix', track: game?.track.id ?? '-', mode: game?.online ? 'online' : ui.settings.mode, screen: ui.screen() ?? 'racing', seconds: Math.round(performance.now() / 1000), races: racesRun,
+describe(() => ({ version: '20261223-online', track: game?.track.id ?? '-', mode: game?.online ? 'online' : ui.settings.mode, screen: ui.screen() ?? 'racing', seconds: Math.round(performance.now() / 1000), races: racesRun,
   graphics: graphics.level, size: `${canvas.width}x${canvas.height}`, card: cardName(), geometries: renderer.info?.memory?.geometries ?? 0, textures: renderer.info?.memory?.textures ?? 0,
   memory: performance.memory ? `${Math.round(performance.memory.usedJSHeapSize / 1e6)} MB` : '?' }));
 let racesRun = 0;
@@ -358,7 +359,12 @@ async function loadRace(trackId, player, level, entries = lineUp(player, ['trial
   resume = null;
   busy = false;
   ui.show(player ? null : 'title');
-  if (game.online) { online.loaded(); if (game.waiting) ui.message('Waiting for everybody...', 30); }
+  if (game.online) {
+    if (!online) return; // left while it was loading
+    game.waiting = !online.going;
+    online.loaded();
+    if (game.waiting) ui.message('Waiting for everybody...', 60);
+  }
 }
 // ---------------------------------------------------------------- game modes
 
@@ -862,9 +868,9 @@ function react() {
     else showResults();
   }
   if (ui.screen() === 'spectate') {
-    if (game.spectatorEnded || !spectatorCandidates(race).length) showResults();
+    if (game.spectatorEnded || (!spectatorCandidates(race).length && over(game.subject))) showResults();
     else {
-      if (game.subject.finished !== null) spectate();
+      if (game.subject.finished !== null && over(game.subject)) spectate(); // see them cross the line first
       ui.updateSpectator(race, game.subject, spectatorCandidates(race).length);
     }
   }
@@ -1025,7 +1031,7 @@ function showBallot() {
   if (ui.screen() !== 'vote') ui.show('vote');
   const fresh = $('vote-grid').childElementCount === 0 || !document.activeElement?.closest?.('#vote');
   showVote(online, { draw: ui.trackPicture, cast: (id) => online?.castVote(id), modeName: modeName(online.vote.mode ?? online.mode),
-    portrait: (p) => `models/portraits/${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20261223-grandprix` });
+    portrait: (p) => `models/portraits/${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20261223-online` });
   if (fresh) $('vote-grid').firstElementChild?.focus({ preventScroll: true });
 }
 
@@ -1062,7 +1068,7 @@ function showLobby() {
     who.className = 'who';
     who.append(p.name);
     const tag = document.createElement('small');
-    tag.textContent = p.id === online.id ? '(you)' : p.id === 'host' ? '(host)' : '';
+    tag.textContent = p.id === online.id ? '(you)' : p.away ? '(reconnecting…)' : p.id === online.hostId ? '(host)' : '';
     who.append(tag);
     const ride = document.createElement('span');
     ride.className = 'ride';
@@ -1072,7 +1078,7 @@ function showLobby() {
   }));
 }
 function leaveOnline() {
-  online?.close();
+  online?.close(); noteNet('');
   online = null;championship=null;hideVote();
 }
 // the same line-up for everybody: the real players at the back, bots in front, at most 8
@@ -1149,6 +1155,14 @@ async function onlineAct(what) {
           if (ui.screen() === 'standings') onlineStandings();
         },
         go: () => { if (game?.online) { game.waiting = false; ui.message('', 0); } },
+        note: (text) => noteNet(text),
+        pulse: quietly,
+        // the old host is gone and we took over: between two races of a championship, that goes on too
+        promoted: () => {
+          if (online.vote?.round && game?.onlineSetup?.mode === 'gp' && game.onlineResult && !game.onlineResult.final) championship = { setup: game.onlineSetup, result: game.onlineResult };
+          if (game) game.table = null;
+          if (ui.screen() === 'standings' && game?.online) onlineStandings();
+        },
         ended: () => { if (game?.online) { game.spectatorEnded = true; if (!['podium', 'standings'].includes(ui.screen())) showResults(); // still enjoying the podium
           react(); paused = true; } },
         left: (reason) => { leaveOnline(); startDemo().then(() => { ui.show('online'); showLobby(); $('online-error').textContent = reason; }); },
@@ -1439,6 +1453,29 @@ function safeFrame(now) {
     if (++failures >= 5 && document.getElementById('crash').hidden) { stuck = true; showCrash('Something went wrong', 'Your coins and records are safe. Try again to carry on.'); }
   }
 }
+// ---- online the race goes by the clock of the lobby, not by the pictures: everybody is at the same moment, however slow their computer is
+let drove = -Infinity, askedFor = '';
+function driveOnline(race, input, now) {
+  drove = performance.now();
+  if (!online) return;
+  race.onlinePlayers = online.players;
+  owed = online.owed(race, now);
+  for (let n = 0; owed >= STEP && n < 30; n++) { race.step(input, STEP); owed = Math.max(0, owed - STEP); }
+  online.tick();
+  if (!game.waiting) return;
+  const late = online.isHost ? online.loading.filter((p) => p.id !== online.id).map((p) => p.name).join(', ') : ''; // the host knows who isn't there yet
+  if (late !== askedFor) { askedFor = late; ui.message(late ? `Waiting for ${late}...` : 'Waiting for everybody...', 60); }
+}
+// In the background a browser draws nothing. The race goes on all the same, or it would stop for everybody we drive for.
+const NOTHING = { throttle: 0, brake: 0, steer: 0, drift: false };
+function quietly() {
+  showNet(online, ui.screen());
+  if (!game?.online || busy || paused || performance.now() - drove < 90) return;
+  driveOnline(game.race, window.game.forceInput ?? NOTHING, performance.now());
+  react();
+}
+const LINGER = 1.6; // seconds that you still watch somebody who has just finished
+const over = (racer) => racer.finished === null || game.race.time > racer.finished + LINGER;
 const looking = new THREE.Frustum(), lookingAt = new THREE.Matrix4(), seen = new THREE.Vector3();
 function frame(now, draw = true) {
   const dt = Math.min((now - last) / 1000, 0.1);
@@ -1469,21 +1506,21 @@ function frame(now, draw = true) {
   }
   const { race, track, sky, scene, particles } = game;
   if (!paused && !held) {
-    if (game.waiting) owed = 0; // online: everybody starts the countdown together
-    for (owed += game.waiting ? 0 : dt; owed >= STEP; owed -= STEP) { race.step(input, STEP); record(race); }
-    if (game.online) {race.onlinePlayers=online?.players;online?.tick(dt);}
+    if (game.online) driveOnline(race, input, now);
+    else for (owed += dt; owed >= STEP; owed -= STEP) { race.step(input, STEP); record(race); }
     react();
     const subject = game.subject;
     moveGhost(race, dt);
     looking.setFromProjectionMatrix(lookingAt.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); // the last picture
-    for (const { car, view } of race.racers) {
+    for (const { car, view, net } of race.racers) {
       // nobody can see it, nor its shadow: the driver's bones can wait
       seen.setFromMatrixPosition(view.root.matrixWorld);
       let away = Infinity;
       for (const plane of looking.planes) away = Math.min(away, plane.distanceToPoint(seen));
       view.unseen = away < -12 && view !== subject.view;
       view.poseEvery = track.lean && view !== subject.view ? (view.root.position.distanceToSquared(camera.position) > 900 ? 5 : 2) : 0;
-      view.update(car, owed / STEP, dt);
+      if (net) net.near = !view.unseen && view.root.position.distanceToSquared(camera.position) < 3600; // springs further away than this can't be seen
+      view.update(car, Math.min(1, owed / STEP), dt);
       view.root.updateMatrixWorld();
     }
     const ghost = game.ghost;

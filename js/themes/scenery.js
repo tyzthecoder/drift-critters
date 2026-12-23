@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { Builder, COLORED } from '../builder.js?v=20261223-grandprix';
-import { boxAt, palm, prism } from './desert.js?v=20261223-grandprix';
-import { rockStack } from './landscape.js?v=20261223-grandprix';
-import * as S from '../shapes.js?v=20261223-grandprix';
-import { ANIMALS, herdOn, bumpInto } from './animals.js?v=20261223-grandprix';
+import { Builder, COLORED } from '../builder.js?v=20261223-online';
+import { boxAt, palm, prism } from './desert.js?v=20261223-online';
+import { rockStack } from './landscape.js?v=20261223-online';
+import * as S from '../shapes.js?v=20261223-online';
+import { ANIMALS, herdOn, bumpInto } from './animals.js?v=20261223-online';
 
 // Extra scenery any track can ask for in its plan, so it looks finished:
 //   cliffs: { gap, out, height }      rock walls both sides of the road (a canyon)

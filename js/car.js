@@ -1,5 +1,5 @@
-import { DriverPose } from './driver-pose.js?v=20261223-grandprix';
-import { Ragdoll } from './ragdoll.js?v=20261223-grandprix';
+import { DriverPose } from './driver-pose.js?v=20261223-online';
+import { Ragdoll } from './ragdoll.js?v=20261223-online';
 import * as THREE from 'three';
 
 // Every driving number lives here. Units are metres, seconds and radians.
@@ -161,6 +161,7 @@ export class Car {
   placeAt(position, heading) {
     this.position.copy(position);
     this.velocity.set(0, 0, 0);
+    this.warps = ((this.warps ?? 0) + 1) & 3; // friends online then put it there at once instead of sliding it across the map
     this.up.copy(UP);
     this.heading = heading;
     this.steer = 0;

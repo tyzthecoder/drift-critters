@@ -1,6 +1,6 @@
 // Grand Prix rules, without any screens: which maps, the points table between races, trophies, and what you have won so far.
 // Used by the single player championship (main.js) and by the online one (online-modes.js).
-import { CUPS, TRACKS } from './tracks.js?v=20261223-grandprix';
+import { CUPS, TRACKS } from './tracks.js?v=20261223-online';
 
 export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1]; // per finishing place
 export const CUSTOM = 'custom';

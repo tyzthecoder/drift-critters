@@ -25,12 +25,12 @@ test('spectate prefers humans, cycles, switches from finished target, guards lob
  b.finished=13;assert.equal(chooseSpectator(race,b),a);assert.equal(canReturnToLobby(race,players),true);
  a.finished=14;assert.deepEqual(spectatorCandidates(race),[]);assert.equal(chooseSpectator(race,a),null);
 });
-test('host sends final cars and race-ended to spectators before returning to lobby',async()=>{
+test('host sends final laps and race-ended to spectators before returning to lobby',async()=>{
  globalThis.location={search:''};const {Lobby}=await import('../js/online.js');
  const sent=[];let ended=0;const host=new Lobby({}, {change(){}});
- host.isHost=true;host.racing=true;host.going=true;host.race={racers:[]};host.links.set('guest',{open:true,send:m=>sent.push(m)});
- host.finished();assert.deepEqual(sent.map(m=>m.type),['cars','race-ended','lobby']);assert.equal(host.race,null);
- const guest=new Lobby({}, {ended(){ended++}});guest.racing=guest.going=true;guest.fromHost(sent[1]);
+ host.isHost=true;host.racing=true;host.going=true;host.setup={roundId:1};host.race={racers:[{owner:'host',laps:[20,21,22],finished:63}]};host.links.set('guest',{open:true,send:m=>sent.push(m)});
+ host.finished();assert.deepEqual(sent.map(m=>m.type),['laps','race-ended','lobby']);assert.deepEqual(sent[0].laps,[20,21,22]);assert.equal(sent[0].finished,63);assert.equal(host.race,null);
+ const guest=new Lobby({}, {ended(){ended++}});guest.setup={roundId:1};guest.racing=guest.going=true;guest.fromHost(sent[1]);
  assert.equal(ended,1);assert.equal(guest.going,false);
 });
 test('relaxed original stereo music is deterministic, bounded and loops without a jump',()=>{

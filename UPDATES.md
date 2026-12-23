@@ -1,5 +1,17 @@
 # Update log
 
+## 23 December 2026 (night): racing with friends, rebuilt
+- **No more frozen races.** Everybody used to stop dead when the host looked at another tab, or when the host's internet dropped or got too busy. Now the race goes on.
+- **Lost connection?** The game reconnects by itself. Meanwhile a computer drives your kart, and you get it back when you return.
+- **The host can leave.** The next player takes over at once, in the lobby, during a vote, in a race or halfway through a Grand Prix. The lobby code keeps working.
+- **Honest messages.** "Ann left" and "Ann lost connection" are different things now.
+- **Friends are where you see them.** You see them where they are now instead of a moment ago, so close racing and bumping feel right. Drifts, boosts, tricks, jumps and wheels follow along.
+- **Smoother spectating**, and you see a racer cross the line before the camera moves on.
+- **Fair starts.** Everybody's countdown and clock run together, also on a slow computer or phone.
+- **Ping sign**: small, at the top of the screen, with a warning when your connection is unstable.
+- **Everybody in a lobby needs this version**: refresh the page once. Coins, unlocks and records are untouched.
+- **Not tested on real phones, consoles or between real homes yet.**
+
 ## 23 December 2026 (evening): Grand Prix and the deep sea
 - **Five proper cups**: Four Seasons, Grasslands, City, Sand Desert and Deep Sea. Every racing map is in one, four races each, with map previews before you start.
 - **Championship standings** after every race, a podium, **bronze, silver and gold trophies**, and bonus coins for where you finish. Your best results are saved for Easy, Normal and Hard.

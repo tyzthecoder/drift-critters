@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Builder, COLORED } from '../builder.js?v=20261223-grandprix';
+import { Builder, COLORED } from '../builder.js?v=20261223-online';
 
 // Things every track gets, drawn from its own layout:
 //   chevron signs and tyre stacks on the outside of the big drift corners, so you can see them coming,

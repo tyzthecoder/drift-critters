@@ -322,3 +322,12 @@ html.mobile,.mobile body{position:fixed;inset:0;width:100%;height:100%;overscrol
 .phone:not(.upright) #standings aside{gap:6px;min-height:0;overflow-y:auto;} .phone #standings-note{font-size:13px;} .phone #standings-next strong{font-size:15px;} .phone #standings-next small:last-child{display:none;} .phone #standings .row button{font-size:14px;padding:8px 12px;}
 .phone #podium-trophy svg.trophy{width:58px;height:58px;margin-bottom:-6px;}
 .phone.upright #cup,.phone.upright #custom{justify-content:flex-start;} .phone.upright .cup-foot{flex-wrap:wrap;} .phone.upright #cup-cards{grid-template-columns:repeat(3,minmax(0,1fr));}
+
+/* online: the connection sign hangs under the lap box, the text about it under that */
+.mobile body :is(#net,#net-note){zoom:1;}
+.mobile body #net{top:calc(var(--st) + 58px);height:20px;padding:4px 9px;font-size:11px;line-height:11px;}
+.mobile body #net-note{top:calc(var(--st) + 82px);font-size:12.5px;padding:5px 13px;}
+@media (max-width:700px) and (orientation:landscape){.mobile body :is(#net,#net-note){left:46%;}}
+.mobile body #net.menu{top:calc(var(--st) + 10px);left:auto;right:calc(var(--sr) + 12px);transform:none;}
+.mobile body #net-note.menu{top:calc(var(--st) + 8px);}
+.mobile.upright body #net.menu{top:calc(var(--st) + 1px);right:6px;height:16px;padding:2px 7px;font-size:10px;}

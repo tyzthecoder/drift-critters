@@ -42,15 +42,17 @@ test('host and guest synchronize start, score, results and the next GP round wit
  const calls={host:0,guest:0}, events=side=>({change(){},start(){},go(){},round(){calls[side]++;}});
  const host=new Lobby({},events('host')),guest=new Lobby({},events('guest'));
  host.isHost=true;host.id='host';host.players=players;guest.id='guest';
- host.send=m=>guest.fromHost(m);guest.link={send:m=>host.fromGuest({peer:'guest'},m)};
+ host.hostId=guest.hostId='host';
+ const line={peer:'guest',open:true,send(m){guest.fromHost(structuredClone(m));},fast(b){guest.packet(guest.link,new DataView(b.slice().buffer));return true;},seq:0,slow:1};
+ guest.link={open:true,send(m){host.fromGuest(line,structuredClone(m));},fast(b){host.packet(line,new DataView(b.slice().buffer));return true;},seq:0,slow:1};host.links.set('guest',line);
  const start=startSetup('gp','lakeside',entries);
  host.start(start);assert.equal(guest.setup.roundId,host.setup.roundId);
  const setup=host.setup;
- function world(id){return {racers:setup.entries.map(e=>({...e,car:new Car(),progress:100,finished:70,laps:[20,20,30],driftScore:e.owner===id?{score:3000}:null}))};}
+ function world(id){return {time:1,onlineDrift:true,racers:setup.entries.map(e=>({...e,car:new Car(),progress:100,finished:70,laps:[20,20,30],driftScore:e.owner===id?{score:3000}:null}))};}
  host.attach(world('host'));guest.attach(world('guest'));
  host.loaded();guest.loaded();assert(host.going&&guest.going);
- guest.tick(.06);assert.equal(host.race.racers.find(r=>r.owner==='guest').netDrift,3000);
- host.tick(.06);assert.equal(guest.race.racers.find(r=>r.owner==='host').netDrift,3000);
+ guest.tick();assert.equal(host.race.racers.find(r=>r.owner==='guest').netDrift,3000);
+ host.tick();assert.equal(guest.race.racers.find(r=>r.owner==='host').netDrift,3000);
  host.race.order=host.race.racers;
  const result=roundStandings(setup,host.race,players);
  host.publishRound(result);host.publishRound(result);

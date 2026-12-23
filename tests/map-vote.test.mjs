@@ -25,7 +25,7 @@ function table(ids = ['guest', 'third', 'fourth']) {
   const started = [], host = new Lobby({}, { change() {}, voted: (t) => started.push(t) });
   Object.assign(host, { isHost: true, id: 'host', players: people('host', ...ids) });
   const guests = Object.fromEntries(ids.map((id) => { const g = new Lobby({}, { change() {} }); g.id = id; g.players = host.players; g.link = { send: (m) => host.fromGuest({ peer: id }, structuredClone(m)) }; return [id, g]; }));
-  for (const id of ids) host.links.set(id, { open: true, send: (m) => guests[id].fromHost(structuredClone({ ...m, ...(m.vote ? { vote: { ...m.vote, ballots: { ...m.vote.ballots } } } : {}) })) });
+  for (const id of ids) host.links.set(id, { open: true, close() {}, send: (m) => guests[id].fromHost(structuredClone({ ...m, ...(m.vote ? { vote: { ...m.vote, ballots: { ...m.vote.ballots } } } : {}) })) });
   return { host, guests, started };
 }
 test('several clients: votes and clock are shared, one vote each, changing it, forged ones refused, a last chance, one result', () => {
@@ -52,7 +52,7 @@ test('several clients: votes and clock are shared, one vote each, changing it, f
     mock.timers.tick(REVEAL_SECONDS * 1000);
     assert.deepEqual(started, [all[6]]); assert.equal(host.vote, null);
     mock.timers.tick(60000); assert.equal(started.length, 1, 'never starts twice');
-    host.close();
+    for (const g of [...Object.values(guests), host]) g.close();
   } finally { mock.timers.reset(); }
 });
 test('somebody leaves during the vote: their vote goes, and nobody waits for them', () => {
@@ -66,7 +66,7 @@ test('somebody leaves during the vote: their vote goes, and nobody waits for the
     assert.equal(started.length, 1); assert.ok([all[1], all[2]].includes(started[0]));
     // nobody votes at all
     host.beginVote(all); mock.timers.tick(VOTE_SECONDS * 1000);
-    assert.equal(host.vote.winner, RANDOM_MAP); assert.ok(all.includes(host.vote.track)); host.close();
+    assert.equal(host.vote.winner, RANDOM_MAP); assert.ok(all.includes(host.vote.track)); for (const g of [...Object.values(guests), host]) g.close();
   } finally { mock.timers.reset(); }
 });
 test('somebody with an older version has to refresh first', () => {

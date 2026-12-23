@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Drift Critters</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
-<link rel="stylesheet" href="style.css?v=20261223-grandprix">
-<link rel="stylesheet" href="mobile.css?v=20261223-grandprix">
+<link rel="stylesheet" href="style.css?v=20261223-online">
+<link rel="stylesheet" href="mobile.css?v=20261223-online">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="theme-color" content="#1f3638">
@@ -40,6 +40,8 @@
   </div>
 </div>
 <div id="message" role="status"></div>
+<div id="net" hidden><i></i><i></i><i></i><span id="net-ping"></span></div>
+<div id="net-note" role="status"></div>
 <div id="route-name" role="status"></div>
 <div id="tricks" aria-hidden="true"><b id="trick-name"></b><span id="trick-list"></span><i id="trick-times"></i></div>
 <div id="touch-controls" hidden aria-label="Touch driving controls">
@@ -376,7 +378,7 @@
 // Starts the game, and never leaves you with an empty page. Browsers that can't load modules by name (older consoles) or can't
 // reach the three.js download get js/old-browsers.js: the same game in one file. Plain old JavaScript here, so it runs everywhere.
 (function () {
-  var v = '?v=20261223-grandprix', fallback = false;
+  var v = '?v=20261223-online', fallback = false;
   function tell(title, text) {
     var box = document.getElementById('loading');
     box.hidden = false; box.style.background = '#2f2836';

@@ -1,8 +1,8 @@
-import { bump, Car, signatureOf, TUNING } from './car.js?v=20261223-grandprix';
-import { Bot } from './bots.js?v=20261223-grandprix';
-import { Assist } from './assist.js?v=20261223-grandprix';
-export { POINTS } from './championship.js?v=20261223-grandprix'; // per finishing place, in a Grand Prix
-import { DriftScore } from './drift-score.js?v=20261223-grandprix';
+import { bump, Car, signatureOf, TUNING } from './car.js?v=20261223-online';
+import { Bot } from './bots.js?v=20261223-online';
+import { Assist } from './assist.js?v=20261223-online';
+export { POINTS } from './championship.js?v=20261223-online'; // per finishing place, in a Grand Prix
+import { DriftScore } from './drift-score.js?v=20261223-online';
 
 export const LAPS = 3;
 const COUNTDOWN = 3;        // seconds of 3, 2, 1
@@ -71,11 +71,11 @@ export class Race {
         input = racer.autopilot ? racer.bot.think(racer.progress, dt, this.cars, gap) : this.assist.help(playerInput, racer, this.track);
         if (racer.autopilot) racer.car.ease = null;
       }
-      if (racer.remote) racer.remote.step(racer, dt); // driven on somebody else's computer, see online.js
+      if (racer.remote) racer.remote.step(this, dt, !!this.player && this.player.finished !== null); // driven on somebody else's computer, see net-kart.js
       else racer.car.step(input, dt, this.track);
     }
     for (let i = 0; i < this.cars.length; i++) {
-      for (let j = i + 1; j < this.cars.length; j++) bump(this.cars[i], this.cars[j]);
+      for (let j = i + 1; j < this.cars.length; j++) this.bump(this.racers[i], this.racers[j]);
     }
     if (racing) {
       for (const racer of this.racers) if (!racer.remote) {
@@ -102,6 +102,16 @@ export class Race {
       this.slipstream(dt);
     }
     this.rank();
+  }
+
+  // Two karts touching. One that is driven elsewhere gets its push at once as well, until its owner's own news of it comes in.
+  bump(a, b) {
+    if (a.remote && b.remote) return; // that's between those two
+    const away = a.remote ? a : b.remote ? b : null;
+    if (!away) { bump(a.car, b.car); return; }
+    const { position: p, velocity: v } = away.car, { x, z } = p, { x: vx, z: vz } = v;
+    bump(a.car, b.car);
+    if (p.x !== x || p.z !== z) away.remote.bumped?.(this.time, p.x - x, p.z - z, v.x - vx, v.z - vz);
   }
 
   // who is about to come out of which route, and who passes on the main road meanwhile: opponents leave each other room there
@@ -148,7 +158,8 @@ export class Race {
   // Sitting right behind somebody charges a slipstream boost.
   slipstream(dt) {
     const T = TUNING;
-    for (const me of this.cars) {
+    for (const { car: me, remote } of this.racers) {
+      if (remote) continue; // decided where it is driven
       let behind = false;
       if (me.speed > me.topSpeed * 0.55 && me.boostLeft <= 0 && me.spinLeft <= 0 && me.carryLeft <= 0) {
         const sin = Math.sin(me.heading), cos = Math.cos(me.heading);
