@@ -1,5 +1,13 @@
 # Update log
 
+## Moonlight Tavern: everything is solid now
+- **No more driving through stone**: bridge piers, gates, towers and walls stop you exactly where you see them. You slide along them, never get stuck in them, and what is on the road above doesn't touch the road below.
+- **Clear roads**: every pier, gate leg and tree that stood in the way is gone or moved. Gates and arches are wide and high enough for a whole pack.
+- **The road** has no grass, holes or steps in it any more, and both split paths join the main road level.
+- **Signposts** where the Castle Courtyard and the Knights' Rest begin, and walls wherever you could fall off.
+- **Camera**: it comes closer smoothly when a wall is in the way and doesn't jump up through bridges.
+- **Everybody in a lobby needs this version**: refresh the page once.
+
 ## 24 December 2026: the Dark Fantasy update
 - **New map: Moonlight Tavern.** It takes the place of Gloomy Graveyard in the Four Seasons Cup and everywhere else. Past the old inn, through the woods, up to the citadel, over Moonfall Bridge and through the ruins, with a moon that has a face. Watch it long enough and it blinks.
 - **Built for drifting**: the straight bits wind, the corners are long and wide, and there are ramps to trick off.

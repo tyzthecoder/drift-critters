@@ -1,6 +1,6 @@
-import { DriverPose } from './driver-pose.js?v=20261224-moonlight';
-import { Arcane } from './arcane.js?v=20261224-moonlight';
-import { Ragdoll } from './ragdoll.js?v=20261224-moonlight';
+import { DriverPose } from './driver-pose.js?v=20261225-moonlight';
+import { Arcane } from './arcane.js?v=20261225-moonlight';
+import { Ragdoll } from './ragdoll.js?v=20261225-moonlight';
 import * as THREE from 'three';
 
 // Every driving number lives here. Units are metres, seconds and radians.

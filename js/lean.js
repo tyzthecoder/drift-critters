@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { allTriangles, paint, simplify } from './simple-shapes.js?v=20261224-moonlight';
+import { allTriangles, paint, simplify } from './simple-shapes.js?v=20261225-moonlight';
 
 // Light graphics for phones, consoles, Chromebooks and old laptops. While a track loads, everything on it that never moves
 // (land, road, buildings, trees, rocks) is melted together into a few big pieces with the light already painted on, so the graphics

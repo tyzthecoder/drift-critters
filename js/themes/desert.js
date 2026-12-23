@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Builder, COLORED, onMap } from '../builder.js?v=20261224-moonlight';
-import * as S from '../shapes.js?v=20261224-moonlight';
+import { Builder, COLORED, onMap } from '../builder.js?v=20261225-moonlight';
+import * as S from '../shapes.js?v=20261225-moonlight';
 
 // Outback Oasis and the other desert tracks: a step pyramid full of treasure (and mummies),
 // ancient towers, palms round the oasis, cacti, and sand pits that suck you in.

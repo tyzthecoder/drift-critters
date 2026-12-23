@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { allTriangles, paint, simplify } from './simple-shapes.js?v=20261224-moonlight';
+import { allTriangles, paint, simplify } from './simple-shapes.js?v=20261225-moonlight';
 
 // Draws the game without WebGL: every pixel is worked out by the processor and put on an ordinary 2D canvas.
 // Used by itself when a browser has no WebGL, only a pretend one, or keeps losing it, and from Settings > No WebGL mode.

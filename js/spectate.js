@@ -1,4 +1,4 @@
-import { DRIVERS, BOT_VEHICLES, combine } from './roster.js?v=20261224-moonlight';
+import { DRIVERS, BOT_VEHICLES, combine } from './roster.js?v=20261225-moonlight';
 
 const GRID = 8;
 // Every driver races independently. Keep the local player at the back of the grid.

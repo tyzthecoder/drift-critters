@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Builder, COLORED } from '../builder.js?v=20261224-moonlight';
+import { Builder, COLORED } from '../builder.js?v=20261225-moonlight';
 
 // Things every track gets, drawn from its own layout:
 //   chevron signs and tyre stacks on the outside of the big drift corners, so you can see them coming,

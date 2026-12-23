@@ -1,7 +1,7 @@
 // Grand Prix rules, without any screens: which maps, the points table between races, trophies, and what you have won so far.
 // Used by the single player championship (main.js) and by the online one (online-modes.js).
-import { CUPS, TRACKS, nowCalled } from './tracks.js?v=20261224-moonlight';
-import { keep, readJson } from './storage.js?v=20261224-moonlight';
+import { CUPS, TRACKS, nowCalled } from './tracks.js?v=20261225-moonlight';
+import { keep, readJson } from './storage.js?v=20261225-moonlight';
 
 export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1]; // per finishing place
 export const CUSTOM = 'custom';

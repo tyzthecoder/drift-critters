@@ -320,3 +320,12 @@ test.html also runs in Node with a tiny fake `document`.
 - **Merlor**: `build_merlor()` in blender/models.py; the extra bones are moved by `wizard()` in driver-pose.js. Anything called `_glow` in a model isn't lit. The trick `arcane` is last in `TRICKS` because recordings and friends online know tricks by number.
 - **Shadows** are only thrown by walls, wood, roofs, rocks and trees within 14 m of the road, because each caster is drawn twice.
 - `PROTOCOL` is 9: a friend with the old version doesn't have the map or the driver.
+
+## Moonlight Tavern: solid shapes and map checks
+- **What you see is what you hit**: the Mason (js/themes/retro.js) remembers every box, column and wall it draws in `parts`; `harden()` in js/themes/solid.js cuts them at the height of each road that comes past and gives the shapes to `track.addBlock` (convex, with a top and a bottom). `road: true`: something to drive on, no wall. `big: true`: the camera stays out of it. Don't add collisions by hand for things the Mason draws.
+- **Nothing on a road**: `M.blocks(p, heading, [x0, x1], [z0, z1], low, high, room)` tells whether a footprint touches any road. Piers (`road()`), gates (`gateSpot`, `gatehouse`) and trees ask it first and move, or stay away.
+- **Level mouths** (`plan.levelMouths`): the ends of a route lie on the leaning plane of the main road. Where they overlap you drive on, and see, the main road.
+- **drops()** builds a field wall wherever the track left a road open to a drop or water. A ramp with `wide` reaches from wall to wall.
+- **Camera**: feelers to both sides (`CAMERA.feeler`, `pullIn`, `letOut`); it looks for ground only up to the first roof.
+- **Checks**: `node tests/tools/map-scan.mjs moonlight [--full]` lists places, `node tests/tools/map-shots.mjs <folder> lap` takes pictures all the way round, tests/moonlight-map.test.mjs keeps it that way.
+- `PROTOCOL` is 10: the walls and the ramparts are somewhere else for a friend with the old version.

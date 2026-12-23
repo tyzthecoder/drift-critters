@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { onMap, seeded } from '../builder.js?v=20261224-moonlight';
-import { Mason, WINDOWS, retro, shine, tileAt } from './retro.js?v=20261224-moonlight';
+import { onMap, seeded } from '../builder.js?v=20261225-moonlight';
+import { Mason, WINDOWS, retro, shine, tileAt } from './retro.js?v=20261225-moonlight';
 
 // Everything in Moonlight Tavern that moves: fire, smoke, embers, cloth, water, mist, ravens and everybody who lives there.
 // It only depends on the clock and nothing here can be bumped into. Each kind of thing is one mesh, however many there are.
