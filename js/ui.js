@@ -674,10 +674,10 @@ export function buildMenus(onDo, onChoice) {
 // ---------------------------------------------------------------- during the race
 
 let hideAt = 0;
-export function message(text, seconds = 1.6, big = false) {
+export function message(text, seconds = 1.6, big = false, boostTier = 0) {
   const box = $('message');
   box.textContent = text;
-  box.className = big ? 'big' : '';
+  box.className = big ? 'big' : boostTier ? 'burst tier-' + boostTier : '';
   void box.offsetWidth; // restarts the animation
   box.classList.add('show');
   hideAt = performance.now() + seconds * 1000;
@@ -703,7 +703,9 @@ export function prepareHud(track) {
   const picture = document.createElement('canvas');
   picture.width = picture.height = 200;
   const { samples } = track.main;
-  const xs = samples.map((p) => -p.x), ys = samples.map((p) => -p.z);
+  // Include outlying branches before fitting the map. Leave 14 px for outlines and marker rings.
+  const points = [...samples, ...track.cuts.flatMap(cut => cut.samples)];
+  const xs = points.map((p) => -p.x), ys = points.map((p) => -p.z);
   const left = Math.min(...xs), top = Math.min(...ys), w = Math.max(...xs) - left, h = Math.max(...ys) - top;
   const scale = 172 / Math.max(w, h);
   const place = (p) => [100 + (-p.x - left - w / 2) * scale, 100 + (-p.z - top - h / 2) * scale];
@@ -716,8 +718,9 @@ export function prepareHud(track) {
     Object.assign(pen, { lineWidth: width, strokeStyle: color });
     pen.stroke();
   };
-  for (const cut of track.cuts) line(cut.samples, false, 4, '#c9a878');
+  for (const cut of track.cuts) line(cut.samples, false, 11, '#2f2836');
   line(samples, true, 13, '#2f2836');
+  for (const cut of track.cuts) line(cut.samples, false, 6, '#ffca61');
   line(samples, true, 7, '#fff8e8');
   const [sx, sy] = place(samples[0]);
   pen.fillStyle = '#d66a60';

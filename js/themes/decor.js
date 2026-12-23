@@ -66,6 +66,23 @@ export function buildDecor(track) {
 
   // ---- the way into every shortcut: two flags, arrows painted on it and a sign beside the main road
   for (const cut of track.cuts) {
+    // Both choices are marked before the turn, while there is still time to steer.
+    if (track.routesOpen) {
+      const arrow = (road, s, lane, turn, color) => {
+        const point = (x, z) => road.point(s + z, lane + x + turn * z, .075);
+        for (const side of [-1, 1]) {
+          build.quad(point(0, 3.6), point(1.6 * side, .3), point(.88 * side, .3), point(0, 2), color);
+        }
+        build.quad(point(-.4, -3), point(.4, -3), point(.4, 2.3), point(-.4, 2.3), color);
+      };
+      for (const back of [39, 17]) {
+        const s = cut.from - back;
+        if (main.sample(s).gap || main.ramps.some(r => s >= r.from - 4 && s <= r.to + 4)) continue;
+        arrow(main, s, -cut.side * main.half * .43, 0, white);
+        arrow(main, s, cut.side * main.half * .43, cut.side * .43, '#ffcc46');
+      }
+      arrow(cut, cut.length - 24, 0, 0, '#ffcc46');
+    }
     if (track.plan.split && cut === track.shortcut) continue;
     const flag = (s, d) => {
       const at = cut.point(s, d), y = at.y - 0.3, here = cut.sample(s);
@@ -79,7 +96,7 @@ export function buildDecor(track) {
     let gate = 2;
     while (gate < 40 && [-1, 1].some((sgn) => onMain(cut.point(gate, sgn * (cut.half + DECOR.flagOut))))) gate++;
     if (cut.plan.flags !== false) for (const sgn of [-1, 1]) flag(gate, sgn * (cut.half + DECOR.flagOut));
-    for (const s of DECOR.arrows.map((a) => a + gate - 3)) { // a fat chevron pointing along it
+    if (track.routesOpen) for (const s of DECOR.arrows.map((a) => a + gate - 3)) { // a fat chevron pointing along it
       const at = (d, k) => cut.point(s + k, d, 0.05);
       const w = cut.half * 0.7;
       build.quad(at(-w, 0), at(-w * 0.55, 0), at(0, 1.6), at(0, 1.1), white);
@@ -88,7 +105,7 @@ export function buildDecor(track) {
     // a sign before the way in, on its side of the main road, with an arrow pointing to it
     const mouth = cut.samples[Math.min(cut.samples.length - 1, 6)], from = main.sample(cut.from);
     const side = Math.sign((mouth.x - from.x) * from.lx + (mouth.z - from.z) * from.lz) || 1;
-    for (const back of [26, 14]) {
+    if (track.routesOpen) for (const back of [26, 14]) {
       const s = cut.from - back;
       if (!flat(s)) continue;
       const at = main.point(s, side * (main.edge + 3.2));

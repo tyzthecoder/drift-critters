@@ -15,7 +15,7 @@ export const DRIVERS = [
   { id: 'frog', name: 'Chad', about: 'Never doubts himself. Quick off the line, steady in the corners.', floppy: 0.8, stats: { topSpeed: 0.99, acceleration: 1.18, grip: 1.08, drift: 1.02, weight: 0.8 } },
   // Zwip took over Pebble's id: records and the worldwide list know drivers by it
   { id: 'otter', name: 'Zwip', about: 'Green, from far away, never in a hurry. A natural at drifting and tight corners.', price: 5000, floppy: 1.5, stats: { topSpeed: 1.0, acceleration: 0.94, grip: 1.22, drift: 1.3, weight: 0.8 } },
-  { id: 'starsky', name: 'Starsky', about: 'Biscuit\'s cousin. Nicked ear, white chin, elite all-round racer.', price: 7500, floppy: 1.1, stats: { topSpeed: 1.06, acceleration: 1.28, grip: 1.26, drift: 1.34, weight: 1.15 } },
+  { id: 'starsky', name: 'Starsky', about: 'Biscuit\'s cousin. Nicked ear, white chin, elite all-round racer.', price: 7500, floppy: 1.1, stats: { topSpeed: 1.03, acceleration: 1.28, grip: 1.26, drift: 1.38, weight: 1.45 } },
 ];
 
 // paint: other colours for the same model, so two karts in one race don't look alike

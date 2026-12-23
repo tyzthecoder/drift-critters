@@ -798,7 +798,7 @@ function react() {
         if (loud) { sound.play('boost', 0.9, 0.85 + power * 0.03); mobile.buzz('boost'); }
         if (loud && power >= 9) sound.play('whoosh', 0.5, 0.8 + power * 0.02);
       } else if (type === 'driftboost') {
-        if (loud) ui.message(['', 'Blue boost!', 'Orange boost!', 'Purple boost!'][event.tier], 0.75);
+        if (loud) ui.message(['', 'Blue boost!', 'Orange boost!', 'Purple boost!'][event.tier], 0.75, false, event.tier);
       } else if (type === 'trick') {
         racer.view.trick(event);
         if (event.combo > 1) particles.stars(position, event.combo);
