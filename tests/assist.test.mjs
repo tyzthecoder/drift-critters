@@ -12,7 +12,7 @@ globalThis.document ??= { createElement() { return { getContext() { return pen; 
 const tracks = new Map(), track = (id) => { if (!tracks.has(id)) tracks.set(id, new Track(TRACKS.find((t) => t.id === id))); return tracks.get(id); };
 const dice = (seed = 7) => () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const start = (id, level, stats) => { const race = new Race(track(id), [{ player: true, stats }], DIFFICULTIES[1], dice()); race.time = -0.02; race.assist.set(level); return race; };
-const hands = (race, cut = null) => { const r = race.player, b = new Bot(r.car, race.track, { ...DIFFICULTIES[2], pace: 1 }, 0, dice()); b.skill = 1; b.plan = function () { this.cut = cut; this.useShortcut = !!cut; }; b.plan(); let far = 0, since = 0; return () => { if (r.progress > far + 3) { far = r.progress; since = race.time; } else if (race.time - since > 6) { since = race.time; race.respawn(r); } return { ...b.think(r.progress, 1 / 60, race.cars, 0), device: 'gamepad' }; }; };
+const hands = (race, cut = null) => { const r = race.player, b = new Bot(r.car, race.track, { ...DIFFICULTIES[2], pace: 1 }, 0, dice()); b.skill = 1; b.force = cut; b.plan(true); let far = 0, since = 0; return () => { if (r.progress > far + 3) { far = r.progress; since = race.time; } else if (race.time - since > 6) { since = race.time; race.respawn(r); } return { ...b.think(r.progress, 1 / 60, race.cars, 0), device: 'gamepad' }; }; };
 const race_ = (cut, id) => track(id).cuts.indexOf(cut);
 const finish = (race, input, limit = 150) => { while (race.player.finished === null && race.time < limit) { race.step(input(), 1 / 60); race.player.car.events.length = 0; race.events.length = 0; } return race.player.finished; };
 

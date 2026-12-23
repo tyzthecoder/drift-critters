@@ -1149,7 +1149,8 @@ async function onlineAct(what) {
           if (ui.screen() === 'standings') onlineStandings();
         },
         go: () => { if (game?.online) { game.waiting = false; ui.message('', 0); } },
-        ended: () => { if (game?.online) { game.spectatorEnded = true; showResults(); react(); paused = true; } },
+        ended: () => { if (game?.online) { game.spectatorEnded = true; if (!['podium', 'standings'].includes(ui.screen())) showResults(); // still enjoying the podium
+          react(); paused = true; } },
         left: (reason) => { leaveOnline(); startDemo().then(() => { ui.show('online'); showLobby(); $('online-error').textContent = reason; }); },
       });
       if (what === 'host') { online.track = ui.settings.track; online.shortcuts = ui.settings.shortcuts !== false; online.cup = ui.settings.onlineCup ?? 'vote'; online.cupTracks = cupTracks(online.cup); await online.host(); } else await online.join(code);

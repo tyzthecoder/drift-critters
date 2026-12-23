@@ -35,7 +35,7 @@ export function kitOf(solid, glow, random, look) {
 }
 const pick = (d, list) => list[Math.floor(d.random() * list.length)];
 
-const lantern = (color) => (d) => { d.pole(0, 0, 2.5, 0.09, wood); d.box(0, 0.75, 2.36, 2.46, -0.05, 0.05, wood); d.box(0.45, 0.85, 1.75, 2.2, -0.2, 0.2, '#4a4048'); d.light(0.65, 1.97, 0, 0.17, color); d.box(0.4, 0.9, 2.2, 2.3, -0.25, 0.25, '#3a323c'); };
+const lantern = (color) => (d) => { d.pole(0, 0, 2.5, 0.09, wood); d.box(0, 0.75, 2.36, 2.46, -0.05, 0.05, wood); d.box(0.45, 0.85, 1.68, 1.77, -0.2, 0.2, '#4a4048'); d.light(0.65, 1.98, 0, [0.19, 0.24, 0.19], color); d.box(0.4, 0.9, 2.2, 2.3, -0.25, 0.25, '#3a323c'); };
 const crates = (d) => { d.box(-0.7, 0.3, 0, 1, -0.5, 0.5, plank); d.box(0.35, 1.1, 0, 0.75, -0.3, 0.45, '#a87b57'); d.box(-0.5, 0.2, 1, 1.6, -0.35, 0.35, '#c49a6c'); };
 const bush = (c, dots) => (d) => { for (let k = 0; k < 4; k++) d.ball(Math.sin(k * 1.9) * 0.6, 0.45 + (k % 2) * 0.25, Math.cos(k * 1.9) * 0.45, [0.62, 0.55, 0.6], pick(d, c)); if (dots) for (let k = 0; k < 7; k++) d.ball(Math.sin(k * 0.9) * 0.95, 0.5 + (k % 3) * 0.2, Math.cos(k * 0.9) * 0.8, 0.12, dots, { sides: 5, rings: 2 }); };
 const crystal = (colors) => (d) => { for (let k = 0; k < 5; k++) { const a = k * 1.3, h = 0.9 + d.random() * 1.7, r = 0.2 + d.random() * 0.18; S.tube(d.glow, [[Math.sin(a) * 0.35, -0.2, Math.cos(a) * 0.35, r], [Math.sin(a) * 0.6, h * 0.8, Math.cos(a) * 0.6, r * 0.8], [Math.sin(a) * 0.7, h, Math.cos(a) * 0.7, 0.02]], new THREE.Color(pick(d, colors)).multiplyScalar(0.95), 5); } d.rock(0, 0.1, 0, [0.9, 0.35, 0.8], '#5d5870'); };

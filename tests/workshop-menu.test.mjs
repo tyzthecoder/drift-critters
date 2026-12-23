@@ -5,11 +5,12 @@ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 
 // Minimal DOM for the menu wiring; no graphics context is needed.
 class Element{
-  constructor(tag='div',id=''){this.tag=tag;this.id=id;this.children=[];this.dataset={};this.style={setProperty(k,v){this[k]=v;}};this.attrs={};this.hidden=false;this.disabled=false;this.className='';this.classList={toggle:(k,on)=>{const classes=new Set(this.className.split(' ').filter(Boolean));if(on)classes.add(k);else classes.delete(k);this.className=[...classes].join(' ');},add(){}};}
+  constructor(tag='div',id=''){this.tag=tag;this.id=id;this.children=[];this.dataset={};this.style={setProperty(k,v){this[k]=v;}};this.attrs={};this.hidden=false;this.disabled=false;this.className='';this.classList={add:(...k)=>{this.className=[...new Set([...this.className.split(' ').filter(Boolean),...k])].join(' ');},remove:(...k)=>{this.className=this.className.split(' ').filter(x=>!k.includes(x)).join(' ');},toggle:(k,on)=>{const classes=new Set(this.className.split(' ').filter(Boolean));if(on)classes.add(k);else classes.delete(k);this.className=[...classes].join(' ');},add(){}};}
   append(...items){for(const i of items.filter(i=>i instanceof Element)){i.parentElement=this;this.children.push(i);}}
   prepend(...items){this.children.unshift(...items.filter(i=>i instanceof Element));}
   replaceChildren(...items){this.children=[];this.append(...items);}
   insertAdjacentHTML(){}
+  get childElementCount(){return this.children.length;}
   setAttribute(k,v){this.attrs[k]=String(v);}
   matches(s){return s==='i'?this.tag==='i':s==='button'?this.tag==='button':s==='[aria-pressed=true]'?this.attrs['aria-pressed']==='true':s.startsWith('.')?this.className.split(' ').includes(s.slice(1)):false;}
   querySelectorAll(s){return this.children.flatMap(c=>[...(c.matches(s)?[c]:[]),...c.querySelectorAll(s)]);}
@@ -18,6 +19,7 @@ class Element{
   blur(){globalThis.document.activeElement=null;}
   get offsetParent(){return this.hidden?null:{};}
 }
+globalThis.Image=class extends Element{constructor(){super('img');}};
 const nodes=new Map();
 for(const m of html.matchAll(/<([a-z][\w-]*)\b[^>]*\bid="([^"]+)"[^>]*>/g)){nodes.set(m[2],new Element(m[1],m[2]));}
 const sections=[];

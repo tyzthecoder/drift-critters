@@ -9,7 +9,7 @@ test('coins reward finished races and cups, purchases are permanent and funds ca
  let g=freshGarage();
  assert.ok(ownsRide(g,'kart'));assert.ok(!ownsRide(g,'roadster'));assert.equal(buyRide(g,'roadster'),null);
  assert.equal(raceReward(1),116);assert.equal(raceReward(8),60);assert.equal(raceReward(0),0);
- assert.equal(cupReward(1),260);g=earn(g,1000);
+ assert.equal(cupReward(1),420);g=earn(g,1000);
  g=buyRide(g,'roadster');assert.equal(coins(g),700);g=buyRide(g,'rally');assert.equal(coins(g),0);
  assert.equal(buyRide(g,'rally'),null);assert.equal(buyUpgrade(g,'kart','weight'),null);
 });

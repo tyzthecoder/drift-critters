@@ -43,7 +43,7 @@ const CORAL_COAST = {
 
 const SHIPWRECK_SPEEDWAY = {
   id: 'wreck', name: 'Shipwreck Speedway', blurb: 'Flat out through sunken ships. Mind the holes!', seed: 107, cup: 'ocean', theme: 'ocean', offroad: 'sand',
-  scenery: {}, sea: { corals: 70, kelp: 420, fish: 4, sharks: 3, rays: 2, shafts: 9, chests: 16, ships: [[-6, -62, 0.35, 1.25], [66, 60, 2.2, 1.1], [-126, 40, 1.4, 1.2]] },
+  scenery: {}, sea: { corals: 70, kelp: 420, fish: 4, sharks: 3, rays: 2, shafts: 9, chests: 16, ships: [[-22, -74, 1.25, 1.35], [66, 60, 2.2, 1.1], [-126, 40, 1.4, 1.2]] },
   width: 15,
   hills: 2,
   road: [
@@ -103,7 +103,7 @@ const LOST_ATLANTIS = {
     music: { ...SEA.music, bpm: 88, root: 45, scale: 'mixolydian', chords: [0, 6, 3, 0, 4, 6], drums: 0.3, lead: 1 },
     skyTop: '#1f5fae', horizon: '#74c8d8', fog: [45, 230],
     sun: '#fff2c0', sunPower: 2.4, ambient: [0.56, 0.78, 0.96], ambientPower: 2.1,
-    backdrop: [{ kind: 'skyline', color: '#5f9fc0', height: [14, 64], haze: 0.55 }, { kind: 'hills', color: '#5fa8a8', height: [6, 18], haze: 0.5 }],
+    backdrop: [{ kind: 'mesas', color: '#4f8fb8', height: [12, 58], haze: 0.5 }, { kind: 'hills', color: '#5fa8a8', height: [6, 18], haze: 0.5 }],
     grass: ['#bcd0c0', '#aac2b4'], sand: '#dfe0c4', water: '#3f8aae',
     road: ['#b7c4c0', '#acbab6'], line: '#f3dc92', curbs: ['#e6c25a', '#f3f1e0'], dirt: ['#a9c4b8', '#8faea4'],
     planks: ['#c4d2c8', '#afc0b6'], pillar: ['#d6e4dc', '#b9cfca'], ramp: ['#e6c25a', '#cfa93f'], gate: ['#d6e4dc', '#e6c25a'],
