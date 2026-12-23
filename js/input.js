@@ -48,7 +48,12 @@ export function listen(onAction, inMenu, touchRoot = null) {
   addEventListener('gamepadconnected', () => { padBlocked = false; });
   addEventListener('focus', () => { padBlocked = false; });
   addEventListener('keydown', (e) => {
-    if (e.target?.matches?.('input, textarea, select')) return;
+    if (e.target?.matches?.('input, textarea, select')) { // typing, or moving a slider: only Escape is for us, and up and down go on to the next one (not in a list: there they choose)
+      if (!(e.code === 'Escape' || (e.target.matches('input') && (e.code === 'ArrowUp' || e.code === 'ArrowDown')))) return;
+      e.preventDefault();
+      if (!e.repeat) onAction(ACTIONS[e.code]);
+      return;
+    }
     if (e.code.startsWith('Arrow') || (e.code === 'Space' && !inMenu())) e.preventDefault();
     // Pointer-generated clicks on a console don't establish that driving input works.
     const keyboardInput = Object.values(KEYS).some((keys) => keys.includes(e.code)) || ACTIONS[e.code] || e.code === 'Enter';

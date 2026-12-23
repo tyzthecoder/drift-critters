@@ -12,15 +12,23 @@ export class Sound {
     this.on = on;
     this.buffers = {};
     // browsers only allow sound after the first click or key press
-    const wake = () => {
-      for (const type of ['pointerdown', 'keydown']) removeEventListener(type, wake);
-      this.start();
-    };
-    for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake);
+    // (a finger only counts once it is lifted), and a phone call, Siri or another tab can stop it again at any moment: every
+    // press makes sure it is running
+    for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']) addEventListener(type, () => this.wake(), { capture: true, passive: true });
+    globalThis.document?.addEventListener?.('visibilitychange', () => { if (document.hidden) this.rest(); else this.wake(false); });
   }
 
+  // press: somebody touched something, so a browser lets us make sound. Also called for a controller, see main.js
+  wake(press = true) {
+    if (!this.ctx) { if (press && !this.started) { this.started = true; this.start().catch((error) => { console.warn('No sound', error); }); } return; }
+    if (this.ctx.state !== 'running' && this.ctx.state !== 'closed' && !globalThis.document?.hidden) this.ctx.resume?.()?.catch?.(() => {});
+  }
+  rest() { if (this.ctx?.state === 'running') this.ctx.suspend?.()?.catch?.(() => {}); } // nothing keeps humming in your pocket
+
   async start() {
-    const ctx = this.ctx = new AudioContext();
+    const Context = globalThis.AudioContext ?? globalThis.webkitAudioContext;
+    if (!Context) return; // no sound in this browser, the game goes on
+    const ctx = this.ctx = new Context();
     this.master = ctx.createGain();
     this.master.gain.value = this.on ? (this.level ?? 1) : 0;
     this.master.connect(ctx.destination);
@@ -32,7 +40,8 @@ export class Sound {
       try {
         const response = await fetch(`sounds/${name}.wav`);
         if (!response.ok) throw new Error(`${response.status}`);
-        this.buffers[name] = await ctx.decodeAudioData(await response.arrayBuffer());
+        const bytes = await response.arrayBuffer();
+        this.buffers[name] = await new Promise((done, failed) => { ctx.decodeAudioData(bytes, done, failed)?.catch?.(failed); }); // older Safari only knows the callbacks
       } catch (error) {
         console.warn(`Missing sound file: sounds/${name}.wav, using a made-up one`, error);
         this.buffers[name] = synthesize(ctx, name);
@@ -63,7 +72,7 @@ export class Sound {
   }
 
   play(name, volume = 1, rate = 1) {
-    if (!this.buffers[name]) return;
+    if (!this.buffers[name] || (this.ctx.state && this.ctx.state !== 'running')) return; // while it is stopped they'd pile up and all go off at once later
     const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
     source.buffer = this.buffers[name];
     source.playbackRate.value = rate;

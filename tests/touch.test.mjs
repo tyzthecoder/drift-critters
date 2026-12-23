@@ -104,3 +104,11 @@ test('the top and bottom of Drift flip in the air',()=>{
   const s=touchState();s.start(1,'drift',.8);assert.equal(s.read().front,1);
   s.start(1,'drift',-.8);assert.equal(s.read().front,-1);s.start(1,'drift',.1);assert.equal(s.read().front,0);
 });
+test('sliding along the Drift button changes which way the trick goes, without letting go',()=>{
+  const d=dom(),s=touchState();globalThis.addEventListener=d.win.addEventListener;
+  const ui=bindTouchControls(d.root,s,()=>{},()=>{},d.doc);ui.setEnabled(true);
+  const r=d.drift.rect,x=(r.left+r.right)/2;
+  d.tap(1,d.drift,[x,r.top+3]);assert.equal(s.read().front,1);
+  d.root.emit('pointermove',d.e(1,d.drift,'touch',x,r.bottom-3));
+  assert.equal(s.read().drift,true);assert.equal(s.read().front,-1);
+});

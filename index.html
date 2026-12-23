@@ -401,7 +401,7 @@
     setTimeout(giveUp, 45000);
   }
   var names = window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap');
-  if (!names || !Array.prototype.at || !Object.hasOwn || /[?&]onefile/.test(location.search)) { oneFile(); return; }
+  if (!names || !Array.prototype.at || !Object.hasOwn || !(window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype.roundRect) || !Element.prototype.replaceChildren || /[?&]onefile/.test(location.search)) { oneFile(); return; }
   window.addEventListener('error', function () { if (!window.DRIFT_CRITTERS_STARTED) oneFile(); });
   add('js/main.js', true, oneFile);
   setTimeout(oneFile, 25000); // stuck downloading

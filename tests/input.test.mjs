@@ -14,7 +14,7 @@ function setup(ua, menu = true) {
     listeners.get(name).push(callback);
   };
   const emit = (name, data = {}) => listeners.get(name)?.forEach(fn => fn(data));
-  const key = (code, name = 'keydown') => emit(name, { code, preventDefault() {}, target: null });
+  const key = (code, name = 'keydown', target = null) => emit(name, { code, preventDefault() {}, target });
   const read = listen(action => actions.push(action), () => menu);
   const pad = (index = 0) => ({ index, connected: true, axes: [0, 0], buttons: Array.from({length: 16}, () => ({value: 0, pressed: false})) });
   const press = (p, i, value = 1) => Object.assign(p.buttons[i], {value, pressed: value > 0.5});
@@ -94,4 +94,13 @@ test('active second controller takes over from idle first controller', () => {
   s.setPads([p1, p2]); s.press(p2, 7);
   assert.equal(s.read().throttle, 1);
   assert.equal(s.read.controls.mode, 'gamepad');
+});
+
+test('typing a name drives nothing, but Escape still works, and up and down leave a slider', () => {
+  const s = setup('Windows'), box = (kind) => ({ type: kind === 'range' ? 'range' : 'text', matches: (q) => q.split(', ').includes(kind === 'select' ? 'select' : 'input') });
+  s.key('KeyW', 'keydown', box('text')); s.key('KeyR', 'keydown', box('text'));
+  assert.equal(s.read().throttle, 0); assert.deepEqual(s.actions, []);
+  s.key('ArrowDown', 'keydown', box('select')); assert.deepEqual(s.actions, []);
+  s.key('Escape', 'keydown', box('text')); s.key('ArrowDown', 'keydown', box('range'));
+  assert.equal(s.actions.length, 2); assert.ok(['back', 'pause'].includes(s.actions[0])); assert.equal(s.actions[1], 'down');
 });

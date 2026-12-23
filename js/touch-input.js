@@ -79,7 +79,7 @@ export function bindTouchControls(root,state,activate,onAction,doc=globalThis.do
     const finger=pointers.get(e.pointerId);
     if(!finger)return;
     const hit=closest(finger.spots,e.clientX,e.clientY,finger.action);
-    if(hit.action===finger.action)return;
+    if(hit.action===finger.action){state.move(e.pointerId,hit.action,hit.at);return;} // sliding up or down the same button: its top and bottom are different tricks
     finger.action=hit.action;
     state.move(e.pointerId,hit.action,hit.at);
     paint(); onPress(hit.action);
