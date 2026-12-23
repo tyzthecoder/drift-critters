@@ -2,6 +2,7 @@
 // Anything without a file is made in code instead (synth.js).
 import { makeMusic, MENU_MUSIC } from './music.js?v=20261223-cleanse';
 import { synthesize } from './synth.js?v=20261223-cleanse';
+import { Ambience } from './ambience.js?v=20261223-cleanse';
 
 const MADE = ['ting', 'whoosh', 'land', 'wall', 'trick', 'thunder', 'smash', 'motor', 'roadroll', 'gravel', 'gear', 'wind', 'bubbles', 'undersea', 'whale']; // always made in code
 const FILES = ['engine', 'screech', 'boost', 'thud', 'splash', 'hop', 'click', 'charge', 'beep', 'go', 'lap', 'finish'];
@@ -60,6 +61,14 @@ export class Sound {
     this.setMood(this.mood ?? 1);
   }
 
+  // sounds that only some maps need, see ambience.js
+  keep(name, samples, rate) {
+    let peak = 1e-9;
+    for (const v of samples) peak = Math.max(peak, Math.abs(v));
+    this.buffers[name] = this.ctx.createBuffer(1, samples.length, rate);
+    this.buffers[name].getChannelData(0).set(samples.map((v) => v / peak * 0.8));
+  }
+
   loop(name, volume) {
     if (!this.buffers[name]) return null;
     const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
@@ -114,7 +123,6 @@ export class Sound {
     this.music = { rate: source.playbackRate, gain: gain.gain };
   }
 
-  // slower and lower music for the graveyard
   setWater(under) {
     this.water = !!under;
     if (!this.muffle) return;
@@ -123,11 +131,13 @@ export class Sound {
     this.undersea?.gain.setTargetAtTime(under ? 0.2 : 0, now, 0.6);
   }
 
-  setEnvironment(plan) {
+  setEnvironment(plan, track = null) {
+    (this.ambience ??= new Ambience(this)).enter(track?.place);
     this.setWater(plan.look?.underwater);
     this.exposure = plan.floating ? 0.075 : plan.offroad === "sand" ? 0.055 : 0.025;
   }
 
+  // slower and lower, or back to normal
   setMood(mood) {
     this.mood = mood;
     this.music?.rate.setTargetAtTime(mood, this.ctx.currentTime, 0.4);
@@ -150,6 +160,7 @@ export class Sound {
   // engine and tyres follow the car every frame; null = silence
   follow(car, throttle) {
     if (!this.engine || !this.screech) return;
+    this.ambience?.update(car);
     const now = this.ctx.currentTime, set = (param, value, time = 0.06) => param.setTargetAtTime(value, now, time);
     if (!car) {
       set(this.engine.gain, 0);

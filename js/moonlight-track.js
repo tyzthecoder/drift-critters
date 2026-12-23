@@ -54,7 +54,7 @@ export const MOONLIGHT = {
   pads: [{ at: [60, 67], side: 0 }, { at: [-35, -6], side: 2 }, { point: 27, offset: -16 }, { point: 51, offset: 0 }],
   scatter: [], scenery: {},
   look: {
-    night: true, music: { bpm: 104, root: 50, scale: 'minor', chords: [0, 5, 2, 6] },
+    night: true, music: { tune: 'moonlight' },
     skyTop: '#1a1a6a', horizon: '#33307e', fog: [55, 290],
     sun: '#cdd6ff', sunPower: 2.5, ambient: [0.5, 0.48, 0.95], ambientPower: 2.1, water: '#1c2f7a',
     light: [9, 27, 32],                                     // where the moonlight falls from

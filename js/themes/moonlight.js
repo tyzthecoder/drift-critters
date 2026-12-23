@@ -81,6 +81,16 @@ export function buildMoonlight(track) {
   const meshes = m.meshes({ lights });
   for (const mesh of meshes) { if (/ground|cobble|flag wet|timber$/.test(mesh.material.name)) mesh.userData.floor = true; track.group.add(mesh); }
   liven(M);
+  // what it sounds like, see ambience.js
+  const spots = (...list) => list.map(([r, u]) => { const p = onMap([r, u]); return v(p.x, ground(p.x, p.z), p.z); });
+  track.place = {
+    sounds: { fire: M.fires, water: [...(M.falls ?? []), ...plan.lakes.map((l) => { const [r, u] = l.at ?? l; const p = onMap([r, u]); return v(p.x, track.water, p.z); })], leaves: spots([-83, -48], [-60, -92], [-10, 40], [-70, 0]), magic: [M.gate].filter(Boolean), ravens: spots([-10, 40]).concat(v(KEEP.x, 14, KEEP.z)), castle: [v(KEEP.x, 14, KEEP.z)] },
+    under(p) { // which road is it? the nearest one at this height
+      let best = Infinity, ribbon = main, s = 0;
+      for (const r of track.ribbons) for (let i = 0; i < r.samples.length; i++) { const q = r.samples[i], d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2 + 6 * (q.y - p.y) ** 2; if (d < best) { best = d; ribbon = r; s = i * r.step; } }
+      return track.flooring(s, ribbon);
+    },
+  };
 }
 
 // ---------------------------------------------------------------- the road

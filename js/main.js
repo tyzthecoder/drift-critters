@@ -369,7 +369,7 @@ async function loadRace(trackId, player, level, entries = lineUp(player, ['trial
   }
   Object.assign(window.game, game);
   sound.setSong(player ? track.look.music ?? {} : MENU_MUSIC);
-  sound.setEnvironment(track.plan);
+  sound.setEnvironment(track.plan, track);
   sound.setMood(1);
   ui.prepareHud(track);
   paused = newRecord = false;
@@ -555,7 +555,7 @@ async function openWorldReplay(id,trackId,action) {
     $('replay-seek').max=saved.time;
     $('replay-duration').textContent=ui.clock(saved.time);
     $('replay-angle').value=35;$('replay-height').value=5;$('replay-distance').value=9;
-    syncReplayControls();chase.reset();sound.setSong(track.look.music??{});sound.setEnvironment(track.plan);ui.show('replay');
+    syncReplayControls();chase.reset();sound.setSong(track.look.music??{});sound.setEnvironment(track.plan,track);ui.show('replay');
   } catch(e) {
     if(replayViewer)disposeReplay();
     ui.show('trialboard');
@@ -573,7 +573,7 @@ function disposeReplay() {
   if(!replayViewer)return;
   const { view, trackWorld, sky, particles, scene } = replayViewer; replayViewer=null;
   view.pose.dispose();trackWorld.dispose();sky.dispose();particles.dispose();freeScene(scene,renderer);
-  chase.reset();sound.follow(null);sound.setSong(MENU_MUSIC);if(game?.track)sound.setEnvironment(game.track.plan);
+  chase.reset();sound.follow(null);sound.setSong(MENU_MUSIC);if(game?.track)sound.setEnvironment(game.track.plan,game.track);
 }
 function leaveReplay(raceGhost=false) {
   const saved=replayViewer && {track:replayViewer.track,driver:replayViewer.driver,vehicle:replayViewer.vehicle,nickname:replayViewer.nickname,time:replayViewer.time,rate:replayViewer.rate,frames:replayViewer.frames};

@@ -1,5 +1,6 @@
 // Original soft console-lounge soundtrack. No sampled or borrowed melodies.
 // A rounded electric piano, stereo glass mallets, warm pads and brushed rhythm.
+import { makeMoonlight } from './moonlight-music.js?v=20261223-cleanse';
 const RATE = 22050, TAU = Math.PI * 2;
 export const SCALES = {
   major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10],
@@ -11,6 +12,7 @@ const hz = midi => 440 * 2 ** ((midi - 69) / 12);
 const sin = Math.sin;
 const envelope = (t, d, attack, release) => Math.min(1, t / attack, (d - t) / release);
 export function makeMusic(settings = {}) {
+  if (settings.tune === 'moonlight') return makeMoonlight(); // a track with a whole piece of its own
   const m = { ...DEFAULT_MUSIC, ...settings };
   // Keep the track moods, but soften the fast arcade arrangements.
   const bpm = Math.max(72, Math.min(106, m.bpm)), beat = 60 / bpm, bar = beat * 4;
