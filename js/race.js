@@ -1,4 +1,4 @@
-import { bump, Car, signatureOf, TUNING } from './car.js?v=20261223-cleanse';
+import { bump, Car, signatureOf, TUNING } from './car.js?v=20261223-airdrift';
 import { Bot } from './bots.js?v=20261223-cleanse';
 import { Assist } from './assist.js?v=20261223-cleanse';
 export { POINTS } from './championship.js?v=20261223-cleanse'; // per finishing place, in a Grand Prix

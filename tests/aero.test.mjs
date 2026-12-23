@@ -125,3 +125,29 @@ test('tricks: directions, everybody\'s own, combos that pay, and never one that 
  const plain=new Car();plain.position.y=3;plain.velocity.set(0,8,30);plain.grounded=false;for(let i=0;i<120&&!plain.grounded;i++)plain.step({throttle:1,brake:0,steer:0,drift:false},1/60,world);
  assert.equal(plain.boostLeft,0);assert.ok(plain.speed>29.5,'a landing keeps its speed');
 });
+
+test('hold drift through a jump to slide on touchdown, release to land normally', () => {
+  const world = { pads: [], pushOut: () => null,
+    raycastDown: (x,y,z,r) => y <= r ? { y:0, normal:{x:0,y:1,z:0}, surface:'road' } : null };
+  for (const side of [-1, 1]) for (const hold of [true, false]) {
+    const c = new Car();
+    c.position.y = 3;
+    c.velocity.set(0,8,30);
+    c.grounded = false;
+    c.airTime = .1;
+    const events = [];
+    for (let i = 0; i < 120 && !c.grounded; i++) {
+      c.step({ throttle:1, brake:0, steer:side, drift:hold || i === 0 }, 1/60, world);
+      events.push(...c.events.map(e => e.type));
+      c.events.length = 0;
+      if (!c.grounded) {
+        assert.equal(c.drifting, 0);
+        assert.equal(c.charge, 0);
+      }
+    }
+    assert.ok(c.grounded && c.boostLeft > 0);
+    assert.equal(c.drifting, hold ? side : 0);
+    assert.equal(events.filter(e => e === 'driftentry').length, hold ? 1 : 0);
+    assert.ok(events.includes('trickland') && !events.includes('hop'));
+  }
+});

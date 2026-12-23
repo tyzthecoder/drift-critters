@@ -310,6 +310,9 @@ export class Car {
       v.y = Math.min(v.y - T.gravity * dt, T.maxRise);
       return;
     }
+    // A held aerial trick doubles as a drift request on touchdown. The normal
+    // drift check below handles release, steering and speed without another hop.
+    if (!wasGrounded && this.driftHeld) this.wantsDrift = true;
     if (this.airTime > 0.2) this.keepTime = Math.max(this.keepTime, T.landKeep);
     this.airTime = 0;
     if (this.trick) this.landTricks();
