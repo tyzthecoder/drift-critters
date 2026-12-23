@@ -1,17 +1,21 @@
 import * as THREE from 'three';
 import { onMap, seeded } from '../builder.js?v=20261224-moonlight';
 import { rampLift } from '../track.js?v=20261224-moonlight';
-import { Mason, cloud, retro } from './retro.js?v=20261224-moonlight';
+import { Mason, archLine, cloud, retro } from './retro.js?v=20261224-moonlight';
+import { harden } from './solid.js?v=20261224-moonlight';
 import { liven } from './moonlight-life.js?v=20261224-moonlight';
 
 // Moonlight Tavern: an old inn, a haunted forest, a royal citadel, a bridge under the moon and the ruins of something older.
-// The track (js/track.js) makes the driving: road, walls and piers. Because of plan.ownLook this file draws all of it.
+// The track (js/track.js) makes the driving: roads and the walls beside them. Because of plan.ownLook this file draws all of it, and stands
+// its own piers. Everything of stone and wood drawn here is solid by itself, see solid.js: no walls to add by hand.
 // Order: collect everything in one Mason with a list of lights, then bake the lights in and hand over a few big meshes.
 export const MOONLIT = {
   lampGap: 27,        // metres between lanterns along the road
   firs: 420, gnarled: 46, ferns: 1100, rocks: 150,
   lantern: { reach: 15, power: 4.6 }, torch: { reach: 13, power: 4.8 }, fire: { reach: 19, power: 6.5 },
   arch: 4.6,          // metres: how deep the arches under the bridges hang at the piers
+  span: 12,           // metres between piers where nothing is in the way; they move or stay away where a road passes below
+  clear: 5.2,         // metres kept free above every road
 };
 const { lerp, clamp, smoothstep } = THREE.MathUtils, TURN = Math.PI * 2;
 const v = (x, y, z) => new THREE.Vector3(x, y, z), UP = v(0, 1, 0);
@@ -20,7 +24,7 @@ const BARK = { strip: [0.52, 0.98], metres: 5 };
 export const ICE = [0.35, 0.75, 1.5], VIOLET = [0.85, 0.4, 1.5], TEAL = [0.25, 1.15, 1.0];
 
 export function buildMoonlight(track) {
-  const { main, plan } = track, random = seeded(plan.seed + 5), m = new Mason(9), lights = [], flames = [], fires = [], smokes = [], glows = [], taken = [];
+  const { main, plan } = track, random = seeded(plan.seed + 5), m = new Mason(9, { solid: true }), lights = [], flames = [], fires = [], smokes = [], glows = [], taken = [];
   const w = main.half, e = main.edge, L = main.length, near = (r, u, h = 0) => main.nearest(onMap([r, u, h]));
   const M = { m, track, main, lights, flames, fires, smokes, glows, random, taken, w, e, near };
   // the wooden trestle down from the ramparts, and the parts of the road that belong to the castle
@@ -35,6 +39,16 @@ export function buildMoonlight(track) {
   // is there a road right under this place? its height, or null
   const under = (x, z, y, room = 0.3) => { let best = null; for (const r of track.ribbons) for (const q of r.samples) if (q.y < y - 3 && (q.x - x) ** 2 + (q.z - z) ** 2 < (r.edge + room) ** 2) best = Math.max(best ?? -99, q.y); return best; };
   M.under = under;
+  // does a block standing here (a place on a road, turned to `heading`; x and z from there, y from y0 to y1) stand in anybody's way? room: metres kept free beside a road
+  M.blocks = (p, heading, [x0, x1], [z0, z1], y0, y1, room = 0.7) => {
+    const s = Math.sin(heading), c = Math.cos(heading), nx = Math.ceil((x1 - x0) / 1.2), nz = Math.ceil((z1 - z0) / 1.2);
+    for (const r of track.ribbons) for (const q of r.samples) {
+      if (y1 < q.y - 0.4 || y0 > q.y + 4.4 || Math.abs(q.x - p.x) > 40 || Math.abs(q.z - p.z) > 40) continue;
+      for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) { const x = lerp(x0, x1, i / nx), z = lerp(z0, z1, j / nz); if ((p.x + x * c + z * s - q.x) ** 2 + (p.z - x * s + z * c - q.z) ** 2 < (r.edge + room) ** 2) return true; }
+    }
+    return false;
+  };
+  M.pillar = (x, z, r, top) => track.addPillar(x, z, r, top); // for the few things that are not in the Mason: trees, people, crystals
 
   // ---------------------------------------------------------------- lights you can hold: lanterns and torches
   const flame = (x, y, z, size = 1, color = null) => { flames.push({ x, y, z, size, color }); };
@@ -78,6 +92,7 @@ export function buildMoonlight(track) {
   woods(M);
 
   if (track.waves) { const { map } = retro('water'), own = map.clone(); own.repeat.set(26, 24); own.needsUpdate = true; track.waves.material.dispose(); track.waves.geometry.deleteAttribute('color'); track.waves.material = new THREE.MeshPhongMaterial({ name: 'lake', map: own, specular: '#5560b0', shininess: 22, transparent: true, opacity: 0.94, emissive: '#0c1240' }); track.animations.push((t) => { own.offset.set(t * 0.004, Math.sin(t * 0.13) * 0.02); }); track.own = [own]; }
+  M.solid = harden(track, m.parts);
   const meshes = m.meshes({ lights });
   for (const mesh of meshes) { if (/ground|cobble|flag wet|timber$/.test(mesh.material.name)) mesh.userData.floor = true; track.group.add(mesh); }
   liven(M);
@@ -96,9 +111,14 @@ export function buildMoonlight(track) {
 // ---------------------------------------------------------------- the road
 
 function road(M) {
-  const { m, track, main, w, e, wood } = M, L = main.length;
+  const { m, track, main, w, e, wood, under } = M, L = main.length;
   const strip = (ribbon, s, t, d0, d1, kind, lift = 0, scale = kind === 'cobble wet' ? 2.7 : 3.4) => {
-    const [a, b, c, d] = [ribbon.point(s, d0, lift), ribbon.point(s, d1, lift), ribbon.point(t, d1, lift), ribbon.point(t, d0, lift)];
+    const spot = (q, k) => { // a route that leaves the main road slips in just under its paving
+      const p = ribbon.point(q, k, lift); if (ribbon === main) return p;
+      for (let i = 0; i < main.segments; i++) if (Math.abs(main.samples[i].y - p.y) < 2 && main.inside(i, p.x, p.z) && Math.abs(main.hit.d) <= e + 0.3) p.y = Math.min(p.y, main.point((i + main.hit.u) * main.step, main.hit.d).y - 0.03);
+      return p;
+    };
+    const [a, b, c, d] = [spot(s, d0), spot(s, d1), spot(t, d1), spot(t, d0)];
     const A = [d0 / scale, s / scale], B = [d1 / scale, s / scale], C = [d1 / scale, t / scale], D = [d0 / scale, t / scale];
     m.tri(a, b, c, kind, [A, B, C], UP); m.tri(a, c, d, kind, [A, C, D], UP);
   };
@@ -150,28 +170,63 @@ function road(M) {
     const p = ribbon.point(to, 0, 0); M.lights.push({ x: p.x, y: p.y + 3.5, z: p.z, reach: 10, power: 0.7, color: ICE });
     for (const side of [-1, 1]) { const q = ribbon.point(to, side * (half + 0.45)); m.at(q.x, q.y, q.z, ribbon.sample(to).heading); m.beam([0, -1.2, 0], [0, height + 1.9, 0], 0.26, 'timber'); m.beam([0, height + 1.7, 0], [-side * 0.9, height + 1.85, 0], 0.14, 'timber'); M.lantern(-side * 0.8, height + 1.8, 0, { halo: true }); m.back(); }
   }
-  // under the raised roads: slabs, arches from pier to pier, or a timber trestle
-  const at = new Map(); for (const p of track.piers) { const k = Math.round(p.s / main.step); at.set(k, [...(at.get(k) ?? []), p]); }
-  const both = (k) => at.get(k)?.length === 2;
+  // under the raised roads: slabs, arches from pier to pier, or a timber trestle. Where the piers go is decided with everything they need on the
+  // ground: a pier whose foot would be in the way of a road below moves a few metres, or isn't there, and the arch over that road gets wider
+  const PIER = { x: w - 1.2, half: 1.45, deep: 1.5 }, timberAt = (s) => s >= wood[0] && s <= wood[1], supports = { [-1]: [], [1]: [] }, taken = [];
+  const fits = (s, side) => {
+    const p = main.point(s), h = main.sample(s).heading, foot = main.point(s, side * PIER.x), low = track.groundHeight(foot.x, foot.z), x = timberAt(s) ? [PIER.x - 0.9, PIER.x + 1.7] : [PIER.x - PIER.half, PIER.x + PIER.half], z = timberAt(s) ? 2 : PIER.deep;
+    if (p.y - low < 3) return false; // hardly off the ground: nothing to hold up
+    return !M.blocks(p, h, side < 0 ? [-x[1], -x[0]] : x, [-z, z], low - 1, p.y - 0.95, 1);
+  };
+  M.decks = []; // [from, to] of every stretch that is up on piers
+  for (let i = 0; i < main.segments; i++) {
+    if (!main.samples[i].deck || main.samples[i - 1]?.deck) continue; let j = i; while (j < main.segments && main.samples[j].deck) j++;
+    const from = i * main.step, to = j * main.step, step = main.step, last = { [-1]: from - MOONLIT.span / 2, [1]: from - MOONLIT.span / 2 }; M.decks.push([from, to]);
+    const put = (s, side) => { supports[side].push(s); last[side] = s; };
+    for (let s = from + step; s < to - 1; s += step) {
+      const due = (side) => s - last[side] >= MOONLIT.span - 4.1; if (!due(-1) && !due(1)) continue;
+      if (due(-1) && due(1)) { // both together, as near as can be to where they should be
+        const best = [4, 6, 2, 8, 0].map((k) => s + k).find((q) => q < to - 1 && fits(q, -1) && fits(q, 1)); if (best !== undefined) { put(best, -1); put(best, 1); continue; }
+      }
+      for (const side of [-1, 1]) if (s - last[side] >= MOONLIT.span && s > from + step && fits(s, side)) put(s, side);
+    }
+  }
+  // how far the masonry hangs down below the edge of the road at s, on one side
+  const hang = (ribbon, s, side) => {
+    let flat = 0.95; if (ribbon !== main || timberAt(s)) return flat;
+    let room = 99; for (const d of [e + 0.4, w * 0.75, w * 0.4, 0]) { const q = main.point(s, side * d), low = under(q.x, q.z, q.y, 1.8); if (low !== null) room = Math.min(room, q.y - low - MOONLIT.clear); } flat = clamp(room, 0.5, 0.95); // a road close below: a thinner slab
+    const list = supports[side], n = list.findIndex((q) => q > s + 0.01), a = list[n - 1], b = list[n], p = main.point(s, side * (w - 1)); if (n < 1 || b - a > 34 || !M.decks.some(([f, g]) => a >= f && b <= g)) return flat;
+    const u = clamp((s - a) / (b - a) * 2 - 1, -1, 1), deep = Math.min(MOONLIT.arch, Math.max(0, p.y - track.groundHeight(p.x, p.z)) * 0.42) * (1 - Math.sqrt(1 - Math.min(0.995, Math.abs(u) ** 2.4)));
+    return clamp(room, flat, flat + deep);
+  };
   for (const ribbon of track.ribbons) for (let i = 0; i < ribbon.segments; i++) {
     const here = ribbon.samples[i]; if (!here.deck) continue;
-    const s = i * ribbon.step, t = s + ribbon.step, edge = ribbon === main ? e : ribbon.half + 0.9, timber = ribbon === main && s >= wood[0] && s <= wood[1], first = i - i % 6, open = both(first) && both(first + 6), hang = (q) => { const u = clamp((q - first * ribbon.step) / (6 * ribbon.step) * 2 - 1, -1, 1); return 0.95 + (open && !timber ? Math.min(MOONLIT.arch, Math.max(0, here.y - track.groundY) * 0.42) * (1 - Math.sqrt(1 - Math.min(0.995, Math.abs(u) ** 2.4))) : 0); };
-    const h0 = hang(s), h1 = hang(t), kind = timber ? 'timber' : 'wall';
-    m.color(timber ? 1.6 : 1.25);
-    for (const side of [-1, 1]) { const o = ribbon.point(s, side * 9).sub(ribbon.point(s, side * 8)), a = ribbon.point(s, side * (edge + 0.45), -h0), b = ribbon.point(t, side * (edge + 0.45), -h1), c = ribbon.point(t, side * (edge + 0.45), 0.05), d = ribbon.point(s, side * (edge + 0.45), 0.05), U = s / 4, V = t / 4;
-      m.tri(a, b, c, kind, [[U, -h0 / 4], [V, -h1 / 4], [V, 0]], o); m.tri(a, c, d, kind, [[U, -h0 / 4], [V, 0], [U, 0]], o); }
-    m.color(0.62); m.quad(ribbon.point(s, -edge - 0.45, -h0), ribbon.point(s, edge + 0.45, -h0), ribbon.point(t, edge + 0.45, -h1), ribbon.point(t, -edge - 0.45, -h1), kind, v(0, -1, 0)); m.color();
+    const s = i * ribbon.step, t = s + ribbon.step, edge = ribbon === main ? e : ribbon.half + 0.9, timber = ribbon === main && timberAt(s), kind = timber ? 'timber' : 'wall';
+    const H = { [-1]: [hang(ribbon, s, -1), hang(ribbon, t, -1)], [1]: [hang(ribbon, s, 1), hang(ribbon, t, 1)] };
+    m.part(kind, () => {
+      m.color(timber ? 1.6 : 1.25);
+      for (const side of [-1, 1]) { const [h0, h1] = H[side], o = ribbon.point(s, side * 9).sub(ribbon.point(s, side * 8)), a = ribbon.point(s, side * (edge + 0.45), -h0), b = ribbon.point(t, side * (edge + 0.45), -h1), c = ribbon.point(t, side * (edge + 0.45), 0.05), d = ribbon.point(s, side * (edge + 0.45), 0.05), U = s / 4, V = t / 4;
+        m.tri(a, b, c, kind, [[U, -h0 / 4], [V, -h1 / 4], [V, 0]], o); m.tri(a, c, d, kind, [[U, -h0 / 4], [V, 0], [U, 0]], o); }
+      // the vault between the two sides, highest in the middle
+      m.color(0.62); const top = (k, q) => ribbon.point(k ? t : s, q * (edge + 0.45), -lerp(0.95, q < 0 ? H[-1][k] : H[1][k], q * q)), down = v(0, -1, 0);
+      const rows = Math.max(...H[-1], ...H[1]) > 0.96 ? [-1, -0.6, 0, 0.6, 1] : [-1, 1]; for (let k = 0; k + 1 < rows.length; k++) m.quad(top(0, rows[k]), top(0, rows[k + 1]), top(1, rows[k + 1]), top(1, rows[k]), kind, down);
+      m.color();
+    });
+    if (m.parts) Object.assign(m.parts.at(-1), { big: true, road: true });
   }
-  for (const [k, pair] of at) {
-    const s = k * main.step, here = main.sample(s), p = main.point(s + 0.55), timber = s >= wood[0] && s <= wood[1], floor = Math.min(...pair.map((q) => q.foot.y), p.y);
-    m.at(p.x, p.y, p.z, here.heading);
-    for (const { side, foot } of pair) {
-      const x = side * (w - 1.2), low = track.groundHeight(foot.x, foot.z) - p.y - 1;
-      if (timber) { m.color(1.5); for (const q of [-1.6, 1.6]) m.beam([x - side * 0.6, -0.8, q * 0.3], [x + side * 1.3, low, q], 0.55, 'timber'); const n = Math.floor(-low / 4); for (let j = 1; j <= n; j++) m.beam([x - side * 0.6, -j * 3.6, 0.7], [x + side * 0.9, -j * 3.6 - 0.2, 0.7], 0.3, 'timber'); m.color(); continue; }
-      m.color(1.2); m.box(x - 1.15, x + 1.15, low, -0.9, -1.2, 1.2, 'wall', { skip: 'tb' }); m.box(x - 1.45, x + 1.45, low, low + 2.4, -1.5, 1.5, 'wall', { skip: 'b' }); m.box(x - 1.4, x + 1.4, -1.9 - MOONLIT.arch * 0.7, -1.4 - MOONLIT.arch * 0.7, -1.45, 1.45, 'wall'); m.color();
+  M.supports = supports;
+  for (const side of [-1, 1]) for (const s of supports[side]) {
+    const here = main.sample(s), p = main.point(s), foot = main.point(s, side * PIER.x), x = side * PIER.x, spot = [-1, 1].flatMap((a) => [-1, 1].map((b) => main.point(s + a * PIER.deep, side * (PIER.x + b * PIER.half)))), low = Math.min(...spot.map((q) => track.groundHeight(q.x, q.z))) - p.y - 0.8, high = Math.max(...spot.map((q) => track.groundHeight(q.x, q.z))) - p.y;
+    m.at(p.x, p.y, p.z, here.heading); M.take(foot.x, foot.z, 2.4); taken.push(foot);
+    if (timberAt(s)) { // two raking legs, crossed over to the other side where nobody drives through
+      const other = supports[-side].includes(s), n = Math.floor(-low / 4); m.color(1.5); for (const q of [-1.6, 1.6]) m.beam([x - side * 0.6, -0.8, q * 0.3], [x + side * 1.3, low, q], 0.55, 'timber'); for (let j = 1; j <= n; j++) m.beam([x - side * 0.3, -j * 3.6, 0.7], [x + side * 0.9, -j * 3.6 - 0.2, 0.7], 0.3, 'timber');
+      m.color(1.4); if (side > 0 || !other) m.beam([-w + 1, -1.1, 0.2], [w - 1, -1.1, 0.2], 0.6, 'timber');
+      if (side > 0 && other && low < -5 && !M.blocks(p, here.heading, [-w, w], [-0.6, 0.6], p.y + low, p.y - 1, 0.5)) { m.beam([-w + 1.2, -1.4, 0.3], [w - 1, high + 0.8, 0.3], 0.34, 'timber'); m.beam([w - 1.2, -1.4, -0.3], [-w + 1, high + 0.8, -0.3], 0.34, 'timber'); }
+    } else { // a square pier on a wide foot, and a ledge where the arches spring from it
+      const lean = foot.y - p.y, top = lean - 0.75, ledge = lean - hang(main, s, side) + 0.05; // (the road leans in the bends, a pier doesn't)
+      m.color(1.2).box(x - 1.15, x + 1.15, low, top, -1.2, 1.2, 'wall', { skip: 'tb' }).box(x - PIER.half, x + PIER.half, low, high + 0.9, -PIER.deep, PIER.deep, 'wall', { skip: 'b' }).color(1.5).box(x - 1.4, x + 1.4, ledge - 0.4, ledge, -1.4, 1.4, 'flag');
     }
-    if (timber && pair.length === 2) { const low = floor * 0 + track.groundHeight(p.x, p.z) - p.y; m.color(1.4); m.beam([-w + 1, -1.1, 0.2], [w - 1, -1.1, 0.2], 0.6, 'timber'); if (low < -4) { m.beam([-w + 1.2, -1.4, 0.3], [w - 1, low + 0.8, 0.3], 0.34, 'timber'); m.beam([w - 1.2, -1.4, -0.3], [-w + 1, low + 0.8, -0.3], 0.34, 'timber'); } m.color(); }
-    m.back();
+    m.color().back();
   }
 }
 
@@ -211,16 +266,16 @@ function stonework(M) {
       if (step % 2 === 0) { const p = P(a, 0.4, 0); m.beam([p.x, p.y - 0.9, p.z], [p.x, p.y + 1.25, p.z], 0.3, 'timber'); }
       m.color(1.2); slab(-0.1, 1, -0.9, 0.04, 'timber'); m.color();
     } else if (deck) {
-      m.color(1.35); slab(0, 1.05, -0.3, royal ? 0.95 : 0.8, 'wall'); m.color(1.7); slab(-0.12, 1.17, royal ? 0.95 : 0.8, royal ? 1.06 : 0.95, 'flag'); m.color(1.4);
+      m.part('wall', () => { m.color(1.35); slab(0, 1.05, -0.3, royal ? 0.95 : 0.8, 'wall'); m.color(1.7); slab(-0.12, 1.17, royal ? 0.95 : 0.8, royal ? 1.06 : 0.95, 'flag'); }); m.color(1.4);
       if (royal ? step % 2 === 0 : step % 6 === 0) { // battlements on the castle, squat posts on the bridges
         const x = a.clone().lerp(b, 0.5), d = b.clone().sub(a).setY(0).multiplyScalar(royal ? 0.42 : 0.3); const A = x.clone().sub(d), B = x.clone().add(d), top = royal ? 1.75 : 1.5, q = (p, k, y) => p.clone().addScaledVector(out, k).setY(p.y + y);
         const box = (k0, k1, y0, y1, kind) => { m.quad(q(A, k0, y0), q(B, k0, y0), q(B, k0, y1), q(A, k0, y1), kind, out.clone().negate()); m.quad(q(A, k1, y0), q(B, k1, y0), q(B, k1, y1), q(A, k1, y1), kind, out); m.quad(q(A, k0, y0), q(A, k1, y0), q(A, k1, y1), q(A, k0, y1), kind, d.clone().negate()); m.quad(q(B, k0, y0), q(B, k1, y0), q(B, k1, y1), q(B, k0, y1), kind, d); m.quad(q(A, k0, y1), q(B, k0, y1), q(B, k1, y1), q(A, k1, y1), kind, UP); };
-        box(royal ? 0.05 : -0.25, royal ? 1 : 1.3, royal ? 1.06 : -0.4, top, 'wall'); m.color(1.8); box(royal ? -0.05 : -0.4, royal ? 1.1 : 1.45, top, top + 0.13, 'flag');
+        m.part('wall', () => box(royal ? 0.05 : 0.02, royal ? 1 : 1.3, royal ? 1.06 : -0.4, top, 'wall')); m.color(1.8); box(royal ? -0.05 : -0.06, royal ? 1.1 : 1.45, top, top + 0.13, 'flag');
       }
       m.color();
     } else { // field walls: rough, mossy, never quite level
       const y = (p) => height - 0.12 + 0.22 * Math.sin(p.x * 1.7 + p.z * 1.3), tops = [y(a), y(b)];
-      m.color(1.2); m.quad(P(a, 0, -1.2), P(b, 0, -1.2), P(b, 0.1, tops[1]), P(a, 0.1, tops[0]), 'wall', out.clone().negate(), { u: s / 4, metres: 3 }); m.quad(P(a, 1.3, -1.2), P(b, 1.3, -1.2), P(b, 0.9, tops[1]), P(a, 0.9, tops[0]), 'wall', out, { u: s / 4, metres: 3 }); m.color(1.05, 1.15, 1.05); m.quad(P(a, 0.1, tops[0]), P(b, 0.1, tops[1]), P(b, 0.9, tops[1]), P(a, 0.9, tops[0]), 'ground', UP); m.color();
+      m.part('wall', () => { m.color(1.2); m.quad(P(a, 0, -1.2), P(b, 0, -1.2), P(b, 0.1, tops[1]), P(a, 0.1, tops[0]), 'wall', out.clone().negate(), { u: s / 4, metres: 3 }); m.quad(P(a, 1.3, -1.2), P(b, 1.3, -1.2), P(b, 0.9, tops[1]), P(a, 0.9, tops[0]), 'wall', out, { u: s / 4, metres: 3 }); }); m.color(1.05, 1.15, 1.05); m.quad(P(a, 0.1, tops[0]), P(b, 0.1, tops[1]), P(b, 0.9, tops[1]), P(a, 0.9, tops[0]), 'ground', UP); m.color();
       if (random() < 0.16) { const p = P(a, 0.5, tops[0]); m.lump(p.x, p.y, p.z, [0.35, 0.2, 0.3], 'rock', { sides: 5, rings: 3 }); }
     }
   }
@@ -235,7 +290,7 @@ function stonework(M) {
       const y = here.deck ? p.y + 0.8 : track.groundHeight(p.x, p.z);
       m.at(p.x, y, p.z, here.heading);
       if (here.deck && !(s >= wood[0] && s <= wood[1])) { m.beam([0, 0, 0], [0, 3.1, 0], 0.16, 'black steel'); m.beam([0, 3, 0], [-side * 1.25, 3.25, 0], 0.11, 'black steel'); m.beam([0, 2.2, 0], [-side * 0.7, 3.1, 0], 0.08, 'black steel'); M.lantern(-side * 1.15, 3.2, 0, { big: 1.25, halo: true }); }
-      else { m.color(1.7); m.beam([0, -0.8, 0], [side * 0.12, 3.6, 0.06], 0.24, 'timber'); m.beam([side * 0.1, 3.4, 0], [-side * 1.5, 3.75, 0], 0.17, 'timber'); m.beam([side * 0.05, 2.5, 0], [-side * 0.8, 3.5, 0], 0.12, 'timber'); m.color(); M.lantern(-side * 1.35, 3.7, 0, { big: 1.25, halo: true }); if (!here.deck) track.addPost(p.x, p.z, 0.15, y + 4); }
+      else { m.color(1.7); m.beam([0, -0.8, 0], [side * 0.12, 3.6, 0.06], 0.24, 'timber'); m.beam([side * 0.1, 3.4, 0], [-side * 1.5, 3.75, 0], 0.17, 'timber'); m.beam([side * 0.05, 2.5, 0], [-side * 0.8, 3.5, 0], 0.12, 'timber'); m.color(); M.lantern(-side * 1.35, 3.7, 0, { big: 1.25, halo: true }); }
       m.back(); M.take(p.x, p.z, 1);
       break;
     }
@@ -294,34 +349,53 @@ function cottage(M, r, u, turn, wide, deep, high, { roof = 'thatch', rise = deep
   m.color(1.5); m.quad(v(door - 0.6, 0, deep / 2 + 0.24), v(door + 0.6, 0, deep / 2 + 0.24), v(door + 0.6, 2.2, deep / 2 + 0.24), v(door - 0.6, 2.2, deep / 2 + 0.24), 'door', v(0, 0, 1)); m.color();
   gable(m, -wide / 2, wide / 2, -deep / 2, deep / 2, high, rise, { kind: roof }); if (stack) chimney(M, wide * 0.32, -deep * 0.2, 0, high + rise + 0.6, 0.9);
   M.lantern(door + 1.1, 2.7, deep / 2 + 0.6); m.back();
-  const c = Math.cos(turn), n = Math.sin(turn), at = (x, z) => [p.x + x * c + z * n, p.z - x * n + z * c], corners = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => at(a * wide / 2, b * deep / 2));
-  corners.forEach((q, i) => track.addWall(...q, ...corners[(i + 1) % 4], y + high, y + high)); M.take(p.x, p.z, Math.hypot(wide, deep) / 2 + 0.5);
+  M.take(p.x, p.z, Math.hypot(wide, deep) / 2 + 0.5);
 }
 // a round castle tower with battlements and a slate spire; y0 is where it stands
-export function tower(M, x, z, y0, radius, top, { spire = 1.9, sides = 10, lit = 3, banner = null, corbel = true, solid = true } = {}) {
+export function tower(M, x, z, y0, radius, top, { spire = 1.9, sides = 10, lit = 3, banner = null, corbel = true, flare = 1.22 } = {}) {
   const { m, track } = M; m.at(x, y0, z); const h = top - y0;
-  m.color(1.12).round(0, 0, [[radius * 1.22, 0], [radius * 1.02, h * 0.14], [radius, h * 0.2], [radius * 0.95, h - 1.6]], 'wall', { sides, cap: false }); m.color(1.4).round(0, 0, [[radius * 1.03, h * 0.55], [radius * 1.03, h * 0.55 + 0.45]], 'flag', { sides, cap: false });
+  m.color(1.12).round(0, 0, [[radius * flare, 0], [radius * Math.min(flare, 1.02), h * 0.14], [radius, h * 0.2], [radius * 0.95, h - 1.6]], 'wall', { sides, cap: false }); m.color(1.4).round(0, 0, [[radius * 1.03, h * 0.55], [radius * 1.03, h * 0.55 + 0.45]], 'flag', { sides, cap: false });
   const R = corbel ? radius * 1.2 : radius; m.color(1.25).round(0, 0, [[radius * 0.95, h - 1.6], [R, h - 0.6], [R, h + 0.6]], 'wall', { sides, cap: false }); m.color(1).round(0, 0, [[R, h], [0.01, h + 0.02]], 'flag', { sides });
   for (let k = 0; k < sides; k++) if (corbel) { const a = (k + 0.5) / sides * TURN; m.at(Math.sin(a) * R * 0.95, h + 0.6, Math.cos(a) * R * 0.95, a).color(1.35).box(-R * 0.19, R * 0.19, 0, 0.75, -0.25, 0.25, 'wall').color().back(); }
   if (spire) { const r = corbel ? radius * 0.86 : radius * 1.2, b = h + (corbel ? 0.02 : 0.4); if (corbel) m.color(1.15).round(0, 0, [[r * 0.86, b], [r * 0.86, b + radius * 0.7]], 'wall', { sides, cap: false }); const q = b + (corbel ? radius * 0.62 : 0), tall = radius * spire * 1.6; m.color(1.7).round(0, 0, [[r * 1.12, q], [r * 0.72, q + tall * 0.24], [r * 0.34, q + tall * 0.62], [0.03, q + tall]], 'roof', { sides, metres: 3.4 }).color(); m.beam([0, q + tall - 0.2, 0], [0, q + tall + 1.5, 0], 0.1, 'gold'); M.pennants?.push?.(M.world(0, q + tall + 1.4, 0)); }
   for (let k = 0; k < lit; k++) for (const a of [k * 2.3 + x, k * 2.3 + x + 2.9]) { const y = h * (0.36 + 0.52 * k / Math.max(1, lit)); m.at(0, 0, 0, Math.round(a / TURN * sides) / sides * TURN + Math.PI / sides); pane(m, 0, y, radius * Math.cos(Math.PI / sides) * 0.985, Math.min(1.1, radius * 0.45), Math.min(1.9, radius * 0.75), k % 3 === 2 ? 'cold window' : 'warm window'); m.back(); }
   if (banner !== null) { m.at(0, 0, 0, banner); M.banners.push(...hang(M, 0, h * 0.86, radius * 1.02, radius * 0.8, h * 0.34)); m.back(); }
-  m.back(); if (solid) track.addPost(x, z, radius * 1.1, top, y0 - 2);
+  m.back();
 }
 // where a banner hangs, for the waving cloth in moonlight-life.js
 export function hang(M, x, y, z, wide, long, kind = 'violet banner') { const { m } = M; m.beam([x - wide * 0.62, y + 0.05, z + 0.05], [x + wide * 0.62, y + 0.05, z + 0.05], 0.1, 'gold'); return [{ a: M.world(x - wide / 2, y, z + 0.08), b: M.world(x + wide / 2, y, z + 0.08), long, kind }]; }
 
+// how far down the legs of a gate can go: to `foot`, or, where that would stand on a road below, only a corbel's height under the deck
+function footing(M, p, heading, xs, zs, foot, high) { return M.blocks(p, heading, xs, zs, p.y + foot, p.y + high, 0.6) ? (M.blocks(p, heading, xs, zs, p.y - 2.2, p.y + high, 0.3) ? null : -2.2) : foot; }
+// the first place from s on (step by step, `way` along the road) where both legs of a gate stand clear of every road
+function gateSpot(M, ribbon, s, way, leg, deep, most = 26) {
+  for (let far = 0; far < most; far += 1) { const p = ribbon.point(s + way * far), half = ribbon.edge + 0.55, h = ribbon.sample(s + way * far).heading; if ([-1, 1].every((side) => !M.blocks(p, h, side < 0 ? [-half - leg, -half] : [half, half + leg], [-deep / 2, deep / 2], p.y - 0.3, p.y + 6, 0.9))) return s + way * far; }
+  return null;
+}
+// a portcullis pulled up into its slot: a row of teeth under the arch, never lower than a jumping kart
+function teeth(m, half, tall) {
+  const line = archLine(half * 2, tall, 6), high = (x) => { const k = line.findIndex(([q]) => q >= x), [a, b] = [line[k - 1], line[k]]; return lerp(a[1], b[1], (x - a[0]) / (b[0] - a[0])); };
+  m.color(0.9); for (let k = -4; k <= 4; k++) { const x = k * half / 4.8, y = high(x), long = Math.min(1.25, y - 4.7); if (long < 0.45) continue; m.beam([x, y + 0.1, 0], [x, y - long + 0.4, 0], 0.14, 'black steel'); m.round(x, 0, [[0.001, y - long], [0.13, y - long + 0.4]], 'black steel', { sides: 4, cap: false }); } m.color();
+}
+// a frame of pale stone round the arch, on both faces
+function archTrim(m, half, tall, deep, base = 0) { const line = [[-half, base], ...archLine(half * 2, tall, 5), [half, base]].map(([x, y]) => [x + Math.sign(x) * 0.27, y + (y > base ? 0.12 : 0)]); m.color(1.6); for (const z of [-1, 1]) for (let k = 0; k + 1 < line.length; k++) m.beam([...line[k], z * deep / 2], [...line[k + 1], z * deep / 2], 0.5, 'flag', 0.3); m.color(); }
+
 // a gate across the road at s: two towers with an arch between them. `tall` metres of room under the point
 function gatehouse(M, ribbon, s, { tall = 8.5, high = 12, deep = 3.4, leg = 3, towers = true, kind = 'wall', inner = leg, foot = null, banners = 'violet banner', top = true } = {}) {
-  const { m, track } = M, p = ribbon.point(s), here = ribbon.sample(s), half = ribbon.edge + 0.55, base = foot ?? -1.5;
-  m.at(p.x, p.y, p.z, here.heading); m.color(1.2); m.archway(half * 2 + leg * 2 - 0.2, high, half * 2, tall, -deep / 2, deep / 2, kind, { sides: 6, base }); m.color(1.6);
-  for (const z of [-1, 1]) { const line = []; for (let k = 0; k <= 10; k++) { const t = k / 5 - 1, a = 1 - Math.abs(t), spring = tall - half * 1.35; line.push([t * (half + 0.12), spring + (tall + 0.1 - spring) * Math.sqrt(1 - (1 - a) ** 1.75)]); } for (let k = 0; k < 10; k++) m.beam([...line[k], z * deep / 2], [...line[k + 1], z * deep / 2], 0.5, 'flag', 0.3); } // a frame of pale stone round the arch
-  if (top) for (let x = -half - leg * 0.4; x < half + leg * 0.5; x += 1.9) for (const z of [-1, 1]) m.box(x, x + 1.05, high, high + 0.9, z * (deep / 2 - 0.22) - 0.22, z * (deep / 2 - 0.22) + 0.22, 'wall');
-  m.color();
-  for (const side of [-1, 1]) { const t = side < 0 ? leg : inner; if (towers && t >= 2) { const x = side * (half + t / 2 + 0.1); m.back(); const q = p.clone().add(v(Math.cos(here.heading) * x, 0, -Math.sin(here.heading) * x)); tower(M, q.x, q.z, p.y + base, t * 0.66, p.y + high + 2.6, { spire: 2.2, sides: 8, lit: 2 }); m.at(p.x, p.y, p.z, here.heading); } }
-  for (const z of [-1, 1]) { m.at(0, 0, 0, z < 0 ? Math.PI : 0); for (const side of [-1, 1]) M.torch(side * (half + 0.4), 3.4, deep / 2 + 0.05); if (banners) M.banners.push(...[-1, 1].flatMap((side) => hang(M, side * (half * 0.62), high - 0.3, deep / 2 + 0.03, 1.5, Math.max(1.6, high - tall + 0.9), banners))); if (high - tall > 1.6) pane(m, 0, tall + 0.7, deep / 2, 1.2, Math.min(2, high - tall - 0.9), 'warm window'); m.back(); }
-  m.color(0.9); for (let k = -4; k <= 4; k++) { const t = Math.abs(k) / 4.4 * 1, y = tall - (half * 1.35) * (1 - Math.sqrt(1 - t ** 1.75)); m.beam([k * half / 4.4, y, 0], [k * half / 4.4, y - 0.95, 0], 0.14, 'black steel'); m.round(k * half / 4.4, 0, [[0.001, y - 1.35], [0.13, y - 0.95]], 'black steel', { sides: 4, cap: false }); } m.color(); // the teeth of the portcullis
-  m.back();
+  const { m } = M, p = ribbon.point(s), here = ribbon.sample(s), half = ribbon.edge + 0.55, legs = { [-1]: leg, [1]: inner }, base = {};
+  for (const side of [-1, 1]) base[side] = footing(M, p, here.heading, side < 0 ? [-half - leg, -half] : [half, half + inner], [-deep / 2, deep / 2], foot ?? -1.5, high) ?? -0.9;
+  m.at(p.x, p.y, p.z, here.heading); m.color(1.2); m.archway([half + leg - 0.1, half + inner - 0.1], high, half * 2, tall, -deep / 2, deep / 2, kind, { sides: 6, base: [base[-1], base[1]] }); m.color();
+  archTrim(m, half, tall, deep, 0);
+  if (top) { m.color(1.2); for (let x = -half - leg * 0.4; x < half + inner * 0.5; x += 1.9) for (const z of [-1, 1]) m.box(x, x + 1.05, high, high + 0.9, z * (deep / 2 - 0.22) - 0.22, z * (deep / 2 - 0.22) + 0.22, 'wall'); m.color(); }
+  for (const side of [-1, 1]) {
+    const t = legs[side], r = t * 0.66, x = side * (half + r * 1.24 + 0.1); if (!towers || t < 2) continue;
+    const down = footing(M, p, here.heading, [x - r * 1.24, x + r * 1.24], [-r * 1.24, r * 1.24], foot ?? -1.5, high); if (down === null) continue; // a road goes past here: just the wall then
+    const q = p.clone().add(v(Math.cos(here.heading) * x, 0, -Math.sin(here.heading) * x)); m.back(); tower(M, q.x, q.z, p.y + down, r, p.y + high + 2.6, { spire: 2.2, sides: 8, lit: 2 }); m.at(p.x, p.y, p.z, here.heading);
+    if (down === -2.2 && foot !== -2.2) m.color(1.1).round(x, 0, [[r * 0.35, down - 2.6], [r * 1.22, down]], 'wall', { sides: 8, cap: false }).color();
+  }
+  for (const z of [-1, 1]) { m.at(0, 0, 0, z < 0 ? Math.PI : 0); for (const side of [-1, 1]) M.torch(side * (half + 0.55), 3.4, deep / 2 + 0.1); if (banners) M.banners.push(...[-1, 1].flatMap((side) => hang(M, side * (half * 0.62), high - 0.3, deep / 2 + 0.03, 1.5, Math.max(1.6, high - tall + 0.9), banners))); if (high - tall > 1.6) pane(m, 0, tall + 0.7, deep / 2, 1.2, Math.min(2, high - tall - 0.9), 'warm window'); m.back(); }
+  teeth(m, half, tall);
+  m.back(); (M.gates ??= []).push({ ribbon, s, half, tall, name: 'gatehouse' });
 }
 
 // ---------------------------------------------------------------- A. the tavern and its village
@@ -354,10 +428,8 @@ function tavern(M) {
   for (let k = 0; k < 14; k++) m.limb([[-10.8 + (k % 5) * 0.42, 0.2 + Math.floor(k / 5) * 0.38, -3.6, 0.2], [-10.8 + (k % 5) * 0.42, 0.2 + Math.floor(k / 5) * 0.38, -1.4, 0.2]], 'flora', { sides: 6, ...BARK });
   m.color(1.6); m.box(-6.5, -4.3, 0.75, 0.86, 8.3, 9.4, 'timber', { metres: 2 }); for (const x of [-6.2, -4.6]) m.box(x, x + 0.14, 0, 0.75, 8.5, 9.2, 'timber'); m.color(); bench(m, -5.4, 0, 9.9, 0); bench(m, -5.4, 0, 7.8, 0); m.round(-5.1, 8.8, [[0.1, 0.86], [0.12, 1.12]], 'gold', { sides: 6 }); m.round(-5.7, 9, [[0.1, 0.86], [0.12, 1.12]], 'gold', { sides: 6 });
   m.back();
-  const c = Math.cos(turn), n = Math.sin(turn), W = (x, z) => [at.x + x * c + z * n, at.z - x * n + z * c];
-  for (const [x0, x1, z0, z1] of [[-8.6, 7, -4.9, 5], [5.8, 13.8, -4.6, 7.4], [-11, -6.6, 2, 6.4]]) { const q = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map((p) => W(...p)); q.forEach((p, i) => track.addWall(...p, ...q[(i + 1) % 4], y + 14, y + 14)); }
   // the sign on its own oak post by the road, creaking in the wind
-  const sp = main.point(track.along({ at: [90, -28] }) + 4, e + 3.1); m.at(sp.x, track.groundHeight(sp.x, sp.z), sp.z, main.sample(track.along({ at: [90, -28] })).heading + Math.PI); m.color(1.5).beam([0, -0.8, 0], [0.1, 6.2, 0], 0.42).beam([0.1, 5.8, 0], [2.9, 6, 0], 0.26).beam([0.1, 4.3, 0], [1.6, 5.85, 0], 0.2).color(); for (let k = 0; k < 5; k++) m.lump(Math.sin(k * 1.3) * 0.6, 0.1, Math.cos(k * 1.3) * 0.6, [0.4, 0.35, 0.4], 'rock', { sides: 5, rings: 3 }); M.lantern(0.55, 5.7, 0.35, { big: 1.2 }); M.sign = { at: M.world(1.75, 5.85, 0), turn: main.sample(track.along({ at: [90, -28] })).heading + Math.PI }; m.back(); track.addPost(sp.x, sp.z, 0.5, sp.y + 6);
+  const sp = main.point(track.along({ at: [90, -28] }) + 4, e + 3.1); m.at(sp.x, track.groundHeight(sp.x, sp.z), sp.z, main.sample(track.along({ at: [90, -28] })).heading + Math.PI); m.color(1.5).beam([0, -0.8, 0], [0.1, 6.2, 0], 0.42).beam([0.1, 5.8, 0], [2.9, 6, 0], 0.26).beam([0.1, 4.3, 0], [1.6, 5.85, 0], 0.2).color(); for (let k = 0; k < 5; k++) m.lump(Math.sin(k * 1.3) * 0.6, 0.1, Math.cos(k * 1.3) * 0.6, [0.4, 0.35, 0.4], 'rock', { sides: 5, rings: 3 }); M.lantern(0.55, 5.7, 0.35, { big: 1.2 }); M.sign = { at: M.world(1.75, 5.85, 0), turn: main.sample(track.along({ at: [90, -28] })).heading + Math.PI }; m.back();
 
   // the arch over the start: two timber towers on stone feet, a gallery between them with the name on it
   const s0 = main.point(0), half = e + 0.8; m.at(s0.x, s0.y, s0.z, main.sample(0).heading); 
@@ -366,10 +438,10 @@ function tavern(M) {
   m.color(1.5); for (const z of [-1, 1]) m.quad(v(-half * 0.98, 8.25, z * 1.15), v(half * 0.98, 8.25, z * 1.15), v(half * 0.96, 9.5, 0), v(-half * 0.96, 9.5, 0), 'thatch', v(0, 1, z), { metres: 3 }); m.color();
   for (const k of [-0.72, 0.72]) M.banners.push(...hang(M, k * half, 6.4, -0.95, 1.7, 1.9, k > 0 ? 'violet banner' : 'red banner'));
   M.title = { at: M.world(0, 7.4, -0.95), turn: main.sample(0).heading + Math.PI }; m.back();
-  for (const s of [-1, 1]) { const p = main.point(0, s * (half + 0.75)); track.addPost(p.x, p.z, 1.3, p.y + 9); M.take(p.x, p.z, 2); }
+  for (const s of [-1, 1]) { const p = main.point(0, s * (half + 0.75)); M.take(p.x, p.z, 2); }
   // the village
   for (const h of [[112, -47, 1.4, 8, 6, 4], [109, -66, 0.9, 7, 6, 3.7], [103, -84, 0.5, 9, 6.5, 4.2], [84, -95, 0, 7.5, 6, 3.8], [66, -96, -0.2, 8.5, 6.5, 4], [125, -36, 1.2, 7, 6, 4.4], [122, -60, 1.3, 8, 6, 4], [60, -52, 1.2, 7, 5.6, 3.7], [47, -40, 0.8, 6.5, 5.5, 3.6]]) { const p = onMap(h), q = main.point(main.nearest(p)); cottage(M, h[0], h[1], Math.atan2(q.x - p.x, q.z - p.z) + (M.random() - 0.5) * 0.4, h[3], h[4], h[5], { roof: h[0] % 2 ? 'roof' : 'thatch', rise: h[4] * 0.85 }); }
-  for (const [r, u] of [[105, -40], [81, -88], [52, -47], [74, -49]]) { const p = onMap([r, u]); if (!M.free(p.x, p.z, 2, 2)) continue; const g = track.groundHeight(p.x, p.z); cart(m, p.x, g, p.z, r); barrel(m, p.x + 2, g, p.z + 1); crate(m, p.x + 2.4, g, p.z - 0.6, 0.9, 0.5); M.take(p.x, p.z, 3); track.addPost(p.x, p.z, 1.3, g + 2); }
+  for (const [r, u] of [[105, -40], [81, -88], [52, -47], [74, -49]]) { const p = onMap([r, u]); if (!M.free(p.x, p.z, 2, 2)) continue; const g = track.groundHeight(p.x, p.z); cart(m, p.x, g, p.z, r); barrel(m, p.x + 2, g, p.z + 1); crate(m, p.x + 2.4, g, p.z - 0.6, 0.9, 0.5); M.take(p.x, p.z, 3); }
 }
 
 // ---------------------------------------------------------------- C. the Royal Citadel
@@ -381,9 +453,9 @@ function citadel(M) {
     const here = main.samples[i], s = i * main.step, t = s + main.step; if (!castle(here) || s >= M.wood[0]) continue;
     const ring = Math.hypot(here.x - KEEP.x, here.z - KEEP.z) > 27; if (!ring && here.y < 7) continue;
     for (const side of [-1, 1]) {
-      const a = main.point(s, side * (e + 0.46)), b = main.point(t, side * (e + 0.46)), out = a.clone().sub(main.point(s)).setY(0), mid = a.clone().lerp(b, 0.5), low = [a, b].map((p) => under(p.x, p.z, here.y - 1)), gap = Math.max(...low.map((q) => q ?? -99));
+      const a = main.point(s, side * (e + 0.46)), b = main.point(t, side * (e + 0.46)), out = a.clone().sub(main.point(s)).setY(0), mid = a.clone().lerp(b, 0.5), low = [a, b].map((p) => under(p.x, p.z, here.y - 1, 1.3)), gap = Math.max(...low.map((q) => q ?? -99));
       const floor = gap > -99 ? Math.min(here.y - 0.9, gap + 5.6) : Math.min(track.groundHeight(a.x, a.z), track.groundHeight(b.x, b.z)) - 1.5;
-      const bands = here.y - floor > 5 ? [floor, floor + 2.2, floor + 5, 0] : [floor, 0]; for (let q = 0; q + 1 < bands.length; q++) { const last = q + 2 === bands.length, g = 1.12 + 0.22 * Math.sin(i * 0.7 + q * 2); m.color(...(q === 0 && bands.length > 2 ? [0.66, 0.78, 0.72] : q === 1 ? [0.92, 0.98, 1] : [g, g, g * 1.03])); m.quad(v(a.x, bands[q], a.z), v(b.x, bands[q], b.z), last ? b.clone().setY(b.y - 0.8) : v(b.x, bands[q + 1], b.z), last ? a.clone().setY(a.y - 0.8) : v(a.x, bands[q + 1], a.z), 'wall', out, { u: s / 4, w: bands[q] / 4 }); } m.color();
+      m.part('wall', () => { const bands = here.y - floor > 5 ? [floor, floor + 2.2, floor + 5, 0] : [floor, 0]; for (let q = 0; q + 1 < bands.length; q++) { const last = q + 2 === bands.length, g = 1.12 + 0.22 * Math.sin(i * 0.7 + q * 2); m.color(...(q === 0 && bands.length > 2 ? [0.66, 0.78, 0.72] : q === 1 ? [0.92, 0.98, 1] : [g, g, g * 1.03])); m.quad(v(a.x, bands[q], a.z), v(b.x, bands[q], b.z), last ? b.clone().setY(b.y - 0.8) : v(b.x, bands[q + 1], b.z), last ? a.clone().setY(a.y - 0.8) : v(a.x, bands[q + 1], a.z), 'wall', out, { u: s / 4, w: bands[q] / 4 }); } m.color(); });
       const far = Math.hypot(mid.x - KEEP.x, mid.z - KEEP.z) > 40, tall = here.y - floor;
       if (!far || tall < 7) continue;
       const p = main.point(s + 1, side * (e + 0.46)); m.at(p.x, 0, p.z, Math.atan2(out.x, out.z));
@@ -396,9 +468,9 @@ function citadel(M) {
   }
   // the keep in the middle of it all
   const k = KEEP, sides = 12, R = 8.7; M.take(k.x, k.z, 12);
-  tower(M, k.x, k.z, 6.2, R, 37, { sides, spire: 0, lit: 0, solid: false }); tower(M, k.x, k.z, 37, 5.6, 53, { sides, spire: 2.1, lit: 3, solid: false });
+  tower(M, k.x, k.z, 6.2, R, 37, { sides, spire: 0, lit: 0, flare: 1 }); tower(M, k.x, k.z, 37, 5.6, 53, { sides, spire: 2.1, lit: 3, flare: 1 });
   m.at(k.x, 0, k.z); for (let j = 0; j < sides; j++) { const a = (j + 0.5) / sides * TURN; m.at(0, 0, 0, a); const q = R * Math.cos(Math.PI / sides) * 0.97; for (const [y, h, n] of [[14.2, 3, 2], [20, 3.4, 3], [27, 3, 2]]) if (j % n === 0) pane(m, 0, y, q - 0.05, 1.6, h, j % 4 === 0 ? 'cold window' : 'warm window'); if (j % 3 === 1) { m.color(1.2).box(-0.9, 0.9, 6, 24, q - 0.3, q + 0.95, 'wall').color(); m.at(0, 24, q + 0.3); m.color(1.6).round(0, 0, [[1.05, 0], [0.5, 1.6], [0.02, 4.4]], 'roof', { sides: 4, turn: Math.PI / 4 }).color(); m.back(); } if (j % 4 === 2) M.torch(0, 11 + (j % 3), q + 0.05); if (j % 6 === 3) M.banners.push(...hang(M, 0, 34, q + 0.2, 3, 9)); m.back(); } m.back();
-  for (let j = 0; j < 4; j++) { const a = j * TURN / 4 + 0.5, x = k.x + Math.sin(a) * R * 1.06, z = k.z + Math.cos(a) * R * 1.06; tower(M, x, z, 27, 1.7, 41, { sides: 8, spire: 2.6, lit: 2, corbel: false, solid: false }); m.at(x, 0, z).color(1.2).round(0, 0, [[0.1, 23.6], [2.05, 27.2]], 'wall', { sides: 8, cap: false }).color().back(); }
+  for (let j = 0; j < 4; j++) { const a = j * TURN / 4 + 0.5, x = k.x + Math.sin(a) * R * 1.06, z = k.z + Math.cos(a) * R * 1.06; tower(M, x, z, 27, 1.7, 41, { sides: 8, spire: 2.6, lit: 2, corbel: false }); m.at(x, 0, z).color(1.2).round(0, 0, [[0.1, 23.6], [2.05, 27.2]], 'wall', { sides: 8, cap: false }).color().back(); }
   // towers along the outside, wherever no road is in the way
   for (const [deg, r, top, far] of [[2, 3.4, 25, 49.5], [34, 3.8, 30, 50], [92, 4.2, 33, 50.5], [118, 3.2, 24, 49], [146, 4, 29, 50], [176, 3, 22, 49], [-28, 3.2, 21, 49]]) {
     const a = deg * Math.PI / 180, p = onMap([40 + Math.cos(a) * far, 24 + Math.sin(a) * far]); let ok = false;
@@ -413,7 +485,10 @@ function citadel(M) {
   // gates the road goes through
   const portal = main.samples.findIndex((p, i) => i * main.step < L * 0.4 && Math.hypot(p.x - k.x, p.z - k.z) < 45.5 && p.y < 3), exit = main.samples.findIndex((p, i) => i > portal + 5 && Math.hypot(p.x - k.x, p.z - k.z) > 44.6);
   M.portal = portal * main.step; M.exit = exit * main.step;
-  for (const [s, way] of [[M.portal, -1], [M.exit, 1]]) { const p = main.point(s + way * 0.8), h = main.sample(s).heading; m.at(p.x, p.y, p.z, h); m.color(1.35); m.archway(e * 2 + 7, 11.4, e * 2 + 1, 5.9, -1, 1, 'wall', { sides: 6, base: -1.5 }); m.color(); m.at(0, 0, 0, way < 0 ? Math.PI : 0); for (const q of [-1, 1]) { M.torch(q * (e + 1.3), 3.2, 1.05); M.banners.push(...hang(M, q * (e + 1.9), 9.6, 1.05, 1.8, 4.4, 'violet banner')); } pane(m, 0, 7.4, 1, 2, 2.6); for (const q of [-3.4, 3.4]) pane(m, q, 7.4, 1, 1.4, 2.1); m.back().back(); }
+  // (nothing may stick up through a road that passes overhead: then the way out stands a little further in, or that road is gate enough)
+  for (const [at, way] of [[M.portal, -1], [M.exit, 1]]) { let s = at; if (way > 0) for (let k = 0; k < 16; k++) { const q = main.point(at - way * k + way * 0.8); if (!M.blocks(q, main.sample(at - way * k).heading, [-e - 3.5, e + 3.5], [-1, 1], q.y + 4.7, q.y + 10.2, 0.4)) { s = at - way * k; break; } if (k === 15) s = null; }
+    if (globalThis.DBG) DBG['gate' + way] = [at, s]; if (s === null) continue;
+    const p = main.point(s + way * 0.8), h = main.sample(s).heading; m.at(p.x, p.y, p.z, h); m.color(1.35); m.archway(e * 2 + 7, 10.4, e * 2 + 1, 6, -1, 1, 'wall', { sides: 6, base: -1.5 }); m.color(); archTrim(m, e + 0.5, 6, 2); (M.gates ??= []).push({ ribbon: main, s: s + way * 0.8, half: e + 0.5, tall: 6, name: 'undercroft' }); m.at(0, 0, 0, way < 0 ? Math.PI : 0); for (const q of [-1, 1]) { M.torch(q * (e + 1.3), 3.2, 1.05); M.banners.push(...hang(M, q * (e + 1.9), 9.6, 1.05, 1.8, 4.4, 'violet banner')); } pane(m, 0, 7.4, 1, 2, 2.6); for (const q of [-3.4, 3.4]) pane(m, q, 7.4, 1, 1.4, 2.1); m.back().back(); }
   const top = (deg) => { const a = deg * Math.PI / 180, p = onMap([40 + Math.cos(a) * 36, 24 + Math.sin(a) * 36, 13]); return main.nearest(p); }, from = L * 0.72;
   const outer = (deg) => { let best = from, d = 1e9; for (let s = from; s < L; s += 2) { const p = main.sample(s), a = deg * Math.PI / 180, x = KEEP.x - Math.cos(a) * 36, z = KEEP.z + Math.sin(a) * 36, q = Math.hypot(p.x - x, p.z - z); if (q < d) { d = q; best = s; } } return best; };
   for (const [deg, o] of [[20, {}], [104, { tall: 9.2, high: 13.4 }]]) gatehouse(M, main, outer(deg), { leg: 3.4, inner: 0.55, foot: -10, ...o });
@@ -424,18 +499,18 @@ function citadel(M) {
     const H = (d) => 5.75 - 1.9 * (Math.abs(d) / e) ** 3, n = 6; m.color(0.95);
     if (covered) for (let q = 0; q < n; q++) { const d0 = -e + 2 * e * q / n, d1 = -e + 2 * e * (q + 1) / n; m.quad(main.point(s, d0, H(d0)), main.point(s, d1, H(d1)), main.point(t, d1, H(d1)), main.point(t, d0, H(d0)), 'wall', v(0, -1, 0), { u: q, w: s / 4 }); }
     for (const side of [-1, 1]) { if (covered) { const a = main.point(s, side * e, -0.3), b = main.point(t, side * e, -0.3), o = main.point(s).sub(a).setY(0); m.color(1.1); m.quad(a, b, b.clone().setY(b.y + 4.3), a.clone().setY(a.y + 4.3), 'wall', o, { u: s / 4 }); }
-      if (i % 4 === 0 && covered) { const p = main.point(s, side * (e - 0.25)); m.at(p.x, p.y, p.z, here.heading + (side > 0 ? -Math.PI / 2 : Math.PI / 2)); m.color(1.4).round(0, 0, [[0.55, -0.2], [0.55, 0.5], [0.36, 0.7], [0.34, 3.2], [0.6, 3.9]], 'flag', { sides: 8, metres: 3 }).color(); if (i % 8 === 0) M.torch(0, 2.7, 0.32); m.back(); } }
+      if (i % 4 === 0 && covered) { const p = main.point(s, side * (e + 0.2)); m.at(p.x, p.y, p.z, here.heading + (side > 0 ? -Math.PI / 2 : Math.PI / 2)); m.color(1.4).round(0, 0, [[0.55, -0.2], [0.55, 0.5], [0.36, 0.7], [0.34, 3.2], [0.6, 3.9]], 'flag', { sides: 8, metres: 3 }).color(); if (i % 8 === 0) M.torch(0, 2.7, 0.32); m.back(); } }
     if (i % 4 === 0 && covered) { m.color(1.4); for (let q = 0; q < 8; q++) { const d0 = -e + 2 * e * q / 8, d1 = -e + 2 * e * (q + 1) / 8, a = main.point(s, d0, H(d0) - 0.12), b = main.point(s, d1, H(d1) - 0.12); m.beam([a.x, a.y, a.z], [b.x, b.y, b.z], 0.42, 'flag'); } } m.color();
   }
   // the courtyard: its wall, gatehouses, a well, a yard of straw men and stalls
   const cut = track.cuts[0]; if (cut) {
     const out = cut.half + 6.2, step = 4; for (let s = 16; s < cut.length - 16; s += step) { const a = cut.point(s, -out), b = cut.point(s + step, -out); if (track.nearAnyRoad(a.x, a.z, 3) || track.nearAnyRoad(b.x, b.z, 3)) continue; const lo = Math.min(track.groundHeight(a.x, a.z), track.groundHeight(b.x, b.z)) - 1.5, high = 8.2, d = b.clone().sub(a), turn = Math.atan2(d.x, d.z), long = Math.hypot(d.x, d.z) + 0.12, y = Math.max(a.y, b.y);
-      m.at(a.x, 0, a.z, turn); m.color(1.15).box(-1.3, 0, lo, y + high, 0, long, 'wall', { u: s / 4 }).color(1.35).box(-1.45, -1.05, y + high, y + high + 0.85, 0, long, 'wall').box(-0.32, 0.12, y + high, y + high + 0.5, 0, long, 'wall'); for (let q = 0; q < long - 0.5; q += 2) m.box(-0.32, 0.12, y + high + 0.5, y + high + 1.25, q, q + 1.05, 'wall'); m.color(); const n = Math.round(s / step); m.at(0, 0, long / 2, Math.PI / 2); if (n % 4 === 1) { M.torch(0, y + 3.4, 0.02); } if (n % 4 === 3) M.banners.push(...hang(M, 0, y + 7.4, 0.05, 1.9, 4.6, n % 8 === 3 ? 'red banner' : 'violet banner')); if (n % 4 === 2) pane(m, 0, y + 4.6, 0.02, 1, 1.8); m.back().back(); track.addWall(a.x, a.z, b.x, b.z, y + high, y + high, lo); }
+      m.at(a.x, 0, a.z, turn); m.color(1.15).box(-1.3, 0, lo, y + high, 0, long, 'wall', { u: s / 4 }).color(1.35).box(-1.45, -1.05, y + high, y + high + 0.85, 0, long, 'wall').box(-0.32, 0.12, y + high, y + high + 0.5, 0, long, 'wall'); for (let q = 0; q < long - 0.5; q += 2) m.box(-0.32, 0.12, y + high + 0.5, y + high + 1.25, q, q + 1.05, 'wall'); m.color(); const n = Math.round(s / step); m.at(0, 0, long / 2, Math.PI / 2); if (n % 4 === 1) { M.torch(0, y + 3.4, 0.02); } if (n % 4 === 3) M.banners.push(...hang(M, 0, y + 7.4, 0.05, 1.9, 4.6, n % 8 === 3 ? 'red banner' : 'violet banner')); if (n % 4 === 2) pane(m, 0, y + 4.6, 0.02, 1, 1.8); m.back().back(); }
     for (const s of [15, cut.length * 0.5, cut.length - 15]) { const p = cut.point(s, -out - 1.6); if (!track.nearAnyRoad(p.x, p.z, 4)) { tower(M, p.x, p.z, track.groundHeight(p.x, p.z) - 1.5, 3, p.y + 15, { banner: null, lit: 3 }); M.take(p.x, p.z, 4.5); } }
-    for (const s of [19, cut.length - 19]) gatehouse(M, cut, s, { tall: 7.4, high: 9.8, leg: 1.3, towers: false, deep: 2.2 });
+    for (const [at, way] of [[16, 1], [cut.length - 16, -1]]) { const s = gateSpot(M, cut, at, way, 1.3, 2.2); if (s === null) continue; gatehouse(M, cut, s, { tall: 7.4, high: 9.8, leg: 1.3, towers: false, deep: 2.2 }); }
     const spot = (s, d) => { const p = cut.point(s, d); p.y = track.groundHeight(p.x, p.z); return p; };
-    const well = spot(cut.length * 0.42, -cut.half - 3.4); m.at(well.x, well.y, well.z, 0.4); m.color(1.4).round(0, 0, [[1.05, -0.3], [1, 0.85], [0.75, 0.85], [0.75, 0.2]], 'wall', { sides: 9, metres: 2.4, cap: false }).color(1.5); for (const x of [-0.95, 0.95]) m.beam([x, 0, 0], [x, 2.4, 0], 0.17); m.beam([-1, 1.7, 0], [1, 1.7, 0], 0.13); m.color(); gable(m, -0.95, 0.95, -0.75, 0.75, 2.4, 0.8, { over: 0.25, sag: 0, ends: 'timber' }); m.back(); track.addPost(well.x, well.z, 1.1, well.y + 3); M.take(well.x, well.z, 2); cut.landmark = well;
-    for (const [q, d] of [[0.3, -1], [0.58, -1], [0.66, -1]]) { const p = spot(cut.length * q, d * (cut.half + 3.2)); if (!M.free(p.x, p.z, 1.4, 1.2)) continue; barrel(m, p.x, p.y, p.z); crate(m, p.x + 1.1, p.y, p.z + 0.4, 0.95, 0.4); crate(m, p.x - 0.9, p.y, p.z + 0.9, 0.8, 0.2); m.beam([p.x + 0.2, p.y, p.z - 1.3], [p.x + 0.2, p.y + 1.9, p.z - 1.3], 0.14).beam([p.x - 0.5, p.y + 1.4, p.z - 1.3], [p.x + 0.9, p.y + 1.4, p.z - 1.3], 0.12); m.round(p.x + 0.2, p.z - 1.3, [[0.3, p.y + 0.8], [0.34, p.y + 1.5], [0.1, p.y + 1.6]], 'leather', { sides: 7 }); m.lump(p.x + 0.2, p.y + 1.95, p.z - 1.3, [0.2, 0.22, 0.2], 'leather', { sides: 6, rings: 3 }); track.addPost(p.x, p.z, 1, p.y + 2); M.take(p.x, p.z, 2.4); }
+    const well = spot(cut.length * 0.42, -cut.half - 3.4); m.at(well.x, well.y, well.z, 0.4); m.color(1.4).round(0, 0, [[1.05, -0.3], [1, 0.85], [0.75, 0.85], [0.75, 0.2]], 'wall', { sides: 9, metres: 2.4, cap: false }).color(1.5); for (const x of [-0.95, 0.95]) m.beam([x, 0, 0], [x, 2.4, 0], 0.17); m.beam([-1, 1.7, 0], [1, 1.7, 0], 0.13); m.color(); gable(m, -0.95, 0.95, -0.75, 0.75, 2.4, 0.8, { over: 0.25, sag: 0, ends: 'timber' }); m.back(); M.take(well.x, well.z, 2); cut.landmark = well;
+    for (const [q, d] of [[0.3, -1], [0.58, -1], [0.66, -1]]) { const p = spot(cut.length * q, d * (cut.half + 3.2)); if (!M.free(p.x, p.z, 1.4, 1.2)) continue; barrel(m, p.x, p.y, p.z); crate(m, p.x + 1.1, p.y, p.z + 0.4, 0.95, 0.4); crate(m, p.x - 0.9, p.y, p.z + 0.9, 0.8, 0.2); m.beam([p.x + 0.2, p.y, p.z - 1.3], [p.x + 0.2, p.y + 1.9, p.z - 1.3], 0.14).beam([p.x - 0.5, p.y + 1.4, p.z - 1.3], [p.x + 0.9, p.y + 1.4, p.z - 1.3], 0.12); m.round(p.x + 0.2, p.z - 1.3, [[0.3, p.y + 0.8], [0.34, p.y + 1.5], [0.1, p.y + 1.6]], 'leather', { sides: 7 }); m.lump(p.x + 0.2, p.y + 1.95, p.z - 1.3, [0.2, 0.22, 0.2], 'leather', { sides: 6, rings: 3 }); M.take(p.x, p.z, 2.4); }
   }
 }
 // a king nobody remembers, in stone, leaning on his sword
@@ -450,25 +525,25 @@ export function statue(m, x, y, z, turn, size = 1, broken = false) {
 
 function ruins(M) {
   const { m, track, main, e, random } = M, c = onMap([-48, 11]), ground = track.groundHeight(c.x, c.z), from = track.along({ at: [-29, 27] }) - 6, to = track.along({ at: [-49, -14] }) + 2;
-  const column = (x, z, high, r, whole) => { const y = track.groundHeight(x, z) - 0.6; m.at(x, y, z, random() * 6, 1, (random() - 0.5) * 0.09, (random() - 0.5) * 0.09).color(1.5).box(-r * 1.5, r * 1.5, 0, 0.9, -r * 1.5, r * 1.5, 'flag').round(0, 0, [[r * 1.15, 0.9], [r, 1.4], [r * 0.9, high]], 'wall', { sides: 9, metres: 3 }); if (whole) m.round(0, 0, [[r * 0.9, high], [r * 1.35, high + 0.6]], 'flag', { sides: 9 }).box(-r * 1.5, r * 1.5, high + 0.6, high + 1.1, -r * 1.5, r * 1.5, 'flag'); m.color(); for (let k = 0; k < 3; k++) rune(m, 0, 2 + k * 1.05, r * 0.99, 0.42, k + Math.floor(x), k % 2 * 2.1); m.back(); track.addPost(x, z, r * 1.2, y + high); M.take(x, z, r * 2); };
+  const column = (x, z, high, r, whole) => { const y = track.groundHeight(x, z) - 0.6; m.at(x, y, z, random() * 6, 1, (random() - 0.5) * 0.09, (random() - 0.5) * 0.09).color(1.5).box(-r * 1.5, r * 1.5, 0, 0.9, -r * 1.5, r * 1.5, 'flag').round(0, 0, [[r * 1.15, 0.9], [r, 1.4], [r * 0.9, high]], 'wall', { sides: 9, metres: 3 }); if (whole) m.round(0, 0, [[r * 0.9, high], [r * 1.35, high + 0.6]], 'flag', { sides: 9 }).box(-r * 1.5, r * 1.5, high + 0.6, high + 1.1, -r * 1.5, r * 1.5, 'flag'); m.color(); for (let k = 0; k < 3; k++) rune(m, 0, 2 + k * 1.05, r * 0.99, 0.42, k + Math.floor(x), k % 2 * 2.1); m.back(); M.take(x, z, r * 2); };
   let n = 0;
   for (let s = from; s < to; s += 6.5) for (const side of [1, -1]) {
     const out = side * (e + 2.9 + random() * 1.3), p = main.point(s, out); if (track.nearAnyRoad(p.x, p.z, 1.9) || !M.free(p.x, p.z, 1.9, 0.8)) continue; const kind = n++ % 4;
     if (kind < 2) column(p.x, p.z, 3.5 + random() * 5.5, 0.75 + random() * 0.25, random() < 0.45);
-    else if (kind === 2) { M.crystal(p.x, track.groundHeight(p.x, p.z), p.z, 1.5 + random() * 0.9, n % 3 ? ICE : VIOLET); track.addPost(p.x, p.z, 0.5, p.y + 3); }
-    else { const y = track.groundHeight(p.x, p.z), a = random() * 6; for (let k = 0; k < 3; k++) m.color(1.4).at(p.x + Math.sin(a) * k * 1.15, y + 0.5, p.z + Math.cos(a) * k * 1.15, a, 1, 1.45).round(0, 0, [[0.7, 0], [0.7, 0.95]], 'wall', { sides: 8, metres: 3 }).back().color(); track.addPost(p.x, p.z, 1, y + 1.5); M.take(p.x, p.z, 2.5); }
+    else if (kind === 2) { M.crystal(p.x, track.groundHeight(p.x, p.z), p.z, 1.5 + random() * 0.9, n % 3 ? ICE : VIOLET); M.pillar(p.x, p.z, 0.45, p.y + 3); M.take(p.x, p.z, 1.2); }
+    else { const y = track.groundHeight(p.x, p.z), a = random() * 6; for (let k = 0; k < 3; k++) m.color(1.4).at(p.x + Math.sin(a) * k * 1.15, y + 0.5, p.z + Math.cos(a) * k * 1.15, a, 1, 1.45).round(0, 0, [[0.7, 0], [0.7, 0.95]], 'wall', { sides: 8, metres: 3 }).back().color(); M.take(p.x, p.z, 2.5); }
   }
   // two great arches over the road, one of them only half there
   for (const [s, whole] of [[from + 19, true], [from + 66, false]]) {
     const p = main.point(s), half = e + 1.1; m.at(p.x, p.y, p.z, main.sample(s).heading); m.color(1.45);
     for (const side of [-1, 1]) { const tall = whole || side > 0 ? 8.2 : 4.6; m.box(side * (half + 0.9) - 1, side * (half + 0.9) + 1, -2, tall, -1.05, 1.05, 'wall', { metres: 3.4 }); m.box(side * (half + 0.9) - 1.2, side * (half + 0.9) + 1.2, tall - 0.4, tall, -1.25, 1.25, 'flag'); m.color(); for (let k = 0; k < 4; k++) for (const z of [0, Math.PI]) { m.at(side * (half + 0.9), 1.5 + k * 1.3, 0, z); rune(m, 0, 0, 1.06, 0.6, k + side); m.back(); } m.color(1.45); }
-    const N = 11; for (let k = 0; k < N; k++) { if (!whole && k > 2 && k < 9) continue; const a = Math.PI * k / N, b = Math.PI * (k + 1) / N, R = half + 0.2, P = (t, r) => [Math.cos(t) * r * -1, 8 + Math.sin(t) * r * 0.62]; const [x0, y0] = P(a, R), [x1, y1] = P(b, R), [x2, y2] = P(b, R + 1.5), [x3, y3] = P(a, R + 1.5); for (const z of [-1, 1]) m.quad(v(x0, y0, z * 0.9), v(x1, y1, z * 0.9), v(x2, y2, z * 0.9), v(x3, y3, z * 0.9), 'wall', v(0, 0, z), { metres: 3 }); m.quad(v(x0, y0, -0.9), v(x0, y0, 0.9), v(x1, y1, 0.9), v(x1, y1, -0.9), 'wall', v(0, -1, 0)); m.quad(v(x3, y3, -0.9), v(x3, y3, 0.9), v(x2, y2, 0.9), v(x2, y2, -0.9), 'flag', v(-(x2 + x3), 8, 0)); for (const [x, y, X, Y] of [[x0, y0, x3, y3], [x1, y1, x2, y2]]) m.quad(v(x, y, -0.9), v(x, y, 0.9), v(X, Y, 0.9), v(X, Y, -0.9), 'wall', v(x === x0 ? -1 : 1, 0, 0)); }
-    m.color().back(); for (const side of [-1, 1]) { const q = main.point(s, side * (half + 0.9)); track.addPost(q.x, q.z, 1.15, q.y + 8); M.take(q.x, q.z, 2); }
+    const N = 11; for (let k = 0; k < N; k++) { if (!whole && k > 2 && k < 9) continue; const a = Math.PI * k / N, b = Math.PI * (k + 1) / N, R = half + 0.2, P = (t, r) => [Math.cos(t) * r * -1, 8 + Math.sin(t) * r * 0.62]; m.part('wall', () => { const [x0, y0] = P(a, R), [x1, y1] = P(b, R), [x2, y2] = P(b, R + 1.5), [x3, y3] = P(a, R + 1.5); for (const z of [-1, 1]) m.quad(v(x0, y0, z * 0.9), v(x1, y1, z * 0.9), v(x2, y2, z * 0.9), v(x3, y3, z * 0.9), 'wall', v(0, 0, z), { metres: 3 }); m.quad(v(x0, y0, -0.9), v(x0, y0, 0.9), v(x1, y1, 0.9), v(x1, y1, -0.9), 'wall', v(0, -1, 0)); m.quad(v(x3, y3, -0.9), v(x3, y3, 0.9), v(x2, y2, 0.9), v(x2, y2, -0.9), 'flag', v(-(x2 + x3), 8, 0)); for (const [x, y, X, Y] of [[x0, y0, x3, y3], [x1, y1, x2, y2]]) m.quad(v(x, y, -0.9), v(x, y, 0.9), v(X, Y, 0.9), v(X, Y, -0.9), 'wall', v(x === x0 ? -1 : 1, 0, 0)); }); }
+    m.color().back(); for (const side of [-1, 1]) { const q = main.point(s, side * (half + 0.9)); M.take(q.x, q.z, 2); }
   }
   // the middle of the loop: a ring of standing stones round a door to somewhere else
   m.at(c.x, ground, c.z); m.color(1.3).round(0, 0, [[7.5, -0.8], [7.4, 0.28]], 'flag', { sides: 16 }).round(0, 0, [[4.4, 0.28], [4.3, 0.6]], 'flag', { sides: 14 }).color(); for (let k = 0; k < 9; k++) { const a = k / 9 * TURN + 0.2; m.at(Math.sin(a) * 6.3, 0.2, Math.cos(a) * 6.3, a + Math.PI, 1, (random() - 0.5) * 0.12); const h = 2.4 + (k * 7 % 5) * 0.45; m.color(1.4).box(-0.55, 0.55, 0, h, -0.3, 0.3, 'rock', { metres: 3 }).color(); rune(m, 0, h * 0.55, 0.32, 0.7, k); m.back(); }
   M.gate = { x: c.x, y: ground + 0.6, z: c.z, turn: Math.atan2(main.point(from + 40).x - c.x, main.point(from + 40).z - c.z) }; m.at(0, 0.6, 0, M.gate.turn); m.color(1.5); for (let k = 0; k < 14; k++) { const a = -0.4 + (Math.PI + 0.8) * k / 14, b = -0.4 + (Math.PI + 0.8) * (k + 1) / 14, P = (t, r) => [Math.cos(t) * r, 2.6 + Math.sin(t) * r]; const A = P(a, 2.25), B = P(b, 2.25), C = P(b, 2.95), D = P(a, 2.95); for (const z of [-1, 1]) m.quad(v(...A, z * 0.45), v(...B, z * 0.45), v(...C, z * 0.45), v(...D, z * 0.45), 'flag', v(0, 0, z), { metres: 2.5 }); m.quad(v(...A, -0.45), v(...A, 0.45), v(...B, 0.45), v(...B, -0.45), 'flag', v(0, 2.6, 0).sub(v(...A, 0))); m.quad(v(...D, -0.45), v(...D, 0.45), v(...C, 0.45), v(...C, -0.45), 'flag', v(...D, 0).sub(v(0, 2.6, 0))); if (k % 2) { m.color(); const g = P((a + b) / 2, 2.6); m.at(g[0], g[1] - 0.28, 0); rune(m, 0, 0, 0.47, 0.5, k); m.at(0, 0, 0, Math.PI); rune(m, 0, 0, 0.47, 0.5, k); m.back().back(); m.color(1.5); } } m.color(); m.back().back();
-  M.lights.push({ x: c.x, y: ground + 3.4, z: c.z, reach: 17, power: 2.4, color: VIOLET }); M.glows.push(Object.assign(v(c.x, ground + 3.2, c.z), { color: '#a060ff' })); track.addPost(c.x, c.z, 3, ground + 6); M.take(c.x, c.z, 8);
+  M.lights.push({ x: c.x, y: ground + 3.4, z: c.z, reach: 17, power: 2.4, color: VIOLET }); M.glows.push(Object.assign(v(c.x, ground + 3.2, c.z), { color: '#a060ff' })); M.take(c.x, c.z, 8);
   for (const [dx, dz, s] of [[4.9, 2, 1.7], [-4.4, -3.4, 1.4], [3.4, -4.7, 2]]) M.crystal(c.x + dx, ground + 0.3, c.z + dz, s, s > 1.9 ? VIOLET : ICE);
   statue(m, c.x - 9.4, track.groundHeight(c.x - 9.4, c.z - 3), c.z - 3, 1, 1.25, true); M.take(c.x - 9.4, c.z - 3, 2.4);
 }
@@ -482,7 +557,7 @@ function rune(m, x, y, z, size, k, turn = 0) { // a few strokes that glow
 function bridge(M) {
   const { m, track, main, e } = M, from = track.along({ at: [-12, -28] }) - 9, to = track.along({ at: [-20, 9] });
   gatehouse(M, main, from - 5, { tall: 9, high: 12.6, leg: 3.6, foot: -9 });
-  for (let s = from + 9; s < to; s += 13) for (const side of [-1, 1]) { const p = main.point(s, side * (e + 1.05)); if (track.ribbons.some((r) => r.samples.some((q) => Math.abs(q.y - p.y) < 4 && (r !== main || Math.abs(q.x - p.x) + Math.abs(q.z - p.z) < 60) && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < (r.edge + 0.6) ** 2))) continue; m.at(p.x, p.y, p.z, main.sample(s).heading).color(1.3).box(-0.9, 0.9, -5, 0.95, -0.95, 0.95, 'wall').round(0, 0, [[0.3, -7.5], [1.25, -5]], 'wall', { sides: 4, turn: Math.PI / 4 }).color().back(); statue(m, p.x, p.y + 0.4, p.z, main.sample(s).heading - side * Math.PI / 2, 0.72); }
+  for (let s = from + 9; s < to; s += 13) for (const side of [-1, 1]) { const p = main.point(s, side * (e + 1.05)); if (track.ribbons.some((r) => r.samples.some((q) => Math.abs(q.y - p.y) < 4 && (r !== main || Math.abs(q.x - p.x) + Math.abs(q.z - p.z) < 60) && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < (r.edge + 0.6) ** 2))) continue; m.at(p.x, p.y, p.z, main.sample(s).heading); const h = main.sample(s).heading, deep = M.blocks(p, h, [-1, 1], [-1, 1], -7.6 + p.y, p.y - 1, 1) ? -0.7 : -5; m.color(1.3).box(-0.9, 0.9, deep, 0.95, -0.95, 0.95, 'wall').round(0, 0, [[0.3, deep * 1.5], [1.25, deep]], 'wall', { sides: 4, turn: Math.PI / 4 }).color().back(); statue(m, p.x, p.y + 0.4, p.z, main.sample(s).heading - side * Math.PI / 2, 0.72); }
 }
 
 // ---------------------------------------------------------------- campfires
@@ -490,16 +565,16 @@ function bridge(M) {
 function camps(M) {
   const { m, track, random } = M; M.people = [];
   const camp = (r, u, seats, { tent = true, size = 1, who = 'knight' } = {}) => {
-    const p = onMap([r, u]); if (track.nearAnyRoad(p.x, p.z, 4)) return; const y = track.groundHeight(p.x, p.z); M.fire(p.x, y, p.z, size); track.addPost(p.x, p.z, 1.1, y + 1); M.take(p.x, p.z, 4.2);
+    const p = onMap([r, u]); if (track.nearAnyRoad(p.x, p.z, 4)) return; const y = track.groundHeight(p.x, p.z); M.fire(p.x, y, p.z, size); M.pillar(p.x, p.z, 0.9 * size, y + 1.4); M.take(p.x, p.z, 4.2);
     for (let k = 0; k < seats; k++) { const a = k / seats * TURN + r, d = 2.5 * size, x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d, g = track.groundHeight(x, z), t = a + Math.PI; if (track.nearAnyRoad(x, z, 1)) continue; if (k % 3 !== 2) { m.limb([[x - Math.cos(t) * 1.1, g + 0.28, z + Math.sin(t) * 1.1, 0.3], [x + Math.cos(t) * 1.1, g + 0.3, z - Math.sin(t) * 1.1, 0.26]], 'flora', { sides: 7, ...BARK }); M.people.push({ kind: 'sitter', x, y: g + 0.12, z, turn: t }); } else M.people.push({ kind: who, x: p.x + Math.sin(a) * (d + 0.7), y: g, z: p.z + Math.cos(a) * (d + 0.7), turn: t }); }
-    if (tent) { const a = r * 1.7, x = p.x + Math.sin(a) * 6.4, z = p.z + Math.cos(a) * 6.4; if (M.free(x, z, 3, 0) || !track.nearAnyRoad(x, z, 3)) { const g = track.groundHeight(x, z); m.at(x, g, z, a + Math.PI); m.color(1.3); for (const s of [-1, 1]) m.quad(v(s * 1.6, -0.1, -2), v(s * 1.6, -0.1, 2), v(0, 2.3, 2), v(0, 2.3, -2), s > 0 ? 'violet robe' : 'blue cloak', v(s, 1, 0)); m.color(0.5).tri(v(-1.6, -0.1, -2), v(1.6, -0.1, -2), v(0, 2.3, -2), 'dark cloak', [[0, 0], [1, 0], [0.5, 1]], v(0, 0, -1)); m.tri(v(-1.5, -0.1, 1.2), v(1.5, -0.1, 1.2), v(0, 2.2, 1.2), 'dark cloak', [[0, 0], [1, 0], [0.5, 1]], v(0, 0, 1)); m.color(1.5); for (const q of [-2, 2]) for (const s of [-1, 1]) m.beam([s * 1.7, -0.2, q], [-s * 0.2, 2.6, q], 0.1); m.color().back(); track.addPost(x, z, 1.6, g + 2); M.take(x, z, 2.8); } }
+    if (tent) { const a = r * 1.7, x = p.x + Math.sin(a) * 6.4, z = p.z + Math.cos(a) * 6.4; if (M.free(x, z, 3, 0) || !track.nearAnyRoad(x, z, 3)) { const g = track.groundHeight(x, z); m.at(x, g, z, a + Math.PI); m.part('violet robe', () => { m.color(1.3); for (const s of [-1, 1]) m.quad(v(s * 1.6, -0.1, -2), v(s * 1.6, -0.1, 2), v(0, 2.3, 2), v(0, 2.3, -2), 'violet robe', v(s, 1, 0)); }); m.color(0.5).tri(v(-1.6, -0.1, -2), v(1.6, -0.1, -2), v(0, 2.3, -2), 'dark cloak', [[0, 0], [1, 0], [0.5, 1]], v(0, 0, -1)); m.tri(v(-1.5, -0.1, 1.2), v(1.5, -0.1, 1.2), v(0, 2.2, 1.2), 'dark cloak', [[0, 0], [1, 0], [0.5, 1]], v(0, 0, 1)); m.color(1.5); for (const q of [-2, 2]) for (const s of [-1, 1]) m.beam([s * 1.7, -0.2, q], [-s * 0.2, 2.6, q], 0.1); m.color().back(); M.take(x, z, 2.8); } }
   };
   camp(-83, -48, 5, { size: 1.15 }); camp(-60, -92, 4); if (track.cuts[1]) track.cuts[1].landmark = onMap([-60, -92]); camp(-30, -90, 3); camp(-118, -28, 4); camp(76, 80, 3, { tent: false, who: 'wizard' }); camp(110, 82, 4); camp(-88, 28, 3, { who: 'wizard' }); camp(56, 104, 3);
 }
 
 // ---------------------------------------------------------------- B. the Whispering Woods
 
-const firs = new Map();
+const firs = new Map(), FIRS = [17, 25, 12, 30, 21, 15]; // their heights
 function fir(kind) { // six different trees, every bough its own
   if (firs.has(kind)) return firs.get(kind);
   const [high, wide, levels, start, droop, lean] = [[17, 3.6, 10, 0.16, 0.42, 0.2], [25, 4.2, 13, 0.24, 0.6, -0.5], [12, 3.4, 8, 0.1, 0.3, 0.3], [30, 4.4, 14, 0.36, 0.72, 0.6], [21, 2.7, 12, 0.14, 0.75, 0], [15, 4.6, 8, 0.3, 0.2, -0.8]][kind], m = new Mason(40 + kind), r = m.random;
@@ -531,14 +606,14 @@ function woods(M) {
   // gnarled trees first: they lean over the road
   for (let k = 0, tries = 0; k < MOONLIT.gnarled && tries < 900; tries++) {
     const s = random() * main.length, side = random() < 0.5 ? 1 : -1, here = main.sample(s); if (here.deck || here.tunnel) continue; const p = main.point(s, side * (e + 5 + random() * 2.5)); if (random() > thick(p.x, p.z) || open(p.x, p.z) || !free(p.x, p.z, 4.4, 5) || !dry(p.x, p.z)) continue;
-    const y = track.groundHeight(p.x, p.z), on = main.point(s); gnarl(m, p.x, y, p.z, Math.atan2(on.x - p.x, on.z - p.z) + (random() - 0.5) * 0.7, 0.95 + random() * 0.45, random); track.addPost(p.x, p.z, 0.8, y + 6); take(p.x, p.z, 1.6); k++;
+    const y = track.groundHeight(p.x, p.z), on = main.point(s); const turn = Math.atan2(on.x - p.x, on.z - p.z) + (random() - 0.5) * 0.7, size = 0.95 + random() * 0.45; if (M.blocks(p, turn, [-3.8 * size, 3.8 * size], [-2, 8.6 * size], y + 5.4, y + 11 * size, 1)) continue; gnarl(m, p.x, y, p.z, turn, size, random); // (never into a road that passes higher up) take(p.x, p.z, 1.6); k++;
   }
   // the firs, by the hundred
   const cells = new Map();
   for (let k = 0, tries = 0; k < MOONLIT.firs && tries < 14000; tries++) {
-    const x = x0 + 8 + random() * (nx * size - 16), z = z0 + 8 + random() * (nz * size - 16), { off } = track.roadEdge(x, z); if (off < 5 || random() > thick(x, z) * (off < 40 ? 1 : 0.45) || open(x, z) || !dry(x, z) || !free(x, z, 5, off < 24 ? 1.5 : 2.6)) continue;
+    const x = x0 + 8 + random() * (nx * size - 16), z = z0 + 8 + random() * (nz * size - 16), { off } = track.roadEdge(x, z); if (off < 5 || random() > thick(x, z) * (off < 40 ? 1 : 0.45) || open(x, z) || !dry(x, z) || !free(x, z, 6.4, off < 24 ? 1.5 : 2.6)) continue;
     const patch = [Math.floor(x / 72), Math.floor(z / 72)], kind = (Math.abs(patch[0] * 2 + patch[1] * 3) + Math.floor(random() * 3) * 2) % 6, big = 0.75 + random() * 0.6, y = track.groundHeight(x, z), key = `${patch},${kind}`; if (!cells.has(key)) cells.set(key, []); let warm = 0; for (const l of M.lights) { const d = Math.hypot(l.x - x, l.z - z); if (d < l.reach * 1.1 && (!l.color)) warm += (1 - d / l.reach / 1.1) * l.power * 0.3; }
-    cells.get(key).push({ x, y, z, big, off, turn: random() * 6.28, warm }); if (off < 28) track.addPost(x, z, 0.5 * big, y + 5); take(x, z, 1.1); k++;
+    cells.get(key).push({ x, y, z, big, off, turn: random() * 6.28, warm }); if (off < 28) M.pillar(x, z, (0.03 * FIRS[kind] + 0.06) * big, y + 5); take(x, z, 1.1); k++;
   }
   const dummy = new THREE.Object3D(), tone = new THREE.Color();
   for (const [key, list] of cells) { const mesh = new THREE.InstancedMesh(fir(+key.split(',')[2]).clone(), retro('flora'), list.length); list.forEach((t, i) => { dummy.position.set(t.x, t.y, t.z); dummy.rotation.set(0, t.turn, 0); dummy.scale.set(t.big, t.big * (0.9 + (i % 3) * 0.12), t.big); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); const g = 0.82 + (i * 7 % 10) * 0.045; mesh.setColorAt(i, tone.setRGB(g * (1 + t.warm), g * (1 + t.warm * 0.5), g * (1 + t.warm * 0.15))); }); mesh.castShadow = list.some((t) => t.off < 14); // too far from the road to throw a shadow on it otherwise
@@ -548,8 +623,8 @@ function woods(M) {
   const shape = fern.geometry('flora'), plots = new Map(); for (let k = 0, tries = 0; k < MOONLIT.ferns && tries < 9000; tries++) { const s = random() * main.length, side = random() < 0.5 ? 1 : -1, p = main.point(s, side * (e + 1.6 + random() ** 1.6 * 15)); if (main.sample(s).tunnel || track.nearAnyRoad(p.x, p.z, 1) || !dry(p.x, p.z) || Math.hypot(p.x - KEEP.x, p.z - KEEP.z) < 46) continue; const key = `${Math.floor(p.x / 72)},${Math.floor(p.z / 72)}`; if (!plots.has(key)) plots.set(key, []); plots.get(key).push(p.setY(track.groundHeight(p.x, p.z))); k++; }
   for (const list of plots.values()) { const mesh = new THREE.InstancedMesh(shape.clone(), retro('flora'), list.length); list.forEach((p, i) => { dummy.position.copy(p); dummy.rotation.set(0, random() * 6, 0); dummy.scale.setScalar(0.7 + random() * 0.9); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); }); mesh.computeBoundingSphere(); mesh.receiveShadow = true; mesh.userData.all = list.length; track.extras.push(mesh); track.group.add(mesh); }
   // boulders, fallen trunks and toadstools that shine
-  for (let k = 0, tries = 0; k < MOONLIT.rocks && tries < 4000; tries++) { const x = x0 + random() * nx * size, z = z0 + random() * nz * size, { off } = track.roadEdge(x, z), r = 0.5 + random() ** 2 * 2; if (off < 3.5 + r || off > 46 || !free(x, z, 3 + r, r) || track.groundHeight(x, z) < track.water - 1 || Math.hypot(x - KEEP.x, z - KEEP.z) < 45) continue; const y = track.groundHeight(x, z); m.color(1.1).lump(x, y + r * 0.2, z, [r, r * (0.6 + random() * 0.5), r * 0.85], 'rock', { sides: 7, rings: 4 }).color(); if (off < 28) track.addPost(x, z, r * 0.8, y + r); take(x, z, r); k++; }
-  for (let k = 0, tries = 0; k < 13 && tries < 600; tries++) { const s = random() * main.length, side = random() < 0.5 ? 1 : -1, p = main.point(s, side * (e + 6 + random() * 6)); if (main.sample(s).deck || thick(p.x, p.z) < 1 || !free(p.x, p.z, 4.5, 4) || !dry(p.x, p.z)) continue; const a = random() * 6, y = track.groundHeight(p.x, p.z), q = (d) => { const x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d; return [x, track.groundHeight(x, z) + 0.45, z]; }; m.color(1.6).limb([[...q(-3.6), 0.62], [...q(0), 0.55], [...q(3.8), 0.36]], 'flora', { sides: 8, ...BARK }); for (const d of [-1.5, 1, 2.4]) { const b = q(d); m.limb([[...b, 0.16], [b[0] + 0.7, b[1] + 1.2, b[2] + 0.3, 0.03]], 'flora', { sides: 4, ...BARK }); } m.color(1.1, 1.3, 1.1).lump(p.x, y + 0.95, p.z, [0.7, 0.16, 0.7], 'ground', { sides: 7, rings: 3 }).color(); for (const d of [-2.4, 0, 2.4]) track.addPost(q(d)[0], q(d)[2], 0.6, y + 1); take(p.x, p.z, 3.4); shrooms(M, q(0.8)[0] + 0.5, y, q(0.8)[2] + 0.5, 5); k++; }
+  for (let k = 0, tries = 0; k < MOONLIT.rocks && tries < 4000; tries++) { const x = x0 + random() * nx * size, z = z0 + random() * nz * size, { off } = track.roadEdge(x, z), r = 0.5 + random() ** 2 * 2; if (off < 3.5 + r || off > 46 || !free(x, z, 3 + r, r) || track.groundHeight(x, z) < track.water - 1 || Math.hypot(x - KEEP.x, z - KEEP.z) < 45) continue; const y = track.groundHeight(x, z); m.color(1.1).lump(x, y + r * 0.2, z, [r, r * (0.6 + random() * 0.5), r * 0.85], 'rock', { sides: 7, rings: 4 }).color(); take(x, z, r); k++; }
+  for (let k = 0, tries = 0; k < 13 && tries < 600; tries++) { const s = random() * main.length, side = random() < 0.5 ? 1 : -1, p = main.point(s, side * (e + 6 + random() * 6)); if (main.sample(s).deck || thick(p.x, p.z) < 1 || !free(p.x, p.z, 4.5, 4) || !dry(p.x, p.z)) continue; const a = random() * 6, y = track.groundHeight(p.x, p.z), q = (d) => { const x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d; return [x, track.groundHeight(x, z) + 0.45, z]; }; m.color(1.6).limb([[...q(-3.6), 0.62], [...q(0), 0.55], [...q(3.8), 0.36]], 'flora', { sides: 8, ...BARK }); for (const d of [-1.5, 1, 2.4]) { const b = q(d); m.limb([[...b, 0.16], [b[0] + 0.7, b[1] + 1.2, b[2] + 0.3, 0.03]], 'flora', { sides: 4, ...BARK }); } m.color(1.1, 1.3, 1.1).lump(p.x, y + 0.95, p.z, [0.7, 0.16, 0.7], 'ground', { sides: 7, rings: 3 }).color(); take(p.x, p.z, 3.4); shrooms(M, q(0.8)[0] + 0.5, y, q(0.8)[2] + 0.5, 5); k++; }
   for (let k = 0, tries = 0; k < 24 && tries < 900; tries++) { const s = random() * main.length, side = random() < 0.5 ? 1 : -1, p = main.point(s, side * (e + 3 + random() * 4)); if (main.sample(s).deck || main.sample(s).tunnel || thick(p.x, p.z) < 1 || !free(p.x, p.z, 2.4, 1) || !dry(p.x, p.z)) continue; shrooms(M, p.x, track.groundHeight(p.x, p.z), p.z, 6); take(p.x, p.z, 1); k++; }
 }
 function shrooms(M, x, y, z, n) {

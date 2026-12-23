@@ -19,6 +19,7 @@ const LAMPLIGHT = new THREE.MeshBasicMaterial({ vertexColors: true }); // glows 
 const CELL = 12;
 const cellKey = (x, z) => (Math.floor(x / CELL) + 500) * 1000 + Math.floor(z / CELL) + 500;
 const NOTHING = [];
+const HEAD = 1.5; // metres from the wheels to the top of a driver's head: what hangs lower than this is in the way
 
 function addToCells(cells, item, minX, minZ, maxX, maxZ) {
   for (let x = Math.floor(minX / CELL); x <= Math.floor(maxX / CELL); x++) {
@@ -43,6 +44,7 @@ export class World {
     this.barriers = [];
     this.pads = [];
     this.walls = new Map(); // straight lines seen from above, sorted into map cells
+    this.blocks = new Map(); // solid shapes seen from above, sorted the same way
     this.push = new THREE.Vector3();
   }
 
@@ -53,9 +55,48 @@ export class World {
 
   addPost(x, z, radius, top = Infinity, bottom = -Infinity) { this.addWall(x - radius, z, x + radius, z, top, top, bottom); }
 
+  // a solid thing with a shape: corners [[x, z]...] going round (convex), standing from `bottom` up to `top`. Unlike a wall it has an inside,
+  // so a kart that ends up in the middle of it is put back beside it, and it stops the driver's head as well as the wheels
+  addBlock(corners, top, bottom) {
+    let turn = 0; corners.forEach(([x, z], i) => { const [u, w] = corners[(i + 1) % corners.length]; turn += x * w - u * z; });
+    const c = turn < 0 ? [...corners].reverse() : corners, xs = c.map((p) => p[0]), zs = c.map((p) => p[1]), sides = [];
+    c.forEach(([x, z], i) => { const [u, w] = c[(i + 1) % c.length], long = Math.hypot(u - x, w - z); if (long > 1e-4) sides.push({ x, z, tx: (u - x) / long, tz: (w - z) / long, long }); });
+    if (sides.length > 2) addToCells(this.blocks, { sides, top, bottom }, Math.min(...xs) - 2, Math.min(...zs) - 2, Math.max(...xs) + 2, Math.max(...zs) + 2);
+  }
+  addPillar(x, z, radius, top, bottom = -Infinity) { this.addBlock(Array.from({ length: 8 }, (_, k) => [x + Math.sin(k * Math.PI / 4) * radius, z + Math.cos(k * Math.PI / 4) * radius]), top, bottom); }
+
+  // out of every solid shape, the one we're deepest in first: that way a row of stones side by side feels like one smooth wall
+  pushOutOfBlocks(position, radius) {
+    const near = this.blocks.get(cellKey(position.x, position.z));
+    if (!near) return false;
+    let touched = false;
+    for (let again = 0; again < 4; again++) {
+      let deepest = 1e-4, nx = 0, nz = 0;
+      for (const { sides, top, bottom } of near) {
+        if (position.y + HEAD < bottom || position.y > top - 0.25) continue;
+        let out = -Infinity, face = null, along = 0;
+        for (const s of sides) { // how far outside each side are we? the largest counts
+          const dx = position.x - s.x, dz = position.z - s.z, d = dx * s.tz - dz * s.tx;
+          if (d > out) { out = d; face = s; along = dx * s.tx + dz * s.tz; if (d >= radius) break; }
+        }
+        if (out >= radius) continue;
+        let x = face.tz, z = -face.tx, d = out;
+        if (out > 0 && (along < 0 || along > face.long)) { // off a corner
+          const k = along < 0 ? 0 : face.long; x = position.x - face.x - face.tx * k; z = position.z - face.z - face.tz * k; d = Math.hypot(x, z); x /= d; z /= d;
+        }
+        if (radius - d > deepest) { deepest = radius - d; nx = x; nz = z; }
+      }
+      if (!nx && !nz) break;
+      position.x += nx * deepest; position.z += nz * deepest;
+      this.push.x += nx; this.push.z += nz;
+      touched = true;
+    }
+    return touched;
+  }
+
   pushOut(position, radius) {
     this.push.set(0, 0, 0);
-    let touched = false;
+    let touched = this.blocks.size > 0 && this.pushOutOfBlocks(position, radius);
     for (const { ax, az, bx, bz, topA, topB, bottom } of this.walls.get(cellKey(position.x, position.z)) ?? NOTHING) {
       if (position.y < bottom) continue; // driving underneath it
       const dx = bx - ax, dz = bz - az;
@@ -282,8 +323,8 @@ export class Track extends World {
     this.extras = [];     // meshes that are only decoration, see setDetail
     this.breakables = []; // smashable props, see BREAKABLE
     this.breakCells = new Map();
-    // plan.ownLook: the theme draws the ground, roads, walls and piers itself. What you drive on and bump into is made here as always
-    this.stonework = []; this.piers = [];
+    // plan.ownLook: the theme draws the ground, roads and walls itself. What you drive on and bump into is made here as always
+    this.stonework = []; // (a theme with its own look also stands its own piers, see moonlight.js)
     this.buildGround();
     this.buildRoads();
     this.buildBarriers();
@@ -415,6 +456,7 @@ export class Track extends World {
     floor.forEach((low, n) => { if (low !== undefined) list[n].y = Math.max(list[n].y, low); });
     for (let n = 1; n < list.length; n++) if (!fixed[n]) list[n].y = Math.max(list[n].y, list[n - 1].y - steepest);
     for (let n = list.length - 2; n >= 0; n--) if (!fixed[n]) list[n].y = Math.max(list[n].y, list[n + 1].y - steepest);
+    if (this.plan.levelMouths) this.levelMouths(cut);
     for (let n = 0; n < list.length; n++) { // and the slope the car feels, from the new heights
       const a = list[Math.max(0, n - 1)], b = list[Math.min(list.length - 1, n + 1)];
       list[n].slope = (b.y - a.y) / Math.max(0.1, Math.hypot(b.x - a.x, b.z - a.z));
@@ -443,6 +485,31 @@ export class Track extends World {
     return cut;
   }
 
+  // plan.levelMouths: where a route leaves a road that leans into its bend, it leans along with it and lies exactly on the same plane, so the two
+  // are one piece of paving with no step and no verge across it. Further on it eases back to level and to its own height.
+  levelMouths(cut) {
+    const { main } = this, list = cut.samples, n = list.length, held = new Array(n).fill(false), most = JOIN.climb * cut.step;
+    // the height of the main road's surface at (x, z), carried on as far as `far` metres past its edge
+    const plane = (x, z, y, far) => {
+      let best = null, away = main.edge + far;
+      for (let i = 0; i < main.segments; i++) if (main.inside(i, x, z) && Math.abs(main.hit.d) < away && Math.abs(main.samples[i].y - y) < 3) {
+        const a = main.samples[i], b = main.samples[(i + 1) % main.segments], { u, d } = main.hit; away = Math.abs(d); best = lerp(a.y - d * a.bank, b.y - d * b.bank, u);
+      }
+      return best;
+    };
+    list.forEach((p, k) => {
+      const y = plane(p.x, p.z, p.y, cut.half + 1); if (y === null) return;
+      const [l, r] = [1, -1].map((q) => plane(p.x + p.lx * q * cut.half, p.z + p.lz * q * cut.half, p.y, cut.half * 2 + 3) ?? y);
+      held[k] = true; p.y = (y * 2 + l + r) / 4 - 0.03; p.bank = clamp((r - l) / (2 * cut.half), -0.2, 0.2);
+    });
+    const first = held.indexOf(false), last = held.lastIndexOf(false), ease = Math.round(16 / cut.step);
+    if (first < 1 || last > n - 2) return;
+    for (let k = first; k <= last; k++) list[k].bank = list[first - 1].bank * (1 - smoothstep(k - first + 1, 0, ease)) + list[last + 1].bank * (1 - smoothstep(last + 1 - k, 0, ease));
+    for (let k = first; k <= last; k++) list[k].y = clamp(list[k].y, list[k - 1].y - most, list[k - 1].y + most);
+    for (let k = last; k >= first; k--) list[k].y = clamp(list[k].y, list[k + 1].y - most, list[k + 1].y + most);
+    for (let again = 0; again < 3; again++) { const y = list.map((p) => p.y); for (let k = first; k <= last; k++) list[k].y = (y[k - 1] + y[k] * 2 + y[k + 1]) / 4; } // no kinks
+  }
+
   // ------------------------------------------------------------ what cars and cameras ask
 
   rampLift(ramp, along) { return rampLift(ramp, along); }
@@ -452,6 +519,7 @@ export class Track extends World {
     out.y = this.groundHeight(x, z, out.normal);
     out.surface = this.offroad;
     if (out.y > y + 0.3) out.y = -Infinity;
+    let paved = -1; out.main = false; // -1: only the land so far, 0: a grass verge, 1: a road
     for (const { ribbon, i } of this.near.get(cellKey(x, z)) ?? NOTHING) {
       if (!ribbon.inside(i, x, z)) continue;
       const { u, d } = ribbon.hit, off = Math.abs(d);
@@ -471,7 +539,11 @@ export class Track extends World {
           }
         }
       }
-      if (height <= out.y || height > y + 0.3) continue;
+      if (height > y + 0.3) continue;
+      const verge = off > ribbon.edge; // with level mouths the paving of one road is never buried under the grass verge of the other
+      if (this.plan.levelMouths && !verge && (paved === 0 || (paved === 1 && ribbon === this.main)) && out.y < height + 0.9) paved = 1; // and where two overlap you drive on the main road
+      else if (height <= out.y || (this.plan.levelMouths && paved === 1 && (verge || out.main) && height < out.y + 0.9)) continue;
+      paved = verge ? 0 : 1; out.main = !verge && ribbon === this.main;
       const tx = lerp(a.tx, b.tx, u), tz = lerp(a.tz, b.tz, u);
       const tilt = off > ribbon.edge ? -Math.sign(d) * SHOULDER_DROP : -lerp(a.bank, b.bank, u); // height gained per metre left
       out.y = height;
@@ -670,7 +742,7 @@ export class Track extends World {
         if (near > 0) heights[k] = lerp(heights[k], Math.min(heights[k], y - 0.12), near);
       }
     }
-    for (let again = 0; again < 3; again++) {
+    for (let again = 0; again < (this.plan.ownLook ? 9 : 3); again++) {
       let clear = true;
       for (const ribbon of this.ribbons) {
         for (let s = 0; s < ribbon.length; s += 1.5) {
@@ -750,13 +822,12 @@ export class Track extends World {
           for (const side of [-1, 1]) block(s, s + main.step, side * (e - 0.3), side * (e + 0.05), under, 0.02, pillar[1]);
           block(s, s + main.step, -e, e, under, under + 0.2, pillar[0]); // underside
           const ground = this.groundY;
-          if (i % 6 === 0 && !here.roof && !this.plan.floating && main.point(s).y > ground + 3) {
+          if (i % 6 === 0 && !here.roof && !this.plan.floating && !this.plan.ownLook && main.point(s).y > ground + 3) {
             for (const side of [-1, 1]) {
               const foot = main.point(s, side * (w - 1.2));
               if (this.roadBelow(foot.x, foot.z, foot.y - 2)) continue; // never stand a pillar on another road
               block(s, s + 1.1, side * (w - 1.8), side * (w - 0.6), ground - foot.y - 0.5, -0.8, pillar[0]);
               this.addPost(foot.x, foot.z, 0.7, foot.y - 1.5);
-              this.piers.push({ s, side, foot });
             }
           }
         }

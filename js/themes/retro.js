@@ -206,8 +206,17 @@ const tileAt = Object.fromEntries(TILES.map(([name], i) => [name, [i % 4, Math.f
 // or, with a tile name ('steel', 'warm window'...), one whole picture to a face.
 // paving, land and small ironwork: nobody misses their shadows, and every one of them would be drawn a second time
 const FLAT_ONES = new Set(['cobble', 'cobble wet', 'ground', 'flag', 'trim']);
+// The line of a pointed arch `door` wide with `tall` metres under its point: [x, y] from one side to the other. However wide it is, the
+// sides stay upright up to where a kart with a jumping driver ends, and only then lean in: a wide gate gets a flatter point.
+export const springOf = (door, tall) => Math.max(tall - door * 0.675, Math.min(4.4, tall - 1.4));
+export function archLine(door, tall, sides = 5) {
+  const h = door / 2, spring = springOf(door, tall), line = [];
+  for (let k = 0; k <= sides * 2; k++) { const t = k / sides - 1, a = 1 - Math.abs(t); line.push([t * h, spring + (tall - spring) * Math.sqrt(1 - (1 - a) ** 1.75)]); }
+  return line;
+}
 export class Mason {
-  constructor(seed = 1) { this.piles = new Map(); this.random = seeded(seed); this.frame = new THREE.Matrix4(); this.stack = []; this.tint = [1, 1, 1]; }
+  // solid: remember where every block, beam, pillar and boulder is, for the walls karts feel and what the camera stays out of (solid.js)
+  constructor(seed = 1, { solid = false } = {}) { this.parts = solid ? [] : null; this.piles = new Map(); this.random = seeded(seed); this.frame = new THREE.Matrix4(); this.stack = []; this.tint = [1, 1, 1]; }
 
   at(x, y, z, turn = 0, size = 1, tilt = 0, roll = 0) { // where the next things go; back() returns to the frame before
     this.stack.push(this.frame);
@@ -222,6 +231,14 @@ export class Mason {
     const tile = tileAt[kind], glowing = kind.endsWith('window'), name = tile ? (glowing ? 'windows' : 'trim') : kind;
     if (!this.piles.has(name)) this.piles.set(name, { p: [], uv: [], c: [] });
     return { pile: this.piles.get(name), tile };
+  }
+
+  // whatever draw() makes is one solid piece of stone or wood
+  part(kind, draw) {
+    if (!this.parts || this.inPart) { draw(); return this; }
+    const { p } = this.pile(kind).pile, from = p.length; this.inPart = true; draw(); this.inPart = false;
+    if (p.length > from) this.parts.push({ kind, p, from, to: p.length });
+    return this;
   }
 
   // a triangle; uvs in pictures (1 = one whole picture)
@@ -245,7 +262,8 @@ export class Mason {
     return this.tri(a, b, c, kind, [A, B, C], towards).tri(a, c, d, kind, [A, C, D], towards);
   }
 
-  box(x0, x1, y0, y1, z0, z1, kind, options = {}) { // options.skip: letters of the sides to leave out (l r b t n f)
+  box(x0, x1, y0, y1, z0, z1, kind, options) { return this.part(kind, () => this.drawBox(x0, x1, y0, y1, z0, z1, kind, options)); }
+  drawBox(x0, x1, y0, y1, z0, z1, kind, options = {}) { // options.skip: letters of the sides to leave out (l r b t n f)
     const q = (x, y, z) => v(x, y, z), skip = options.skip ?? '', o = { metres: options.metres, u: options.u ?? x0 / 4, w: options.w ?? 0 };
     if (!skip.includes('f')) this.quad(q(x0, y0, z1), q(x1, y0, z1), q(x1, y1, z1), q(x0, y1, z1), kind, v(0, 0, 1), o);
     if (!skip.includes('n')) this.quad(q(x1, y0, z0), q(x0, y0, z0), q(x0, y1, z0), q(x1, y1, z0), kind, v(0, 0, -1), o);
@@ -264,7 +282,8 @@ export class Mason {
   }
 
   // round things: profile = [[radius, height]...]
-  round(x, z, profile, kind, { sides = 8, metres = 4, turn = 0, squash = 1, cap = true, from = 0, to = TURN } = {}) {
+  round(x, z, profile, kind, options) { return this.part(kind, () => this.drawRound(x, z, profile, kind, options)); }
+  drawRound(x, z, profile, kind, { sides = 8, metres = 4, turn = 0, squash = 1, cap = true, from = 0, to = TURN } = {}) {
     const open = to - from < TURN - 0.01, at = (r, y, k) => { const a = from + (to - from) * k / sides + turn; return v(x + Math.sin(a) * r, y, z + Math.cos(a) * r * squash); }, tile = tileAt[kind];
     let w = 0;
     for (let i = 0; i + 1 < profile.length; i++) {
@@ -290,17 +309,18 @@ export class Mason {
     let w = 0;
     for (let i = 0; i + 1 < rings.length; i++) {
       const high = path[i].distanceTo(path[i + 1]) / metres, middle = path[i].clone().add(path[i + 1]).multiplyScalar(0.5);
-      for (let j = 0; j < sides; j++) {
+      this.part(kind, () => { for (let j = 0; j < sides; j++) {
         const [a, b, c, d] = [rings[i][j], rings[i][j + 1], rings[i + 1][j + 1], rings[i + 1][j]], out = a.clone().add(b).add(c).add(d).multiplyScalar(0.25).sub(middle);
         const U = (k) => (strip ? strip[0] + (strip[1] - strip[0]) * k / sides : k / sides);
         this.tri(a, b, c, kind, [[U(j), w], [U(j + 1), w], [U(j + 1), w + high]], out);
         this.tri(a, c, d, kind, [[U(j), w], [U(j + 1), w + high], [U(j), w + high]], out);
-      }
+      } });
       w += high;
     }
     return this;
   }
-  lump(x, y, z, [rx, ry, rz], kind, { sides = 7, rings = 4, rough = 0.3, metres = 4 } = {}) { // boulders, heads
+  lump(x, y, z, size, kind, options) { return this.part(kind, () => this.drawLump(x, y, z, size, kind, options)); }
+  drawLump(x, y, z, [rx, ry, rz], kind, { sides = 7, rings = 4, rough = 0.3, metres = 4 } = {}) { // boulders, heads
     const s = Math.floor(this.random() * 9999), at = (i, j) => { const t = Math.PI * i / rings, a = (j % sides) / sides * TURN, k = i === 0 || i === rings ? 1 : 1 + (hash(i, j % sides, s) - 0.5) * rough * 2; return v(x + Math.sin(t) * Math.sin(a) * rx * k, y + Math.cos(t) * ry * k, z + Math.sin(t) * Math.cos(a) * rz * k); }, mid = v(x, y, z), tile = tileAt[kind], round = TURN * Math.max(rx, rz) / metres, tall = Math.PI * ry / metres;
     for (let i = 0; i < rings; i++) for (let j = 0; j < sides; j++) {
       const [a, b, c, d] = [at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), at(i, j)], out = a.clone().add(c).multiplyScalar(0.5).sub(mid), U = (k) => k / sides * (tile ? 1 : round), W = (k) => (1 - k / rings) * (tile ? 1 : tall);
@@ -310,20 +330,23 @@ export class Mason {
     return this;
   }
 
-  // a wall along x with a pointed gothic doorway through it: from -wide/2 to wide/2, 0 to high, opening `door` wide and `tall` high
+  // a wall along x with a pointed gothic doorway through it: from -wide/2 to wide/2, 0 to high, opening `door` wide and `tall` high.
+  // wide and base can be two numbers: how far out, and how far down, on the left and on the right
   archway(wide, high, door, tall, z0, z1, kind = 'wall', { sides = 5, metres = 4, base = 0 } = {}) {
-    const h = door / 2, spring = tall - h * 1.35, line = [[-h, base], [-h, spring]];
-    for (let k = 1; k < sides * 2; k++) { const t = k / sides - 1, a = 1 - Math.abs(t); line.push([t * h, spring + (tall - spring) * Math.sqrt(1 - (1 - a) ** 1.75)]); } // up to the point and down again
-    line.push([h, spring], [h, base]);
+    const h = door / 2, spring = springOf(door, tall), line = archLine(door, tall, sides), W = Array.isArray(wide) ? wide : [wide / 2, wide / 2], B = Array.isArray(base) ? base : [base, base];
     const uv = (x, y) => [x / metres, y / metres];
-    for (const [z, n] of [[z1, 1], [z0, -1]]) {
-      const face = (...p) => { for (let i = 1; i + 1 < p.length; i++) this.tri(v(p[0][0], p[0][1], z), v(p[i][0], p[i][1], z), v(p[i + 1][0], p[i + 1][1], z), kind, [uv(...p[0]), uv(...p[i]), uv(...p[i + 1])], v(0, 0, n)); };
-      face([-wide / 2, base], [-h, base], [-h, high], [-wide / 2, high]); face([h, base], [wide / 2, base], [wide / 2, high], [h, high]);
-      for (let k = 1; k + 2 < line.length; k++) face(line[k], line[k + 1], [line[k + 1][0], high], [line[k][0], high]);
-    }
-    for (let k = 0; k + 1 < line.length; k++) { const [a, b] = [line[k], line[k + 1]], mid = v((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0); this.quad(v(a[0], a[1], z0), v(a[0], a[1], z1), v(b[0], b[1], z1), v(b[0], b[1], z0), kind, v(0, spring * 0.7, 0).sub(mid), { metres }); }
-    this.quad(v(-wide / 2, high, z1), v(wide / 2, high, z1), v(wide / 2, high, z0), v(-wide / 2, high, z0), kind, v(0, 1, 0), { metres });
-    for (const s of [-1, 1]) this.quad(v(s * wide / 2, base, z0), v(s * wide / 2, base, z1), v(s * wide / 2, high, z1), v(s * wide / 2, high, z0), kind, v(s, 0, 0), { metres });
+    const face = (...p) => { for (const [z, n] of [[z1, 1], [z0, -1]]) for (let i = 1; i + 1 < p.length; i++) this.tri(v(p[0][0], p[0][1], z), v(p[i][0], p[i][1], z), v(p[i + 1][0], p[i + 1][1], z), kind, [uv(...p[0]), uv(...p[i]), uv(...p[i + 1])], v(0, 0, n)); };
+    const lining = (a, b) => this.quad(v(a[0], a[1], z0), v(a[0], a[1], z1), v(b[0], b[1], z1), v(b[0], b[1], z0), kind, v(0, spring * 0.7, 0).sub(v((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0)), { metres });
+    for (const s of [-1, 1]) this.part(kind, () => { // the two legs
+      const [out, low] = s < 0 ? [W[0], B[0]] : [W[1], B[1]];
+      face([s * h, low], [s * out, low], [s * out, high], [s * h, high]); lining([s * h, low], [s * h, spring]);
+      this.quad(v(s * out, low, z0), v(s * out, low, z1), v(s * out, high, z1), v(s * out, high, z0), kind, v(s, 0, 0), { metres });
+      this.quad(v(s * h, low, z0), v(s * h, low, z1), v(s * out, low, z1), v(s * out, low, z0), kind, v(0, -1, 0), { metres });
+    });
+    this.part(kind, () => { // and what they carry
+      for (let k = 0; k + 1 < line.length; k++) { face(line[k], line[k + 1], [line[k + 1][0], high], [line[k][0], high]); lining(line[k], line[k + 1]); }
+      this.quad(v(-W[0], high, z1), v(W[1], high, z1), v(W[1], high, z0), v(-W[0], high, z0), kind, v(0, 1, 0), { metres });
+    });
     return line;
   }
 
