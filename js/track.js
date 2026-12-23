@@ -306,7 +306,7 @@ export class Track extends World {
 
     this.ramps = (plan.ramps ?? []).map((ramp) => {
       const from = this.along(ramp);
-      return { from, to: from + ramp.length, height: ramp.height };
+      return { from, to: from + ramp.length, height: ramp.height, wide: ramp.wide };
     });
     this.main.ramps = this.ramps;
     // a route's own ramps: { at: share of its length, length, height }
@@ -527,11 +527,11 @@ export class Track extends World {
       if (a.gap || off > ribbon.edge + (a.bridge || a.deck || a.tunnel ? 0 : SHOULDER)) continue;
       let height = lerp(ribbon.height(a, d), ribbon.height(b, d), u), slope = lerp(a.slope, b.slope, u);
       if (a.stairs) { height = ribbon.height(a, d); slope = 0; } // flat steps: you bounce down them
-      if (off <= ribbon.half) {
+      if (ribbon.rampSpots.size) {
         if (ribbon.rampSpots.has(i)) {
           const s = (i + u) * ribbon.step;
           for (const ramp of ribbon.ramps) {
-            if (s < ramp.from || s > ramp.to) continue;
+            if (s < ramp.from || s > ramp.to || off > (ramp.wide ?? ribbon.half)) continue;
             const long = ramp.to - ramp.from, along = (s - ramp.from) / long, lift = rampLift(ramp, along);
             if (height + lift > y + 0.1) continue; // beside or under it
             height += lift;
@@ -922,7 +922,7 @@ export class Track extends World {
     }
 
     for (const main of this.ribbons) for (const ramp of main.ramps) {
-      const { from, to, height } = ramp, pieces = 14, w = main.half, e = main.edge, piece = (to - from) / pieces, lift = (s) => rampLift(ramp, (s - from) / (to - from));
+      const { from, to, height } = ramp, pieces = 14, w = ramp.wide ?? main.half, e = main.edge, piece = (to - from) / pieces, lift = (s) => rampLift(ramp, (s - from) / (to - from));
       const [light, dark] = look.ramp, edge = '#f7efdf', shade = new THREE.Color(dark).multiplyScalar(0.72);
       const patch = (s0, s1, d0, d1, color, up = 0.02) => build.quad(main.point(s0, d0, lift(s0) + up), main.point(s0, d1, lift(s0) + up), main.point(s1, d1, lift(s1) + up), main.point(s1, d0, lift(s1) + up), color);
       for (let i = 0; i < pieces; i++) {

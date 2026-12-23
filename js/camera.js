@@ -27,6 +27,9 @@ export const CAMERA = {
   maxTall: 82,        // degrees: never taller than this, it bends the edges too much
   narrowBack: 2.2,    // metres the camera sits further back on a phone held upright, where the view can't widen enough
   shakeSpeed: 26,     // how fast the wobble goes, radians a second
+  feeler: 0.7,        // metres to each side of the line of sight that it feels for walls
+  pullIn: 16,         // how quickly it comes closer when something is in the way, and goes back afterwards
+  letOut: 3.5,
   roughShake: 0.06,   // camera wobble on grass, sand and stairs
 };
 
@@ -53,7 +56,7 @@ export class ChaseCamera {
   // the picture zoomed in, or stayed empty until the page was loaded again. Then we start afresh from behind the kart.
   get sane() {
     const { position: p, camera: c, eye } = this;
-    return Number.isFinite(p.x + p.y + p.z + eye.x + eye.y + eye.z + this.yaw + this.look + this.back + this.kick + this.rise + this.dip + this.dipSpeed + this.tilt + this.shakePower + this.shakeTime + this.punchFov + this.smoothFov + this.orbit)
+    return Number.isFinite(p.x + p.y + p.z + eye.x + eye.y + eye.z + this.yaw + this.look + this.back + this.kick + this.rise + this.dip + this.dipSpeed + this.tilt + this.shakePower + this.shakeTime + this.punchFov + this.smoothFov + this.orbit + this.clear + this.over)
       && c.fov > 15 && c.fov < 150 && eye.distanceToSquared(this.target) < 1e4 && Math.abs(this.dip) < 5;
   }
   update(car, carPosition, world, dt, orbit = false, options = {}) {
@@ -86,13 +89,15 @@ export class ChaseCamera {
     const distance = C.distance * (cinematic ? 1.35 : close ? 0.76 : 1) + (bumper ? 0 : short * C.narrowBack);
     if (mode !== this.mode) { this.fresh = true; this.mode = mode; }
     const pace = Math.min(1, car.speed / car.topSpeed);
+    const first = this.fresh;
     if (this.fresh) {
       this.yaw = yaw;
       this.position.copy(carPosition);
       this.camera.fov = this.smoothFov = Math.max(C.fov, Math.min(toWide(C.minWide), C.maxTall));
       this.punchFov = 0;
       this.back = distance;
-      this.kick = this.look = this.rise = this.dip = this.dipSpeed = this.tilt = this.shakePower = this.shakeTime = 0;
+      this.kick = this.look = this.rise = this.dip = this.dipSpeed = this.tilt = this.shakePower = this.shakeTime = this.over = 0;
+      this.clear = 1;
       if (!Number.isFinite(this.orbit)) this.orbit = 0;
       this.fresh = false;
     }
@@ -134,16 +139,34 @@ export class ChaseCamera {
 
     // pull in if anything taller is between the car and the camera
     const head = this.ray.ray.origin.set(this.position.x, this.position.y + 1.1, this.position.z);
+    // (feelers to both sides see a wall or a pillar coming, so the camera is already on its way in when it would reach it)
     this.away.subVectors(this.eye, head);
     const reach = this.away.length();
-    this.ray.ray.direction.copy(this.away.divideScalar(reach));
-    this.ray.far = reach + 0.4;
-    const blocked = rayDistance(this.ray.ray, this.ray.far, world.solids);
-    if (blocked !== null) this.eye.copy(head).addScaledVector(this.away, Math.max(0.6, blocked - 0.4));
+    this.away.divideScalar(reach);
+    const feel = (side, up) => {
+      const d = this.ray.ray.direction.set(this.away.x * reach + cos * side, this.away.y * reach + up, this.away.z * reach - sin * side), far = d.length();
+      this.ray.ray.direction.divideScalar(far); this.ray.far = far + 0.4;
+      const hit = rayDistance(this.ray.ray, this.ray.far, world.solids);
+      return hit === null ? 1 : Math.min(1, Math.max(0.6, hit - 0.4) / far);
+    };
+    const straight = feel(0, 0), wide = bumper ? straight : Math.min(straight, feel(C.feeler, 0), feel(-C.feeler, 0), feel(0, C.feeler * 0.6));
+    // in quickly, back out calmly; and never further than what is really in the way
+    this.clear = Math.min(straight, first ? wide : damp(this.clear, wide, wide < this.clear ? C.pullIn : C.letOut, dt));
+    if (this.clear < 1) {
+      this.eye.copy(head).addScaledVector(this.away, reach * this.clear);
+      // close behind the kart it looks over the driver's head, as far as there is room above
+      const lift = bumper ? 0 : Math.max(0, 0.75 - this.clear) * 1.5;
+      if (lift > 0) { this.ray.ray.origin.copy(this.eye); this.ray.ray.direction.set(0, 1, 0); this.ray.far = lift + 0.4; const roof = rayDistance(this.ray.ray, this.ray.far, world.solids); this.over = damp(this.over ?? 0, roof === null ? lift : Math.max(0, roof - 0.4), 10, dt); if (roof !== null) this.over = Math.min(this.over, Math.max(0, roof - 0.4)); }
+      else this.over = damp(this.over ?? 0, 0, 10, dt);
+      this.eye.y += this.over;
+    } else this.over = 0;
 
     // never under the ground
     // (looked for from just above the camera, so a road passing overhead doesn't count as ground)
-    const ground = world.raycastDown(this.eye.x, Math.max(this.eye.y, carPosition.y + 1) + 1.2, this.eye.z, 60);
+    const from = Math.max(this.eye.y, carPosition.y + 1);
+    this.ray.ray.origin.set(this.eye.x, from, this.eye.z); this.ray.ray.direction.set(0, 1, 0); this.ray.far = 1.2;
+    const roof = rayDistance(this.ray.ray, 1.2, world.solids);
+    const ground = world.raycastDown(this.eye.x, from + (roof === null ? 1.2 : Math.max(0.05, roof - 0.1)), this.eye.z, 60);
     if (ground) this.eye.y = Math.max(this.eye.y, ground.y + 0.7);
 
     // rough ground rattles the view a little

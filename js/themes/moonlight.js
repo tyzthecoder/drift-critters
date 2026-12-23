@@ -83,6 +83,7 @@ export function buildMoonlight(track) {
 
   road(M);
   land(M);
+  drops(M);
   stonework(M);
   fingerposts(M);
   tavern(M);
@@ -128,7 +129,7 @@ function road(M) {
     const mine = ribbon === main, half = ribbon.half, edge = mine ? e : half + 0.9, lanes = mine ? [-w, -w * 0.72, -w * 0.36, 0, w * 0.36, w * 0.72, w] : [-half, -half * 0.5, 0, half * 0.5, half];
     for (let i = 0; i < ribbon.segments; i++) {
       const s = i * ribbon.step, t = s + ribbon.step, here = ribbon.samples[i], timber = mine && s >= wood[0] && s <= wood[1], hard = here.deck || here.tunnel;
-      if (!mine && [s, t].every((q) => { const p = ribbon.point(q); return main.samples.some((o) => Math.abs(o.y - p.y) < 2 && (o.x - p.x) ** 2 + (o.z - p.z) ** 2 < (w - half * 0.5) ** 2); })) continue; // it lies on the main road here
+      if (!mine && [s, t].every((q) => [-edge, 0, edge].every((d) => { const p = ribbon.point(q, d); return main.samples.some((o) => Math.abs(o.y - p.y) < 2 && (o.x - p.x) ** 2 + (o.z - p.z) ** 2 < (e - 0.2) ** 2); }))) continue; // it lies on the main road here
       const kind = timber ? 'timber' : hard ? 'flag wet' : 'cobble wet', shade = here.tunnel ? 0.8 : 1;
       for (let k = 0; k + 1 < lanes.length; k++) {
         const worn = mine && (k === 1 || k === lanes.length - 3) ? 1.13 : 1; // paler where all the wheels go
@@ -155,7 +156,7 @@ function road(M) {
   for (let k = 0; k < 8; k++) { const s = L - 5 - k * 4.8 + 1.8, d = k % 2 ? -3.3 : 3.3; m.color(2.3, 2.1, 1.7); strip(main, s, s + 0.2, d - 1.3, d + 1.3, 'flag', 0.028); for (const q of [-1.3, 1.12]) strip(main, s - 1.2, s, d + q, d + q + 0.18, 'flag', 0.028); }
   // ramps: ships' timbers on a stone sill, pale runes pointing the way up
   for (const ribbon of track.ribbons) for (const ramp of ribbon.ramps) {
-    const { from, to, height } = ramp, n = 14, half = ribbon.half, lift = (s) => rampLift(ramp, (s - from) / (to - from)), P = (s, d, up = 0) => ribbon.point(s, d, lift(s) + up);
+    const { from, to, height } = ramp, n = 14, half = ramp.wide ?? ribbon.half, lift = (s) => rampLift(ramp, (s - from) / (to - from)), P = (s, d, up = 0) => ribbon.point(s, d, lift(s) + up);
     for (let i = 0; i < n; i++) {
       const s = from + (to - from) * i / n, t = from + (to - from) * (i + 1) / n;
       for (let k = 0; k < 4; k++) { const d0 = -half + k * half / 2, d1 = d0 + half / 2; m.color(2.5 + (i % 2) * 0.35); m.tri(P(s, d0, 0.02), P(s, d1, 0.02), P(t, d1, 0.02), 'timber', [[d0 / 4, i / 5], [d1 / 4, i / 5], [d1 / 4, (i + 1) / 5]], UP); m.tri(P(s, d0, 0.02), P(t, d1, 0.02), P(t, d0, 0.02), 'timber', [[d0 / 4, i / 5], [d1 / 4, (i + 1) / 5], [d0 / 4, (i + 1) / 5]], UP); }
@@ -191,7 +192,7 @@ function road(M) {
     for (let s = from; s < to - 1; s += step) {
       const due = (side) => s - last[side] >= MOONLIT.span - 4.1; if (!due(-1) && !due(1)) continue;
       if (due(-1) && due(1)) { // both together, as near as can be to where they should be
-        const best = (s === from ? [0, 2, 4, 6] : [4, 6, 2, 8, 0]).map((k) => s + k).find((q) => q < to - 1 && fits(q, -1) && fits(q, 1)); if (best !== undefined) { put(best, -1); put(best, 1); continue; }
+        const best = (s === from ? [8, 10, 12, 14] : [4, 6, 2, 8, 0]).map((k) => s + k).find((q) => q < to - 1 && fits(q, -1) && fits(q, 1)); if (best !== undefined) { put(best, -1); put(best, 1); continue; }
       }
       for (const side of [-1, 1]) if (s - last[side] >= MOONLIT.span && fits(s, side)) put(s, side);
     }
@@ -219,7 +220,7 @@ function road(M) {
     });
     if (m.parts) Object.assign(m.parts.at(-1), { big: true, road: true });
   }
-  M.supports = supports; if (globalThis.DBG) Object.assign(DBG, { supports, decks: M.decks });
+  M.supports = supports;
   for (const side of [-1, 1]) for (const s of supports[side]) {
     const here = main.sample(s), p = main.point(s), out = reach.get(s * side), foot = main.point(s, side * out), x = side * out, spot = [-1, 1].flatMap((a) => [-1, 1].map((b) => main.point(s + a * PIER.deep, side * (out + b * PIER.half)))), low = Math.min(...spot.map((q) => track.groundHeight(q.x, q.z))) - p.y - 0.8, high = Math.max(...spot.map((q) => track.groundHeight(q.x, q.z))) - p.y;
     m.at(p.x, p.y, p.z, here.heading); M.take(foot.x, foot.z, 2.4);
@@ -229,7 +230,7 @@ function road(M) {
       if (side > 0 && other && low < -5 && !M.blocks(p, here.heading, [-w, w], [-0.6, 0.6], p.y + low, p.y - 1, 0.5)) { m.beam([-w + 1.2, -1.4, 0.3], [w - 1, high + 0.8, 0.3], 0.34, 'timber'); m.beam([w - 1.2, -1.4, -0.3], [-w + 1, high + 0.8, -0.3], 0.34, 'timber'); }
     } else { // a square pier on a wide foot, and a ledge where the arches spring from it
       const lean = foot.y - p.y, top = lean - 0.75, ledge = lean - hang(main, s, side) + 0.05; // (the road leans in the bends, a pier doesn't)
-      m.color(1.2).box(x - 1.15, x + 1.15, low, top, -1.2, 1.2, 'wall', { skip: 'tb' }).box(x - PIER.half, x + PIER.half, low, high + 0.9, -PIER.deep, PIER.deep, 'wall', { skip: 'b' }).color(1.5).box(x - 1.4, x + 1.4, ledge - 0.4, ledge, -1.4, 1.4, 'flag');
+      m.color(1.2).box(x - 1.15, x + 1.15, low, top, -1.2, 1.2, 'wall', { skip: 'tb' }).box(x - PIER.half, x + PIER.half, low, Math.min(high + 0.9, top - 0.5), -PIER.deep, PIER.deep, 'wall', { skip: 'b' }).color(1.5).box(x - 1.4, x + 1.4, ledge - 0.4, ledge, -1.4, 1.4, 'flag');
     }
     m.color().back();
   }
@@ -256,6 +257,46 @@ function land({ m, track }) {
 }
 
 // ---------------------------------------------------------------- walls beside the road, lanterns
+// a field wall wherever the track itself left a road open to a steep drop or to the water
+function drops(M) {
+  const { track } = M, probe = v(), REACH = 8, fenced = [];
+  for (const road of track.ribbons) {
+    const others = (p, room) => track.ribbons.some((r) => { const n = r.nearest(p), q = r.point(n); return Math.hypot(q.x - p.x, q.z - p.z) < r.edge + room && Math.abs(q.y - p.y) < 2.5 && (r !== road || Math.abs(n - road.nearest(p)) > 15); });
+    const open = (s, side) => {
+      const e = road.point(s, side * road.edge); let drop = 0;
+      for (let k = -2; k < REACH; k += 0.4) {
+        const p = road.point(s, side * (road.edge + k)), low = track.groundHeight(p.x, p.z);
+        if (track.pushOut(probe.set(p.x, e.y, p.z), 0.5) || low > e.y + 1.5) return false; // something stands there already
+        if (k >= 0) drop = Math.max(drop, low < track.water + 0.2 ? 9 : e.y - low);
+        if (drop > 3) return true;
+      }
+      return false;
+    };
+    for (const side of [-1, 1]) {
+      const n = Math.floor(road.length / road.step) - 1, bare = Array.from({ length: n }, (_, i) => open((i + 0.5) * road.step, side)), want = bare.map((_, i) => [-2, -1, 0, 1, 2].some((k) => bare[i + k]));
+      for (let i = 1; i < n; i++) {
+        if (!want[i]) continue;
+        const here = road.samples[i], d = side * (road.edge + 0.15), ends = [0, 1, 2, 3, 4].map((k) => { const p = road.point((i + k / 4) * road.step, d); return { p, free: !here.gap && !others(p, 0) }; });
+        for (const [j, k] of ends.every((q) => q.free) ? [[0, 4]] : [[0, 1], [1, 2], [2, 3], [3, 4]]) { // in short pieces up to where another road cuts in
+          const a = ends[j].p, b = ends[k].p; if (!ends[j].free || !ends[k].free || track.pushOut(probe.copy(a).lerp(b, 0.5), 0.1)) continue;
+          track.stonework.push({ a, b, thick: v(here.lx, 0, here.lz).multiplyScalar(side * 0.45), height: 0.95, deck: false, cut: road === track.main ? undefined : road, s: (i + j / 4) * road.step, side });
+          fenced.push([a, b]);
+        }
+      }
+    }
+  }
+  // a ramp from wall to wall: they come in at a slant before it and stand along it, up to where the rails of the bridge begin
+  for (const ramp of track.ramps) if (ramp.wide) for (const side of [-1, 1]) {
+    const from = ramp.from - 7, to = ramp.to + 2.5, n = Math.ceil((to - from) / 2), at = (k) => { const s = from + (to - from) * k / n, lift = s > ramp.from && s < ramp.to ? rampLift(ramp, (s - ramp.from) / (ramp.to - ramp.from)) : 0; return { s, lift, p: track.main.point(s, side * (ramp.wide + Math.max(0, ramp.from - 1 - s) * 0.25)) }; };
+    for (let k = 0; k < n; k++) {
+      const A = at(k), B = at(k + 1), here = track.main.sample(A.s), high = Math.max(A.lift, B.lift) + 0.95;
+      track.stonework.push({ a: A.p, b: B.p, thick: v(here.lx, 0, here.lz).multiplyScalar(side * 0.6), height: high, deck: false, s: A.s, side });
+      track.addWall(A.p.x, A.p.z, B.p.x, B.p.z, A.p.y + high + 1.6, B.p.y + high + 1.6, Math.min(A.p.y, B.p.y) - 1.5);
+    }
+  }
+  for (const [a, b] of fenced) track.addWall(a.x, a.z, b.x, b.z, a.y + 2.55, b.y + 2.55, Math.min(a.y, b.y) - 1.5);
+}
+
 
 function stonework(M) {
   const { m, track, main, e, wood, castle, random } = M;
@@ -308,13 +349,13 @@ function fingerposts(M) {
   for (const cut of track.cuts) {
     const at = cut.samples.findIndex((p) => { const q = main.sample(main.nearest(p)); return Math.hypot(p.x - q.x, p.z - q.z) > e + cut.half + 0.9 + 3; }); if (at < 0) continue;
     const s = main.nearest(cut.samples[at]), a = main.point(s, cut.side * e), b = cut.point(at * cut.step, -cut.side * (cut.half + 0.9)), p = a.lerp(b, 0.5), y = track.groundHeight(p.x, p.z), turn = main.sample(s - 14).heading + Math.PI, way = -cut.side;
-    m.at(p.x, y, p.z, turn); m.color(1.6).beam([0, -0.8, 0], [0.04, 4.6, 0], 0.34).color(1.2); m.round(0, 0, [[0.85, -0.4], [0.62, 0.42]], 'wall', { sides: 7, metres: 2.6 });
-    for (const [h, to, text] of [[3.62, way, cut.plan.name], [2.62, -way, cut === track.cuts[0] ? 'Whispering Woods' : 'Moonfall Bridge']]) {
+    m.at(p.x, y, p.z, turn); m.color(1.6).beam([0, -0.8, 0], [0.04, 5.5, 0], 0.34).color(1.2); m.round(0, 0, [[0.85, -0.4], [0.62, 0.42]], 'wall', { sides: 7, metres: 2.6 });
+    for (const [h, to, text] of [[4.52, way, cut.plan.name], [3.52, -way, cut === track.cuts[0] ? 'Whispering Woods' : 'Moonfall Bridge']]) {
       const x0 = to < 0 ? -3.3 : -0.35, x1 = to < 0 ? 0.35 : 3.3, tip = to < 0 ? x0 : x1; m.color(1.5).box(x0, x1, h, h + 0.78, 0.18, 0.28, 'timber', { metres: 2 });
       for (const z of [0.18, 0.28]) m.tri(v(tip, h, z), v(tip, h + 0.78, z), v(tip + to * 0.55, h + 0.39, z), 'timber', [[0, 0], [0, 0.4], [0.3, 0.2]], v(0, 0, z - 0.23)); for (const q of [0, 0.78]) m.quad(v(tip, h + q, 0.18), v(tip, h + q, 0.28), v(tip + to * 0.55, h + 0.39, 0.28), v(tip + to * 0.55, h + 0.39, 0.18), 'timber', v(0, q - 0.39, 0));
       M.boards.push({ at: M.world((x0 + x1) / 2, h + 0.39, 0.29), turn, text });
     }
-    m.color(1.6).beam([0, 4.5, 0], [-way * 0.95, 4.62, 0.3], 0.13).color(); M.lantern(-way * 0.85, 4.6, 0.3, { big: 1.1, halo: true }); m.back(); M.take(p.x, p.z, 1.6);
+    m.color(1.6).beam([0, 5.4, 0], [-way * 0.95, 5.52, 0.3], 0.13).color(); M.lantern(-way * 0.85, 5.5, 0.3, { big: 1.1, halo: true }); m.back(); M.take(p.x, p.z, 1.6);
   }
 }
 
@@ -509,8 +550,7 @@ function citadel(M) {
   const portal = main.samples.findIndex((p, i) => i * main.step < L * 0.4 && Math.hypot(p.x - k.x, p.z - k.z) < 45.5 && p.y < 3), exit = main.samples.findIndex((p, i) => i > portal + 5 && Math.hypot(p.x - k.x, p.z - k.z) > 44.6);
   M.portal = portal * main.step; M.exit = exit * main.step;
   // (nothing may stick up through a road that passes overhead: then the way out stands a little further in, or that road is gate enough)
-  for (const [at, way] of [[M.portal, -1], [M.exit, 1]]) { let s = at; if (way > 0) for (let k = 0; k < 16; k++) { const q = main.point(at - way * k + way * 0.8); if (!M.blocks(q, main.sample(at - way * k).heading, [-e - 3.5, e + 3.5], [-1, 1], q.y + 4.7, q.y + 10.2, 0.4)) { s = at - way * k; break; } if (k === 15) s = null; }
-    if (globalThis.DBG) DBG['gate' + way] = [at, s]; if (s === null) continue;
+  for (const [at, way] of [[M.portal, -1], [M.exit, 1]]) { let s = at; if (way > 0) for (let k = 0; k < 16; k++) { const q = main.point(at - way * k + way * 0.8); if (!M.blocks(q, main.sample(at - way * k).heading, [-e - 3.5, e + 3.5], [-1, 1], q.y + 4.7, q.y + 10.2, 0.4)) { s = at - way * k; break; } if (k === 15) s = null; } if (s === null) continue;
     const p = main.point(s + way * 0.8), h = main.sample(s).heading; m.at(p.x, p.y, p.z, h); m.color(1.35); m.archway(e * 2 + 7, 10.4, e * 2 + 1, 6, -1, 1, 'wall', { sides: 6, base: -1.5 }); m.color(); archTrim(m, e + 0.5, 6, 2); (M.gates ??= []).push({ ribbon: main, s: s + way * 0.8, half: e + 0.5, tall: 6, name: 'undercroft' }); m.at(0, 0, 0, way < 0 ? Math.PI : 0); for (const q of [-1, 1]) { M.torch(q * (e + 1.3), 3.2, 1.05); M.banners.push(...hang(M, q * (e + 1.9), 9.6, 1.05, 1.8, 4.4, 'violet banner')); } pane(m, 0, 7.4, 1, 2, 2.6); for (const q of [-3.4, 3.4]) pane(m, q, 7.4, 1, 1.4, 2.1); m.back().back(); }
   const top = (deg) => { const a = deg * Math.PI / 180, p = onMap([40 + Math.cos(a) * 36, 24 + Math.sin(a) * 36, 13]); return main.nearest(p); }, from = L * 0.72;
   const outer = (deg) => { let best = from, d = 1e9; for (let s = from; s < L; s += 2) { const p = main.sample(s), a = deg * Math.PI / 180, x = KEEP.x - Math.cos(a) * 36, z = KEEP.z + Math.sin(a) * 36, q = Math.hypot(p.x - x, p.z - z); if (q < d) { d = q; best = s; } } return best; };

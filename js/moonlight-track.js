@@ -36,22 +36,22 @@ export const MOONLIGHT = {
     [-29, 27, 12, ''], [-48, 35, 11.4], [-67, 28, 10.6], [-74, 10, 9.6], [-66, -7, 8.4], [-49, -14, 7.2, 'deck'],
     // the viaduct, under the bridge and into C. the Royal Citadel
     [-30, -13, 6.4, 'deck'], [-12, -14, 6.3, 'deck'], [6, -10, 6.3, 'deck'], [23, 0, 6.4, 'deck'],
-    ...ring([18.5, 18.5], -80, 226, 34, [6.7, 11.8], 'deck'),
-    ...ring([19.5, 36], 260, 340, 27, [12.4, 12.8], 'deck'),
-    ...ring([36, 36], 8, 182, 29, [12.9, 13.6], 'deck'),
+    ...ring([18.5, 18.5], -80, 226, 34, [6.4, 12.3], 'deck'),
+    ...ring([19.5, 36], 260, 340, 27, [13.7, 13.8], 'deck'),
+    ...ring([36, 36], 8, 182, 29, [13.8, 13.6], 'deck'),
     // F. down from the ramparts to the tavern
     [7, 5, 13.6, 'deck'], [13, -13, 13, 'deck'], [25, -29, 11.2, 'deck'], [34, -46, 8.8, 'deck'], [46, -63, 6], [62, -76, 3.4], [81, -75, 2.2], [91, -59, 2],
   ],
   routes: [
     // the castle's outer courtyard, through its gatehouse and round the well
     { name: 'Castle Courtyard', style: 'bailey', hard: 2, width: 9.5, paved: true, pads: [0.26, 0.5, 0.78],
-      points: [[88.5, -33], [98, -24, 0.1], [110, -16, 0.3], [119, -5, 0.6], [119.5, 9, 0.8], [115.5, 22, 0.8], [118, 35, 0.6], [115.5, 48, 0.4], [107, 58, 0.2], [96.5, 66]] },
+      points: [[88.5, -33], [98, -24, 0.1], [110, -16, 0.3], [119, -5, 0.6], [119.5, 9, 0.8], [116.7, 22, 0.8], [118, 35, 0.6], [115.5, 48, 0.4], [107, 58, 0.2], [96.5, 66]] },
     // through the camp where the knights sit round their fires
     { name: "Knights' Rest", style: 'rest', hard: 2, width: 9.5, paved: true, pads: [0.5],
       points: [[-94, -70], [-81.5, -78, 0], [-68, -84, 0.1], [-54, -80, 0.2], [-41, -82, 0.1], [-28, -76, 0], [-18, -65, 0], [-12, -50]] },
   ],
-  // a timber launch by the castle wall, and off the crown of Moonfall Bridge straight at the moon
-  ramps: [{ at: [100.5, 27], length: 13, height: 2 }, { point: 27, offset: 4, length: 12, height: 2 }],
+  // a timber launch by the castle wall, and off the crown of Moonfall Bridge straight at the moon (wide: from wall to wall, so no kart can wedge itself in beside it)
+  ramps: [{ at: [100.5, 27], length: 13, height: 2 }, { point: 27, offset: 4, length: 12, height: 2, wide: 8.5 }],
   pads: [{ at: [60, 67], side: 0 }, { at: [-35, -6], side: 2 }, { point: 27, offset: -16 }, { point: 51, offset: 0 }],
   scatter: [], scenery: {},
   look: {
