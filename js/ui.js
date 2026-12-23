@@ -9,7 +9,7 @@ import { defaultAssist } from './assist.js?v=20261223-online';
 import { CUSTOM, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20261223-online';
 import { trophyArt } from './cup-art.js?v=20261223-online';
 import * as cupScreen from './cup-screen.js?v=20261223-online';
-import { CUPS, TRACKS } from './tracks.js?v=20261223-online';
+import { CUPS, TRACKS } from './tracks.js?v=20261223-forks';
 import * as worldTrials from './world-trials.js?v=20261223-online';
 import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261223-online';
 import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261223-online';
@@ -673,7 +673,9 @@ export function prepareHud(track) {
   const picture = document.createElement('canvas');
   picture.width = picture.height = 200;
   const { samples } = track.main;
-  const xs = samples.map((p) => -p.x), ys = samples.map((p) => -p.z);
+  // Include outlying branches before fitting the map. Leave 14 px for outlines and marker rings.
+  const points = [...samples, ...track.cuts.flatMap(cut => cut.samples)];
+  const xs = points.map((p) => -p.x), ys = points.map((p) => -p.z);
   const left = Math.min(...xs), top = Math.min(...ys), w = Math.max(...xs) - left, h = Math.max(...ys) - top;
   const scale = 172 / Math.max(w, h);
   const place = (p) => [100 + (-p.x - left - w / 2) * scale, 100 + (-p.z - top - h / 2) * scale];
@@ -686,8 +688,9 @@ export function prepareHud(track) {
     Object.assign(pen, { lineWidth: width, strokeStyle: color });
     pen.stroke();
   };
-  for (const cut of track.cuts) line(cut.samples, false, 4, '#c9a878');
+  for (const cut of track.cuts) line(cut.samples, false, 11, '#2f2836');
   line(samples, true, 13, '#2f2836');
+  for (const cut of track.cuts) line(cut.samples, false, 6, '#ffca61');
   line(samples, true, 7, '#fff8e8');
   const [sx, sy] = place(samples[0]);
   pen.fillStyle = '#d66a60';

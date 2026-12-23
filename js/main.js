@@ -31,9 +31,9 @@ import { isConsole } from './input.js?v=20261223-online';
 import { isTouchDevice } from './touch-input.js?v=20261223-online';
 import { Sky, shadowQuality } from './sky.js?v=20261223-online';
 import { sortMaterials } from './builder.js?v=20261223-online';
-import { TRACKS } from './tracks.js?v=20261223-online';
-import { loadTrack } from './track.js?v=20261223-online';
-import * as ui from './ui.js?v=20261223-grid';
+import { TRACKS } from './tracks.js?v=20261223-forks';
+import { loadTrack } from './track.js?v=20261223-forks';
+import * as ui from './ui.js?v=20261223-forks';
 
 const STEP = 1 / 60;
 const KART_SIZE = 0.88; // on the track, so there is room to get past each other (the garage shows them full size)

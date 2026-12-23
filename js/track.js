@@ -3,7 +3,7 @@ import { Builder, COLORED, onMap, seeded } from './builder.js?v=20261223-online'
 import * as S from './shapes.js?v=20261223-online';
 import { instancedProp } from './models.js?v=20261223-online';
 import { THEMES } from './themes.js?v=20261223-online';
-import { buildDecor } from './themes/decor.js?v=20261223-online';
+import { buildDecor } from './themes/decor.js?v=20261223-forks';
 import { buildGimmicks } from './themes/gimmicks.js?v=20261223-online';
 import { buildLandscape } from './themes/landscape.js?v=20261223-online';
 import { buildCurrents } from './themes/currents.js?v=20261223-online';
@@ -11,7 +11,7 @@ import { buildRouteSights } from './themes/routes.js?v=20261223-online';
 import { buildScenery } from './themes/scenery.js?v=20261223-online';
 import { CAUSTICS } from './shading.js?v=20261223-online';
 import { prepare } from './ray-grid.js?v=20261223-online';
-import { TRACKS } from './tracks.js?v=20261223-online';
+import { TRACKS } from './tracks.js?v=20261223-forks';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const UP = new THREE.Vector3(0, 1, 0), spare = new THREE.Vector3(), WHITE = new THREE.Color('#ffffff'), capTint = new THREE.Color();
@@ -239,6 +239,7 @@ export class Track extends World {
     this.length = this.main.length;
     this.ribbons = [this.main];
     // every way off the main road: the plan's shortcut first, then its extra routes. this.shortcut is the first one.
+    this.routesOpen = options.shortcuts !== false;
     this.cuts = [plan.shortcut, ...(plan.routes ?? [])].filter(Boolean).map((way) => this.addShortcut(way));
     this.shortcut = this.cuts[0];
     // Invisible checkpoint corridors do not change road surfaces, scenery, barriers or bot path planning.
@@ -358,6 +359,8 @@ export class Track extends World {
   }
 
   addShortcut(plan) {
+    // Leave room for two karts and a little drift on both sides. Keep the sky split at its authored width.
+    if (plan.style) plan = { ...plan, width: Math.max(11, plan.width + 1.5) };
     const points = plan.points.map((p) => onMap(p)), tags = plan.points.map((p) => (typeof p[3] === 'string' ? p[3].split(' ') : []));
     // where it leaves and comes back: the closest bit of road, or { point, offset } where the road passes over itself
     const from = plan.from ? this.along(plan.from) : this.main.nearest(points[0]), to = plan.to ? this.along(plan.to) : this.main.nearest(points.at(-1));
@@ -365,6 +368,13 @@ export class Track extends World {
     points.forEach((p, i) => { p.y += lerp(start.y, end.y, i / last); });
     points[0] = start;
     points[last] = end;
+    if (plan.style) {
+      // Ease the initial turn and the approach to the merge without moving either checkpoint.
+      for (const [i, s] of [[1, from + 12], [last - 1, to - 12]]) {
+        const p = points[i];
+        p.lerp(this.main.point(s).setY(p.y), 0.18);
+      }
+    }
     // where it joins the main road again it swings in alongside it first, so you merge instead of crossing at an angle
     if (!this.plan.split) {
       const back = this.main.sample(to), prev = points[last - 1];
@@ -682,6 +692,17 @@ export class Track extends World {
     const roadTint = new THREE.Color();
     const shoulderTint = new THREE.Color(grass).lerp(new THREE.Color(roadA), 0.17);
     const w = main.half, e = main.edge, o = e + SHOULDER;
+    // Break the painted edge only where a branch actually overlaps it at road height.
+    const opening = (i, side) => {
+      if (!this.routesOpen) return false;
+      const s = (i + .5) * main.step, p = main.point(s, side * e);
+      return this.cuts.some(cut => {
+        const start = Math.abs(this.gap(cut.from, s)) < 42, end = Math.abs(this.gap(cut.to, s)) < 42;
+        if (!start && !end) return false;
+        return cut.samples.some((q, j) => ((start && j * cut.step < 45) || (end && cut.length - j * cut.step < 45))
+          && Math.abs(q.y - p.y) < 2 && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < (cut.half + 1) ** 2);
+      });
+    };
     const strips = (ribbon, i, edges, paint) => {
       const a = i * ribbon.step, b = a + ribbon.step;
       for (let k = 0; k + 1 < edges.length; k++) {
@@ -717,6 +738,8 @@ export class Track extends World {
       if (here.deck || here.tunnel) { // raised road or tunnel: curbs straight to a hard edge, no grass
         const curb = look.curbs[(i >> 1) % 2], line = i % 4 < 2 ? look.line : tone;
         const colors = [curb, tone, look.line, tone, line, tone, look.line, tone, curb];
+        if (opening(i, -1)) colors.fill(tone, 0, 3);
+        if (opening(i, 1)) colors.fill(tone, -3);
         strips(main, i, [-e, -w, -w + 0.35, -w + 0.6, -0.14, 0.14, w - 0.6, w - 0.35, w, e], (k) => colors[k]);
         if (here.deck) {
           const under = this.plan.floating ? -2.4 : -0.9; // floating roads are thick slabs
@@ -744,6 +767,8 @@ export class Track extends World {
       }
       const curb = look.curbs[(i >> 1) % 2], line = i % 4 < 2 ? look.line : tone;
       const colors = [shoulderTint, curb, tone, look.line, tone, line, tone, look.line, tone, curb, shoulderTint];
+      if (opening(i, -1)) colors.fill(tone, 0, 4);
+      if (opening(i, 1)) colors.fill(tone, -4);
       // no grass verge where a tight bend folds back on itself: it would lie across the road
       const free = (side) => [s, s + main.step].every((q) => [e + 0.8, e + 1.8, e + 3.2, o].every((d) => { const p = main.point(q, side * d); return !main.samples.some((r) => Math.abs(r.y - p.y) < 3 && (r.x - p.x) ** 2 + (r.z - p.z) ** 2 < (e - 0.2) ** 2); }));
       strips(main, i, [free(-1) ? -o : -e, -e, -w, -w + 0.35, -w + 0.6, -0.14, 0.14, w - 0.6, w - 0.35, w, e, free(1) ? o : e], (k) => colors[k]);
@@ -762,10 +787,15 @@ export class Track extends World {
       }
     } else {
       const { half, segments } = cut, [light, dark] = look.dirt;
-      const colors = [grass, light, dark, light, dark, light, grass]; // two wheel tracks
-      const edges = [-half - SHOULDER, -half, -half * 0.55, -half * 0.25, half * 0.25, half * 0.55, half, half + SHOULDER];
+      // Painted edges keep the lane visible even where the terrain matches the dirt.
+      const edges = [-half - SHOULDER, -half, -half + .38, -half * .55, -half * .25, half * .25, half * .55, half - .38, half, half + SHOULDER];
+      const colors = [grass, null, light, dark, light, dark, light, null, grass];
       for (let i = 0; i < segments; i++) {
-        if (!cut.samples[i].deck) { strips(cut, i, edges, (k) => colors[k]); continue; }
+        if (!cut.samples[i].deck) {
+          colors[1] = colors[7] = look.curbs[(i >> 1) % 2];
+          strips(cut, i, edges, k => colors[k]);
+          continue;
+        }
         // scaffolding: planks on poles
         strips(cut, i, [-half, half], () => look.planks[i % 2]);
         const a = i * cut.step, b = a + cut.step, ring = [[a, -half], [a, half], [b, half], [b, -half]];

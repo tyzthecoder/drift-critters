@@ -115,3 +115,21 @@ test('online cup and drift results render shared standings and coin rewards',()=
  assert.match(el('results-title').textContent,/Final standings/);
  assert.match(el('results-coins').textContent,/240 cup bonus/);
 });
+
+test('minimap keeps distant forks and marker rings inside the canvas', () => {
+  const old = Element.prototype.getContext, points = [];
+  Element.prototype.getContext = () => ({
+    beginPath() {}, closePath() {}, stroke() {}, fillRect() {},
+    lineTo(x, y) { points.push([x, y]); }
+  });
+  try {
+    const samples = [{ x: 0, z: 0 }, { x: 100, z: 60 }];
+    const branch = [{ x: -80, z: 20 }, { x: 25, z: 175 }];
+    ui.prepareHud({ main: { samples }, cuts: [{ samples: branch }] });
+    assert.ok(points.length >= 4);
+    for (const [x, y] of points) assert.ok(x >= 13 && x <= 187 && y >= 13 && y <= 187);
+  } finally {
+    if (old) Element.prototype.getContext = old;
+    else delete Element.prototype.getContext;
+  }
+});
