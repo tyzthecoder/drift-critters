@@ -675,7 +675,7 @@ svg.trophy{width:22px;height:22px;display:block;margin:0;color:#fff7e866;}
 #title .row svg{width:20px;height:20px;flex:none;fill:none;stroke:#83deca;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #menu-coins{margin-left:auto;color:#ffcf69;font-size:14px}
 #title .keys{border:0;color:#e3ebe5;font-size:12px;max-width:390px;line-height:1.7;text-shadow:0 1px 4px #132930}
-#title .keys b{color:#ffdc86}
+#title #keyboard-hints,#title #gamepad-hints{display:none}
 #mode .card{padding:10px 16px 11px 21px;position:relative;background:#183138;color:#fff0d7;border:1px solid #88c9b445;font-size:21px}
 #mode .card::before{content:"";position:absolute;left:8px;top:13px;bottom:13px;width:4px;background:#618e86;border-radius:6px}
 #mode .card small{color:#c3d8d4;margin-top:2px;font-size:13px}
