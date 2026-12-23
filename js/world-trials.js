@@ -1,3 +1,4 @@
+import { keep, readJson } from './storage.js?v=20261223-online';
 // A separate public API is necessary because GitHub Pages has no database or server code.
 const ROOT = 'https://drift-critters-leaderboard.framedbluebird32.chatgpt.site';
 // The driving got faster, so new times may not be ranked against old ones. The worldwide list says which driving it is for;
@@ -6,8 +7,14 @@ export const VERSION = 'handling-5';
 const KEY = 'drift-critters-world-profile';
 const valid = name => /^[A-Za-z][A-Za-z0-9 _-]{2,15}$/.test(name) && name.trim() === name;
 let profile = {};
-try { profile = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch {}
-const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch {} };
+{ const saved = readJson(KEY); if (saved && typeof saved === 'object') profile = saved; }
+const persist = () => keep(KEY, JSON.stringify(profile));
+// gives up after so many milliseconds. AbortSignal.timeout doesn't exist in browsers from before 2022: there nothing worldwide worked
+export function givingUp(ms) {
+  if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) return AbortSignal.timeout(ms);
+  const stop = new AbortController(); setTimeout(() => stop.abort(), ms);
+  return stop.signal;
+}
 export const racingNickname = () => profile.nickname ?? '';
 export const worldEnabled = () => profile.enabled === true && valid(racingNickname());
 export function setRacingNickname(name) {
@@ -19,7 +26,7 @@ export function setRacingNickname(name) {
 export function disableWorld() { profile.enabled=false; persist(); }
 async function request(path, body) {
   const response = await fetch(ROOT+path, {method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:undefined,
-    body:body?JSON.stringify({version:VERSION,device:profile.device,...body}):undefined,signal:AbortSignal.timeout(path.startsWith('/api/replay') || path === '/api/submit' ? 15000 : 4500)});
+    body:body?JSON.stringify({version:VERSION,device:profile.device,...body}):undefined,signal:givingUp(path.startsWith('/api/replay') || path === '/api/submit' ? 15000 : 4500)});
   const data = await response.json();
   if(!response.ok) throw Error(data.error ?? 'Leaderboard unavailable');
   return data;

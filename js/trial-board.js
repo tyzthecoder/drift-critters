@@ -1,5 +1,6 @@
 // Personal Time Trial rankings. Kept separate by physics revision so slower or faster
 // handling changes never silently invalidate a previous best or ghost.
+import { keep, readJson } from './storage.js?v=20261223-online';
 export const TRIAL_BOARD_KEY = 'drift-critters-trial-board-v5';
 const LIMIT = 10;
 const id = s => typeof s === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(s);
@@ -14,7 +15,7 @@ function normalize(run) {
 export function loadTrialBoard(storage, key = TRIAL_BOARD_KEY) {
   const board = {};
   try {
-    const saved = JSON.parse((storage ?? globalThis.localStorage)?.getItem(key));
+    const saved = readJson(key, storage);
     for (const [track, rows] of Object.entries(saved ?? {})) {
       if (!id(track) || !Array.isArray(rows)) continue;
       board[track] = rows.filter(valid).map(normalize).sort((a,b) => a.time-b.time).slice(0,LIMIT);
@@ -23,7 +24,7 @@ export function loadTrialBoard(storage, key = TRIAL_BOARD_KEY) {
   return board;
 }
 export function saveTrialBoard(board, storage) {
-  try { (storage ?? globalThis.localStorage)?.setItem(TRIAL_BOARD_KEY, JSON.stringify(board)); } catch {}
+  return keep(TRIAL_BOARD_KEY, JSON.stringify(board), storage);
 }
 export function rankTrial(board, track, run) {
   if (!id(track) || !valid(run)) return {board, rank: null};

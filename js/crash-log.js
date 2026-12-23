@@ -1,8 +1,9 @@
+import { forget, keep } from './storage.js?v=20261223-online';
 // Remembers what went wrong, on this device only: nothing is sent anywhere. Settings > Copy crash report puts it on the clipboard,
 // so a friend whose game broke can paste it in a message. No names, scores or anything typed in are kept.
 const STORE = 'drift-critters-crashes', MOST = 25;
 let about = () => ({}); // what the game is doing right now, set by main.js
-const read = () => { try { return JSON.parse(localStorage.getItem(STORE)) ?? []; } catch { return []; } };
+const read = () => { try { const list = JSON.parse(localStorage.getItem(STORE)); return Array.isArray(list) ? list : []; } catch { return []; } };
 let lastText = '', repeats = 0;
 
 export function describe(f) { about = f; }
@@ -13,7 +14,7 @@ export function logCrash(kind, detail = '') {
   let now = {};
   try { now = about(); } catch { /* the game may not have started yet */ }
   const list = [...read(), { when: new Date().toISOString(), text, ...now }].slice(-MOST);
-  try { localStorage.setItem(STORE, JSON.stringify(list)); } catch { /* private window, or full */ }
+  keep(STORE, JSON.stringify(list));
   console.warn('Drift Critters:', text, now);
 }
 export function crashReport() {
@@ -28,7 +29,7 @@ export function watchErrors(onTrouble = () => {}) {
 
 // ---- a race that was cut off by a crash. Saved every few seconds while racing by yourself, thrown away when you finish or leave.
 const RACE = 'drift-critters-unfinished', FRESH = 30 * 60 * 1000;
-export function saveUnfinished(race) { try { if (race) localStorage.setItem(RACE, JSON.stringify({ ...race, at: Date.now() })); else localStorage.removeItem(RACE); } catch { /* private window */ } }
+export function saveUnfinished(race) { if (race) keep(RACE, JSON.stringify({ ...race, at: Date.now() })); else forget(RACE); }
 export function unfinished() {
   try {
     const race = JSON.parse(localStorage.getItem(RACE));

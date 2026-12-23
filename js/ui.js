@@ -2,11 +2,12 @@ import { CatmullRomCurve3, Vector3 } from 'three';
 import { TUNING } from './car.js?v=20261223-online';
 import { TIER_COLORS } from './effects.js?v=20261223-online';
 import { LAPS, POINTS } from './race.js?v=20261223-online';
-import { driftOrder,driftPoints,cupOrder,roundStandings } from './online-modes.js?v=20261223-online';
+import { driftOrder,driftPoints,roundStandings } from './online-modes.js?v=20261223-online';
 import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261223-online';
 import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261223-online';
 import { defaultAssist } from './assist.js?v=20261223-online';
-import { CUSTOM, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20261223-online';
+import { CUSTOM, addRace, freshTable, standings, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20261223-online';
+import { keep, keepBig, packGhost, peek, readJson, unpackGhost } from './storage.js?v=20261223-online';
 import { trophyArt } from './cup-art.js?v=20261223-online';
 import * as cupScreen from './cup-screen.js?v=20261223-online';
 import { CUPS, TRACKS } from './tracks.js?v=20261223-online';
@@ -26,23 +27,39 @@ export const clock = (seconds, digits = 2) => {
 // ---------------------------------------------------------------- saved between visits
 
 const read = (key, fallback) => {
-  try { return { ...fallback, ...JSON.parse(localStorage.getItem(`drift-critters-${key}`)) }; } catch { return fallback; }
+  const saved = readJson(`drift-critters-${key}`);
+  return saved && typeof saved === 'object' && !Array.isArray(saved) ? { ...fallback, ...saved } : fallback;
 };
-const write = (key, value) => {
-  try { localStorage.setItem(`drift-critters-${key}`, JSON.stringify(value)); } catch { /* private window: just don't remember */ }
-};
-const storedBefore = (() => { try { return localStorage.getItem('drift-critters-settings') !== null; } catch { return false; } })();
+const write = (key, value) => keep(`drift-critters-${key}`, JSON.stringify(value)); // false in a private window: just don't remember
+const storedBefore = peek('drift-critters-settings') !== null;
 export const settings = read('settings', { pixels: true, pixelSize: 2, shadowQuality: 'high', sound: true, music: true, driver: 'cat', vehicle: 'kart', track: 'lakeside', level: 'normal', mode: 'single', cup: 'city' });
 // The game used to start with chunky pixels. From the graphics update on it is smooth unless you switch pixels on yourself.
 if (settings.newcomer === undefined) settings.newcomer = !storedBefore && !(read('career-v1', {}).finishes > 0); // first time here?
 if (settings.look !== 2) Object.assign(settings, { look: 2, pixels: false, fancy: true });
 // how many rows of pixels the game is drawn with when the pixel look is on
 export const PIXEL_SIZES = [{ name: 'chunky', lines: 240 }, { name: 'medium', lines: 320 }, { name: 'fine', lines: 440 }];
+if (!PIXEL_SIZES[settings.pixelSize]) settings.pixelSize = 2; // a damaged setting must not stop the game from starting
 export const saveSettings = () => write('settings', settings);
 if (!storedBefore) saveSettings();
 let career = loadCareer(), garage = loadGarage();
 let refreshWorkshopStats = () => {};
 let workshopRide = settings.vehicle;
+// The game open in two tabs: what one of them saves, the other one has to know, or it would write its own older coins over it.
+globalThis.addEventListener?.('storage', (e) => {
+  const key = e.key?.replace(/^drift-critters-/, '');
+  if (e.key === null || !e.newValue) return; // cleared: what we have in memory is all there is
+  if (key === 'garage-v1') { garage = loadGarage(); refreshWorkshop(); refreshWorkshopStats(); }
+  else if (key === 'career-v1') { career = loadCareer(); refreshCareer(); }
+  else if (key === 'cups-v1') { cupHistory = loadHistory(); refreshCareer(); }
+  else if (key === 'trophies') { Object.assign(trophies, read('trophies', {})); refreshCareer(); }
+  else if (key === 'trial-board-v5') trialBoard = loadTrialBoard();
+  else {
+    const mine = { 'best-laps-v2': records, 'best-races-v2': raceRecords, 'best-sprints-v2': sprintRecords, 'best-trials-v5': trials, 'best-drifts': driftRecords }[key];
+    if (!mine) return;
+    for (const [track, value] of Object.entries(read(key, {}))) mine[track] = mine[track] === undefined ? value : key === 'best-drifts' ? Math.max(mine[track], value) : Math.min(mine[track], value);
+    refreshRecords();
+  }
+});
 export const canRaceRide = () => ownsRide(garage,settings.vehicle);
 export const ownedRide = id => ownsRide(garage,id);
 export const stockMode = () => settings.mode === 'trial' || current === 'online';
@@ -250,8 +267,8 @@ export function submitDrift(track, points) {
   return true;
 }
 // the time trial ghost: one recorded drive per track, saved only when it beats the last one
-export const loadGhost = (track) => read(`ghost-v5-${track}`, {}); // an older one drives over roads that are no longer there
-export const saveGhost = (track, ghost) => write(`ghost-v5-${track}`, ghost);
+export const loadGhost = (track) => unpackGhost(read(`ghost-v5-${track}`, {})); // an older one drives over roads that are no longer there
+export const saveGhost = (track, ghost) => keepBig(`drift-critters-ghost-v5-${track}`, JSON.stringify(packGhost(ghost)));
 
 let replayAction = null;
 export const onReplayAction = action => { replayAction=action; };
@@ -472,10 +489,23 @@ export function show(name) {
   (section.querySelector('[aria-pressed=true]') ?? [...section.querySelectorAll('.go')].find(b => b.offsetParent && !b.disabled) ?? [...section.querySelectorAll('button')].find(b => b.offsetParent && !b.disabled))?.focus({ focusVisible: true });
 }
 
-// arrow keys and the d-pad: go to the closest button in that direction
+// left and right on a slider or a list with a controller change it
+function nudge(box, by) {
+  if (box.type === 'range') {
+    const step = +box.step || 1, wide = Math.max(step, (box.max - box.min) / 40), value = Math.max(+box.min, Math.min(+box.max, +box.value + by * Math.ceil(wide / step) * step));
+    if (value !== +box.value) { box.value = value; box.dispatchEvent(new Event('input', { bubbles: true })); box.dispatchEvent(new Event('change', { bubbles: true })); }
+    return true;
+  }
+  if (box.tagName !== 'SELECT') return false;
+  const at = Math.max(0, Math.min(box.options.length - 1, box.selectedIndex + by));
+  if (at !== box.selectedIndex) { box.selectedIndex = at; box.dispatchEvent(new Event('change', { bubbles: true })); }
+  return true;
+}
+// arrow keys and the d-pad: go to the closest button, slider or list in that direction
 export function moveFocus(direction) {
-  const buttons = [...$(current).querySelectorAll('button')].filter((b) => b.offsetParent && !b.disabled);
+  const buttons = [...$(current).querySelectorAll('button, input, select, summary')].filter((b) => b.offsetParent && !b.disabled && b.type !== 'file');
   const from = buttons.includes(document.activeElement) ? document.activeElement : null;
+  if (from && (direction === 'left' || direction === 'right') && nudge(from, direction === 'left' ? -1 : 1)) return;
   if (!from) { buttons[0]?.focus({ focusVisible: true }); return; }
   const center = (b) => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
   const [fx, fy] = center(from);
@@ -871,7 +901,11 @@ export function fillOnlineModeResults(race,setup,result,players,coinsEarned,cupB
   $('results-coins').textContent=[coinsEarned?`+${coinsEarned} race coins`:'',cupBonus?`+${cupBonus} cup bonus`:''].filter(Boolean).join(' · ');
   // Before the host locks the result, show the live order, labeled provisional.
   const data=result??roundStandings(setup,race,players), finalCup=!!result&&result.final&&!drift;
-  const rows=finalCup?cupOrder(data.rows,data.totals):data.rows;
+  let rows=data.rows;
+  if(finalCup){ // the same table, with the same rule for equal points, as the standings and the podium
+    const table=freshTable();for(const places of setup.history??[])addRace(table,places);
+    rows=standings(addRace(table,data.rows.map(r=>r.slot))).map(s=>data.rows.find(r=>r.slot===s.who));
+  }
   $('results-title').textContent=drift?'Drift Challenge':finalCup?'Grand Prix · Final standings':`Grand Prix · Race ${setup.index+1}/${setup.rounds} · ${race.track.plan.name}`;
   const headings=drift?['','Racer','Score','Time']:finalCup?['','Racer','Cup points']:['','Racer','Time','+','Total'];
   $('results-head').replaceChildren(...headings.map(t=>make('th','',t)));
@@ -888,7 +922,8 @@ export function fillOnlineModeResults(race,setup,result,players,coinsEarned,cupB
   }));
 }
 // the end of a Grand Prix: final standings next to the podium. rows: [{ name, points, you }]
-export function fillPodium(cup, rows, { level, better = false, online = false }) {
+export function fillPodium(cup, rows, { level, better = false, online = false, bonus = 0 }) {
+  if (online) $('podium-unlocks').textContent = bonus ? `+${bonus} coins · Grand Prix bonus` : ''; // by yourself: awardCup wrote it
   const place = rows.findIndex((r) => r.you) + 1, trophy = trophyOf(place);
   $('podium-trophy').innerHTML = trophy ? trophyArt(trophy) : '';
   $('podium-title').textContent = trophy ? `${trophy.name}!` : place ? `You came ${place}${ordinal(place)}` : 'Grand Prix';

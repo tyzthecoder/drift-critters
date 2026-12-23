@@ -4,6 +4,7 @@ import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261223-online';
 import { freshCareer, loadCareer } from './career.js?v=20261223-online';
 import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261223-online';
 import { CUSTOM, cleanTracks, loadHistory, mergeHistory, validateHistory } from './championship.js?v=20261223-online';
+import { keep, readJson } from './storage.js?v=20261223-online';
 import { loadTrialBoard, rankTrial } from './trial-board.js?v=20261223-online';
 
 const PREFIX = 'drift-critters-';
@@ -15,7 +16,7 @@ const keys = [...timing, 'best-drifts', 'trophies', 'career-v1', 'garage-v1', 'c
 const isBoard = k => k.startsWith('trial-board-'); // v2 = before the faster driving, v3 = when you could still cut across the grass, v4 = before the new routes
 const object = v => v && typeof v === 'object' && !Array.isArray(v);
 const num = (v, lo, hi) => Number.isFinite(v) && v >= lo && v <= hi;
-const parse = (storage, key) => JSON.parse(storage.getItem(PREFIX + key) ?? '{}');
+const parse = (storage, key) => { const v = readJson(PREFIX + key, storage); return object(v) ? v : {}; }; // damaged here: as if it was empty, and the damaged text is put aside
 export const MAX_SAVE_BYTES = 1024 * 1024;
 const fail = () => { throw Error('Invalid or unsupported Drift Critters save file. No progress changed.'); };
 const preference = {
@@ -36,49 +37,51 @@ const preference = {
   cameraView: v => ['chase','close','bumper'].includes(v),
   paint: v => typeof v === 'string' && /^[a-z-]{1,20}$/.test(v),
 };
-function validate(data) {
+// strict: anything wrong refuses the whole file, for importing. Otherwise only that one thing is left out: one odd record on this device
+// (from a map that was renamed, or a newer version) must not make it impossible to back up all the rest.
+function validate(data, strict = true) {
   if (!object(data) || data.format !== 'drift-critters-save' || data.version !== 1 || !object(data.progress)) fail();
-  const result = {};
+  const result = {}, wrong = () => { if (strict) fail(); };
   for (const k of keys) {
     const v = data.progress[k]; if (v === undefined) continue;
-    if (!object(v)) fail();
+    if (!object(v)) { wrong(); continue; }
     const out = result[k] = {};
     if (k === 'garage-v1') { result[k] = validateGarage(v); }
-    else if (k === 'cups-v1') { result[k] = validateHistory(v, true); }
+    else if (k === 'cups-v1') { result[k] = validateHistory(v, strict); }
     else if (k === 'settings') {
       for (const [name, check] of Object.entries(preference)) if (Object.hasOwn(v,name)) {
-        if (!check(v[name])) fail(); out[name] = v[name];
+        if (check(v[name])) out[name] = v[name]; else wrong();
       }
     } else if (k === 'career-v1') {
       const profile = freshCareer();
       for (const field of Object.keys(profile)) {
         if (!Object.hasOwn(v,field)) continue;
         if (field === 'tracks' || field === 'cups') {
-          if (!object(v[field])) fail(); out[field] = {};
+          if (!object(v[field])) { wrong(); continue; }
+          out[field] = {};
           for (const [id, value] of Object.entries(v[field])) {
-            if (!(field === 'tracks' ? tracks : cups).includes(id) || !object(value)) fail();
+            if (!(field === 'tracks' ? tracks : cups).includes(id) || !object(value)) { wrong(); continue; }
             const fields = field === 'tracks' ? ['finishes','wins','clean','medal'] : ['gold'];
             out[field][id] = {};
             for (const f of fields) if (Object.hasOwn(value,f)) {
-              if (!num(value[f],0,f==='medal'?3:f==='gold'?1:1e9)) fail();
-              out[field][id][f] = value[f];
+              if (num(value[f],0,f==='medal'?3:f==='gold'?1:1e9)) out[field][id][f] = value[f]; else wrong();
             }
           }
-        } else { if (!num(v[field],0,1e9)) fail(); out[field] = v[field]; }
+        } else if (num(v[field],0,1e9)) out[field] = v[field]; else wrong();
       }
     } else if (isBoard(k)) {
       for (const [id, rows] of Object.entries(v)) {
-        if (!tracks.includes(id) || !Array.isArray(rows) || rows.length > 10) fail();
+        if (!tracks.includes(id) || !Array.isArray(rows) || rows.length > 10) { wrong(); continue; }
         out[id] = [];
         for (const r of rows) {
           if (!object(r) || !num(r.time,0.001,3599.999) || !num(r.lap,0.001,r.time) ||
-              !drivers.includes(r.driver) || !rides.includes(r.vehicle) || !Number.isInteger(r.rescues) || !num(r.rescues,0,1e6)) fail();
+              !drivers.includes(r.driver) || !rides.includes(r.vehicle) || !Number.isInteger(r.rescues) || !num(r.rescues,0,1e6)) { wrong(); continue; }
           out[id].push({time:r.time,lap:r.lap,driver:r.driver,vehicle:r.vehicle,rescues:r.rescues});
         }
       }
     } else for (const [id, value] of Object.entries(v)) {
       const validId = k === 'trophies' ? cups.some(c => levels.some(l => id === c+'-'+l)) : tracks.includes(id);
-      if (!validId || !num(value,k==='best-drifts'?0:0.001,k==='best-drifts'?1e9:k==='trophies'?8:3600)) fail();
+      if (!validId || !num(value,k==='best-drifts'?0:0.001,k==='best-drifts'?1e9:k==='trophies'?8:3600)) { wrong(); continue; }
       out[id] = value;
     }
   }
@@ -87,7 +90,7 @@ function validate(data) {
 export function exportSave(storage = localStorage) {
   const progress = {};
   for (const k of keys) progress[k] = k==='garage-v1' ? loadGarage(storage) : parse(storage,k);
-  return JSON.stringify({format:'drift-critters-save',version:1,progress:validate({format:'drift-critters-save',version:1,progress})},null,2);
+  return JSON.stringify({format:'drift-critters-save',version:1,progress:validate({format:'drift-critters-save',version:1,progress},false)},null,2);
 }
 export const inspectSave = raw => {
   if (typeof raw !== 'string' || new TextEncoder().encode(raw).length > MAX_SAVE_BYTES) fail();
@@ -119,7 +122,7 @@ export function importSave(raw, storage = localStorage) {
   }
   // Validate everything before writing; restore any completed writes if quota/storage fails.
   const done = [];
-  try { for (const [key,value] of writes) { storage.setItem(key,value); done.push(key); } }
+  try { for (const [key,value] of writes) { if (!keep(key,value,storage)) throw Error('full'); done.push(key); } }
   catch (e) {
     for (const key of done.reverse()) { const v=backup.get(key); if(v===null)storage.removeItem(key);else storage.setItem(key,v); }
     throw Error('Could not import: browser storage is full or unavailable.');

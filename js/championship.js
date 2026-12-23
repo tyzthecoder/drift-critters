@@ -1,6 +1,7 @@
 // Grand Prix rules, without any screens: which maps, the points table between races, trophies, and what you have won so far.
 // Used by the single player championship (main.js) and by the online one (online-modes.js).
 import { CUPS, TRACKS } from './tracks.js?v=20261223-online';
+import { keep, readJson } from './storage.js?v=20261223-online';
 
 export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1]; // per finishing place
 export const CUSTOM = 'custom';
@@ -83,8 +84,8 @@ export function validateHistory(value, strict = false) {
   out.done = whole(value.done, 0, 1e6) ? Math.max(value.done, out.log.length) : out.log.length;
   return out;
 }
-export function loadHistory(storage = globalThis.localStorage) { try { return validateHistory(JSON.parse(storage?.getItem(HISTORY_KEY) ?? '{}')); } catch { return freshHistory(); } }
-export function saveHistory(history, storage = globalThis.localStorage) { try { storage?.setItem(HISTORY_KEY, JSON.stringify(history)); } catch { /* private window */ } }
+export function loadHistory(storage) { try { return validateHistory(readJson(HISTORY_KEY, storage) ?? {}); } catch { return freshHistory(); } }
+export function saveHistory(history, storage) { return keep(HISTORY_KEY, JSON.stringify(history), storage); }
 // a finished championship: gives { history, better: true when it is a new best result }
 export function recordResult(history, result) {
   if (!entryOk(result)) return { history, better: false };

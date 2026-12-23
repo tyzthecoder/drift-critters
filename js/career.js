@@ -1,5 +1,7 @@
 // Local, cosmetic-only progression. No randomness, paid currency or stat upgrades.
-const KEY = 'drift-critters-career-v1';
+import { keep, readJson } from './storage.js?v=20261223-online';
+export const CAREER_KEY = 'drift-critters-career-v1';
+const KEY = CAREER_KEY;
 const counter = (n) => Number.isFinite(n) && n >= 0 ? Math.min(n, 1e9) : 0;
 export function freshCareer() {
   return { finishes: 0, wins: 0, podiums: 0, clean: 0, driftBoosts: 0, purpleBoosts: 0,
@@ -8,7 +10,7 @@ export function freshCareer() {
 export function loadCareer(storage) {
   const profile = freshCareer();
   try {
-    const saved = JSON.parse((storage ?? globalThis.localStorage)?.getItem(KEY));
+    const saved = readJson(KEY, storage);
     if (!saved || typeof saved !== 'object') return profile;
     for (const k of Object.keys(profile)) {
       if (k === 'tracks' || k === 'cups') {
@@ -24,7 +26,7 @@ export function loadCareer(storage) {
   return profile;
 }
 export function saveCareer(profile, storage) {
-  try { (storage ?? globalThis.localStorage)?.setItem(KEY, JSON.stringify(profile)); } catch { /* keep progress for this session */ }
+  return keep(KEY, JSON.stringify(profile), storage); // refused: the progress stays for this session
 }
 const trackCount = (p) => Object.values(p.tracks).filter((t) => t.finishes > 0).length;
 const winCount = (p) => Object.values(p.tracks).filter((t) => t.wins > 0).length;

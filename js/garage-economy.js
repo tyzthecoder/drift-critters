@@ -1,5 +1,6 @@
 // Earnable-only workshop economy. Purchased chassis keep their distinct base stats.
 import { VEHICLES, DRIVERS, STAT_NAMES } from './roster.js?v=20261223-online';
+import { keep, readJson, setAside } from './storage.js?v=20261223-online';
 export const GARAGE_KEY = 'drift-critters-garage-v1';
 export const MAX_UPGRADES = 3;
 export const UPGRADE_PRICES = [60,90,120];
@@ -36,10 +37,29 @@ export function validateGarage(value) {
   if(totalSpend(g)>g.earned)throw Error('Invalid coin balance');
   return g;
 }
-export function loadGarage(storage=globalThis.localStorage){
-  try{return validateGarage(JSON.parse(storage?.getItem(GARAGE_KEY)));}catch{return freshGarage();}
+// One thing in a save that this version doesn't know (a ride from a newer one, another price) must never cost you all the rest:
+// keep every coin you earned and everything that still makes sense. What was bought but is unknown here counts as coins again.
+export function salvageGarage(value) {
+  const g=freshGarage();
+  if(!object(value))return g;
+  g.earned=Number.isFinite(value.earned)?Math.max(0,Math.min(MAX_COINS,Math.floor(value.earned))):0;
+  const list=v=>Array.isArray(v)?[...new Set(v)]:[];
+  g.owned=list(value.owned).filter(id=>typeof id==='string'&&byId(id)?.price);
+  g.drivers=list(value.drivers).filter(id=>typeof id==='string'&&driverById(id)?.price);
+  if(object(value.mods))for(const [id,mods] of Object.entries(value.mods)){
+    if(!ownsRide(g,id)||!Array.isArray(mods))continue;
+    const good=mods.filter(k=>typeof k==='string'&&Object.hasOwn(STAT_NAMES,k)).slice(0,MAX_UPGRADES);
+    if(good.length)g.mods[id]=good;
+  }
+  g.earned=Math.min(MAX_COINS,Math.max(g.earned,totalSpend(g))); // you keep what you bought
+  return g;
 }
-export function saveGarage(g,storage=globalThis.localStorage){try{storage?.setItem(GARAGE_KEY,JSON.stringify(validateGarage(g)));}catch{}}
+export function loadGarage(storage){
+  const saved=readJson(GARAGE_KEY,storage);
+  if(saved===null)return freshGarage();
+  try{return validateGarage(saved);}catch{setAside(GARAGE_KEY,storage);return salvageGarage(saved);}
+}
+export function saveGarage(g,storage){try{return keep(GARAGE_KEY,JSON.stringify(validateGarage(g)),storage);}catch{return false;}}
 const copy=g=>validateGarage(g);
 export function earn(g, amount){
   const next=copy(g);
