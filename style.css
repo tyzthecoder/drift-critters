@@ -711,7 +711,7 @@ svg.trophy{width:22px;height:22px;display:block;margin:0;color:#fff7e866;}
 .phone:not(.upright) #title .row svg{display:none}
 .phone:not(.upright) #title .title-mark{margin-bottom:8px}
 .phone #title .row button{justify-content:center}
-.phone #mode #mode-cards .card{padding:7px 9px 7px 21px}
+.phone #mode #mode-cards .card{padding:7px 9px 7px 21px!important}
 body:has(#title:not([hidden])) #message.burst,.phone #title #touch-hints:empty{display:none}
 .phone:not(.upright) #title h1{font-size:min(22vh,11vw)}
 @media(max-height:480px){.phone #title .row button{min-height:42px}}
