@@ -5,7 +5,7 @@ Branch: `phase1-wip`. Never push to `main` until it's tested.
 ## Test it
 
 1. `git pull`, then `npx serve .` in this folder, then open the link in Chrome.
-2. Jump straight into a race: `?quick=city&driver=cat&vehicle=kart` (tracks: `lakeside`, `autumn`, `graveyard`, `rushhour`, `neon`, `skyway`, `city`,
+2. Jump straight into a race: `?quick=city&driver=cat&vehicle=kart` (tracks: `lakeside`, `autumn`, `moonlight`, `rushhour`, `neon`, `skyway`, `city`,
    `dunes`, `canyon`, `tomb`, `oasis`, `windmill`, `mushroom`, `cove`, `aviator`; add `&level=hard`).
 3. `check-models.html` shows every driver in every vehicle from four sides.
 4. `test.html` runs the driving checks (it takes a few minutes, it races bots on every track).
@@ -313,3 +313,10 @@ test.html also runs in Node with a tiny fake `document`.
 - **js/page-zoom.js**: a console browser zooms the page with the triggers. Asked not to; when it does all the same, the page is made that much smaller. tests/browser/controller.mjs.
 - **Known**: networks that block direct connections still can't join a lobby.
 
+## Dark Fantasy update (Moonlight Tavern, Merlor)
+- **Map**: `js/moonlight-track.js` (road, routes, ramps), `js/themes/moonlight.js` (buildings, trees, land), `js/themes/moonlight-life.js` (people, fire, water), `js/themes/night-sky.js` (moon, clouds, stars; pictures in `models/sky`), `js/themes/retro.js` (small painted textures and `Mason`, which collects faces, bakes lantern light into the corners and cuts them into map squares).
+- **Gloomy Graveyard is retired**: `RETIRED` and `nowCalled()` in tracks.js. Choices, own cups and half-finished cups move on to `moonlight`; records keep their own id and are never turned into times on the new road.
+- **Sound**: `js/moonlight-music.js` is chosen with `look.music.tune`; `js/ambience.js` plays `track.place.sounds`, and `track.place.under(p)` says what's under the wheels.
+- **Merlor**: `build_merlor()` in blender/models.py; the extra bones are moved by `wizard()` in driver-pose.js. Anything called `_glow` in a model isn't lit. The trick `arcane` is last in `TRICKS` because recordings and friends online know tricks by number.
+- **Shadows** are only thrown by walls, wood, roofs, rocks and trees within 14 m of the road, because each caster is drawn twice.
+- `PROTOCOL` is 9: a friend with the old version doesn't have the map or the driver.

@@ -1,5 +1,17 @@
 # Update log
 
+## 24 December 2026: the Dark Fantasy update
+- **New map: Moonlight Tavern.** It takes the place of Gloomy Graveyard in the Four Seasons Cup and everywhere else. Past the old inn, through the woods, up to the citadel, over Moonfall Bridge and through the ruins, with a moon that has a face. Watch it long enough and it blinks.
+- **Built for drifting**: the straight bits wind, the corners are long and wide, and there are ramps to trick off.
+- **Two split paths**: the Castle Courtyard and the Knights' Rest. Both take about as long as the main road.
+- **It's alive**: knights at their fire, goblins, wizards, ravens, a dragon, torches, flags, waterfalls and shooting stars.
+- **Its own music and sounds**, and your wheels sound different on cobbles, stone and planks.
+- **New driver: Merlor**, a very old wizard, for 6,000 coins. Corners and drifts better than nearly everybody, but is light. Starsky is still the strongest.
+- **New trick: Arcane Ascension**, Merlor's own.
+- **Your old times are safe**: Gloomy Graveyard records and ghosts are kept, and don't count for the new map. A cup you were halfway through carries on.
+- **Everybody in a lobby needs this version**: refresh the page once.
+- **Not tested on real phones or consoles.** The worldwide list lives on another server, which may not know the new map and driver yet. Until it does, your times there are only saved on your own device.
+
 ## 23 December 2026 (late night): the big bug cleanse
 No new content, just everything working properly.
 - **Your progress is safer**: full storage, a damaged save, an odd record or the game open in two tabs can't cost you coins, unlocks or records any more. Ghosts take less than half the space.

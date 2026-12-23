@@ -7,7 +7,7 @@ import { seeded } from '../builder.js?v=20261224-moonlight';
 //   Mason           collects textured faces, bakes the light of lanterns and fires into them and cuts them into map squares
 export const RETRO = {
   size: 128,        // pixels along a texture
-  square: 64,       // metres: how big the pieces are that get drawn or skipped
+  square: 84,       // metres: how big the pieces are that get drawn or skipped
   warm: [1.0, 0.5, 0.17], // what firelight does to a colour
 };
 
@@ -204,6 +204,8 @@ const tileAt = Object.fromEntries(TILES.map(([name], i) => [name, [i % 4, Math.f
 
 // Collects faces per material. Coordinates are local to the frame set with at(); textures are laid on by the metre,
 // or, with a tile name ('steel', 'warm window'...), one whole picture to a face.
+// paving, land and small ironwork: nobody misses their shadows, and every one of them would be drawn a second time
+const FLAT_ONES = new Set(['cobble', 'cobble wet', 'ground', 'flag', 'trim']);
 export class Mason {
   constructor(seed = 1) { this.piles = new Map(); this.random = seeded(seed); this.frame = new THREE.Matrix4(); this.stack = []; this.tint = [1, 1, 1]; }
 
@@ -350,7 +352,7 @@ export class Mason {
         g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('color', new THREE.BufferAttribute(C, 3));
         g.computeVertexNormals();
         const mesh = new THREE.Mesh(g, material);
-        mesh.receiveShadow = !glow; mesh.castShadow = shadows && !glow && name !== 'cobble wet' && name !== 'ground';
+        mesh.receiveShadow = !glow; mesh.castShadow = shadows && !glow && !FLAT_ONES.has(name);
         out.push(mesh);
       }
     }

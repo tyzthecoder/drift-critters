@@ -10,8 +10,8 @@ Seconds compared with the main road, from 40 m before the fork to 40 m after the
 | autumn | Sawmill Run | 216 / 199 m | 8.2 | +0.5 | +0.3 | -0.2 | +0.3 -0.0 -0.0 -0.2 | 0 |
 | autumn | Lookout Ridge | 212 / 172 m | 7.9 | -0.3 | +0.4 | +0.4 | +0.5 +0.2 +0.5 +0.6 | 0 |
 | autumn | Pumpkin Hollow | 178 / 157 m | 7.2 | -0.8 | -0.3 | -0.1 | -0.3 -0.3 +0.1 -0.4 | 0 |
-| graveyard | Whispering Crypt | 312 / 238 m | 10.4 | -1.0 | -0.1 | +0.3 | +0.1 +0.2 +0.1 -0.1 | 0 |
-| graveyard | Lantern Walk | 172 / 154 m | 6.7 | +0.4 | -0.0 | -0.0 | +0.1 -0.2 -0.0 +0.0 | 0 |
+| moonlight | Castle Courtyard | 104 / 131 m | 4.4 | +0.5 | +0.4 | +0.4 | +0.4 +0.5 +0.3 +0.3 | 0 |
+| moonlight | Knights' Rest | 88 / 104 m | 4.5 | +0.8 | +0.3 | +0.4 | +0.3 +0.3 +0.6 +0.3 | 0 |
 | sakura | Petal Steps | 182 / 168 m | 7.3 | +0.4 | +0.1 | +0.1 | -0.0 +0.2 -0.0 +0.2 | 0 |
 | sakura | Moonview Terrace | 176 / 189 m | 7.1 | +0.4 | +0.2 | -0.0 | +0.1 +0.2 +0.1 +0.0 | 0 |
 | windmill | Old Mill Loop | 268 / 278 m | 9.7 | +0.7 | -0.0 | +0.1 | -0.1 +0.6 -0.4 -0.1 | 0 |
