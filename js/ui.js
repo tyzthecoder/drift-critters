@@ -644,10 +644,10 @@ export function buildMenus(onDo, onChoice) {
 // ---------------------------------------------------------------- during the race
 
 let hideAt = 0;
-export function message(text, seconds = 1.6, big = false) {
+export function message(text, seconds = 1.6, big = false, boostTier = 0) {
   const box = $('message');
   box.textContent = text;
-  box.className = big ? 'big' : '';
+  box.className = big ? 'big' : boostTier ? 'burst tier-' + boostTier : '';
   void box.offsetWidth; // restarts the animation
   box.classList.add('show');
   hideAt = performance.now() + seconds * 1000;

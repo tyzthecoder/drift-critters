@@ -637,3 +637,81 @@ svg.trophy{width:22px;height:22px;display:block;margin:0;color:#fff7e866;}
 #net-note:empty{display:none;}
 @keyframes net{50%{background:#ffb16b;}}
 @media (prefers-reduced-motion:reduce){#net.gone i{animation:none;background:#ffb16b;}}
+
+/* Drift Critters lettering and race colours */
+@font-face{font-family:Lilita;src:url("fonts/LilitaOne.woff2") format("woff2");font-display:swap}
+:root{--display:Lilita,"Nunito",sans-serif;--asphalt:#172d34;--gold:#ffcb58}
+.screen h2,.screen h3,.screen button.go,.screen .card,#speed,#place-number,#laps b,#message,#tricks #trick-name {
+  font-family:var(--display);font-weight:400;letter-spacing:.005em;
+}
+.screen .card small,.screen .card .cup{font-family:"DM Sans",sans-serif}
+.screen h2{line-height:1.05;text-shadow:0 3px var(--asphalt)}
+.screen button.go{background:#ffbd48;color:#252f32;border-color:#ffdf8d;box-shadow:0 3px 0 #ac542e}
+.screen button.go:hover{background:#ffdb76}
+.screen button.go:active{box-shadow:none}
+.screen button:focus-visible{outline:3px solid #ffdc82;outline-offset:3px}
+#title{--rail:min(365px,90%);gap:10px;background:linear-gradient(90deg,#10272fef,#142b3285 33%,transparent 69%);justify-content:safe center}
+#title .title-mark{margin:0 0 clamp(14px,3.5vh,36px)}
+#title h1{
+  font:400 min(12.6vh,8.7vw,118px)/.8 var(--display);letter-spacing:-.035em;text-transform:uppercase;
+  margin:0;transform:rotate(-5deg) skewX(-9deg);color:#fff5d8;
+  -webkit-text-stroke:.092em var(--asphalt);paint-order:stroke fill;
+  text-shadow:0 .058em var(--asphalt),0 .095em var(--asphalt);
+}
+#title h1 span{color:var(--gold);margin:.015em 0 0;letter-spacing:-.045em;text-shadow:0 .047em #df652e,0 .11em var(--asphalt)}
+#title h1 i{display:inline-block;width:.96em;height:.56em;margin:0 0 .06em .12em;transform:skewX(-12deg);
+  background:conic-gradient(#fff3d9 25%,#1a3338 0 50%,#fff3d9 0 75%,#1a3338 0) 0 0 / .38em .38em;
+  box-shadow:0 0 0 .035em var(--asphalt)}
+#title .go,#title .row,#title .carry-on{width:var(--rail);box-sizing:border-box}
+#title .go{font:400 27px/1 var(--display);letter-spacing:.015em;padding:14px 21px;text-transform:uppercase;
+  border-radius:10px;background:var(--gold);color:var(--asphalt);box-shadow:0 4px #ce612f,0 7px #162d34; margin-bottom:6px}
+#title .go:hover{background:#ffdd88}
+#title .go span{display:flex;gap:0;margin-right:4px}
+#title .go span::before,#title .go span::after{content:"";width:10px;height:10px;border:solid currentColor;border-width:4px 4px 0 0;transform:rotate(45deg)}
+#title .row{gap:7px;grid-template-columns:1.17fr 1fr}
+#title .row button{display:flex;align-items:center;justify-content:flex-start;gap:10px;min-height:43px;
+  padding:10px 14px;color:#fff4de;background:#17323aeb;border:1px solid #c3ebdc4d;border-radius:9px;box-shadow:0 2px #10252c9c}
+#title .row button:hover,#title .row button:focus-visible{background:#295557}
+#title .row svg{width:20px;height:20px;flex:none;fill:none;stroke:#83deca;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#menu-coins{margin-left:auto;color:#ffcf69;font-size:14px}
+#title .keys{border:0;color:#e3ebe5;font-size:12px;max-width:390px;line-height:1.7;text-shadow:0 1px 4px #132930}
+#title .keys b{color:#ffdc86}
+#mode .card{padding:10px 16px 11px 21px;position:relative;background:#183138;color:#fff0d7;border:1px solid #88c9b445;font-size:21px}
+#mode .card::before{content:"";position:absolute;left:8px;top:13px;bottom:13px;width:4px;background:#618e86;border-radius:6px}
+#mode .card small{color:#c3d8d4;margin-top:2px;font-size:13px}
+#mode .card:hover{background:#2c5050}
+#mode .card[aria-pressed=true]{background:#ffcf69;color:var(--asphalt);border-color:#ffdf8d;box-shadow:0 3px #bb5e33}
+#mode .card[aria-pressed=true] small{color:#303e3e}
+#mode .card[aria-pressed=true]::before{background:#bb5128}
+#place,#laps,#speedo{background:#152d35ec;border:0;border-radius:8px;box-shadow:0 3px #10212880}
+#place-number,#speed{color:var(--gold);font-variant-numeric:tabular-nums}
+#meter{border:3px solid var(--asphalt);background:#273d46;border-radius:6px;transform:skewX(-12deg);height:12px}
+#boost-label{font:italic 700 19px/1.15 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.03em}
+#message,#tricks #trick-name{color:#fff5dc;-webkit-text-stroke:.115em #152937;paint-order:stroke fill;text-shadow:0 .084em #152937;line-height:1.12}
+#message.burst{font:italic 700 56px/1.18 "Barlow Condensed",var(--display);text-transform:uppercase;letter-spacing:.015em;transform:rotate(-4deg);color:var(--burst)}
+#message.tier-1{--burst:#80dfff}
+#message.tier-2{--burst:#ffb84e}
+#message.tier-3{--burst:#e0aaff}
+#message.burst:not(:empty)::before,#message.burst:not(:empty)::after{content:"";display:inline-block;vertical-align:middle;width:.68em;height:.16em;margin:0 .22em .1em;background:linear-gradient(100deg,transparent 8%,currentColor 9% 35%,transparent 36% 46%,currentColor 47% 90%,transparent 91%);filter:drop-shadow(0 2px 1px #122835)}
+@media(prefers-reduced-motion:no-preference){
+  #message.burst.show{animation:boost-kick .23s ease-out}
+  @keyframes boost-kick{from{opacity:0;transform:translateY(10px) rotate(-4deg) scale(.8)}65%{transform:rotate(-4deg) scale(1.08)}}
+}
+@media(max-height:700px){
+  #title{gap:7px;padding-block:12px}
+  #title .keys{margin-top:4px;line-height:1.4}
+  #title .row button{min-height:36px;padding-block:7px}
+  #mode .card{padding-block:6px}
+}
+@media(max-width:650px){
+  #title h1{font-size:18vw}
+  #title .row button{font-size:13px;padding-inline:9px;gap:6px}
+  #title .row svg{width:16px}
+}
+.phone:not(.upright) #title .row svg{display:none}
+.phone:not(.upright) #title .title-mark{margin-bottom:8px}
+.phone #title .row button{justify-content:center}
+.phone #mode #mode-cards .card{padding:7px 9px 7px 21px}
+body:has(#title:not([hidden])) #message.burst,.phone #title #touch-hints:empty{display:none}
+.phone:not(.upright) #title h1{font-size:min(22vh,11vw)}
+@media(max-height:480px){.phone #title .row button{min-height:42px}}

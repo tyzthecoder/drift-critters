@@ -33,7 +33,7 @@ import { Sky, shadowQuality } from './sky.js?v=20261223-online';
 import { sortMaterials } from './builder.js?v=20261223-online';
 import { TRACKS } from './tracks.js?v=20261223-online';
 import { loadTrack } from './track.js?v=20261223-online';
-import * as ui from './ui.js?v=20261223-online';
+import * as ui from './ui.js?v=20261223-grid';
 
 const STEP = 1 / 60;
 const KART_SIZE = 0.88; // on the track, so there is room to get past each other (the garage shows them full size)
@@ -763,7 +763,7 @@ function react() {
         if (loud) { sound.play('boost', 0.9, 0.85 + power * 0.03); mobile.buzz('boost'); }
         if (loud && power >= 9) sound.play('whoosh', 0.5, 0.8 + power * 0.02);
       } else if (type === 'driftboost') {
-        if (loud) ui.message(['', 'Blue boost!', 'Orange boost!', 'Purple boost!'][event.tier], 0.75);
+        if (loud) ui.message(['', 'Blue boost!', 'Orange boost!', 'Purple boost!'][event.tier], 0.75, false, event.tier);
       } else if (type === 'trick') {
         racer.view.trick(event);
         if (event.combo > 1) particles.stars(position, event.combo);
