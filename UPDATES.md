@@ -1,5 +1,25 @@
 # Update log
 
+## 23 December 2026 (late night): the big bug cleanse
+No new content, just everything working properly.
+- **Your progress is safer**: full storage, a damaged save, an odd record or the game open in two tabs can't cost you coins, unlocks or records any more. Ghosts take less than half the space.
+- **Grand Prix**: a race you finished always counts, also when you leave or close the page at the results. The trophy and coins are yours as soon as the last race is over.
+- **No endless Loading**: races load in a tab in the background, and a kart that fails to load no longer blocks the podium.
+- **"I'm first" on both screens while everybody stands still: fixed.** On a slow connection the game kept restarting the computer driver that fills in for your friend. Now you see what your friend really does, and both screens agree about the places.
+- **Zooming in by itself and a white screen with a controller: fixed.** One wrong number used to stay in the camera until you refreshed. Now it puts itself right, and an Xbox can't zoom the page while you drive.
+- **Changing the camera with a controller**: hold the right stick in for half a second. It used to change by accident.
+- **Lost for longer than 25 seconds?** You get your own kart back as long as the race goes on, and a lobby that split in two finds itself again.
+- **Everybody in a lobby needs this version**: refresh the page once.
+- **Online**: nobody waits for ever for a friend who walked away. The host leaving while you load, pressing Host twice, or reconnecting after the finish no longer breaks anything. Equal points or a photo finish give the same places on every screen.
+- **Controller**: sliders, lists and the pinned buttons on phones can be reached. B goes back in every menu.
+- **Keyboard**: Escape also works while you're typing.
+- **Phones**: sliding your thumb over Drift picks the trick direction, sound comes back after a call or another app, and the screen may sleep again after a race.
+- **Opponents** no longer keep falling off the High Planks on Skyway Works.
+- **Older browsers**: worldwide times work there too, and more of them get the version made for them.
+- **Long sessions**: watching replays no longer fills up the graphics memory.
+- Your driving, the maps and the graphics are exactly the same.
+- **Not tested on real phones, consoles, Safari or Firefox, or between real homes.**
+
 ## 23 December 2026 (night): racing with friends, rebuilt
 - **No more frozen races.** Everybody used to stop dead when the host looked at another tab, or when the host's internet dropped or got too busy. Now the race goes on.
 - **Lost connection?** The game reconnects by itself. Meanwhile a computer drives your kart, and you get it back when you return.

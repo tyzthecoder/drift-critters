@@ -1,6 +1,6 @@
-import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261223-online';
-import { TouchDrive } from './touch-drive.js?v=20261223-online';
-import { Tilt } from './tilt.js?v=20261223-online';
+import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261223-cleanse';
+import { TouchDrive } from './touch-drive.js?v=20261223-cleanse';
+import { Tilt } from './tilt.js?v=20261223-cleanse';
 const KEYS = {
   up: ['KeyW', 'ArrowUp'],
   down: ['KeyS', 'ArrowDown'],
@@ -28,7 +28,9 @@ export function controlState(consoleDevice, touchDevice = false) {
     disconnect() { if (mode === 'gamepad') { ready = !consoleDevice; mode = fallback; } },
   };
 }
-const PAD_ACTIONS = { 0: 'accept', 1: 'back', 3: 'reset', 9: 'pause', 11: 'camera', 12: 'up', 13: 'down', 14: 'left', 15: 'right' }; // A, B, Y, Start, d-pad
+const PAD_ACTIONS = { 0: 'accept', 1: 'back', 3: 'reset', 9: 'pause', 12: 'up', 13: 'down', 14: 'left', 15: 'right' }; // A, B, Y, Start, d-pad
+export const CAMERA_HOLD = 450; // milliseconds the right stick is held in for another camera: in a hard corner it is pressed by accident all the time, and the view jumped
+const part = (v, least) => (Number.isFinite(v) ? Math.max(least, Math.min(1, v)) : 0); // some browsers give odd numbers just after a controller connects
 
 // onAction(name) is called once per press: the actions above.
 // inMenu() tells whether the keys belong to the menu right now, then Space presses buttons as usual.
@@ -72,6 +74,7 @@ export function listen(onAction, inMenu, touchRoot = null) {
     if (down && !wasDown[key]) onAction(action);
     wasDown[key] = down;
   };
+  let cameraSince = null; // since when the right stick is held in, Infinity once it has counted
   function readInput(now = performance.now()) {
     const on = (name) => (KEYS[name].some((code) => held.has(code)) ? 1 : 0);
     const input = { device: 'keyboard', throttle: on('up'), brake: on('down'), steer: on('left') - on('right'), drift: on('drift') === 1, lookBack: on('lookBack') === 1,
@@ -93,16 +96,18 @@ export function listen(onAction, inMenu, touchRoot = null) {
     }
     if(controls.mode==='touch')return touchEnabled && !inMenu() ? drive.read(touch.read(), now) : {throttle:0,brake:0,steer:0,drift:false,lookBack:false};
     if (!pad) return input;
-    const [x = 0, y = 0] = pad.axes;
+    const x = part(pad.axes[0], -1), y = part(pad.axes[1], -1);
     if (controls.mode === 'gamepad') { input.device = 'gamepad'; input.front = Math.abs(y) > 0.45 ? -Math.sign(y) : 0; } // see assist.js: only a stick can be turned halfway
     if (stick(x)) { input.device = 'gamepad'; input.steer = -stick(x); }
-    const b = (i) => pad.buttons[i]?.value ?? 0;
+    const b = (i) => part(pad.buttons[i]?.value, 0);
     input.throttle = Math.max(input.throttle, b(7), b(0));        // RT or A
     input.brake = Math.max(input.brake, b(6), b(1));              // LT or B
     input.drift ||= b(5) > 0.5 || b(4) > 0.5 || b(2) > 0.5;       // RB, LB or X
     input.special ||= b(2) > 0.5;                                 // X: also your driver's own trick
     input.lookBack ||= b(10) > 0.5; // click the left stick
     for (const [button, action] of Object.entries(PAD_ACTIONS)) press(button, pad.buttons[button]?.pressed ?? false, action);
+    if (!pad.buttons[11]?.pressed || inMenu()) cameraSince = pad.buttons[11]?.pressed ? Infinity : null;
+    else if (now - (cameraSince ??= now) >= CAMERA_HOLD) { cameraSince = Infinity; onAction('camera'); }
     if (inMenu()) {
       press('stick left', x < -0.6, 'left');
       press('stick right', x > 0.6, 'right');

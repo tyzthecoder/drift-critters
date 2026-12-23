@@ -86,6 +86,50 @@ const jobs = {
     await walk(page, 'trial', () => pick(page, 'track', 'city')); await done(page); await onScreen(page, 'results');
     assert.ok(await coins(page) >= 5000); clean(page);
   },
+  async 'worldwide board (a pretend one): publish a time, watch it, race its ghost'() {
+    const page = await newPage(browser), sent = {}; const id = 'ab'.repeat(16), json = (data) => ({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(data) });
+    await page.context().route(/leaderboard/, (route) => {
+      const url = route.request().url(), body = route.request().postDataJSON?.();
+      if (route.request().method() === 'OPTIONS') return route.fulfill(json({}));
+      if (url.includes('/api/start')) { Object.assign(sent, body); return route.fulfill(json({ ticket: 'tick' })); }
+      if (url.includes('/api/submit')) { Object.assign(sent, body); sent.times = (sent.times ?? 0) + 1; return route.fulfill(json({ rank: 1, improved: true, best_ms: body.time * 1000, nickname_best_ms: body.time * 1000 })); }
+      if (url.includes('/api/replay')) return route.fulfill(json({ track: 'cove', version: 'handling-5', driver: sent.driver, vehicle: sent.vehicle, nickname: sent.nickname, time_ms: Math.round(sent.time * 1000), rescues: sent.rescues, replay: sent.replay }));
+      return route.fulfill(json({ version: 'handling-5', rows: sent.time ? [{ nickname: sent.nickname, time_ms: Math.round(sent.time * 1000), lap_ms: Math.round(sent.laps[0] * 1000), driver: sent.driver, vehicle: sent.vehicle, rescues: sent.rescues, replay_id: id }] : [] }));
+    });
+    await page.goto(`${server.url}?test`); await onScreen(page, 'title');
+    await page.evaluate(() => { window.game.settings.track = 'cove'; }); await press(page, 'trialboard'); await press(page, 'worldboard');
+    await page.evaluate(() => { document.getElementById('world-nickname').value = 'TurboFrog'; }); await press(page, 'worldsave'); await press(page, 'boardrace');
+    await onScreen(page, 'driver'); await press(page, 'next'); await press(page, 'next'); await press(page, 'next');
+    const going = () => until(page, () => window.game.race?.player && window.game.race.time < 0 && !document.querySelector('.screen:not([hidden])')); await going();
+    await done(page); await onScreen(page, 'results'); for (let i = 0; i < 40 && !/rank #1/i.test(await page.evaluate(() => (window.game.advance(0.1, false), document.getElementById('results-world').textContent))); i++) await page.waitForTimeout(50);
+    assert.equal(sent.times, 1); assert.ok(sent.replay.length > 100);
+    await press(page, 'quit'); await onScreen(page, 'title'); await press(page, 'trialboard'); await press(page, 'worldboard');
+    let first = 0;
+    for (let i = 0; i < 4; i++) {
+      await until(page, () => document.querySelector('.replay-watch')); await page.evaluate(() => document.querySelector('.replay-watch').click()); await onScreen(page, 'replay');
+      for (const b of ['replaypause', 'replaypause', 'replayforward', 'replayspeed', 'replaycamera', 'replayrewind']) { await press(page, b); await page.evaluate(() => window.game.advance(0.5)); }
+      const m = await page.evaluate(() => window.game.renderer.info.memory.geometries); first ||= m; assert.ok(m < first + 25, `geometries ${first} -> ${m}`);
+      await press(page, 'replayexit'); await onScreen(page, 'trialboard');
+    }
+    await until(page, () => document.querySelector('.replay-ghost')); await page.evaluate(() => document.querySelector('.replay-ghost').click()); await onScreen(page, 'driver'); await press(page, 'next'); await press(page, 'next'); await press(page, 'next'); await going();
+    assert.ok(await page.evaluate(() => !!window.game.ghost)); await page.evaluate(() => window.game.advance(8)); clean(page);
+  },
+  async 'the page is closed in the middle of a race: carry on where you were'() {
+    const page = await newPage(browser); await page.goto(`${server.url}?quick=city&mode=single`); await until(page, () => window.game?.race?.player && window.game.race.time > 1);
+    await page.evaluate(() => { const { race } = window.game; race.player.autopilot = true; for (let i = 0; i < 60 * 45; i++) race.step({}, 1 / 60); }); await page.waitForTimeout(6000);
+    const was = await page.evaluate(() => window.game.race.time);
+    await page.goto(server.url); await onScreen(page, 'title'); await press(page, 'carryon'); await until(page, () => window.game.race?.player && !document.querySelector('.screen:not([hidden])'));
+    const now = await page.evaluate(() => [window.game.race.time, window.game.race.player.laps.length, window.game.race.track.id]); assert.ok(now[0] > 40 && now[0] < was + 5, `${was} -> ${now}`); assert.equal(now[2], 'city'); clean(page);
+  },
+  async 'the one-file game for older browsers: a whole race'() {
+    const page = await open('&onefile&quick=wreck&mode=single'); assert.ok(await page.evaluate(() => !!document.querySelector('script[src*=old-browsers]')));
+    await done(page); await onScreen(page, 'results'); await press(page, 'quit'); await onScreen(page, 'title'); clean(page);
+  },
+  async 'a browser without the newest things (no AbortSignal.timeout, no roundRect) gets the one-file game and it works'() {
+    const page = await open('', () => { delete AbortSignal.timeout; delete CanvasRenderingContext2D.prototype.roundRect; delete Array.prototype.at; delete Element.prototype.replaceChildren; });
+    assert.ok(await page.evaluate(() => !!document.querySelector('script[src*=old-browsers]')));
+    await walk(page, 'drift', () => pick(page, 'track', 'tomb')); await done(page); await onScreen(page, 'results'); clean(page);
+  },
   async 'two tabs: coins of one are not lost by the other'() {
     const a = await open('&quick=city&mode=single'), b = await a.context().newPage(); b.problems = a.problems;
     await b.goto(`${server.url}?test`); await onScreen(b, 'title');

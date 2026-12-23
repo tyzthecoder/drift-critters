@@ -1,8 +1,8 @@
-import { bump, Car, signatureOf, TUNING } from './car.js?v=20261223-online';
-import { Bot } from './bots.js?v=20261223-online';
-import { Assist } from './assist.js?v=20261223-online';
-export { POINTS } from './championship.js?v=20261223-online'; // per finishing place, in a Grand Prix
-import { DriftScore } from './drift-score.js?v=20261223-online';
+import { bump, Car, signatureOf, TUNING } from './car.js?v=20261223-cleanse';
+import { Bot } from './bots.js?v=20261223-cleanse';
+import { Assist } from './assist.js?v=20261223-cleanse';
+export { POINTS } from './championship.js?v=20261223-cleanse'; // per finishing place, in a Grand Prix
+import { DriftScore } from './drift-score.js?v=20261223-cleanse';
 
 export const LAPS = 3;
 const COUNTDOWN = 3;        // seconds of 3, 2, 1
@@ -18,7 +18,7 @@ const IDLE = { throttle: 0, brake: 0, steer: 0, drift: false };
 // entries: [{ name, stats, player: true/false, ... }]
 export class Race {
   constructor(track, entries, level, random = Math.random) {
-    Object.assign(this, { track, level });
+    Object.assign(this, { track, level, random });
     this.time = -COUNTDOWN;
     this.lapLimit = LAPS;
     this.assist = new Assist(); // Driving Assist for the player, off until somebody sets it
@@ -65,6 +65,7 @@ export class Race {
     if (racing) this.traffic();
     for (const racer of this.racers) {
       racer.eventStart = racer.car.events.length;
+      if (!racer.remote) this.heal(racer);
       let input = IDLE;
       if (racing) {
         const gap = this.player && racer !== this.player ? this.player.progress - racer.progress : 0;
@@ -143,7 +144,7 @@ export class Race {
         const at = racer.revAt;
         rocket = at !== undefined && at >= -2.05 && at <= -1.35;
         spin = at !== undefined && at < -2.4;
-      } else rocket = Math.random() < this.level.drift * 0.45;
+      } else rocket = this.random() < this.level.drift * 0.45;
       if (rocket) {
         racer.car.boost(TUNING.rocketSpeed, TUNING.rocketTime);
         if (racer.player) { this.stats.rocketStarts++; this.events.push({ type: 'rocket', racer }); }
@@ -177,6 +178,14 @@ export class Race {
         me.events.push({ type: 'draft', power: T.draftSpeed });
       }
     }
+  }
+
+  // A number that went wrong spreads to everything it touches, and stays wrong: start this kart again from its last checkpoint
+  heal(racer) {
+    const { track } = this, { car } = racer, { position: p, velocity: v } = car;
+    if (Number.isFinite(p.x + p.y + p.z + v.x + v.y + v.z + car.heading + car.steer + car.slip + car.yawRate + racer.progress)) return;
+    if (!Number.isFinite(racer.progress)) racer.progress = racer.checkpoint * track.length / track.checkpoints;
+    this.respawn(racer);
   }
 
   // Progress is metres driven since the start line. It only moves along with the road, so skipping a piece doesn't count.
@@ -299,7 +308,10 @@ export class Race {
 
   rank() {
     this.order ??= [...this.racers];
-    this.order.sort((a, b) => (a.finished ?? Infinity) - (b.finished ?? Infinity) || b.progress - a.progress);
+    // over the line in the very same 1/60 s: with friends everybody has to see the same order, and only the place on the grid is the same everywhere
+    const shared = this.racers.some((r) => r.remote);
+    this.order.sort((a, b) => (a.finished === b.finished ? 0 : (a.finished ?? Infinity) - (b.finished ?? Infinity))
+      || (shared && a.finished !== null ? this.racers.indexOf(a) - this.racers.indexOf(b) : b.progress - a.progress));
     for (let i = 0; i < this.order.length; i++) this.order[i].place = i + 1;
   }
 

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Drift Critters</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
-<link rel="stylesheet" href="style.css?v=20261223-online">
-<link rel="stylesheet" href="mobile.css?v=20261223-online">
+<link rel="stylesheet" href="style.css?v=20261223-cleanse">
+<link rel="stylesheet" href="mobile.css?v=20261223-cleanse">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="theme-color" content="#1f3638">
@@ -80,7 +80,7 @@
   <p class="keys" id="keyboard-hints"><b>WASD</b> or arrows to drive, hold <b>Space</b> or <b>Shift</b> while turning to drift, let go to boost<br>
     <b>V</b> change camera, <b>R</b> back on the road, <b>Esc</b> pause. A gamepad works too.</p>
   <p class="keys" id="gamepad-hints" hidden><b>Left stick</b> steer, <b>RT / A</b> accelerate, <b>LT / B</b> brake, <b>RB / LB / X</b> drift<br>
-    <b>Y</b> back on the road, <b>Right stick click</b> camera, <b>Start</b> pause.</p>
+    <b>Y</b> back on the road, <b>Hold right stick in</b> camera, <b>Start</b> pause.</p>
   <p class="keys" id="touch-hints" hidden></p>
 </section>
 
@@ -332,6 +332,7 @@
     <tr><td>Your driver's own trick</td><td>E</td><td>X</td></tr>
     <tr><td>Back on the road</td><td>R</td><td>Y</td></tr>
     <tr><td>Look behind</td><td>C (hold)</td><td>Left stick click</td></tr>
+    <tr><td>Camera</td><td>V</td><td>Hold right stick in</td></tr>
     <tr><td>Pause</td><td>Esc</td><td>Start</td></tr>
     <tr><td>Pixel look</td><td>P</td><td></td></tr>
   </tbody></table>
@@ -378,7 +379,7 @@
 // Starts the game, and never leaves you with an empty page. Browsers that can't load modules by name (older consoles) or can't
 // reach the three.js download get js/old-browsers.js: the same game in one file. Plain old JavaScript here, so it runs everywhere.
 (function () {
-  var v = '?v=20261223-online', fallback = false;
+  var v = '?v=20261223-cleanse', fallback = false;
   function tell(title, text) {
     var box = document.getElementById('loading');
     box.hidden = false; box.style.background = '#2f2836';

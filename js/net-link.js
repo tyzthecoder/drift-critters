@@ -3,13 +3,14 @@
 // - fast(): where the karts are. A lost one is never sent again: a newer one is on its way already. When the line can't keep
 //   up they are left out instead of piling up, which used to put everybody seconds behind.
 // It also measures the connection: how long there and back, how steady, how much gets lost, and how long it has been silent.
-import { NetClock, newer, PING, PONG } from './net-packets.js?v=20261223-online';
+import { NetClock, newer, PING, PONG } from './net-packets.js?v=20261223-cleanse';
 
 export const LINK = {
   lane: 77,           // number of the fast lane, the same on both sides
   full: 1400,         // bytes still waiting to go out: more than this and the next packet is skipped
   ping: 500,          // milliseconds between two measurements
   slowest: 3.2,       // times fewer packets on a bad line, at most
+  opens: 4000,        // milliseconds the fast lane gets to open. After that everything goes over the other one
 };
 const now = () => performance.now();
 
@@ -52,7 +53,7 @@ export class Link {
       if (lane.bufferedAmount > LINK.full) { this.skipped++; this.slow = Math.min(LINK.slowest, this.slow * 1.15); return false; }
       try { lane.send(bytes); this.lastSent = now(); return true; } catch { return false; }
     }
-    if (lane && lane.readyState !== 'closed') return false; // it opens in a moment
+    if (lane && lane.readyState !== 'closed' && now() - (this.since ??= now()) < LINK.opens) return false; // it opens in a moment
     const waiting = this.conn.dataChannel?.bufferedAmount ?? 0;
     if (waiting > LINK.full) { this.skipped++; this.slow = Math.min(LINK.slowest, this.slow * 1.15); return false; }
     this.lastSent = now();

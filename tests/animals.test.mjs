@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { ANIMALS, Herd, bumpInto, strideOf } from '../js/themes/animals.js?v=20261223-online';
+import { ANIMALS, Herd, bumpInto, strideOf } from '../js/themes/animals.js?v=20261223-cleanse';
 import { Track } from '../js/track.js';
 import { TRACKS } from '../js/tracks.js';
 

@@ -1,12 +1,12 @@
-import { FINAL_SECONDS, RANDOM_MAP, REVEAL_SECONDS, VOTE_SECONDS, voteChoices, voteResult } from './map-vote.js?v=20261223-online';
-import { cleanTracks } from './championship.js?v=20261223-online';
-import { HEAD_BYTES, KART_BYTES, kartBytes, kartIndex, KARTS, kartTime, readKart, writeKart } from './net-packets.js?v=20261223-online';
-import { NetKart } from './net-kart.js?v=20261223-online';
-import { Link, Ticker } from './net-link.js?v=20261223-online';
+import { FINAL_SECONDS, RANDOM_MAP, REVEAL_SECONDS, VOTE_SECONDS, voteChoices, voteResult } from './map-vote.js?v=20261223-cleanse';
+import { cleanTracks } from './championship.js?v=20261223-cleanse';
+import { HEAD_BYTES, KART_BYTES, kartBytes, kartIndex, KARTS, kartTime, readKart, writeKart } from './net-packets.js?v=20261223-cleanse';
+import { NetKart } from './net-kart.js?v=20261223-cleanse';
+import { Link, Ticker } from './net-link.js?v=20261223-cleanse';
 
 // 7: karts in small timed packets, one race clock for everybody, reconnecting and a new host when the old one is gone. 6: new routes on every map, the sea maps and cups with a fixed list of maps.
 // Somebody with an older version has to refresh first.
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
 // Online lobbies: one player hosts and gets a 4-letter code, friends join with it.
 // Browsers talk straight to each other with PeerJS (its free public server only introduces them).
 // Everybody drives their own kart and tells the host where it is; the host drives the bots and passes on every kart exactly
@@ -26,7 +26,8 @@ export const ONLINE = {
   loading: 60000,    // a computer that builds a map can be silent for a while
   worry: 4000,       // milliseconds without a word from the host before we look for it
   heir: 9000,        // and before the next player takes over, when nobody knows whether the host is really gone
-  giveUp: 30000,
+  giveUp: 60000,
+  search: 180000,    // a host that ended up alone keeps looking for the others this long
   catchUp: 3,        // seconds of race that are still caught up with after a hiccup: longer and the rest is skipped
   prefix: 'driftcritters-',
   peerjs: 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/+esm',
@@ -60,7 +61,7 @@ export class Lobby {
 
   async connect() {
     Peer ??= globalThis.window?.peerjs?.Peer; // tests can load it first
-    if (!Peer) { try { ({ Peer } = await import('./vendor/peerjs.js?v=20261223-online')); } catch { ({ Peer } = await import(ONLINE.peerjs)); } }
+    if (!Peer) { try { ({ Peer } = await import('./vendor/peerjs.js?v=20261223-cleanse')); } catch { ({ Peer } = await import(ONLINE.peerjs)); } }
     this.ticker ??= new Ticker(40, () => this.pulse());
     if (!this.leaving) { this.leaving = () => this.close(); globalThis.addEventListener?.('pagehide', this.leaving); }
   }
@@ -188,6 +189,7 @@ export class Lobby {
     else if (this.links.get(link.peer) === link) this.fromGuest(link, m);
     else if (m.type === 'hello') this.hello(link, m);
     else if (m.type === 'claim') this.claimed(link, m);
+    else if (m.type === 'moved' && link.claims && m.to !== this.id) { this.askNext = m.to; link.close(); } // the others have a new host: settle it with that one
   }
   hungUp(link) {
     this.strangers.delete(link);
@@ -201,7 +203,14 @@ export class Lobby {
       if (this.link?.open && !this.recovering && this.link.silent < ONLINE.worry) { link.send({ type: 'moved', to: this.hostId }); setTimeout(() => link.close(), 1500); } else { link.send({ type: 'hold' }); this.waiting.push({ link, m }); }
       return;
     }
-    const known = this.players.find((p) => p.id === link.peer);
+    let known = this.players.find((p) => p.id === link.peer);
+    const seat = known ? null : this.seats?.get(link.peer);
+    if (seat && this.racing && seat.roundId === this.setup?.roundId && m.again && this.players.length < ONLINE.maxPlayers) { // gone so long that they lost their place, but their kart is still in this race
+      this.players.push(known = { ...seat.player, away: true });
+      const racer = this.race?.racers[seat.index];
+      if (racer?.owner === 'bot') { racer.owner = link.peer; racer.human = true; }
+    }
+    this.seats?.delete(link.peer);
     if (!known) {
       if (this.players.length >= ONLINE.maxPlayers || this.racing || this.vote) { link.send({ type: 'full' }); setTimeout(() => link.close(), 500); return; }
       this.players.push({ ...clean(m.me), id: link.peer, protocol:Number.isInteger(m.protocol)?m.protocol:1 });
@@ -234,7 +243,7 @@ export class Lobby {
   fromGuest(link, m) {
     const player = this.players.find((p) => p.id === link.peer);
     if (m.type === 'hello') this.hello(link, m);
-    else if (m.type === 'bye') this.drop(link.peer);
+    else if (m.type === 'bye') this.drop(link.peer, true);
     else if (m.type === 'vote') this.acceptVote(link.peer,m.id,m.choice);
     else if (m.type === 'me') {
       if (player) { const { name, driver, vehicle } = m.me ?? {}; Object.assign(player, clean({ name: name ?? player.name, driver: driver ?? player.driver, vehicle: vehicle ?? player.vehicle })); }
@@ -266,13 +275,15 @@ export class Lobby {
     }
   }
 
-  drop(id) {
+  // bye: they chose to. Somebody who only lost the line can come back to the same kart
+  drop(id, bye = false) {
     if (!this.players.some((p) => p.id === id) || id === this.id) return;
-    const link = this.links.get(id), { name } = this.players.find((p) => p.id === id);
+    const link = this.links.get(id), player = this.players.find((p) => p.id === id), { name } = player;
     this.links.delete(id);
     if (link) link.close();
     this.players = this.players.filter((p) => p.id !== id);
     const racer = this.race?.racers.find((x) => x.owner === id);
+    if (racer && !bye) (this.seats ??= new Map()).set(id, { player, index: this.race.racers.indexOf(racer), roundId: this.setup?.roundId });
     if (racer) { if (racer.remote) this.takeOver(racer); racer.owner = 'bot'; racer.human = false; } // a bot takes over their kart
     this.ready.delete(id);
     this.events.note?.(`${name} left${racer ? '. A computer takes over' : ''}`);
@@ -575,15 +586,16 @@ export class Lobby {
   }
   // the old host may only have been out of reach. When it's back there are two: the one with most players stays
   async claim() {
-    const old = this.oldHost;
-    while (this.isHost && !this.closed && this.oldHost === old && this.players.some((p) => p.id === old && p.away)) {
-      let conn = null;
-      if (!this.peer.disconnected) try { conn = this.peer.connect(old, { serialization: 'json', reliable: true }); } catch { /* later */ }
+    const old = this.oldHost, until = now() + ONLINE.search;
+    this.askNext = null;
+    while (this.isHost && !this.closed && this.oldHost === old && (this.players.some((p) => p.id === old && p.away) || (!this.live && now() < until))) {
+      let conn = null; const who = this.askNext ?? old; this.askNext = null;
+      if (!this.peer.disconnected) try { conn = this.peer.connect(who, { serialization: 'json', reliable: true }); } catch { /* later */ }
       if (conn) {
-        const link = this.wire(conn);
+        const link = this.wire(conn); link.claims = true;
         conn.on('open', () => link.send({ type: 'claim', epoch: this.epoch, live: this.live }));
-        await wait(4000);
-        if (this.links.get(old) !== link) link.close();
+        for (let k = 0; k < 8 && !this.askNext; k++) await wait(500);
+        if (this.links.get(who) !== link) link.close();
       } else await wait(1500);
     }
   }

@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three';
-import { lineAt, racingLine, routeGain } from './racing-line.js?v=20261223-online';
-import { TUNING, wrapAngle } from './car.js?v=20261223-online';
+import { lineAt, racingLine, routeGain } from './racing-line.js?v=20261223-cleanse';
+import { TUNING, wrapAngle } from './car.js?v=20261223-cleanse';
 
 const { clamp } = MathUtils, spot = new Vector3();
 
@@ -41,6 +41,9 @@ export const BOTS = {
   forkFrom: 78,          // metres before a fork they make up their mind...
   forkTo: 9,             // ...and closer than this it is too late
   mouthLane: 0.62,       // how far they move over to the side a route leaves on
+  planksDrop: 0.8,       // a route in the air that starts this much lower than the big road beside it: you fly onto it, so...
+  planksFrom: 14,        // ...no drifting from this many metres before it...
+  planksFor: 40,         // ...until this many metres along it
   crowd: 0.42,           // seconds they think every kart that just went the same way costs them
   crowdFor: 5,           // for so many seconds after it went there
   taste: 0.55,           // seconds that somebody's own likes and dislikes are worth, different for every bot and every fork
@@ -237,6 +240,13 @@ export class Bot {
     this.choose(s);
     const { length } = this.track, shortcut = this.cut;
     if (shortcut) { const past = ((s % length) + length - shortcut.from) % length; this.mayCut = this.inCut || past < 20 || past > length - 80; } // coming up to it, or just in
+    // a route up in the air that leaves where the big road climbs: boosting off that slope you fly well into its first corner, and a
+    // kart that is drifting can't be steered in the air: no drift there
+    let flying = false;
+    if (shortcut && this.useShortcut) {
+      const past = this.track.gap(shortcut.from, s), drop = shortcut.drop ??= shortcut.sample(18).deck ? this.track.main.sample(shortcut.from + 18).y - shortcut.sample(18).y : 0;
+      flying = drop > B.planksDrop && past > -B.planksFrom && past < B.planksFor;
+    }
     // missed the way into the shortcut: forget about it
     const here = this.road(s);
     if (here.ribbon === this.cut && !this.onRibbon(here.ribbon, here.at, car.position)) this.useShortcut = false;
@@ -281,7 +291,7 @@ export class Bot {
     let sharp = 0;
     for (let k = 0; k < 5; k++) sharp += this.curve(s + 4 + k * 5) / 5;
     const side = Math.sign(sharp);
-    if (!this.driftSide && !open && this.time > this.restUntil && car.grounded && car.speed > T.driftMinSpeed + 5 && Math.abs(sharp) > B.driftFrom
+    if (!this.driftSide && !open && !flying && this.time > this.restUntil && car.grounded && car.speed > T.driftMinSpeed + 5 && Math.abs(sharp) > B.driftFrom
         && car.rough < 0.5 && this.turnsEnough(s, side)) {
       if (this.random() < level.drift) {
         this.driftSide = side;

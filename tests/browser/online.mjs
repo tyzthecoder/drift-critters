@@ -24,7 +24,7 @@ const vote = (seats) => all(seats, async (s) => { await onScreen(s, 'vote', 3000
 const drive = (seats) => all(seats, async (s) => { await until(s, () => window.game.lobby()?.going && window.game.race?.time > 0.2, null, 90000); await s.evaluate(() => { const { race } = window.game; race.lapLimit = 1; race.player.autopilot = true; }); });
 const done = (seats) => all(seats, (s) => until(s, () => window.game.race.player.finished !== null, null, 150000));
 const clean = (seats) => { for (const s of seats) assert.deepEqual(s.problems, [], s.name); };
-const agree = async (seats) => { const order = await all(seats, (s) => s.evaluate(() => window.game.race.order.filter((r) => r.human).map((r) => r.name).join())); assert.equal(new Set(order).size, 1, order.join(' | ')); };
+const agree = async (seats) => { const order = await all(seats, (s) => s.evaluate(() => window.game.race.order.filter((r) => r.human).map((r) => `${r.name} ${r.finished?.toFixed(4)}`).join())); assert.equal(new Set(order).size, 1, order.join(' | ')); };
 const jobs = {
   async 'three friends: vote, race, lobby, and straight into the next race'(b) {
     const seats = await gather(b, 3);

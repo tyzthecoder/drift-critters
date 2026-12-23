@@ -207,3 +207,46 @@ run('three races in a row and somebody leaving leave nothing behind', async () =
     bo.lobby.close(); ann.lobby.close(); await t.pass(1); assert.equal(t.net.peers.size, 0, 'nobody is still on the line');
   } finally { t.close(); }
 });
+
+// "For him it said he was in first, for me I was in first, and everyone was frozen in place"
+run('a line so slow that news is almost a second old: nobody stands frozen, and both screens agree about who is first', async () => {
+  const t = await sit(['Ann', 'Bo'], { delay: 30, jitter: 60, loss: 0.02 });
+  try {
+    t.net.delay = 850; await t.pass(8); await t.race(setupFor(t)); await t.pass(8); const f = frozen(t.seats), [ann, bo] = t.seats; let differ = 0, looks = 0, off = [];
+    await t.pass(25, () => {
+      f.look(); looks++; const first = (s, id) => { const r = s.race.racers.find((x) => x.owner === id); return r.progress; };
+      const [a, b] = [ann, bo].map((s) => first(s, ann.lobby.id) - first(s, bo.lobby.id)); off.push(Math.abs(a - b));
+      if (Math.sign(a) !== Math.sign(b) && Math.abs(a - b) > 6) differ++;
+    });
+    assert.ok(f.worst < 1.5, `stood still for ${f.worst} s`); assert.ok(differ / looks < 0.15, // only while one passes the other: that is heard of a second later. It was 100%
+       `they disagree ${(100 * differ / looks).toFixed(0)}% of the time`); assert.ok(part(off, 0.5) < 8, `${part(off, 0.5)} m apart`);
+    assert.ok(t.seats.every((s) => s.race.racers.filter((r) => r.remote).every((r) => !r.net.pretend)), 'you see what they really do, not what a computer would have done');
+  } finally { t.close(); }
+});
+
+run('the race starts and then not a word comes through: computers drive on, nobody stands on the grid for ever', async () => {
+  const t = await sit(['Ann', 'Bo']);
+  try {
+    t.net.loss = 1; await t.race(setupFor(t)); const f = frozen(t.seats); await t.pass(14, () => f.look()); // the messages come through, the karts don't
+    assert.ok(t.seats.every((s) => s.race.time > 9)); assert.ok(f.worst < 2, `stood still for ${f.worst} s`); for (const s of t.seats) for (const r of s.race.racers) assert.ok(r.progress > 60, `${s.name}: ${r.name} is at ${r.progress}`);
+  } finally { t.close(); }
+});
+
+run('two parts of a lobby that lost each other become one again, also when the first host isn\'t host any more', async () => {
+  const t = await sit(['Ann', 'Bo', 'Cy']);
+  try {
+    await t.race(setupFor(t)); await t.pass(3); const [ann, bo, cy] = t.seats, cut = async (s, seconds, rest) => { t.net.cut.add(s.lobby.id); await t.pass(seconds); t.net.cut.delete(s.lobby.id); await t.pass(rest); };
+    await cut(ann, 4, 4); await cut(cy, 8, 4); await cut(cy, 19, 5); await cut(bo, 14, 40);
+    assert.equal(t.seats.filter((s) => s.lobby.isHost).length, 1, t.seats.map((s) => s.name + s.lobby.isHost).join()); assert.equal(new Set(t.seats.map((s) => s.lobby.hostId)).size, 1); assert.ok(t.seats.every((s) => s.left === null && s.lobby.players.length === 3));
+  } finally { t.close(); }
+});
+
+run('gone for longer than your place is kept: you get your own kart back as long as the race goes on, unless you left on purpose', async () => {
+  const t = await sit(['Ann', 'Bo', 'Cy']);
+  try {
+    await t.race(setupFor(t)); await t.pass(3); const [ann, , cy] = t.seats; t.net.cut.add(cy.lobby.id); await t.pass(29);
+    assert.ok(!ann.lobby.players.some((p) => p.id === cy.lobby.id), 'the place was given up'); t.net.cut.clear(); await t.pass(12);
+    assert.equal(cy.left, null); assert.deepEqual(ann.lobby.players.map((p) => p.name).sort(), ['Ann', 'Bo', 'Cy']); const racer = ann.race.racers.find((r) => r.owner === cy.lobby.id); assert.ok(racer?.remote && racer.human);
+    cy.lobby.close(); await t.pass(2); assert.equal(ann.lobby.players.length, 2); assert.equal(ann.lobby.seats?.size ?? 0, 0);
+  } finally { t.close(); }
+});

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { rayDistance } from './ray-grid.js?v=20261223-online';
-import { damp, wrapAngle } from './car.js?v=20261223-online';
+import { rayDistance } from './ray-grid.js?v=20261223-cleanse';
+import { damp, wrapAngle } from './car.js?v=20261223-cleanse';
 
 export const CAMERA = {
   distance: 4.6,      // metres behind the car
@@ -49,8 +49,25 @@ export class ChaseCamera {
   land(power) { this.dipSpeed = -Math.min(14, power) * CAMERA.landDip * 12; } // dips with the springs and comes back up
   punch(power) { this.punchFov = Math.min(14, (this.punchFov ?? 0) + power * CAMERA.fovPunch); }
   reset() { this.fresh = true; }
-
+  // Everything here is smoothed from one picture to the next, so one number that went wrong would never go away again:
+  // the picture zoomed in, or stayed empty until the page was loaded again. Then we start afresh from behind the kart.
+  get sane() {
+    const { position: p, camera: c, eye } = this;
+    return Number.isFinite(p.x + p.y + p.z + eye.x + eye.y + eye.z + this.yaw + this.look + this.back + this.kick + this.rise + this.dip + this.dipSpeed + this.tilt + this.shakePower + this.shakeTime + this.punchFov + this.smoothFov + this.orbit)
+      && c.fov > 15 && c.fov < 150 && eye.distanceToSquared(this.target) < 1e4 && Math.abs(this.dip) < 5;
+  }
   update(car, carPosition, world, dt, orbit = false, options = {}) {
+    if (!(this.camera.aspect > 0.05 && this.camera.aspect < 20)) { this.camera.aspect = 16 / 9; } // a window without a size
+    if (!Number.isFinite(carPosition.x + carPosition.y + carPosition.z + car.heading + car.slip + car.steer + car.speed)) return; // race.js puts the kart back; until then the last picture will do
+    dt = dt > 0 ? Math.min(dt, 0.1) : 0;
+    this.follow(car, carPosition, world, dt, orbit, options);
+    if (this.sane) return;
+    this.healed = (this.healed ?? 0) + 1;
+    this.fresh = true;
+    this.follow(car, carPosition, world, 0, orbit, options);
+  }
+
+  follow(car, carPosition, world, dt, orbit, options) {
     const C = CAMERA;
     const cinematic = options.cinematic && !options.reducedMotion;
     this.orbit = orbit && !options.reducedMotion ? (this.orbit ?? 0) + dt * (cinematic ? 0.17 : 0.35) : 0;
@@ -75,7 +92,8 @@ export class ChaseCamera {
       this.camera.fov = this.smoothFov = Math.max(C.fov, Math.min(toWide(C.minWide), C.maxTall));
       this.punchFov = 0;
       this.back = distance;
-      this.kick = 0;
+      this.kick = this.look = this.rise = this.dip = this.dipSpeed = this.tilt = this.shakePower = this.shakeTime = 0;
+      if (!Number.isFinite(this.orbit)) this.orbit = 0;
       this.fresh = false;
     }
     if (rear !== this.rear) this.yaw = yaw;

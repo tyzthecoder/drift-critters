@@ -1,40 +1,41 @@
-import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261223-online';
-import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261223-online';
+import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261223-cleanse';
+import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261223-cleanse';
 import * as THREE from 'three';
-import { Sound } from './audio.js?v=20261223-online';
-import { MENU_MUSIC } from './music.js?v=20261223-online';
-import { garageViewport, turnStudio } from './garage.js?v=20261223-online';
-import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby, standsStill } from './spectate.js?v=20261223-online';
-import { driftTargets } from './drift-score.js?v=20261223-online';
-import { BOTS } from './bots.js?v=20261223-online';
-import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261223-online';
-import { CAMERA, ChaseCamera } from './camera.js?v=20261223-online';
-import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261223-online';
-import { listen } from './input.js?v=20261223-online';
-import { loadModel } from './models.js?v=20261223-online';
-import { Post } from './post.js?v=20261223-online';
-import { addRace, cupById, freshTable, GOING_KEY, packCup, standings, TROPHIES, unpackCup } from './championship.js?v=20261223-online';
-import { LAPS, Race } from './race.js?v=20261223-online';
-import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261223-online';
-import { PROTOCOL, Lobby } from './online.js?v=20261223-online';
-import { showNet, noteNet } from './net-sign.js?v=20261223-online';
-import { showVote, hideVote } from './vote-screen.js?v=20261223-online';
-import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,driftPoints } from './online-modes.js?v=20261223-online';
-import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261223-online';
-import { forget, keep } from './storage.js?v=20261223-online';
-import { freeScene } from './cleanup.js?v=20261223-online';
-import { ASSIST_LEVELS } from './assist.js?v=20261223-online';
-import { setupMobile } from './mobile.js?v=20261223-online';
-import { Graphics, CHOICES, chip, phoneLevel, cardName as chipName } from './graphics.js?v=20261223-online';
-import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261223-online';
-import { SoftRenderer } from './soft-renderer.js?v=20261223-online';
-import { isConsole } from './input.js?v=20261223-online';
-import { isTouchDevice } from './touch-input.js?v=20261223-online';
-import { Sky, shadowQuality } from './sky.js?v=20261223-online';
-import { sortMaterials } from './builder.js?v=20261223-online';
-import { TRACKS } from './tracks.js?v=20261223-online';
-import { loadTrack } from './track.js?v=20261223-online';
-import * as ui from './ui.js?v=20261223-online';
+import { Sound } from './audio.js?v=20261223-cleanse';
+import { MENU_MUSIC } from './music.js?v=20261223-cleanse';
+import { garageViewport, turnStudio } from './garage.js?v=20261223-cleanse';
+import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby, standsStill } from './spectate.js?v=20261223-cleanse';
+import { driftTargets } from './drift-score.js?v=20261223-cleanse';
+import { BOTS } from './bots.js?v=20261223-cleanse';
+import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261223-cleanse';
+import { CAMERA, ChaseCamera } from './camera.js?v=20261223-cleanse';
+import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261223-cleanse';
+import { listen } from './input.js?v=20261223-cleanse';
+import { loadModel } from './models.js?v=20261223-cleanse';
+import { Post } from './post.js?v=20261223-cleanse';
+import { addRace, cupById, freshTable, GOING_KEY, packCup, standings, TROPHIES, unpackCup } from './championship.js?v=20261223-cleanse';
+import { LAPS, Race } from './race.js?v=20261223-cleanse';
+import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261223-cleanse';
+import { PROTOCOL, Lobby } from './online.js?v=20261223-cleanse';
+import { showNet, noteNet } from './net-sign.js?v=20261223-cleanse';
+import { showVote, hideVote } from './vote-screen.js?v=20261223-cleanse';
+import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,driftPoints } from './online-modes.js?v=20261223-cleanse';
+import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261223-cleanse';
+import { forget, keep } from './storage.js?v=20261223-cleanse';
+import { freeScene } from './cleanup.js?v=20261223-cleanse';
+import { ASSIST_LEVELS } from './assist.js?v=20261223-cleanse';
+import { setupMobile } from './mobile.js?v=20261223-cleanse';
+import { keepPageSize } from './page-zoom.js?v=20261223-cleanse';
+import { Graphics, CHOICES, chip, phoneLevel, cardName as chipName } from './graphics.js?v=20261223-cleanse';
+import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261223-cleanse';
+import { SoftRenderer } from './soft-renderer.js?v=20261223-cleanse';
+import { isConsole } from './input.js?v=20261223-cleanse';
+import { isTouchDevice } from './touch-input.js?v=20261223-cleanse';
+import { Sky, shadowQuality } from './sky.js?v=20261223-cleanse';
+import { sortMaterials } from './builder.js?v=20261223-cleanse';
+import { TRACKS } from './tracks.js?v=20261223-cleanse';
+import { loadTrack } from './track.js?v=20261223-cleanse';
+import * as ui from './ui.js?v=20261223-cleanse';
 
 const STEP = 1 / 60;
 const KART_SIZE = 0.88; // on the track, so there is room to get past each other (the garage shows them full size)
@@ -205,7 +206,7 @@ function copyReport(button) {
   const show = () => { const box = document.getElementById('crash-report'); box.value = text; box.hidden = false; box.select(); };
   if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, show); else show();
 }
-describe(() => ({ version: '20261223-online', track: game?.track.id ?? '-', mode: game?.online ? 'online' : ui.settings.mode, screen: ui.screen() ?? 'racing', seconds: Math.round(performance.now() / 1000), races: racesRun,
+describe(() => ({ version: '20261223-cleanse', track: game?.track.id ?? '-', mode: game?.online ? 'online' : ui.settings.mode, screen: ui.screen() ?? 'racing', seconds: Math.round(performance.now() / 1000), races: racesRun,
   graphics: graphics.level, size: `${canvas.width}x${canvas.height}`, card: cardName(), geometries: renderer.info?.memory?.geometries ?? 0, textures: renderer.info?.memory?.textures ?? 0,
   memory: performance.memory ? `${Math.round(performance.memory.usedJSHeapSize / 1e6)} MB` : '?' }));
 let racesRun = 0;
@@ -1070,7 +1071,7 @@ function showBallot() {
   if (ui.screen() !== 'vote') ui.show('vote');
   const fresh = $('vote-grid').childElementCount === 0 || !document.activeElement?.closest?.('#vote');
   showVote(online, { draw: ui.trackPicture, cast: (id) => online?.castVote(id), modeName: modeName(online.vote.mode ?? online.mode),
-    portrait: (p) => `models/portraits/${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20261223-online` });
+    portrait: (p) => `models/portraits/${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20261223-cleanse` });
   if (fresh) $('vote-grid').firstElementChild?.focus({ preventScroll: true });
 }
 
@@ -1449,6 +1450,9 @@ function goBack() {
 }
 const mobile = setupMobile({ settings: ui.settings, save: ui.saveSettings, readInput, say: ui.message, race: () => (ui.screen() ? null : game?.race.player && game.race),
   pause: () => { if (game?.race.player && !ui.screen()) setPaused(true); }, back: goBack, relayout: () => resize(), online: () => !!game?.online });
+const checkZoom = keepPageSize({ wanted: () => readInput.consoleDevice || (!phone && readInput.controls.mode === 'gamepad'), note: (text) => logCrash('zoom', text) });
+checkZoom();
+addEventListener('gamepadconnected', () => setTimeout(checkZoom, 500));
 mobile.show.most = TUNING.boostCharge.at(-1);
 document.addEventListener('visibilitychange', () => {
   if(document.hidden && replayViewer){replayViewer.playing=false;syncReplayControls();}
@@ -1515,7 +1519,7 @@ const LINGER = 1.6; // seconds that you still watch somebody who has just finish
 const over = (racer) => racer.finished === null || game.race.time > racer.finished + LINGER;
 const looking = new THREE.Frustum(), lookingAt = new THREE.Matrix4(), seen = new THREE.Vector3();
 function frame(now, draw = true) {
-  const dt = Math.min((now - last) / 1000, 0.1);
+  const dt = Math.max(0, Math.min((now - last) / 1000, 0.1)) || 0; // never backwards: a picture can be a little older than the moment loading was done
   if (!busy && game && !testing) {
     if (runningFor < 6 && (runningFor += dt) >= 6) graphics.running(); // it got going without crashing
     else if (runningFor >= 6 && !paused && !document.hidden && !(phone && (ui.screen() || held))) graphics.frame(now - last, busyFor);
@@ -1570,6 +1574,7 @@ function frame(now, draw = true) {
     const shown = race.time - STEP + owed;
     track.advanceHazards(Math.max(0, shown), 0);
     track.update(shown, dt, race.cars);
+    if (chase.healed !== healed) { healed = chase.healed; logCrash('camera', `started afresh, ${healed}`); }
     chase.update(subject.car, subject.view.root.position, track, dt, !race.player || (race.player.finished !== null && ui.screen() !== "spectate"), { lookBack: !ui.screen() && input.lookBack, reducedMotion: ui.settings.reducedMotion, view: ui.settings.cameraView, cinematic: ui.screen() === "title" && !race.player });
     sky.update(camera, subject.view, race.time);
     track.weather?.(camera, sky, race.time, dt);
@@ -1590,7 +1595,7 @@ function frame(now, draw = true) {
   paintPicture(scene, camera, { time: race.time, haze: track.look.haze ?? 0 });
   if (phone) busyFor = performance.now() - began;
 }
-let held = false, busyFor = 0;
+let held = false, busyFor = 0, healed;
 
 // for tweaking in the browser console, for example game.TUNING.driftGrip = 3
 for (const b of document.querySelectorAll('[data-do=nowebgl]')) b.textContent = `No WebGL mode: ${renderer.soft ? 'on' : 'off'}`;

@@ -1,4 +1,4 @@
-import { forget, keep } from './storage.js?v=20261223-online';
+import { forget, keep } from './storage.js?v=20261223-cleanse';
 // Remembers what went wrong, on this device only: nothing is sent anywhere. Settings > Copy crash report puts it on the clipboard,
 // so a friend whose game broke can paste it in a message. No names, scores or anything typed in are kept.
 const STORE = 'drift-critters-crashes', MOST = 25;

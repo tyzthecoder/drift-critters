@@ -4,10 +4,12 @@
 //   see the same distance between you, and bumping into each other works out the same on both screens.
 // - While you only watch it is shown a moment ago (`lag`), when everything is known already: perfectly smooth.
 // - News that differs from what was shown is never jumped to, but slid to.
+// - On a very slow line the news is too old for that. Then it is shown as late as the news is: what its owner really did, and not
+//   what a computer driver would have done from there. The place in the race still counts from where it must be by now.
 // - No news for a while: the kart is driven by a computer driver here until its owner is back. Nobody ever stands frozen.
 import { Quaternion, Vector3 } from 'three';
-import { damp, TRICK_LIST, TUNING, wrapAngle } from './car.js?v=20261223-online';
-import { chargeOf } from './net-packets.js?v=20261223-online';
+import { damp, TRICK_LIST, TUNING, wrapAngle } from './car.js?v=20261223-cleanse';
+import { chargeOf } from './net-packets.js?v=20261223-cleanse';
 
 export const SMOOTH = {
   keep: 16,           // last positions that are remembered
@@ -19,6 +21,8 @@ export const SMOOTH = {
   jump: 9,            // metres too far off to slide: put it there at once
   lagLeast: 0.05, lagMost: 0.45, // seconds behind while watching: as little as the connection allows
   lagChange: 0.12,    // seconds a second, so slow that you don't see the switch
+  lagRace: 3,         // on a line so slow that news is older than `ahead`: at most this far behind while you race too
+  lagHurry: 0.5,      // and this quickly there, before it runs out of news
 };
 const { min, max, abs, hypot, sin, cos, exp, atan2, sign } = Math;
 const clamp = (v, a, b) => max(a, min(b, v));
@@ -43,20 +47,21 @@ export class NetKart {
     if (!read(spot)) return false;
     if (spot.t <= this.latest) { this.outdated = (this.outdated ?? 0) + 1; spot.t = -Infinity; return false; }
     // how old news is when it gets here, and how much that differs: together with the time between two packets the least `lag`
-    const old = clamp(time - spot.t, 0, 1);
+    const old = clamp(time - spot.t, 0, 5);
     this.late = this.count ? this.late + (old - this.late) * 0.08 : old;
     this.wobble = this.wobble + (abs(old - this.late) - this.wobble) * 0.08;
     if (this.count) this.every = this.every === undefined ? 1 / 30 : this.every + (clamp(spot.t - this.latest, 0, 0.3) - this.every) * 0.08;
-    const last = this.last, at = time - this.lag, was = this.shown && !this.pretend && last ? this.sample(at, before) : null;
+    const last = this.last, was = this.shown && !this.pretend && last ? this.sample(time - this.lag, before) : null;
     this.learn(spot, last);
     this.head = (this.head + 1) % SMOOTH.keep; this.count++; this.latest = spot.t;
     const { off, racer: { car } } = this;
     if (this.pretend) { // its owner is back: from wherever the computer had driven it
-      this.pretend = false;
+      if (old > SMOOTH.lagRace) return true; // but not with something from long ago: every packet would start the computer driver all over
+      this.pretend = false; this.lag = max(0, old - SMOOTH.ahead / 2);
       Object.assign(before, { x: car.position.x, y: car.position.y, z: car.position.z, heading: car.heading });
       still(off);
     } else if (!was) return true;
-    this.sample(at, after);
+    this.sample(time - this.lag, after);
     off.x += before.x - after.x; off.y += before.y - after.y; off.z += before.z - after.z;  off.heading = wrapAngle(off.heading + before.heading - after.heading);
     if ((last && last.warps !== spot.warps) || hypot(off.x, off.y, off.z) > SMOOTH.jump + hypot(spot.vx, spot.vz) * 0.15) { still(off); this.jumped = true; }
     return true;
@@ -159,11 +164,12 @@ export class NetKart {
     const { racer, off, track } = this, { car } = racer, S = SMOOTH, time = race.time;
     car.previousPosition.copy(car.position);
     car.previousQuaternion.copy(car.quaternion);
-    if (this.head < 0) return;
-    const goal = watching ? clamp(this.late + this.wobble * 2.5 + (this.every ?? 1 / 30) * 1.15, S.lagLeast, S.lagMost) : 0;
-    this.lag = max(0, this.lag + clamp((goal - this.lag) * 1.5, -S.lagChange, S.lagChange) * dt);
+    if (this.head < 0) { if (time > 0.5) this.act(race, dt); return; } // not one word yet, and the race is on
+    const slow = clamp(this.late + this.wobble - S.ahead * 0.7, 0, S.lagRace);
+    const goal = watching ? clamp(this.late + this.wobble * 2.5 + (this.every ?? 1 / 30) * 1.15, max(S.lagLeast, slow), max(S.lagMost, slow)) : slow;
+    this.lag = max(0, this.lag + clamp((goal - this.lag) * 1.5, -S.lagChange, slow > this.lag ? S.lagHurry : S.lagChange) * dt);
     if (!watching && this.lag < 0.002) this.lag = 0;
-    if (time > 0.5 && !this.last.finished && this.age(time) - this.lag > S.ahead) { this.act(race, dt); return; }
+    if (time > 0.5 && this.age(time) - this.lag > S.ahead) { this.act(race, dt); return; }
     const now = this.sample(time - this.lag), s = now.from;
     const k = exp(-S.settle * dt); off.x *= k; off.z *= k; off.y *= exp(-14 * dt); off.heading *= exp(-S.settleTurn * dt);
     const first = !this.shown;
@@ -177,7 +183,7 @@ export class NetKart {
     car.quaternion.setFromUnitVectors(UP, car.up).multiply(yaw.setFromAxisAngle(UP, car.heading));
     this.dress(s, now, dt, first);
     if (first || this.jumped) { car.previousPosition.copy(car.position); car.previousQuaternion.copy(car.quaternion); this.jumped = false; }
-    racer.progress = now.progress;
+    racer.progress = this.lag > 0 && !watching ? max(now.progress, min(now.progress + hypot(now.vx, now.vz) * this.lag, (racer.laps.length + 1) * track.length - 0.5)) : now.progress;
     if (s.score !== null && s.score !== undefined) racer.netDrift = max(racer.netDrift ?? 0, s.score);
   }
 

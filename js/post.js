@@ -24,8 +24,9 @@ export class Post {
     this.bright = pass({ picture: { value: null }, from: { value: POST.glowFrom } }, `
       uniform sampler2D picture; uniform float from; varying vec2 vUv;
       void main() {
-        vec3 c = min(texture2D(picture, vUv).rgb, vec3(4.0));
-        if (!(c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0)) c = vec3(0.0); // a broken pixel must not spread into a white screen
+        vec3 c = texture2D(picture, vUv).rgb;
+        if (!(c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0)) c = vec3(0.0); // a broken pixel must not spread into a white screen. Before min(): some graphics cards make 4 out of it
+        c = min(c, vec3(4.0));
         float most = max(c.r, max(c.g, c.b));
         gl_FragColor = vec4(c * smoothstep(from, from + 0.6, most), 1.0);
       }`);
@@ -43,7 +44,10 @@ export class Post {
       void main() {
         float band = smoothstep(0.35, 0.55, vUv.y) * (1.0 - smoothstep(0.55, 0.75, vUv.y));
         vec2 at = vUv + vec2(sin(vUv.y * waves + time) * haze * band, 0.0);
-        vec3 c = clamp(texture2D(picture, at).rgb, 0.0, 64.0) + clamp(texture2D(glow, at).rgb, 0.0, 8.0) * glowPower;
+        vec3 c = texture2D(picture, at).rgb, g = texture2D(glow, at).rgb;
+        if (!(c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0)) c = max(vec3(0.0), vec3(c.r >= 0.0 ? c.r : 0.0, c.g >= 0.0 ? c.g : 0.0, c.b >= 0.0 ? c.b : 0.0));
+        if (!(g.r >= 0.0 && g.g >= 0.0 && g.b >= 0.0)) g = vec3(0.0);
+        c = min(c, 64.0) + min(g, 8.0) * glowPower;
         c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, colour);
         c = pow(max(c, 0.0) / 0.35, vec3(contrast)) * 0.35;
         // bright parts roll off softly instead of burning out

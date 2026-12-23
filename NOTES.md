@@ -128,7 +128,7 @@ test.html also runs in Node with a tiny fake `document`.
 - Steering has weight-dependent angular response, acceleration responds to the pedal progressively, and braking/coasting preserve momentum. Surface-specific tyre grip and a short recovery on drift exit improve the transition from slide to grip.
 - Four-speed automatic transmission with shift hysteresis and a small torque dip, engine revs/gear HUD, layered engine harmonics, road/gravel sound, tyre slip noise and mechanical shift feedback.
 - Per-wheel suspension travel, actual lateral/longitudinal acceleration driving body roll and pitch, stable display springs, collision recoil, stronger boost bursts and connected tyre marks. Original vehicle models are unchanged.
-- V / right stick click cycles chase, close chase and bumper views. C / left stick click still looks back. Reduced motion suppresses dynamic camera shake/FOV.
+- V / holding the right stick in (`CAMERA_HOLD` in js/input.js) cycles chase, close chase and bumper views. C / left stick click still looks back. Reduced motion suppresses dynamic camera shake/FOV.
 - Time Trial Records: personal top 10 per track, previous handling's best times and ghosts archived, worldwide top 50 from a separate persistent D1 API. Racing nickname is opt-in; don't enter real names or contact details. Stop publishing or delete the browser's worldwide entries from the records menu. Best time per browser/track; a lost browser secret cannot recover or delete the old worldwide entry.
 - Worldwide times use one-use server-issued tickets, elapsed-time checks, allowed tracks/vehicles/drivers and plausible lap bounds. This is basic anti-abuse, not authoritative replay verification; records from modified clients are not guaranteed legitimate. No account or private information is required. API: https://drift-critters-leaderboard.framedbluebird32.chatgpt.site
 
@@ -297,3 +297,19 @@ test.html also runs in Node with a tiny fake `document`.
 - **Tests**: tests/net.test.mjs plays whole lobbies over a pretend internet and clock (tests/tools/net-table.mjs): delay, loss, interruptions, host changes. Add a test there for every online bug.
 - **Measured** with real browsers and a slowed down local line, old against new. 100 ms ping, 2 players: friends usually 1.95 m off, now 0.08 m; shown 60 ms late, now 0. 200 ms ping: 3.9 m, now 0.16 m. 8 players at 100 ms: 3.3 m, now 0.15 m; the host uploads 951 kbit/s, now 517.
 - **Not tested**: real phones and consoles, real internet between homes, networks that block direct connections (there is no relay server, so those still can't join).
+
+## Bug cleanse (23 December 2026, late night)
+- **js/storage.js**: everything that is remembered goes through `keep` / `readJson`. Storage full: the ghosts are packed (`packFrames`, exactly the same numbers) and it tries again. `keepBig` is for ghosts: never the last 60,000 letters. Damaged text is copied to `<key>-damaged` before anything overwrites it. `salvageGarage` keeps all that makes sense of a garage that doesn't validate.
+- **Two tabs**: a `storage` listener in js/ui.js takes over what the other tab saved.
+- **Loading**: `startRace` while something is loading waits in `queued` (the newest wins), `free()` ends a load and starts it. Never set `busy = false` elsewhere without calling it. `nextPicture()` instead of a bare requestAnimationFrame: a hidden tab never gets one. An online race that nobody wants any more (`unwanted`) is thrown away after loading.
+- **Grand Prix**: `countRace()` counts a finished race once and, after the last one, gives trophy and coins. Called for standings, quit, restart and pagehide.
+- **Online**: `standsStill` in js/spectate.js: 45 s without 15 m = away, nobody waits for that. `doneRound` in js/online.js: the race you've left behind doesn't start again.
+- **Tests**: `node --test tests/*.mjs` (new: storage, away, ramps). In a real browser, after `npm install --no-save three@0.187.0 peerjs@1.5.5 peer esbuild` and with Playwright: `node tests/browser/modes.mjs`, `menus.mjs`, `online.mjs`, `driving.mjs`; a word after it picks the checks with that word. menus.mjs also hammers on random buttons.
+- **Bots on High Planks** (Skyway Works): they fell off nearly every race, because a kart that drifts can't steer in the air. `planksDrop` in js/bots.js: no drifting where you fly onto a route. `race.launch` uses the race's own dice now, so the same seed is the same race.
+- **Same order for everybody**: over the line in the same 1/60 s online, the place on the grid decides.
+- **Frozen karts, both first**: news older than `SMOOTH.ahead` made js/net-kart.js switch to the computer driver, and every packet (30 a second) switched back and started that driver all over, so it never got away from a barrier. Now the kart is shown as late as its news is (`lag`, at most `lagRace`), and its place still counts from where it must be by now. Not one packet yet: the computer drives. tests/net.test.mjs has the slow line.
+- **Two hosts**: a host that ended up alone keeps calling (`claim`, `ONLINE.search`) and follows `moved` to whoever is host now. `seats`: who lost their place without a `bye` gets the same kart back.
+- **Camera**: `ChaseCamera.sane` checks every smoothed number after each picture and starts afresh otherwise; `reset()` clears all of them. `frame()` never goes back in time. `race.heal` does the same for a kart. js/input.js turns nonsense from a controller into 0.
+- **js/page-zoom.js**: a console browser zooms the page with the triggers. Asked not to; when it does all the same, the page is made that much smaller. tests/browser/controller.mjs.
+- **Known**: networks that block direct connections still can't join a lobby.
+

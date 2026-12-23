@@ -1,6 +1,6 @@
 // Everything that makes a phone feel like a console: button layout, tilt steering, fullscreen in landscape, the turn-your-phone screen,
 // the little buzzes, and its page in Settings. On a computer only the first few lines run.
-import { Pacer } from './pacer.js?v=20261223-online';
+import { Pacer } from './pacer.js?v=20261223-cleanse';
 
 export const MOBILE = { steering: 'touch', autoGas: false, touchSize: 100, touchOpacity: 75, touchSense: 50, tiltSense: 50, haptics: true, autoFullscreen: true, saver: true };
 export const option = (settings, key) => settings[key] ?? MOBILE[key];
@@ -138,9 +138,11 @@ export function setupMobile({ settings, save, readInput, say, race, pause, back,
   const turnScreen = () => { try { screen.orientation?.lock?.('landscape').catch(() => {}); } catch { /* not on this phone */ } };
   const leaveFullscreen = () => { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); };
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && wasDriving && !online()) pause(); settle(); });
+  let wanted = false;
   async function stayAwake(on) {
+    wanted = on;
     try {
-      if (on && !awake && !document.hidden) { awake = 'asking'; awake = await navigator.wakeLock?.request('screen') ?? null; awake?.addEventListener?.('release', () => { awake = null; }); }
+      if (on && !awake && !document.hidden) { awake = 'asking'; awake = await navigator.wakeLock?.request('screen') ?? null; awake?.addEventListener?.('release', () => { awake = null; }); if (!wanted) await stayAwake(false); } // the race was over before the phone answered
       else if (!on && awake?.release) { const lock = awake; awake = null; await lock.release(); }
     } catch { awake = null; }
   }
