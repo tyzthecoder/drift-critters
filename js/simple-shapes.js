@@ -20,7 +20,7 @@ function pixels(image) {
 export function paint(geometry, material, tris) {
   const { color, uv } = geometry.attributes, n = tris.length / 3, out = new Float32Array(n * 3).fill(1);
   const own = material.map?.userData, mean = own?.mean; // painted in code: its pixels are at hand, and a repeating pattern is one average colour
-  const map = own?.pixels ? (mean ? null : own.pixels) : material.map?.image && !material.map.isDataTexture && uv ? pixels(material.map.image) : null, turned = material.map?.flipY;
+  const map = mean ? null : own?.pixels ? own.pixels : material.map?.image && !material.map.isDataTexture && uv ? pixels(material.map.image) : null, turned = material.map?.flipY;
   for (let t = 0; t < n; t++) {
     const a = tris[t * 3], b = tris[t * 3 + 1], c = tris[t * 3 + 2];
     if (color && material.vertexColors) {

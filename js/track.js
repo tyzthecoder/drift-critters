@@ -1315,6 +1315,7 @@ export class Track extends World {
 
   dispose() {
     this.waves?.material.dispose();
+    for (const texture of this.own ?? []) texture.dispose(); // made for this race only
     this.group.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
       else if (o.isMesh) o.geometry.dispose();

@@ -43,7 +43,7 @@ export const MOONLIGHT = {
   ],
   routes: [
     // the castle's outer courtyard, through its gatehouse and round the well
-    { name: 'Castle Courtyard', style: 'bailey', hard: 2, width: 9.5, paved: true, pads: [0.3, 0.7],
+    { name: 'Castle Courtyard', style: 'bailey', hard: 2, width: 9.5, paved: true, pads: [0.26, 0.5, 0.78],
       points: [[88.5, -33], [98, -24, 0.1], [110, -16, 0.3], [119, -5, 0.6], [119.5, 9, 0.8], [115.5, 22, 0.8], [118, 35, 0.6], [115.5, 48, 0.4], [107, 58, 0.2], [96.5, 66]] },
     // through the camp where the knights sit round their fires
     { name: "Knights' Rest", style: 'rest', hard: 2, width: 9.5, paved: true, pads: [0.5],

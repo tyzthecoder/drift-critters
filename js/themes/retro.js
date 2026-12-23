@@ -77,6 +77,10 @@ const PAINTINGS = {
     const big = cloud(x, y, 4, 160), fine = cloud(x, y, 20, 161), bare = smoothstep(cloud(x, y, 5, 162), 0.6, 0.68), row = noise(x * 6, y * 32, 32, 7);
     return [...blend(ramp(PALETTE.plaster, 0.15 + big * 0.6 + (fine - 0.5) * 0.6), ramp(PALETTE.timber, 0.4 + row * 0.6), bare * 0.75), 255];
   },
+  water(x, y) { // black water with long torn glints
+    const a = cloud(x, y, 4, 170), wave = noise(x * 6 + a * 2, y * 26 + a * 5, 78, 11), glint = smoothstep(wave, 0.74, 0.92) * smoothstep(a, 0.4, 0.62);
+    return [...ramp([rgb('#141c5c'), rgb('#22348a'), rgb('#3a52b4'), rgb('#b9c6ff')], 0.08 + a * 0.4 + (wave - 0.5) * 0.18 + glint * 0.55), 255];
+  },
   ground(x, y) { // short grass, moss and fallen leaves
     const big = cloud(x, y, 4, 80), fine = cloud(x, y, 32, 81, 2), blade = noise(x * 64, y * 21, 64, 6);
     let c = ramp(PALETTE.grass, 0.1 + big * 0.55 + (fine - 0.5) * 0.7 + (blade - 0.5) * 0.35);
@@ -87,7 +91,7 @@ const PAINTINGS = {
   },
   rock(x, y) { // layers and cracks
     const wave = cloud(x, y, 5, 101), layer = cloud(x, y + wave * 0.12, 7, 102), crack = Math.abs(cloud(x, y, 6, 103, 3) - 0.5), moss = smoothstep(cloud(x, y, 4, 104), 0.56, 0.72);
-    const c = ramp(PALETTE.rock, 0.05 + layer * 0.7 + (wave - 0.5) * 0.6).map((q) => q * (crack < 0.02 ? 0.55 : 1));
+    const c = ramp(PALETTE.rock, 0.05 + layer * 0.7 + (wave - 0.5) * 0.6).map((q) => q * (0.72 + 0.28 * smoothstep(crack, 0.004, 0.03)));
     return [...blend(c, ramp(PALETTE.grass, 0.3 + layer * 0.5), moss * 0.6), 255];
   },
   // two halves: fir branches with see-through gaps on the left, bark on the right
@@ -326,7 +330,7 @@ export class Mason {
     const near = new Map(), cell = 16, out = [], key = (x, z) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
     for (const l of lights) for (let x = l.x - l.reach; x < l.x + l.reach + cell; x += cell) for (let z = l.z - l.reach; z < l.z + l.reach + cell; z += cell) { const k = key(x, z); if (!near.has(k)) near.set(k, []); if (!near.get(k).includes(l)) near.get(k).push(l); }
     for (const [name, { p, uv, c }] of this.piles) {
-      const cells = new Map(), glow = name === 'glow' || name === 'windows', material = name === 'windows' ? WINDOWS() : retro(name);
+      const cells = new Map(), glow = name === 'glow' || name === 'windows', body = glow ? null : answer(name.replace(' wet', '')), material = name === 'windows' ? WINDOWS() : retro(name);
       for (let i = 0; i < p.length; i += 9) {
         const k = square ? `${Math.floor((p[i] + p[i + 3] + p[i + 6]) / 3 / square)},${Math.floor((p[i + 2] + p[i + 5] + p[i + 8]) / 3 / square)}` : '';
         if (!cells.has(k)) cells.set(k, []);
@@ -340,7 +344,7 @@ export class Mason {
           if (glow || !lights.length) return;
           const ax = P[n * 9 + 3] - P[n * 9], ay = P[n * 9 + 4] - P[n * 9 + 1], az = P[n * 9 + 5] - P[n * 9 + 2], bx = P[n * 9 + 6] - P[n * 9], by = P[n * 9 + 7] - P[n * 9 + 1], bz = P[n * 9 + 8] - P[n * 9 + 2];
           let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const size = Math.hypot(nx, ny, nz) || 1; nx /= size; ny /= size; nz /= size;
-          for (let q = n * 9; q < n * 9 + 9; q += 3) shine(near.get(key(P[q], P[q + 2])), P, C, q, nx, ny, nz, name === 'flora');
+          for (let q = n * 9; q < n * 9 + 9; q += 3) shine(near.get(key(P[q], P[q + 2])), P, C, q, nx, ny, nz, name === 'flora', body);
         });
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('color', new THREE.BufferAttribute(C, 3));
@@ -359,8 +363,14 @@ export class Mason {
     return g;
   }
 }
+// Green grass has next to no red in it, so multiplied by firelight it would stay green. This is how much more of each colour it takes
+// for a painted surface to look lit by a fire
+function answer(name) {
+  const mean = name === 'flora' ? [0.05, 0.13, 0.12] : picture(name).map.userData.mean; if (!mean) return null;
+  const all = (mean[0] + mean[1] + mean[2]) / 3; return mean.map((c) => clamp(all / c, 0.7, 3.2));
+}
 // firelight on one corner: brighter and warmer the closer it is, and only on faces that look at the fire
-function shine(lights, P, C, q, nx, ny, nz, soft) {
+function shine(lights, P, C, q, nx, ny, nz, soft, body) {
   if (!lights) return;
   let r = 0, g = 0, b = 0;
   for (const l of lights) {
@@ -369,6 +379,7 @@ function shine(lights, P, C, q, nx, ny, nz, soft) {
     const facing = soft ? 0.7 : Math.max(0.12, (dx * nx + dy * ny + dz * nz) / (far + 0.01) * 0.75 + 0.25), k = (1 - far / l.reach) ** 2 * facing * l.power, tone = l.color ?? RETRO.warm;
     r += k * tone[0]; g += k * tone[1]; b += k * tone[2];
   }
+  if (body) { r *= body[0]; g *= body[1]; b *= body[2]; }
   C[q] *= 1 + r; C[q + 1] *= 1 + g; C[q + 2] *= 1 + b;
 }
 export { hash, noise, cloud, shine, tileAt };

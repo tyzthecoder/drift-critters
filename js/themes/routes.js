@@ -86,6 +86,7 @@ const SANDSTONE = ['#e2be82', '#d3ad72'], MARBLE = ['#d6e4dc', '#b9cfca'], TOMB 
 const CORALS = ['#ff7f8e', '#ffb05c', '#b98cf0', '#f57fc0', '#5fd0c0', '#ffd35e'], DEEP = ['#5ff2ff', '#8f7bff', '#ff6fd0', '#7dffb0'];
 
 export const STYLES = {
+  bailey: { own: true }, rest: { own: true }, // Moonlight Tavern builds its own sights beside its routes, see moonlight.js
   woods: { gate: '#8f6748', things: [logs, stump, lantern('#ffcf7a'), signpost, bush(['#d68a43', '#c4583f', '#c9a23a'])], landmark: (d) => { // a sawmill with a big blade
     d.box(-2.4, 2.4, 0, 2.6, -1.8, 1.8, '#a87b57', 0.05); for (let k = 0; k < 9; k++) d.box(-2.45 + k * 0.55, -2.37 + k * 0.55, 0, 2.6, -1.85, 1.85, '#8f6748', 0); for (const s of [-1, 1]) d.solid.quad(v(-2.8, 2.5, s * 2.2), v(2.8, 2.5, s * 2.2), v(2.8, 4, 0), v(-2.8, 4, 0), s > 0 ? '#b5553f' : '#a04a37'); d.box(-0.8, 0.8, 0, 1.9, 1.8, 1.9, '#5f4433'); S.wheel(d.solid, 3.1, 1.2, 0.4, 1.1, 0.08, { tyre: '#c9d3dc', rim: '#a5aebb' }); d.box(2.5, 3.9, 0, 0.8, -1.4, 1.6, plank); } },
   farm: { gate: '#d66a60', things: [scarecrow, crates, bush(['#7aa26b', '#8fb87a'], '#e2435a'), signpost, logs], landmark: (d) => { // a red barn
@@ -134,7 +135,7 @@ export function buildRouteSights(track) {
   const probe = v(0, 0, 0), standing = (x, y, z, r) => { probe.set(x, y + 0.6, z); return !!track.pushOut(probe, r); };
   for (const cut of track.cuts) {
     const style = STYLES[cut.plan.style];
-    if (!style) continue;
+    if (!style || style.own) continue;
     // ---- the landmark: on the inside of the biggest bend that has room for it
     const bends = [];
     for (let s = 14; s < cut.length - 14; s += 4) for (const out of [cut.half + ROUTES.landmarkRoom + 1, cut.half + ROUTES.landmarkRoom + 5]) {
