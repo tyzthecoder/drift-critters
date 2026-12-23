@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { Builder, COLORED, onMap, seeded } from '../builder.js?v=20261223-cleanse';
-import * as S from '../shapes.js?v=20261223-cleanse';
-import { CAUSTICS } from '../shading.js?v=20261223-cleanse';
-import { kitOf as kitFrom, STYLES } from './routes.js?v=20261223-cleanse';
+import { Builder, COLORED, onMap, seeded } from '../builder.js?v=20261224-moonlight';
+import * as S from '../shapes.js?v=20261224-moonlight';
+import { CAUSTICS } from '../shading.js?v=20261224-moonlight';
+import { kitOf as kitFrom, STYLES } from './routes.js?v=20261224-moonlight';
 
 const kitOf = (solid, glow, random, look, colors) => Object.assign(kitFrom(solid, glow, random, look), colors && { colors }); // the box of bricks the routes use
 

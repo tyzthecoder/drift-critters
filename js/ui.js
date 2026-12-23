@@ -1,20 +1,20 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { TUNING } from './car.js?v=20261223-cleanse';
-import { TIER_COLORS } from './effects.js?v=20261223-cleanse';
-import { LAPS, POINTS } from './race.js?v=20261223-cleanse';
-import { driftOrder,driftPoints,roundStandings } from './online-modes.js?v=20261223-cleanse';
-import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261223-cleanse';
-import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261223-cleanse';
-import { defaultAssist } from './assist.js?v=20261223-cleanse';
-import { CUSTOM, addRace, freshTable, standings, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20261223-cleanse';
-import { keep, keepBig, packGhost, peek, readJson, unpackGhost } from './storage.js?v=20261223-cleanse';
-import { trophyArt } from './cup-art.js?v=20261223-cleanse';
-import * as cupScreen from './cup-screen.js?v=20261223-cleanse';
-import { CUPS, TRACKS } from './tracks.js?v=20261223-cleanse';
-import * as worldTrials from './world-trials.js?v=20261223-cleanse';
-import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261223-cleanse';
-import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261223-cleanse';
-import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261223-cleanse';
+import { TUNING } from './car.js?v=20261224-moonlight';
+import { TIER_COLORS } from './effects.js?v=20261224-moonlight';
+import { LAPS, POINTS } from './race.js?v=20261224-moonlight';
+import { driftOrder,driftPoints,roundStandings } from './online-modes.js?v=20261224-moonlight';
+import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261224-moonlight';
+import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261224-moonlight';
+import { defaultAssist } from './assist.js?v=20261224-moonlight';
+import { CUSTOM, addRace, freshTable, standings, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20261224-moonlight';
+import { keep, keepBig, packGhost, peek, readJson, unpackGhost } from './storage.js?v=20261224-moonlight';
+import { trophyArt } from './cup-art.js?v=20261224-moonlight';
+import * as cupScreen from './cup-screen.js?v=20261224-moonlight';
+import { CUPS, TRACKS, nowCalled } from './tracks.js?v=20261224-moonlight';
+import * as worldTrials from './world-trials.js?v=20261224-moonlight';
+import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261224-moonlight';
+import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261224-moonlight';
+import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261224-moonlight';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -35,6 +35,7 @@ const storedBefore = peek('drift-critters-settings') !== null;
 export const settings = read('settings', { pixels: true, pixelSize: 2, shadowQuality: 'high', sound: true, music: true, driver: 'cat', vehicle: 'kart', track: 'lakeside', level: 'normal', mode: 'single', cup: 'city' });
 // The game used to start with chunky pixels. From the graphics update on it is smooth unless you switch pixels on yourself.
 if (settings.newcomer === undefined) settings.newcomer = !storedBefore && !(read('career-v1', {}).finishes > 0); // first time here?
+settings.track = nowCalled(settings.track); // picked before a new map took its place
 if (settings.look !== 2) Object.assign(settings, { look: 2, pixels: false, fancy: true });
 // how many rows of pixels the game is drawn with when the pixel look is on
 export const PIXEL_SIZES = [{ name: 'chunky', lines: 240 }, { name: 'medium', lines: 320 }, { name: 'fine', lines: 440 }];
@@ -161,7 +162,7 @@ export function awardCup(cup, place, level) {
 export function refreshCareer() {
   const tracks = Object.values(career.tracks);
   const total = MILESTONES.filter(m => unlocked(career, m.id)).length;
-  $('career-subtitle').textContent = `${total}/${MILESTONES.length} paint jobs unlocked · ${tracks.filter(t => t.finishes > 0).length}/${TRACKS.length} tracks explored`;
+  $('career-subtitle').textContent = `${total}/${MILESTONES.length} paint jobs unlocked · ${TRACKS.filter(t => career.tracks[t.id]?.finishes > 0).length}/${TRACKS.length} tracks explored`;
   const stats = [['Events', career.finishes], ['Wins', career.wins], ['Podiums', career.podiums], ['Clean finishes', career.clean],
     ['Drift boosts', career.driftBoosts], ['Tricks landed', career.tricks], ['Distance', `${(career.distance / 1000).toFixed(1)} km`], ['Drift medals', tracks.filter(t => t.medal > 0).length]];
   $('career-stats').replaceChildren(...stats.map(([label, value]) => {
@@ -640,7 +641,7 @@ export function buildMenus(onDo, onChoice) {
   const next = () => onDo('next');
   const portrait = (b, d) => {
     const image = document.createElement('img');
-    image.src = `models/portraits/${d.id}.webp?v=20261223-cleanse`;
+    image.src = `models/portraits/${d.id}.webp?v=20261224-moonlight`;
     image.alt = ''; image.draggable = false; image.decoding = 'async';
     b.append(image, make('span', 'driver-name', d.name), make('small', 'driver-price'));
   };

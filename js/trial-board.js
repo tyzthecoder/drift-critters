@@ -1,6 +1,6 @@
 // Personal Time Trial rankings. Kept separate by physics revision so slower or faster
 // handling changes never silently invalidate a previous best or ghost.
-import { keep, readJson } from './storage.js?v=20261223-cleanse';
+import { keep, readJson } from './storage.js?v=20261224-moonlight';
 export const TRIAL_BOARD_KEY = 'drift-critters-trial-board-v5';
 const LIMIT = 10;
 const id = s => typeof s === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(s);

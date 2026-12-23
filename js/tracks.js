@@ -1,5 +1,5 @@
-import { MOONLIGHT } from './moonlight-track.js?v=20261223-cleanse';
-import { OCEAN_TRACKS } from './ocean-tracks.js?v=20261223-cleanse';
+import { MOONLIGHT } from './moonlight-track.js?v=20261224-moonlight';
+import { OCEAN_TRACKS } from './ocean-tracks.js?v=20261224-moonlight';
 
 // Every track. Positions are [right, up] in metres as you look at the minimap; road points add a height.
 // The first road point is the start line. Sides: 1 = left of the road when driving, -1 = right.
@@ -644,6 +644,11 @@ const SAKURA_SLIDE = {
 TRACKS.push(SAKURA_SLIDE);
 
 TRACKS.push(...OCEAN_TRACKS);
+
+// Maps that made way for another one. Everything won on them stays in the save under the old name and never counts for the new road;
+// choices (the map you had picked, a half-finished cup) move on to the new one.
+export const RETIRED = { graveyard: 'moonlight' };
+export const nowCalled = (id) => (Object.hasOwn(RETIRED, id) ? RETIRED[id] : id);
 
 // Grand Prix cups: four races each, run in this order, the cup's big track last. Every racing map is in one of them.
 // color, deep and light are the cup's own colours, its picture is drawn in cup-art.js.

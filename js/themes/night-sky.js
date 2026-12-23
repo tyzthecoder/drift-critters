@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Builder, seeded } from '../builder.js?v=20261223-cleanse';
+import { Builder, seeded } from '../builder.js?v=20261224-moonlight';
 
 // The painted night of Moonlight Tavern: a sky full of torn violet cloud, a moon with an old stone face, stars, falling stars,
 // castles on the horizon and, now and then, a dragon in front of the moon. The two pictures come from tools/paint-moonlight-sky.py.
@@ -15,7 +15,7 @@ const v = (x, y, z) => new THREE.Vector3(x, y, z), far = { fog: false, depthWrit
 const pictures = new Map();
 const picture = (url, done) => { // kept for the next race; without it there's still the plain sky behind
   if (typeof Image === 'undefined') return;
-  if (!pictures.has(url)) pictures.set(url, new THREE.TextureLoader().loadAsync(new URL(`../../${url}`, import.meta.url).href).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }).catch(() => null));
+  if (!pictures.has(url)) pictures.set(url, new THREE.TextureLoader().loadAsync(url).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }).catch(() => null));
   pictures.get(url).then((t) => t && done(t));
 };
 const soft = (n, draw) => { const p = new Uint8Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) p.set([255, 255, 255, clamp(Math.round(draw((i + 0.5) / n, (j + 0.5) / n) * 255), 0, 255)], (j * n + i) * 4); const t = new THREE.DataTexture(p, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };

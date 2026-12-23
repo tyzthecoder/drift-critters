@@ -1,14 +1,14 @@
 // Portable local progress. Never copy the worldwide profile secret, online nickname or arbitrary keys.
-import { TRACKS, CUPS } from './tracks.js?v=20261223-cleanse';
-import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261223-cleanse';
-import { freshCareer, loadCareer } from './career.js?v=20261223-cleanse';
-import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261223-cleanse';
-import { CUSTOM, cleanTracks, loadHistory, mergeHistory, validateHistory } from './championship.js?v=20261223-cleanse';
-import { keep, readJson } from './storage.js?v=20261223-cleanse';
-import { loadTrialBoard, rankTrial } from './trial-board.js?v=20261223-cleanse';
+import { TRACKS, CUPS, RETIRED, nowCalled } from './tracks.js?v=20261224-moonlight';
+import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261224-moonlight';
+import { freshCareer, loadCareer } from './career.js?v=20261224-moonlight';
+import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261224-moonlight';
+import { CUSTOM, cleanTracks, loadHistory, mergeHistory, validateHistory } from './championship.js?v=20261224-moonlight';
+import { keep, readJson } from './storage.js?v=20261224-moonlight';
+import { loadTrialBoard, rankTrial } from './trial-board.js?v=20261224-moonlight';
 
 const PREFIX = 'drift-critters-';
-const tracks = TRACKS.map(t => t.id), cups = [...CUPS.map(c => c.id), CUSTOM];
+const tracks = [...TRACKS.map(t => t.id), ...Object.keys(RETIRED)], cups = [...CUPS.map(c => c.id), CUSTOM];
 const drivers = DRIVERS.map(d => d.id), rides = VEHICLES.map(v => v.id);
 const levels = DIFFICULTIES.map(d => d.id);
 const timing = ['best-laps','best-races','best-sprints','best-laps-v2','best-races-v2','best-sprints-v2','best-trials','best-trials-v2','best-trials-v3','best-trials-v4','best-trials-v5'];
@@ -50,7 +50,7 @@ function validate(data, strict = true) {
     else if (k === 'cups-v1') { result[k] = validateHistory(v, strict); }
     else if (k === 'settings') {
       for (const [name, check] of Object.entries(preference)) if (Object.hasOwn(v,name)) {
-        if (check(v[name])) out[name] = v[name]; else wrong();
+        if (check(v[name])) out[name] = name === 'track' ? nowCalled(v[name]) : name === 'customCup' ? cleanTracks(v[name]) : v[name]; else wrong();
       }
     } else if (k === 'career-v1') {
       const profile = freshCareer();

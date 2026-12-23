@@ -1,6 +1,6 @@
-import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261223-cleanse';
-import { TouchDrive } from './touch-drive.js?v=20261223-cleanse';
-import { Tilt } from './tilt.js?v=20261223-cleanse';
+import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261224-moonlight';
+import { TouchDrive } from './touch-drive.js?v=20261224-moonlight';
+import { Tilt } from './tilt.js?v=20261224-moonlight';
 const KEYS = {
   up: ['KeyW', 'ArrowUp'],
   down: ['KeyS', 'ArrowDown'],

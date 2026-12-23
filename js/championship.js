@@ -1,7 +1,7 @@
 // Grand Prix rules, without any screens: which maps, the points table between races, trophies, and what you have won so far.
 // Used by the single player championship (main.js) and by the online one (online-modes.js).
-import { CUPS, TRACKS } from './tracks.js?v=20261223-cleanse';
-import { keep, readJson } from './storage.js?v=20261223-cleanse';
+import { CUPS, TRACKS, nowCalled } from './tracks.js?v=20261224-moonlight';
+import { keep, readJson } from './storage.js?v=20261224-moonlight';
 
 export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1]; // per finishing place
 export const CUSTOM = 'custom';
@@ -14,7 +14,7 @@ export const TROPHIES = [
 export const trophyOf = (place) => TROPHIES[place - 1] ?? null;
 
 const known = (id) => TRACKS.some((t) => t.id === id);
-export const cleanTracks = (ids) => (Array.isArray(ids) ? [...new Set(ids.filter(known))].slice(0, CUSTOM_RACES.most) : []);
+export const cleanTracks = (ids) => (Array.isArray(ids) ? [...new Set(ids.map(nowCalled).filter(known))].slice(0, CUSTOM_RACES.most) : []);
 // the player's own cup looks like any other one
 export function customCup(ids) {
   const tracks = cleanTracks(ids);
@@ -117,7 +117,7 @@ export function unpackCup(text, { drivers, vehicles, levels }) {
   try {
     const v = JSON.parse(text), level = levels.find((l) => l.id === v.level), cup = v.cup === CUSTOM ? customCup(v.tracks) : CUPS.find((c) => c.id === v.cup);
     if (!cup || !level || !Array.isArray(v.entries) || v.entries.length < 2 || v.entries.length > 8 || !whole(v.index, 1, cup.tracks.length - 1)) return null;
-    if (JSON.stringify(cup.tracks) !== JSON.stringify(v.tracks)) return null; // the cup has other maps now
+    if (!Array.isArray(v.tracks) || JSON.stringify(cup.tracks) !== JSON.stringify(v.tracks.map(nowCalled))) return null; // the cup has other maps now
     const entries = v.entries.map((e) => ({ name: String(e.name).slice(0, 20), ride: String(e.ride).slice(0, 30), driver: drivers.find((d) => d.id === e.driver), vehicle: vehicles.find((x) => x.id === e.vehicle), paint: e.paint ?? {}, player: e.player || undefined, stats: e.stats }));
     if (entries.some((e) => !e.driver || !e.vehicle || !e.stats || Object.values(e.stats).some((n) => !(n > 0.3 && n < 4))) || entries.filter((e) => e.player).length !== 1) return null;
     const table = freshTable();

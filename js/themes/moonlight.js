@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { onMap, seeded } from '../builder.js?v=20261223-cleanse';
-import { rampLift } from '../track.js?v=20261223-cleanse';
-import { Mason, cloud, retro } from './retro.js?v=20261223-cleanse';
-import { liven } from './moonlight-life.js?v=20261223-cleanse';
+import { onMap, seeded } from '../builder.js?v=20261224-moonlight';
+import { rampLift } from '../track.js?v=20261224-moonlight';
+import { Mason, cloud, retro } from './retro.js?v=20261224-moonlight';
+import { liven } from './moonlight-life.js?v=20261224-moonlight';
 
 // Moonlight Tavern: an old inn, a haunted forest, a royal citadel, a bridge under the moon and the ruins of something older.
 // The track (js/track.js) makes the driving: road, walls and piers. Because of plan.ownLook this file draws all of it.
@@ -552,6 +552,12 @@ function woods(M) {
   for (let k = 0, tries = 0; k < 24 && tries < 900; tries++) { const s = random() * main.length, side = random() < 0.5 ? 1 : -1, p = main.point(s, side * (e + 3 + random() * 4)); if (main.sample(s).deck || main.sample(s).tunnel || thick(p.x, p.z) < 1 || !free(p.x, p.z, 2.4, 1) || !dry(p.x, p.z)) continue; shrooms(M, p.x, track.groundHeight(p.x, p.z), p.z, 6); take(p.x, p.z, 1); k++; }
 }
 function shrooms(M, x, y, z, n) {
-  const { m, random } = M; for (let k = 0; k < n; k++) { const a = k * 2.4, d = 0.18 + k * 0.13, h = 0.25 + random() * 0.6, r = h * (0.5 + random() * 0.25), px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d; m.hue('#8fd8d0', 0.75).round(px, pz, [[0.05, y - 0.1], [0.04, y + h]], 'glow', { sides: 5, cap: false }).hue('#2fd6c0', 0.95).round(px, pz, [[r, y + h - 0.04], [r * 0.75, y + h + r * 0.4], [0.01, y + h + r * 0.62]], 'glow', { sides: 7 }).hue('#d8fff4', 1.2).round(px, pz, [[0.02, y + h - 0.05], [r * 0.96, y + h - 0.045]], 'glow', { sides: 7, cap: false }).color(); }
+  const { m, random } = M; for (let k = 0; k < n; k++) { const a = k * 2.4, d = 0.18 + k * 0.13, h = 0.25 + random() * 0.6, r = h * (0.5 + random() * 0.25), px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d; m.hue('#6fb5b0', 0.5).round(px, pz, [[0.06, y - 0.1], [0.035, y + h * 0.6], [0.05, y + h]], 'glow', { sides: 6, cap: false })
+      // the cap in four bands, darkest at the rim, light only from the gills underneath
+      .hue('#0f5a58', 0.8).round(px, pz, [[r, y + h - 0.05], [r * 0.97, y + h + r * 0.14]], 'glow', { sides: 9, cap: false }).hue('#137a74', 0.85).round(px, pz, [[r * 0.97, y + h + r * 0.14], [r * 0.78, y + h + r * 0.38]], 'glow', { sides: 9, cap: false })
+      .hue('#1b978b', 0.85).round(px, pz, [[r * 0.78, y + h + r * 0.38], [r * 0.42, y + h + r * 0.57]], 'glow', { sides: 9, cap: false }).hue('#2cb5a4', 0.85).round(px, pz, [[r * 0.42, y + h + r * 0.57], [0.01, y + h + r * 0.64]], 'glow', { sides: 9 })
+      .hue('#a8ffe9', 1.15).round(px, pz, [[0.03, y + h - 0.09], [r * 0.94, y + h - 0.045]], 'glow', { sides: 9, cap: false });
+    if (r > 0.2) for (let q = 0; q < 5; q++) { const b = q * 2.4 + k, o = r * (0.3 + (q % 3) * 0.2); m.hue('#9ff0df', 0.9).lump(px + Math.sin(b) * o, y + h + r * (0.6 - (o / r) ** 2 * 0.5), pz + Math.cos(b) * o, [r * 0.1, r * 0.05, r * 0.1], 'glow', { sides: 5, rings: 3, rough: 0 }); }
+    m.color(); }
   M.lights.push({ x, y: y + 0.9, z, reach: 5.5, power: 1.5, color: TEAL }); M.glows.push(Object.assign(v(x, y + 0.5, z), { color: '#2fd6c0', size: 0.5 }));
 }
