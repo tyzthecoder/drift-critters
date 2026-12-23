@@ -1019,6 +1019,7 @@ export class Track extends World {
         for (const [next, end, on] of [[i - 1, a, -1], [i + 1, b, 1]]) {
           if (drawn.has((next + main.segments) % main.segments)) continue;
           const along = b.clone().sub(a).setY(0).normalize().multiplyScalar(on * 0.45), p = end.clone().addScaledVector(thick, 0.5).add(along), y = Math.max(this.groundHeight(p.x, p.z), end.y - 0.2) - 0.03;
+          if (this.ribbons.some((r) => r !== main && r.samples.some((q) => Math.abs(q.y - p.y) < 3 && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < (r.edge + 3) ** 2))) continue; // not in the mouth of a shortcut
           for (let k = 0; k < 3; k++) S.lathe(build, [[0.44, k * 0.3 + 0.3], [0.54, k * 0.3 + 0.21], [0.54, k * 0.3 + 0.09], [0.44, k * 0.3]], k === 1 ? '#e8e2d6' : '#35323c', { sides: 9, at: new THREE.Vector3(p.x, y, p.z) });
           this.addPost(p.x, p.z, 0.4, y + 2.4, y - 1);
         }

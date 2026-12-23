@@ -62,7 +62,7 @@ const AUTUMN = {
     [68, 122, 14.5], [24, 118, 14], [-20, 104, 11], [-62, 92, 8], [-96, 66, 5.5], [-102, 24, 4], [-78, -6, 4], [-42, -2, 5.5],
     [-12, 22, 8], [16, 34, 9], [36, 16, 8.5], [26, -10, 7], [-8, -26, 5], [-50, -40, 2.5], [-84, -50, 1], [-100, -78, 0], [-76, -102, 0],
   ],
-  shortcut: { pads: [0.12, 0.6], width: 5.5, points: [[82, 40], [72, 62, 0.8], [66, 88, 0.6], [58, 121]] },
+  shortcut: { pads: [0.1, 0.38, 0.7], width: 5.5, points: [[82, 40], [72, 62, 0.8], [66, 88, 0.6], [58, 121]] },
   routes: [{ width: 6, points: [[106, -46], [100, -20], [75, 13], [38, 45], [-3, 73], [-41, 89], [-68, 89]] }], // over the ridge, between the two valleys
   ramps: [{ at: [8, 114], length: 14, height: 2.2 }, { at: [-36, 1], length: 13, height: 2.1 }],
   pads: [{ at: [14, -106], side: -3 }, { at: [-99, 46], side: 0 }, { at: [-24, -32], side: 3 }],
@@ -167,7 +167,7 @@ const CITY_SCRAMBLE = {
     [12, 94, 0], [1, 76, 0], [-4, 52, 0], [-10, 38, 0], [-22, 31, 0], [-33, 39, 0], [-37, 56, 0], [-38, 76, 0], [-58, 90, 0], [-80, 72, 0], // BACK IN THE CITY
   ],
   shortcut: { width: 6, points: [[20, 97], [4, 95], [-12, 95], [-28, 95], [-44, 93], [-58, 89]] }, // an alley through the market
-  routes: [{ pads: [0.15, 0.6], width: 8, paved: true, points: [[-85, 16], [-78, 4], [-60, 4], [-42, -3], [-35, -18], [-28, -34], [-8, -42]] }], // the other way round the roundabout
+  routes: [{ pads: [0.12, 0.42, 0.72], width: 8, paved: true, points: [[-85, 16], [-78, 4], [-60, 4], [-42, -3], [-35, -18], [-28, -34], [-8, -42]] }], // the other way round the roundabout
   ramps: [{ point: 38, offset: -9, length: 9, height: 1.05 }],                        // up and over the gap between two roofs
   pads: [{ at: [-85, 25], side: 3 }, { at: [-12, -42], side: -3 }, { point: 36, offset: 4 }, { at: [40, 100], side: 0 }],
   carparks: [{ at: PARK, radius: 30, top: PARK_TOP }],
@@ -237,7 +237,7 @@ const OUTBACK_OASIS = {
     [22.5, 97.5, 0], [-37.5, 97.5, 0], [-97.5, 96, 0], [-124, 86, 0],                                 // SECTION 3: the sand pit
   ],
   shortcut: { pads: [0.12, 0.6], width: 6, points: [[104, 16], [117, 30], [121, 52], [117, 74], [104, 92]] }, // a camel track through the palm grove
-  routes: [{ pads: [0.15, 0.45, 0.75], width: 9, paved: true, points: [[62, 97], [36, 88], [14, 68], [-12, 60], [-38, 67], [-60, 87], [-88, 96]] }], // round the sand pit
+  routes: [{ pads: [0.1, 0.32, 0.54, 0.76], width: 9, paved: true, points: [[62, 97], [36, 88], [14, 68], [-12, 60], [-38, 67], [-60, 87], [-88, 96]] }], // round the sand pit
   ramps: [{ at: [19, 98], length: 13, height: 2.1 }],
   pads: [{ at: [-131, 40], side: 3 }, { at: [59, -20], side: 0 }, { at: [70, 97], side: 3 }, { at: [-70, 97], side: 3 }],
   towers: [{ at: [-150, -48], height: 21 }, { at: [-138, -70], height: 15, width: 3.4 }, { at: [-104, -78], height: 24, width: 4.4 }, { at: [-100, -28], height: 12, width: 3 }],
@@ -276,7 +276,7 @@ const AVIATOR_DANGER = {
   width: 15,
   road: AVIATOR_ROAD,
   // PATH 2: the wide, safe way round, with push panels on the outside
-  shortcut: { pads: [0.3, 0.75], width: 17, paved: true, points: sky([[50, 71], [40, 63], [33, 51], [24, 38], [8, 31], [-6, 24], [-17, 12], [-30, 1], [-41, -13]]) }, // branches off gently
+  shortcut: { pads: [0.25, 0.5, 0.78], width: 17, paved: true, points: sky([[50, 71], [40, 63], [33, 51], [24, 38], [8, 31], [-6, 24], [-17, 12], [-30, 1], [-41, -13]]) }, // branches off gently
   pushers: [{ from: 0.12, to: 0.5, side: -1 }, { from: 0.55, to: 0.85, side: 1 }],
   ramps: [{ point: GAP_POINT, offset: -9, length: 9, height: 1.1 }],
   padsAsDrawn: true,
@@ -341,7 +341,7 @@ const NEON_NIGHTS = {
     [-80, 100, 0], [-102, 80, 0], [-104, 40, 0], [-92, 14, 0], [-70, 4, 0], [-58, -20, 0], [-70, -46, 0], [-96, -62, 0], [-100, -86, 0],
     [-80, -102, 0], [-40, -102, 0],
   ],
-  shortcut: { pads: [0.15, 0.6], width: 6, paved: true, points: [[-96, 20], [-86, -2], [-78, -24], [-72, -42]] },  // a back alley inside the bends
+  shortcut: { pads: [0.12, 0.4, 0.72], width: 6, paved: true, points: [[-96, 20], [-86, -2], [-78, -24], [-72, -42]] },  // a back alley inside the bends
   routes: [{ pads: [0.2, 0.7], width: 7, points: [[106, -82], [134, -43], [152, -11], [160, 16], [155, 41], [136, 68], [102, 100]] }], // the harbour road, right round the outside
   ramps: [{ at: [76, 107], length: 12, height: 1.9 }, { at: [82, -29], length: 12, height: 1.9 }],
   pads: [{ at: [20, -100], side: -3 }, { at: [-60, 103], side: 3 }, { at: [70, 43], side: 0 }, { at: [-104, 56], side: 0 }],

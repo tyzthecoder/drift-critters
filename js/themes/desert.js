@@ -9,9 +9,9 @@ export const DESERT = {
   pitSwirl: 9,       // m/s² sideways, so it feels like a whirlpool
   pitDrag: 0.7,      // speed lost per second inside the pit (more towards the middle)
   pitCoreDrag: 3.2,  // and right in the middle
-  mummyRadius: 1.1,  // metres: touching a mummy bumps you
-  mummyKnock: 0.45,  // share of speed lost when you hit one
-  mummySpeed: 0.55,  // how fast they shuffle across the road
+  mummyRadius: 0.8,  // metres: about as wide as they look with their arms out
+  mummyKnock: 0.35,  // share of speed lost when you hit one
+  mummySpeed: 0.42,  // how fast they shuffle across the road
 };
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -333,7 +333,7 @@ export function buildDesert(track) {
 
   // ---- mummies shuffling to and fro inside the pyramid
   const spots = [];
-  for (let i = 0; i < main.segments; i++) if (main.samples[i].tunnel && i % 9 === 4) spots.push(i * main.step);
+  for (let i = 0; i < main.segments; i++) if (main.samples[i].tunnel && i % 9 === 4 && !track.ramps.some((r) => track.gap(r.to, i * main.step) > 0 && track.gap(r.to, i * main.step) < 75)) spots.push(i * main.step); // never where a jump comes down
   const mummies = spots.slice(0, plan.mummies ?? 6).map((s, k) => ({ s, phase: k * 1.7 + random() * 2, at: new THREE.Vector3(), turn: 0 }));
   if (mummies.length) {
     // every third one is a skeleton instead of a mummy

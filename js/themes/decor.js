@@ -73,7 +73,6 @@ export function buildDecor(track) {
       const top = at.clone().setY(y + 3.5), dir = v(here.lx, 0, here.lz).multiplyScalar(-Math.sign(d) * 1.3);
       build.tri(top, top.clone().setY(y + 2.7), top.clone().add(dir).setY(y + 3.1), curbs[0]);
       build.tri(top, top.clone().add(dir).setY(y + 3.1), top.clone().setY(y + 2.7), curbs[0]);
-      track.addPost(at.x, at.z, 0.12, y + 3.6);
     };
     // the flags go where both of them are clear of the main road, the arrows from there on
     const onMain = (p) => { for (let i = 0; i < main.segments; i++) if (main.inside(i, p.x, p.z) && Math.abs(main.hit.d) < main.edge + 0.8) return true; return false; };
