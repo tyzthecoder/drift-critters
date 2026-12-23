@@ -1,4 +1,5 @@
 import { DriverPose } from './driver-pose.js?v=20261223-cleanse';
+import { Arcane } from './arcane.js?v=20261223-cleanse';
 import { Ragdoll } from './ragdoll.js?v=20261223-cleanse';
 import * as THREE from 'three';
 
@@ -692,6 +693,8 @@ export const TRICKS = {
     body: (w) => ({ pitch: -0.1 * w, lift: 0.12 * w, headPitch: -0.3 * w, hands: { L: [w, 'wide'], R: [w, 'wide'] } }) },
   tornado: { name: 'Tabby Tornado', by: 'starsky', air: 0.42, turn: (p, side) => [-0.3 * swing(p), side * 1.1 * swing(p), -side * TAU * p], // rolls with his tail thrown right round
     body: (w, side) => ({ pitch: 0.45 * w, headYaw: side * 0.6 * w, lift: 0.04 * w, knee: side * w, hands: { [arm(-side)]: [w, 'wide'] } }) },
+  arcane: { name: 'Arcane Ascension', by: 'merlor', air: 0.36, turn: (p, side) => [-0.2 * swing(p), side * TAU * p, side * 0.14 * Math.sin(TAU * p)], // hangs in a ring of runes and turns once, see arcane.js
+    body: (w, side) => ({ pitch: -0.2 * w, headPitch: -0.32 * w, lift: 0.17 * w, magic: w, hands: { L: [w, 'cast'], R: [w, 'cast'] } }) },
 };
 export const TRICK_LIST = Object.keys(TRICKS); // their numbers in recordings and online: only ever add at the end
 export const signatureOf = (driver) => TRICK_LIST.find((name) => TRICKS[name].by === driver) ?? null;
@@ -747,6 +750,7 @@ export class CarView {
     this.driver.add(driver);
     this.chassis.add(this.driver);
     this.pose = new DriverPose(driver, this.steeringWheel, this.driverSeat);
+    if (this.pose.bones.flow_1) this.pose.over = behindShoulder(this.chassis.getObjectByName('body'), this.driverSeat);
     this.ragdoll = new Ragdoll(floppy);
     this.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     const box = new THREE.Box3();
@@ -927,6 +931,8 @@ export class CarView {
       if (u === 1) this.move = null;
     }
     this.ragdoll.apply(body, share);
+    this.magic = body.magic ?? 0;
+    if (this.magic > 0 || this.arcane?.level > 0) (this.arcane ??= new Arcane(this.root)).update(this.magic, dt);
     // karts far away move their arms and legs a little less often; nobody can tell, and it saves a lot on slow computers
     this.poseOwed = (this.poseOwed ?? 0) + dt;
     const posed = !this.unseen && (!this.poseEvery || (this.poseTurn = ((this.poseTurn ?? 0) + 1) % this.poseEvery) === 0);
@@ -948,6 +954,17 @@ export class CarView {
       if (front) part.rotation.y = this.wheelTurn;
     }
   }
+}
+// how steeply something must fly over the driver's left shoulder to clear the seat, the boot and the wing behind it
+function behindShoulder(shell, seat) {
+  if (!shell?.geometry) return 0;
+  const at = shell.geometry.attributes.position;
+  let steep = 0;
+  for (let i = 0; i < at.count; i++) {
+    const x = at.getX(i) + shell.position.x - seat.x, y = at.getY(i) + shell.position.y - seat.y, z = seat.z - at.getZ(i) - shell.position.z;
+    if (x > 0.08 && x < 0.38 && z > 0.18 && z < 0.95 && y > 0.4 && y < 0.6) steep = Math.max(steep, Math.atan2(y + 0.09 - 0.45, z) + 0.15);
+  }
+  return Math.min(0.5, steep);
 }
 function solidTop(geometry) {
   return geometry.userData.solidTop ??= (() => {

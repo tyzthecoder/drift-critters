@@ -43,6 +43,7 @@ function retroMaterial(source, paint = {}) {
       map.colorSpace = THREE.SRGBColorSpace;
       map.magFilter = map.minFilter = THREE.NearestFilter;
     }
+    if (source.name.endsWith('_glow')) { materials.set(key, new THREE.MeshBasicMaterial({ name: source.name, map })); return materials.get(key); } // eyes and crystals that shine by themselves
     materials.set(key, rimLight(new THREE.MeshLambertMaterial({ name: source.name, map, flatShading: true, vertexColors: source.vertexColors })));
   }
   return materials.get(key);

@@ -9,6 +9,7 @@ const FLAMES = hot(colors('#fff1b0', '#ffb347', '#ff6b4a'), 1.8);
 const SMOKE = colors('#f4eee2', '#ddd6cc');
 const WATER = colors('#dff2f5', '#9fd2dc');
 const DEBRIS = colors('#c9975f', '#9c6a3c', '#f3e6cc', '#e8bd66', '#d66a60', '#86ad78');
+const ARCANE = hot(colors('#6f8dff', '#a06bff', '#7fe0ff', '#5a49e8'), 1.7);
 const CONFETTI = colors('#d66a60', '#e8bd66', '#58aea6', '#7fb2cc', '#e5959e', '#8573a8');
 const r = () => Math.random() - 0.5;
 const any = (list) => list[Math.floor(Math.random() * list.length)];
@@ -76,6 +77,13 @@ export class Particles {
               const big = car.drifting ? 0.26 + car.tier * 0.03 : 0.22;
               this.spawn(this.point, vx * 0.15 + r() * 2, 0.7 + Math.random(), vz * 0.15 + r() * 2, any(car.surface === 'road' ? SMOKE : ground), big, 0.5, -1, 1);
             }
+          }
+        }
+        if (view.magic > 0.15) { // Arcane Ascension: a trail of violet and blue behind the wheels and off the crystal
+          for (const [x, y, z] of [[-0.55, 0.3, -0.8], [0.55, 0.3, -0.8], [r() * 1.6, 0.2 + Math.random() * 1.4, r() * 1.6]]) {
+            this.point.set(x, y, z);
+            view.rig.localToWorld(this.point);
+            this.spawn(this.point, vx * 0.12 + r() * 1.5, 0.3 + r(), vz * 0.12 + r() * 1.5, any(ARCANE), 0.1 + Math.random() * 0.06, 0.55, -1.5);
           }
         }
         if (car.boostLeft > 0) { // twin flames, bigger for bigger boosts

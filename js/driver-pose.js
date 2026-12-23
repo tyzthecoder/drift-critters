@@ -6,7 +6,7 @@ const REST = new THREE.Quaternion();
 const SIDES = [['L', 1], ['R', -1]]; // the driver's left is +X
 
 // Where a hand goes when it lets go of the wheel, in the driver's own space (left hand; the right one mirrors it).
-const REACH = { up: [.3, .98, .06], wide: [.58, .47, .02], down: [.5, .1, .04] };
+const REACH = { up: [.3, .98, .06], wide: [.58, .47, .02], down: [.5, .1, .04], cast: [.5, .66, .12] };
 
 // Poses a driver's skeleton (built and weighted in blender/models.py, see JOINTS there). The torso is steered by angles;
 // arms and legs are then solved so paws stay on the steering wheel and feet stay on the pedals, whatever the body does.
@@ -38,6 +38,9 @@ export class DriverPose {
       mesh.bind(this.skeleton, new THREE.Matrix4());
       mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.4, 0), 2.4); // roomy: arms, ears and tails stay inside, whatever he does
     }
+    // what shines (Merlor's crystal and eyes) has a brightness of its own for every copy
+    this.shine = meshes.find((mesh) => mesh.material.name?.endsWith('_glow')) ?? null;
+    if (this.shine) this.shine.material = this.shine.material.clone();
     this.limbs = SIDES.flatMap(([tag, side]) => [
       this.limb(side, 'chest', `arm_${tag}`, `fore_${tag}`, `hand_${tag}`),
       this.limb(side, 'hips', `thigh_${tag}`, `shin_${tag}`, `foot_${tag}`),
@@ -129,7 +132,7 @@ export class DriverPose {
   }
 
   // Loose bits lag behind the body on a soft spring and flap in the wind.
-  trail({ roll = 0, pitch = 0, pace = 0, time = 0, fall = 0 }, dt) {
+  trail({ roll = 0, pitch = 0, pace = 0, time = 0, fall = 0, slide = 0, magic = 0 }, dt) {
     const { hips, chest, head, tail_1, tail_2, tail_3, ear_L, ear_R, scarf, tuft } = this.bones, s = this.sway;
     s.z = clamp(s.z - (roll - s.roll) * 1.1, -.7, .7);
     s.x = clamp(s.x - (pitch - s.pitch) * .9 + (fall - s.fall) * .035, -.6, .6);
@@ -157,7 +160,39 @@ export class DriverPose {
       if (bone) this.follow(bone, head).multiply(turn.setFromEuler(euler.set(-s.x * .5 - pace * .16 + flap * .5, 0, s.z * .7 + side * (lifted + pace * .1 + flap * .4))));
     }
     if (scarf) this.follow(scarf, chest).multiply(turn.setFromEuler(euler.set(s.x * .8 + pace * .3 + lifted + flap * 1.6, s.z * 1.2 + flap, s.z * .4)));
+    if (this.bones.beard_1) this.wizard({ roll, pace, time, slide, magic, flap, wag, lifted: clamp(lifted + magic * .55, 0, .8) });
     if (tuft) this.follow(tuft, head).multiply(turn.setFromEuler(euler.set(-s.x * .8 - pace * .3 + flap, 0, s.z)));
+  }
+
+  // Merlor: a hat tip that lags, a beard down his front and over his shoulder, long hair, a mantle, wide sleeves, a staff that
+  // leans out of the way of his hat, and eyes that blink. Hanging things swing under their joint, flying ones stream behind it.
+  wizard({ roll, pace, time, slide, magic, flap, wag, lifted }) {
+    const b = this.bones, s = this.sway, { chest, head } = b;
+    const bend = (bone, parent, x, y, z) => this.follow(bone, parent).multiply(turn.setFromEuler(euler.set(x, y, z)));
+    bend(b.hat_1, head, -s.x * .5 - pace * .1 + flap * .25 - lifted * .1, 0, s.z * .45);
+    bend(b.hat_2, b.hat_1, -s.x * .8 - pace * .22 + flap * .7 + lifted * .5, 0, s.z * .8 + wag * .4 * (1 - pace));
+    // the front: hangs from the chin but lies on the chest, so it follows a bit of both and never swings into him
+    this.follow(b.beard_1, head).slerp(chest.quaternion, .6).multiply(turn.setFromEuler(euler.set(clamp(s.x * .45 - lifted * .75, -.7, .03), 0, clamp(s.z * .5 - roll * .3, -.4, .4))));
+    bend(b.beard_2, b.beard_1, clamp(s.x * .5 - lifted * .5 - Math.abs(flap) * .5, -.6, .02), 0, clamp(s.z * .5 - roll * .25, -.4, .4) + wag * .3);
+    // over his shoulder and away: the faster, the straighter it flies
+    const up = pace * .15 + s.x * .45 + lifted * .35;
+    const { over = 0 } = this; // see behindShoulder in car.js
+    bend(b.flow_1, chest, up * .7 * (1 - over) + over * .55, s.z * .35 + wag * .4, s.z * .15);
+    bend(b.flow_2, b.flow_1, up * (1 - over) + over * .45 + flap * .5, s.z * .6 + wag * .7 + Math.sin(time * 11) * .05 * pace, 0);
+    bend(b.flow_3, b.flow_2, up * 1.1 + flap * 1.1, s.z * .8 + wag + Math.sin(time * 11 - 1.1) * .11 * pace, 0);
+    this.follow(b.mane_1, head).slerp(chest.quaternion, .5).multiply(turn.setFromEuler(euler.set(clamp(pace * .16 + s.x * .4 + lifted * .5, 0, .6), 0, clamp(s.z * .5 - roll * .2, -.35, .35))));
+    bend(b.mane_2, b.mane_1, clamp(pace * .3 + s.x * .5 + lifted * .6 + flap * .8, 0, .8), 0, clamp(s.z * .6 - roll * .2, -.4, .4) + wag * .5);
+    bend(b.cape, chest, clamp(pace * .16 + s.x * .4 + lifted * .7 + flap * .6, 0, .7), 0, s.z * .2);
+    for (const [tag, side] of SIDES) bend(b[`sleeve_${tag}`], b[`fore_${tag}`], clamp(-s.x * .3 + pace * .12 + flap * .5 + lifted * .3, -.2, .4), 0, clamp(s.z * .3, -.2, .2) + side * lifted * .3);
+    // blinks every few seconds, now and then twice
+    const beat = (time + 2.4) % 9.7, shut = [4.1, 8.3, 8.62].some((at) => beat > at && beat < at + .13) ? 1 : 0;
+    this.follow(b.lids, head);
+    if (shut) b.lids.position.add(spot.set(0, 0, .078).applyQuaternion(head.quaternion));
+    b.staff.quaternion.setFromEuler(euler.set(-Math.max(0, -s.x) * .08, 0, Math.max(0, -slide) * 1.5 + clamp(roll, 0, .5) * .4 + s.z * .05));
+    if (this.shine) { // the crystal breathes, flares up every so often, and burns during a trick
+      const flare = Math.max(0, Math.sin(time * .9)) ** 24;
+      this.shine.material.color.setScalar(1.12 + Math.sin(time * 2.1) * .08 + flare * .75 + magic * 1.5);
+    }
   }
 
   // Lowest point of the head (with ears, caps and snorkels) and hands after turning the kart by q round its middle (heights are above the wheels).
@@ -165,11 +200,18 @@ export class DriverPose {
     if (!this.skeleton) return Infinity;
     const { head, hand_L, hand_R } = this.bones;
     spot.set(0, .2, 0).applyQuaternion(head.quaternion).add(head.position);
-    return Math.min(this.height(spot, q, middle) - .50, this.height(hand_L.position, q, middle) - .14, this.height(hand_R.position, q, middle) - .14);
+    let low = Infinity;
+    if (this.bones.staff) { // a tall hat, a staff and a beard that may not brush the road either
+      const { staff, hat_2, flow_3 } = this.bones;
+      low = Math.min(this.height(hat_2.position, q, middle) - .26, this.height(flow_3.position, q, middle) - .32,
+        this.height(spot.set(-.16, 1.08, -.04).applyQuaternion(staff.quaternion).add(staff.position), q, middle) - .1);
+      spot.set(0, .2, 0).applyQuaternion(head.quaternion).add(head.position);
+    }
+    return Math.min(low, this.height(spot, q, middle) - .50, this.height(hand_L.position, q, middle) - .14, this.height(hand_R.position, q, middle) - .14);
   }
   height(point, q, middle) { return to.copy(point).add(this.seat).sub(middle).applyQuaternion(q).y + middle.y; }
 
-  dispose() { this.skeleton?.dispose(); }
+  dispose() { this.skeleton?.dispose(); this.shine?.material.dispose(); }
 }
 
 const X = new THREE.Vector3(1, 0, 0);

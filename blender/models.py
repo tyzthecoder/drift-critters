@@ -1601,6 +1601,286 @@ def build_rivet():
     merge(arm)
     return root
 
+# ---- Merlor
+
+HAT = [(0, .0, .27, .215), (0, .008, .37, .2), (.004, .02, .48, .163), (.012, .045, .59, .128), (.03, .085, .69, .096), (.062, .135, .765, .068), (.105, .19, .80, .044), (.15, .232, .79, .024), (.182, .25, .765, .006)]
+HAT_RIG = {"hat_1": tuple(head_point((.012, .045, .59))), "hat_2": tuple(head_point((.062, .135, .765)))}
+FLOW = [(.10, -.15, .40, .05), (.185, -.075, .435, .058), (.215, .06, .452, .06), (.205, .2, .43, .064), (.235, .33, .375, .067), (.205, .46, .365, .058), (.245, .585, .305, .04), (.215, .69, .335, .006)]
+
+
+def felt(co, mid):
+    """Hat cloth, wrapped round the crooked cone: angle (0 = front) and how far up."""
+    def at(v):
+        p = (v - Vector((0, 0, NECK))) / HEAD_SCALE
+        k = max(0, min(len(HAT) - 2, next((i for i, q in enumerate(HAT[1:]) if p.z < q[2]), 5)))
+        a, b = HAT[k], HAT[k + 1]
+        t = max(0, min(1, (p.z - a[2]) / max(.001, b[2] - a[2])))
+        return math.atan2(p.x - a[0] - (b[0] - a[0]) * t, -(p.y - a[1] - (b[1] - a[1]) * t)), (p.z - .27) / .55
+    (a, t), (m, _) = at(co), at(mid)
+    a = m + math.remainder(a - m, math.tau)
+    return 448 + a / 7.1 * 128, 64 + 191 * max(0, min(1, t))
+
+
+def star(x, z, cx, cz, r):
+    """A four-pointed star as people sew them."""
+    u, v = np.abs(x - cx) / r, np.abs(z - cz) / r
+    return (np.sqrt(u) + np.sqrt(v) - 1) * r * .5
+
+
+def crescent(x, z, cx, cz, r, turn=.5):
+    return np.maximum(np.hypot(x - cx, z - cz) - r, r * .86 - np.hypot(x - cx - r * turn * .8, z - cz - r * turn * .45))
+
+
+def build_merlor():
+    """Merlor: older than the moon and just as crooked. A beard long enough to throw over his shoulder, and a hat with opinions."""
+    root, arm = new_driver("merlor", HAT_RIG | {
+        "beard_1": (0, -.17, .4), "beard_2": (0, -.21, .27), "flow_1": (.21, .02, .45), "flow_2": (.22, .24, .415), "flow_3": (.218, .43, .37),
+        "mane_1": (0, .13, .47), "mane_2": (0, .2, .33), "cape": (0, .1, .37), "sleeve_L": (.215, -.13, .24), "sleeve_R": (-.215, -.13, .24),
+        "lids": tuple(HEAD), "staff": (-.3, .27, .1)})
+    c = Fine("merlor", skin="D9AE90", skin_shade="A97763", skin_light="EFCDAF", blush="C97C68", shadow="4B4466", socket="1D1B38",
+             robe="273263", robe_dark="171D42", robe_light="3B4C8C", lining="5B3C86", lining_dark="3F2963", silver="C9D3EC", silver_dark="8792B8",
+             beard="E9ECF6", beard_light="FFFFFF", beard_shade="BFC7DF", beard_dark="98A2C4", hair="D5DBEC", hair_shade="A9B2D0", hair_dark="838DB3",
+             leather="6B4630", leather_dark="452C20", leather_light="93674A", oak="6A4B37", oak_dark="45301F", oak_light="93704F",
+             ice="8FE4FF", ice_light="E4FBFF", ice_dark="3D8FE0", violet="A77BFF", potion="7DF0B4", glass="B8D4E8", parchment="E6D3A4")
+    x, z, m = c.x, c.z, c.m
+    c.face("skin")
+    c.shape(oval(m, z, .15, -.075, .055, .035), "blush", .55, .05)
+    c.shape(oval(m, z, .13, -.02, .06, .03), "skin_light", .6, .03)                        # cheekbones catch what light there is
+    c.shape(oval(m, z, .24, -.02, .06, .2), "skin_shade", .7, .06)
+    c.put(np.clip((z - .0) / .1, 0, 1), "shadow", .74)                                     # the brim's shadow lies over his eyes
+    c.shape(oval(m, z, .096, .018, .068, .05), "shadow", .75, .04)
+    c.shape(oval(m, z, .095, .01, .05, .034), "socket", .95, .02)
+    c.shape(oval(m, z, .094, .01, .04, .027), "ice_dark", .75, .03)
+    for q, w in ((((.045, -.022), (.09, -.034), (.14, -.018)), .0045), (((.055, -.045), (.095, -.054), (.13, -.044)), .0035),     # bags under the eyes, lines, frown
+                 (((.15, .02), (.185, .028), (.215, .05)), .0035), (((.15, .008), (.19, .005), (.222, .012)), .0035), (((.15, -.004), (.185, -.018), (.21, -.03)), .003),
+                 (((.055, -.075), (.09, -.105), (.105, -.15)), .005), (((.018, .06), (.022, .09), (.016, .12)), .004)):
+        c.shape(stroke(m, z, q, w), "skin_shade" if q[0][1] < .05 else "socket", .9, .005)
+    c.fur(z * 2, x * 1.3 + 3, .035)
+    c.nape("hair_shade")
+    c.body("robe")
+    a, h, r = c.a, c.h, c.r
+    c.put(np.clip(np.sin(a * 7 + 2 * np.sin(h * 11)) * .8, 0, 1), "robe_dark", .5)           # folds
+    c.put(np.clip(np.sin(a * 7 + 2.2 + 2 * np.sin(h * 11)) * .7 - .2, 0, 1), "robe_light", .4)
+    c.cloth(a * 22, h * 190, .05)
+    front = np.abs(a) * .17
+    c.shape(np.abs(front - .05) - .009, "silver_dark", 1, .003)                             # two embroidered bands down the front
+    c.shape(np.abs(front - .05) - .0055, "silver", 1, .003)
+    c.shape(np.abs(front - .05 - .003 * np.sin(h * 200)) - .0014, "gold", 1, .002)
+    b2 = np.arctan2(np.sin(a - np.pi), np.cos(a - np.pi)) * .17
+    c.shape(crescent(b2, h, 0, .2, .05), "silver", 1, .004)
+    for sx, sz, q in ((.07, .25, .022), (-.08, .22, .018), (.075, .15, .016), (-.065, .14, .022), (.13, .2, .016), (-.14, .27, .018)):
+        c.shape(star(b2, h, sx, sz, q), "silver", 1, .003)
+    c.shape(np.abs(h - .018) - .012, "silver_dark", 1, .003)
+    for left in (Fine.ARM, Fine.LEG):
+        c.strip(left, "robe")
+        c.put(np.clip(np.sin(c.u * 19 + 3 * np.sin(c.t * 6)) * .8, 0, 1), "robe_dark", .55)
+        c.put(np.clip(np.sin(c.u * 19 + 2 + 3 * np.sin(c.t * 6)) - .3, 0, 1), "robe_light", .4)
+        c.cloth(c.u * 22, c.t * 60, .05)
+    c.put(np.abs(c.t - .86) < .035, "silver_dark")                                          # hem of the robe
+    c.put(np.abs(c.t - .86) < .02, "silver")
+    c.put(np.abs(c.t - .86 - .012 * np.sin(c.u * 50)) < .006, "gold")
+    c.open(384, 64, 128, 192, "robe")                                                       # the hat: worn felt with stars and a moon
+    ys, xs = np.mgrid[0:192, 0:128]
+    A, T = (xs + .5 - 64) / 128 * 7.1, (ys + .5) / 192
+    wide = .215 * (1 - T * .8)
+    c.put(np.clip(np.sin(T * 30 + 2.2 * np.sin(A * 2 + T * 4)) - .25, 0, 1), "robe_dark", .75)
+    c.put(np.clip(np.sin(T * 30 + 1.9 + 2.2 * np.sin(A * 2 + T * 4)) - .5, 0, 1), "robe_light", .75)
+    c.fur(T * 1.5, A * .16 + 3, .09)
+    for k, (sa, st, q) in enumerate(((0, .36, .042), (1.0, .27, .03), (-1.1, .3, .034), (2.05, .34, .034), (-2.1, .27, .04), (.55, .56, .026), (-.7, .55, .03), (2.7, .58, .034), (-2.6, .62, .028), (1.6, .5, .028), (-1.7, .47, .022), (1.5, .72, .02), (-1, .75, .02))):
+        c.shape(star(np.arctan2(np.sin(A - sa), np.cos(A - sa)) * wide, T * .55, 0, st * .55, q), "gold" if k % 4 == 1 else "silver", 1, .004)
+    c.shape(crescent(np.arctan2(np.sin(A - np.pi), np.cos(A - np.pi)) * wide, T * .55, 0, .225, .05), "silver", 1, .004)
+
+    b = Solid(c)
+    white = lambda *names: (lambda i, j: names[(j * 2 + (i // 5)) % len(names)])            # strands: shades run along a lock
+    BEARD, HAIR = white("beard", "beard_shade", "beard_light"), white("hair", "hair_shade", "beard", "hair_dark")
+    rows = [(0, .165, .15), (.04, .21, .185), (.085, .212, .19), (.13, .2, .176), (.19, .185, .165), (.25, .172, .155), (.31, .155, .14), (.42, .1, .1)]
+    fine_body(b, "skin", "skin_light", rows=rows, arm=.07, leg=.1, shoe=("leather", "leather_dark", "leather_light", "leather_dark", "leather_light"))
+    for s in (1, -1):
+        side = "_L" if s > 0 else "_R"
+        b.rig = "foot" + side                                                               # toes that curl up, with a turned-down boot top
+        b.tube([(s * .155, -.4, .17, .05), (s * .157, -.425, .225, .036), (s * .16, -.405, .265, .022), (s * .162, -.375, .265, .008)], "leather", 8, 2)
+        b.ball((s * .163, -.366, .262), (.016, .016, .016), "gold", 6, 3)
+        b.tube([(s * .152, -.292, .088, .092), (s * .153, -.318, .088, .092)], "leather_light", 10, 1)
+        b.rig = chain(["fore" + side, "sleeve" + side], [(s * .215, -.1, .33), (s * .215, -.14, .245), (s * .2, -.24, .14)], .04)      # wide sleeves that hang from the wrist
+        sleeve = []
+        for y, w, up, drop in ((-.09, .062, .062, .062), (-.15, .076, .064, .085), (-.21, .088, .066, .112), (-.262, .098, .07, .135), (-.27, .1, .072, .139), (-.268, .083, .056, .118), (-.22, .06, .04, .07)):
+            k = (y + .09) / -.19
+            cx, cz = s * (.215 - .037 * k), .252 + .042 * k
+            ring = []
+            for j in range(12):
+                t = math.tau * j / 12
+                ring.append((cx + math.sin(t) * w, y + (.05 if math.cos(t) < 0 else 0) * -math.cos(t) * k, cz + math.cos(t) * (up if math.cos(t) > 0 else drop)))
+            sleeve.append(ring)
+        b.loft(sleeve, lambda i, j: "silver" if i == 3 else "lining" if i == 4 else "lining_dark" if i > 4 else "robe_dark" if j % 3 == 0 else "robe" if j % 3 == 1 else "robe_light")
+        b.rig = "hand" + side
+        b.tube([(s * .19, -.345, .366, .012), (s * .225, -.352, .345, .012)], "gold", 5, 1)
+
+    # mantle over the shoulders, longer at the back
+    b.rig = lambda v: {"cape": .85 * soft(.38, .24, v.z) * soft(.02, .14, v.y), "chest": 1 - .85 * soft(.38, .24, v.z) * soft(.02, .14, v.y)}
+    mantle = []
+    for k, (z0, w, d) in enumerate(((.44, .085, .085), (.425, .13, .125), (.4, .19, .16), (.355, .245, .19), (.3, .278, .216), (.262, .29, .23), (.245, .292, .232), (.25, .25, .19))):
+        n = 20
+        ring = []
+        for j in range(n):
+            t = math.tau * j / n
+            back, low = max(0, -math.cos(t)), soft(.44, .25, z0)
+            sway = 1 + (.035 if j % 2 else -.03) * low
+            ring.append((math.sin(t) * w * sway, .012 - math.cos(t) * d * sway + back * low * .03, z0 - low * (.055 * back + (.014 if j % 2 else 0)) + low * .03 * max(0, math.cos(t))))
+        mantle.append(ring)
+    b.loft(mantle, lambda i, j: "lining_dark" if i >= 6 else "silver" if i == 5 else "gold_dark" if i == 0 else "robe_dark" if (j + (i > 2)) % 4 == 0 else "robe_light" if j % 4 == 2 and i < 5 else "robe")
+    b.rig = "chest"
+    b.lathe([(.07, .385), (.118, .4), (.136, .44), (.142, .475), (.128, .47), (.08, .43)], lambda i, j: "silver" if i == 3 else "lining" if i > 3 else "robe_dark", 14, Matrix.Translation((0, .015, 0)))    # stand-up collar
+
+    # belt with everything a wizard may need on the road
+    b.rig = "hips"
+    belt = lambda z0, w, d: [(px, .02 + py, z0) for px, py in superellipse(w, d, 2.1, 18)]
+    b.loft([belt(.088, .2, .18), belt(.09, .225, .203), belt(.128, .221, .197), belt(.13, .19, .17)], "leather")
+    b.loft([belt(.104, .2, .18), belt(.105, .2275, .2055), belt(.112, .2265, .2045), belt(.113, .19, .17)], "leather_light")
+    for s, at, size, col in ((1, (.215, .07, .075), (.034, .045, .05), "leather"), (-1, (-.222, .03, .078), (.03, .042, .046), "leather_dark")):
+        b.ball(at, size, col, 9, 5)
+        b.ball((at[0] + s * .012, at[1], at[2] + .024), (size[0] * .92, size[1] * 1.05, .024), "leather_light", 9, 3)
+        b.ball((at[0] + s * .04, at[1], at[2] + .008), (.008, .01, .01), "gold", 6, 3)
+    b.tube([(.2, .15, .1, .02), (.235, .155, .1, .02)], "parchment", 7, 1)                    # a scroll and a small book at the back
+    b.hull([(.195, .05, .045, .125), (.245, .05, .045, .125)], "lining", 6, 9, -.1)
+    b.hull([(.205, .044, .05, .12), (.238, .056, .05, .12)], "parchment", 6, 9, -.1)
+    b.hull([(.244, .014, .07, .1), (.25, .014, .07, .1)], "gold", 6, 9, -.1)
+    b.tube([(-.2, .13, .12, .012), (-.245, .135, .1, .013), (-.248, .135, .045, .026), (-.248, .135, .02, .018)], lambda i, j: "wood" if i < 1 else "glass", 7, 2)
+
+    # the head: hollow cheeks, a nose with a history
+    b.rig = lambda v: {"chest": 1 - soft(.36, .44, v.z), "head": soft(.36, .44, v.z)}
+    b.ball((0, 0, .40), (.1, .1, .105), "skin", 12, 5)
+    b.rig = "head"
+    hball(b, HEAD, (.235, .22, .255), HEADS, 18, 11, lambda v: Vector((v.x * (1 - .16 * soft(-.1, -.6, v.z)), v.y, v.z)))
+    nose = [(0, -.2, .285, .022), (.003, -.238, .25, .031), (.007, -.275, .212, .035), (.008, -.302, .172, .04), (.006, -.3, .138, .031), (.004, -.275, .122, .012)]
+    head_tube(b, nose, lambda i, j: "blush" if 6 <= i <= 8 else "skin_light" if j in (1, 2) else "skin", 9, 2, 1)
+    for s in (1, -1):
+        hball(b, (s * .034, -.252, .158), (.025, .034, .022), "skin", 8, 4)
+        hball(b, (s * .125, -.182, .165), (.056, .034, .03), "skin", 9, 5)               # cheekbones
+        hball(b, (s * .236, .005, .19), (.034, .04, .066), "skin", 8, 5)                      # ears
+        for k, (dx, dz, w, col) in enumerate(((0, 0, .03, "beard"), (.012, .018, .024, "beard_light"), (.03, -.006, .02, "beard_shade"))):      # eyebrows with a life of their own, one always a little higher
+            up = .016 if s > 0 else 0
+            head_tube(b, [(s * (.03 + dx), -.222, .297 + dz * .4 + up, w * .5), (s * (.08 + dx), -.243, .309 + dz * .5 + up * 1.4, w * .8), (s * (.145 + dx), -.232, .302 + dz * .8 + up, w * .75), (s * (.215 + dx), -.21, .268 + dz * 1.6, w * .55), (s * (.268 + dx), -.19, .215 + dz * 2.4, .003)], col, 6, 2, .75)
+
+    # moustache and beard: three layers of locks, each a little different
+    for s in (1, -1):
+        for pts, col in (([(.012, -.268, .13, .024), (.07, -.262, .108, .036), (.135, -.232, .07, .036), (.19, -.2, .02, .027), (.225, -.185, -.02, .017), (.262, -.18, -.012, .004)], BEARD),
+                         ([(.01, -.276, .122, .018), (.05, -.28, .085, .03), (.09, -.27, .03, .03), (.115, -.262, -.04, .02), (.112, -.262, -.1, .004)], white("beard_light", "beard", "beard_shade"))):
+            head_tube(b, [(s * p[0], *p[1:]) for p in pts], col, 6, 2, .8)
+        for pts in ([(.2, -.05, .26, .034), (.215, -.1, .15, .046), (.18, -.15, .05, .056), (.12, -.18, -.02, .05)],):                                       # sideburns down into the beard
+            head_tube(b, [(s * p[0], *p[1:]) for p in pts], BEARD, 8, 2, .9)
+    head_tube(b, [(-.03, -.245, .06, .02), (0, -.265, .05, .026), (.03, -.245, .06, .02)], "beard_light", 6, 1, .9)
+    b.rig = chain(["head", "beard_1", "beard_2"], [(0, -.12, .5), (0, -.17, .4), (0, -.21, .27), (0, -.22, .12)], .06)
+    b.loft([[(px, y + py, zz) for px, py in superellipse(w, d, 2.2, 14)] for zz, y, w, d in
+            ((.475, -.13, .1, .06), (.44, -.16, .17, .085), (.39, -.175, .185, .085), (.33, -.18, .165, .075), (.26, -.182, .13, .062), (.19, -.186, .095, .048), (.13, -.195, .055, .034), (.095, -.2, .015, .012))],
+           lambda i, j: ("beard_shade", "beard", "beard_dark", "beard", "beard_shade")[j % 5])
+    for k, (x0, x1, x2, z2, w) in enumerate(((-.13, -.15, -.12, .2, .042), (.13, .155, .13, .19, .042), (-.075, -.1, -.06, .125, .046), (.08, .095, .055, .12, .046), (0, .012, -.012, .07, .05),
+                                             (-.04, -.052, -.075, .16, .034), (.045, .04, .07, .15, .034))):
+        front = -.235 if k < 4 else -.25
+        b.tube([(x0 * .7, -.19, .445, w * .7), (x0, front, .39, w), (x1, front - .005, .325, w * .95), ((x1 + x2) / 2 + .018 * (-1) ** k, front + .012, .26, w * .75), (x2, -.222, (z2 + .24) / 2, w * .5), (x2 + .02 * (-1) ** k, -.222, z2, .003)],
+               (BEARD, white("beard_light", "beard"), white("beard", "beard_dark", "beard_light"))[k % 3], 6, 2, .72, (0, 1, 0))
+    b.tube([(-.03, -.255, .235, .012), (0, -.262, .232, .018), (.03, -.25, .235, .012)], "leather", 6, 1)       # a cord with a bead round the middle
+    b.ball((0, -.275, .228), (.018, .012, .018), "gold", 7, 3)
+
+    # and the rest of it goes over his shoulder and out behind
+    b.rig = chain(["chest", "flow_1", "flow_2", "flow_3"], [(.12, -.12, .42), (.21, .02, .45), (.22, .24, .415), (.218, .43, .37), (.225, .69, .33)], .07)
+    b.tube(FLOW, white("beard", "beard_shade", "beard_light", "beard", "beard_dark"), 9, 2, .8)
+    for k, (dx, dz, w, col) in enumerate(((.03, .02, .62, "beard_light"), (-.034, .012, .6, "beard"), (.005, .036, .55, "beard_shade"), (.012, -.03, .6, "beard_dark"))):
+        pts = [(px + dx * (.6 + .5 * math.sin(i * 1.4 + k)), py + (.02 * k if i == 7 else 0), pz + dz * (1 + .4 * math.cos(i * 1.7 + k)), max(.003, pr * w)) for i, (px, py, pz, pr) in enumerate(FLOW)]
+        b.tube(pts, white(col, "beard"), 5, 2, .8)
+    for y, zz, xx in ((.40, .372, .218), (.425, .367, .216)): b.tube([(xx, y - .008, zz + .001, .064), (xx, y + .008, zz - .001, .064)], "gold" if y > .41 else "leather", 9, 1)
+
+    # long hair down his back
+    b.rig = chain(["head", "mane_1", "mane_2"], [(0, .1, .62), (0, .15, .47), (0, .215, .33), (0, .25, .16)], .06)
+    b.loft([[(px, y + py, zz) for px, py in superellipse(w, d, 2.2, 16)] for zz, y, w, d in
+            ((.66, .03, .15, .12), (.6, .045, .205, .17), (.53, .055, .215, .185), (.46, .075, .2, .17), (.4, .11, .175, .13), (.33, .15, .15, .09), (.27, .185, .11, .055), (.22, .2, .04, .02))],
+           lambda i, j: ("hair_shade", "hair", "hair_dark", "hair", "beard")[j % 5])
+    for k in range(7):
+        t = (k - 3) / 3
+        out, low = 1 - abs(t) * .28, .15 + .06 * abs(t) + (.03 if k % 2 else 0)
+        b.tube([(t * .15, .14 * out + .03, .64, .03), (t * .2, .2 * out + .025, .55, .05), (t * .235, .215 * out + .035, .47, .054), (t * .24 + .016 * (-1) ** k, .235 * out + .025, .39, .046), (t * .2 - .016 * (-1) ** k, .265 * out + .015, .29, .034), (t * .215 + .024 * (-1) ** k, .285 * out + .025, low, .003)],
+               white(*(("hair", "beard", "hair_shade"), ("beard", "hair", "beard_light"), ("hair_shade", "hair", "hair_dark"))[k % 3]), 6, 2, .7, (0, 1, 0))
+    for s in (1, -1):                                                                        # two locks in front of the ears
+        b.rig = "head"
+        head_tube(b, [(s * .2, -.09, .3, .026), (s * .245, -.1, .2, .034), (s * .25, -.08, .1, .03), (s * .235, -.1, .02, .02), (s * .255, -.1, -.04, .003)], HAIR, 7, 2, .8)
+    # eyelids wait inside his head until he blinks
+    b.rig = "lids"
+    for s in (1, -1): b.ball(head_point((s * .094, -.12, .24)), (.045, .032, .036), "shadow", 9, 4)
+    material = c.material()
+    b.build("body", arm, material)
+
+    hat = Solid(c)
+    hat.rig = chain(["head", "hat_1", "hat_2"], [head_point((0, 0, .27)), head_point((.012, .045, .59)), head_point((.062, .135, .765)), head_point((.182, .25, .765))], .05)
+    path = smooth_path(HAT, 2)
+    cone = []
+    for i, p in enumerate(path):                                                             # crumpled: every other ring caves in somewhere else
+        fwd = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).to_3d().normalized()
+        side = Vector((0, 1, 0)).cross(fwd).normalized()
+        top = fwd.cross(side)
+        up = i / (len(path) - 1)
+        ring = []
+        for j in range(16):
+            t = math.tau * j / 16
+            dent = 1 + (.1 * math.sin(t * 2 + i * 1.3) + .07 * math.sin(i * 2.1 + t)) * soft(.1, .35, up) * soft(1, .8, up)
+            ring.append(head_point(p.to_3d() + p.w * dent * (side * math.sin(t) - top * math.cos(t))))
+        cone.append(ring)
+    hat.loft(cone, Project(felt))
+    hat.rig = "head"
+    n, brim = 28, []
+    def edge(r, dz):
+        ring = []
+        for j in range(n):
+            t = math.tau * j / n
+            wave = (r - .2) / .24
+            droop = -.05 * wave * wave + .034 * wave * math.sin(t * 2 + .7) + .02 * wave * math.sin(t * 5 + 1) + .075 * wave * max(0, math.cos(t)) + .012 * math.cos(t) + .085 * wave * max(0, -math.cos(t)) ** 1.5     # turned up behind, clear of roll bars
+            ring.append(head_point((math.sin(t) * r * 1.04, -math.cos(t) * r * .98 + .01, .328 + droop + dz)))
+        return ring
+    for r, dz in ((.17, .03), (.225, .02), (.3, .016), (.375, .014), (.425, .012), (.443, .002), (.428, -.012), (.36, -.012), (.27, -.012), (.17, -.012)): brim.append(edge(r, dz))
+    hat.loft(brim, lambda i, j: "silver" if i in (4, 5) else "robe_dark" if i > 5 else "robe_light" if i == 3 else "robe")
+    band = lambda zz, r: [head_point((math.sin(math.tau * j / 16) * r, .004 - math.cos(math.tau * j / 16) * r, zz)) for j in range(16)]
+    hat.loft([band(.35, .18), band(.352, .222), band(.405, .211), band(.407, .17)], "leather")
+    hat.loft([band(.371, .18), band(.372, .2235), band(.385, .2215), band(.386, .17)], "gold_dark")
+    for (px, pz, w, hh) in ((0, .414, .042, .01), (0, .344, .042, .01), (-.037, .379, .01, .042), (.037, .379, .01, .042)): hball(hat, (px, -.226, pz), (w, .016, hh), "gold", 7, 3)
+    for k, (px, pz, l) in enumerate(((.2, .39, .12), (.215, .38, .1))):                    # two raven feathers in the band
+        head_tube(hat, [(px, .03, pz, .01), (px + .035, .07 + k * .05, pz + l * .7, .026), (px + .045, .11 + k * .07, pz + l * 1.4, .004)], "ink" if k else "lining_dark", 5, 2, .35)
+    hat.build("hat", arm, material)
+
+    staff = Solid(c)                                                                         # strapped to the back of the seat
+    staff.rig = "staff"
+    BARK = lambda i, j: ("oak", "oak_dark", "oak", "oak_light", "oak", "oak_dark", "oak_light")[(j + i // 4) % 7]
+    staff.tube([(-.275, .25, -.02, .022), (-.3, .262, .12, .027), (-.325, .27, .28, .023), (-.365, .28, .42, .027), (-.385, .29, .56, .023), (-.43, .3, .7, .029), (-.445, .3, .8, .034), (-.452, .3, .86, .03)], BARK, 7, 2)
+    for k in range(4):                                                                       # roots that hold the crystal
+        t = math.tau * k / 4 + .5
+        q, w = Vector((math.cos(t), math.sin(t), 0)), .012 if k == 1 else 0
+        at = lambda r, h: tuple(Vector((-.452, .3, h)) + q * r)
+        staff.tube([(*at(.012, .84), .022), (*at(.062, .9), .021), (*at(.083 + w, .97), .018), (*at(.066 + w, 1.05), .014), (*at(.028 + w * 3, 1.11 + (k % 2) * .025), .004)], BARK, 6, 2)
+    for zz, xx, yy in ((.16, -.307, .264), (.2, -.3135, .267), (.62, -.406, .294)): staff.tube([(xx + .005, yy, zz - .012, .033), (xx - .003, yy, zz + .012, .033)], "leather", 8, 1)
+    staff.tube([(-.405, .315, .62, .005), (-.44, .33, .57, .005), (-.445, .33, .53, .004)], "leather_light", 4, 1)
+    staff.ball((-.446, .33, .515), (.013, .013, .018), "gold", 6, 3)
+    staff.tube([(-.445, .33, .5, .012), (-.448, .335, .44, .02), (-.45, .335, .39, .003)], "ink", 5, 1, .4, (0, 1, 0))
+    staff.build("staff_wood", arm, material)
+    merge(arm)
+
+    glow = Solid(c)                                                                          # what shines: a mesh of its own, so it can pulse
+    glow.rig = "head"
+    for s in (1, -1): glow.ball(head_point((s * .094, -.2105, .24)), (.0245, .013, .0175), lambda i, j: "ice_light" if i == 0 or i > 2 else "ice", 8, 4)
+    glow.rig = "staff"
+    def gem(at, r, tall, turn=0, n=6):
+        rows = [(.02, -1), (.72, -.42), (1, .1), (.62, .62), (.02, 1)]
+        glow.loft([[(at[0] + math.cos(turn + math.tau * j / n) * r * w, at[1] + math.sin(turn + math.tau * j / n) * r * w, at[2] + tall * q) for j in range(n)] for w, q in rows],
+                  lambda i, j: ("ice", "ice_light", "ice_dark", "ice", "violet", "ice_light")[(j + i * 2) % 6])
+    gem((-.452, .3, .985), .046, .088)
+    gem((-.425, .315, .925), .02, .036, .4, 5)
+    gem((-.482, .285, .92), .018, .034, 1, 5)
+    glow.rig = "hips"
+    glow.ball((-.2515, .136, .042), (.024, .024, .02), "potion", 7, 4)
+    glow.rig = "hand_L"
+    glow.ball((.207, -.353, .37), (.013, .012, .011), "ice", 6, 3)
+    shine = material.copy()
+    shine.name = "dc_merlor_glow"
+    glow.build("glow", arm, shine)
+    return root
+
+
 # ---------------------------------------------------------------- vehicles
 
 def wheel(canvas, name, parent, material, location, r, w, knobbly=.045):
@@ -2386,7 +2666,7 @@ def pixel_render(name, eye, target, scale=4):
 
 
 DRIVERS = {"cat": build_cat, "dog": build_dog, "frog": build_chad, "skeleton": build_skeleton,
-           "elf": build_rivet, "toucan": build_skate, "sloth": build_sloth, "otter": build_zwip, "starsky": build_starsky}
+           "elf": build_rivet, "toucan": build_skate, "sloth": build_sloth, "otter": build_zwip, "starsky": build_starsky, "merlor": build_merlor}
 DRIVER_BUDGET = (3000, 10500)
 VEHICLES = {"kart": build_kart, "car": build_car, "truck": build_truck, "roadster": build_roadster, "rally": build_rally, "vortex": build_vortex}
 
@@ -2404,7 +2684,7 @@ for i, (name, make) in enumerate(VEHICLES.items()):
 for i, (name, make) in enumerate(DRIVERS.items()):
     if ONLY and name not in ONLY: continue
     root = make()
-    export(root, "drivers", DRIVER_BUDGET)
+    export(root, "drivers", (3000, 18000) if name == "merlor" else DRIVER_BUDGET)
     root.location = (i * 1.0 - .3, 8, 0)
 props = Canvas("dc_props", 64)
 prop_material = props.material()

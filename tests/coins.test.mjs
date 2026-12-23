@@ -23,7 +23,7 @@ test('garages saved before drivers cost coins keep everything', () => {
   assert.equal(coins(g), 540);
   assert.deepEqual(g.drivers, []);
 });
-test('nine drivers share eight places, and only Starsky drifts and handles better than Zwip', () => {
+test('ten drivers share eight places, and only Starsky drifts and handles better than Zwip', () => {
   assert.equal(lineUp(null).length, 8);
   const you = { driver: DRIVERS[8], vehicle: { id: 'kart', name: 'k', stats: DRIVERS[0].stats, paint: [{}] }, paint: {} };
   assert.equal(lineUp(you).length, 8);

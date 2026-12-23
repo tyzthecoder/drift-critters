@@ -46,7 +46,7 @@ globalThis.self??=globalThis;console.error=()=>{}; // GLTFLoader cannot decode t
 async function critter(id){
  const b=readFileSync(new URL('../models/drivers/'+id+'.glb',import.meta.url));
  const {scene}=await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),'');
- let mesh;scene.traverse(o=>{if(o.isSkinnedMesh)mesh=o;});
+ let mesh;scene.traverse(o=>{if(o.isSkinnedMesh&&!(mesh?.geometry.attributes.position.count>o.geometry.attributes.position.count))mesh=o;});
  return {model:scene,mesh};
 }
 function skinned({model,mesh}){
