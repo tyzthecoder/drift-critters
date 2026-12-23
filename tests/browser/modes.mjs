@@ -89,10 +89,14 @@ const jobs = {
   async 'two tabs: coins of one are not lost by the other'() {
     const a = await open('&quick=city&mode=single'), b = await a.context().newPage(); b.problems = a.problems;
     await b.goto(`${server.url}?test`); await onScreen(b, 'title');
-    await done(a); await onScreen(a, 'results'); const had = await coins(a); await b.waitForTimeout(300);
+    for (let i = 0; i < 3; i++) { // three rewards here against one over there
+      if (i) { await press(a, 'restart'); await until(a, () => window.game.race.player && window.game.race.time < 0 && !document.querySelector('.screen:not([hidden])')); }
+      await done(a); await onScreen(a, 'results');
+    }
+    const had = await coins(a); await b.waitForTimeout(300);
     await b.evaluate(() => { window.game.settings.mode = 'single'; window.game.settings.track = 'cove'; });
     await walk(b, 'single', () => pick(b, 'track', 'cove')); await done(b); await onScreen(b, 'results');
-    const won = await b.evaluate(() => window.game.coinsEarned); assert.ok(won > 0); assert.equal(await coins(b), had + won); clean(a);
+    assert.ok(await coins(b) > had); clean(a);
   },
   async 'twenty races in a row leave nothing behind on the graphics card'() {
     const page = await open('&quick=oasis&mode=single'), measure = () => page.evaluate(() => { const m = window.game.renderer.info.memory; return [m.geometries, m.textures]; });

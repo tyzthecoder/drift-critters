@@ -46,7 +46,7 @@ export const launch = () => chromium.launch({ args: ['--use-gl=angle', '--use-an
 export const screen = (page) => page.evaluate(() => document.querySelector('.screen:not([hidden])')?.id ?? null);
 export const until = (page, what, arg, timeout = 15000) => page.waitForFunction(what, arg, { timeout, polling: 50 });
 export const onScreen = (page, id, timeout) => until(page, (id) => (document.querySelector('.screen:not([hidden])')?.id ?? null) === id, id, timeout);
-export const press = (page, what) => page.evaluate((what) => { const b = [...document.querySelectorAll(`[data-do="${what}"]`)].find((x) => x.offsetParent && !x.disabled) ; if (!b) throw new Error(`no button ${what} on ${document.querySelector('.screen:not([hidden])')?.id}`); b.click(); }, what);
+export const press = (page, what) => page.evaluate((what) => { const b = [...document.querySelectorAll(`[data-do="${what}"]`)].find((x) => x.getClientRects().length && !x.disabled) ; if (!b) throw new Error(`no button ${what} on ${document.querySelector('.screen:not([hidden])')?.id}`); b.click(); }, what);
 // drives the race to its end quickly: ?test pages only
 export const finish = (page, seconds = 400) => page.evaluate((seconds) => {
   const { game } = window; const you = game.race.player; you.autopilot = true;

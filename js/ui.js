@@ -486,7 +486,7 @@ export function show(name) {
   if(name==='garage'){workshopRide=canRaceRide()?settings.vehicle:VEHICLES[0].id;refreshWorkshop();refreshWorkshopStats();}
   if(name==='online')refreshWorkshop();
   if (name === 'settings') { section.scrollTop = 0; section.querySelector('[data-do=assist]').focus({ focusVisible: true }); return; }
-  (section.querySelector('[aria-pressed=true]') ?? [...section.querySelectorAll('.go')].find(b => b.offsetParent && !b.disabled) ?? [...section.querySelectorAll('button')].find(b => b.offsetParent && !b.disabled))?.focus({ focusVisible: true });
+  (section.querySelector('[aria-pressed=true]') ?? [...section.querySelectorAll('.go')].find(b => b.getClientRects().length && !b.disabled) ?? [...section.querySelectorAll('button')].find(b => b.getClientRects().length && !b.disabled))?.focus({ focusVisible: true });
 }
 
 // left and right on a slider or a list with a controller change it
@@ -503,7 +503,7 @@ function nudge(box, by) {
 }
 // arrow keys and the d-pad: go to the closest button, slider or list in that direction
 export function moveFocus(direction) {
-  const buttons = [...$(current).querySelectorAll('button, input, select, summary')].filter((b) => b.offsetParent && !b.disabled && b.type !== 'file');
+  const buttons = [...$(current).querySelectorAll('button, input, select, summary')].filter((b) => b.getClientRects().length && !b.disabled && b.type !== 'file');
   const from = buttons.includes(document.activeElement) ? document.activeElement : null;
   if (from && (direction === 'left' || direction === 'right') && nudge(from, direction === 'left' ? -1 : 1)) return;
   if (!from) { buttons[0]?.focus({ focusVisible: true }); return; }
