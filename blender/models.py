@@ -874,7 +874,10 @@ def cat_head(b, ear, tip_color, inside, tuft, whisker, nose, nicked=False):
         for x, z, lean in ((.135, .4, .055), (.165, .385, .035)):                      # fluff inside the ears
             head_tube(b, [(s * x, -.075, z, .026), (s * (x + lean * .5), -.088, z + .055, .016), (s * (x + lean), -.08, z + .105, .004)], tuft, 4, 1, .6)
         b.rig = "head"
-        cheek_fluff(b, s, ear, "light")
+        if nicked:  # Keep Starsky's lower cheek tuft clear of the shoulder seam.
+            cheek_fluff(b, s, ear, "light", ((-.02, .13, .04, .045, .075), (.04, .195, .034, .03, .07), (-.057, .071, .022, .055, .07)))
+        else:
+            cheek_fluff(b, s, ear, "light")
         hball(b, (s * .046, -.292, .128), (.062, .062, .046), HEADS, 9, 5)              # whisker pads
         hball(b, (s * .127, -.212, .252), (.074, .05, .062), HEADS, 12, 6)              # eyes stand out a little
         whiskers(b, s, whisker)
@@ -940,7 +943,10 @@ def build_starsky():
     c.ringed(Fine.LEG, "fur", "light", "dark", 5)
     c.ringed(Fine.TAIL, "fur", "light", "dark", 7, .74, "dark")
     b = Solid(c)
-    fine_body(b, "light", "pale")
+    # Fuller haunches and belly, tapering to the original collar and wheel reach.
+    belly = [(0, .155, .135), (.04, .225, .19), (.09, .257, .218), (.14, .27, .232),
+             (.19, .264, .23), (.25, .237, .211), (.31, .193, .172), (.36, .146, .136), (.42, .1, .1)]
+    fine_body(b, "light", "pale", rows=belly, arm=.066, leg=.098)
     neckwear(b, "red")
     tag(b, star=True)
     fine_tail(b)
