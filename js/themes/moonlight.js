@@ -84,6 +84,7 @@ export function buildMoonlight(track) {
   road(M);
   land(M);
   stonework(M);
+  fingerposts(M);
   tavern(M);
   citadel(M);
   ruins(M);
@@ -172,30 +173,34 @@ function road(M) {
   }
   // under the raised roads: slabs, arches from pier to pier, or a timber trestle. Where the piers go is decided with everything they need on the
   // ground: a pier whose foot would be in the way of a road below moves a few metres, or isn't there, and the arch over that road gets wider
-  const PIER = { x: w - 1.2, half: 1.45, deep: 1.5 }, timberAt = (s) => s >= wood[0] && s <= wood[1], supports = { [-1]: [], [1]: [] }, taken = [];
-  const fits = (s, side) => {
-    const p = main.point(s), h = main.sample(s).heading, foot = main.point(s, side * PIER.x), low = track.groundHeight(foot.x, foot.z), x = timberAt(s) ? [PIER.x - 0.9, PIER.x + 1.7] : [PIER.x - PIER.half, PIER.x + PIER.half], z = timberAt(s) ? 2 : PIER.deep;
-    if (p.y - low < 3) return false; // hardly off the ground: nothing to hold up
-    return !M.blocks(p, h, side < 0 ? [-x[1], -x[0]] : x, [-z, z], low - 1, p.y - 0.95, 1);
+  const PIER = { x: w - 1.2, half: 1.45, deep: 1.5 }, timberAt = (s) => s >= wood[0] && s <= wood[1], supports = { [-1]: [], [1]: [] }, reach = new Map();
+  const fits = (s, side) => { // how far out from the middle it can stand, or 0
+    const p = main.point(s), h = main.sample(s).heading, z = timberAt(s) ? 2 : PIER.deep;
+    for (const at of timberAt(s) ? [PIER.x] : [PIER.x, PIER.x + 1.3, PIER.x - 1.8]) {
+      const foot = main.point(s, side * at), low = track.groundHeight(foot.x, foot.z), x = timberAt(s) ? [at - 0.9, at + 1.7] : [at - PIER.half, at + PIER.half];
+      if (p.y - low < 3) continue; // hardly off the ground: nothing to hold up
+      if (!M.blocks(p, h, side < 0 ? [-x[1], -x[0]] : x, [-z, z], low - 1, p.y - 2.6, 1)) return at; // (its own road slopes: only what is well below it counts)
+    }
+    return 0;
   };
   M.decks = []; // [from, to] of every stretch that is up on piers
   for (let i = 0; i < main.segments; i++) {
     if (!main.samples[i].deck || main.samples[i - 1]?.deck) continue; let j = i; while (j < main.segments && main.samples[j].deck) j++;
-    const from = i * main.step, to = j * main.step, step = main.step, last = { [-1]: from - MOONLIT.span / 2, [1]: from - MOONLIT.span / 2 }; M.decks.push([from, to]);
-    const put = (s, side) => { supports[side].push(s); last[side] = s; };
-    for (let s = from + step; s < to - 1; s += step) {
+    const from = i * main.step, to = j * main.step, step = main.step, last = { [-1]: from - MOONLIT.span, [1]: from - MOONLIT.span }; M.decks.push([from, to]);
+    const put = (s, side) => { supports[side].push(s); reach.set(s * side, fits(s, side)); last[side] = s; };
+    for (let s = from; s < to - 1; s += step) {
       const due = (side) => s - last[side] >= MOONLIT.span - 4.1; if (!due(-1) && !due(1)) continue;
       if (due(-1) && due(1)) { // both together, as near as can be to where they should be
-        const best = [4, 6, 2, 8, 0].map((k) => s + k).find((q) => q < to - 1 && fits(q, -1) && fits(q, 1)); if (best !== undefined) { put(best, -1); put(best, 1); continue; }
+        const best = (s === from ? [0, 2, 4, 6] : [4, 6, 2, 8, 0]).map((k) => s + k).find((q) => q < to - 1 && fits(q, -1) && fits(q, 1)); if (best !== undefined) { put(best, -1); put(best, 1); continue; }
       }
-      for (const side of [-1, 1]) if (s - last[side] >= MOONLIT.span && s > from + step && fits(s, side)) put(s, side);
+      for (const side of [-1, 1]) if (s - last[side] >= MOONLIT.span && fits(s, side)) put(s, side);
     }
   }
   // how far the masonry hangs down below the edge of the road at s, on one side
   const hang = (ribbon, s, side) => {
     let flat = 0.95; if (ribbon !== main || timberAt(s)) return flat;
     let room = 99; for (const d of [e + 0.4, w * 0.75, w * 0.4, 0]) { const q = main.point(s, side * d), low = under(q.x, q.z, q.y, 1.8); if (low !== null) room = Math.min(room, q.y - low - MOONLIT.clear); } flat = clamp(room, 0.5, 0.95); // a road close below: a thinner slab
-    const list = supports[side], n = list.findIndex((q) => q > s + 0.01), a = list[n - 1], b = list[n], p = main.point(s, side * (w - 1)); if (n < 1 || b - a > 34 || !M.decks.some(([f, g]) => a >= f && b <= g)) return flat;
+    const list = supports[side], n = list.findIndex((q) => q > s + 0.01), a = list[n - 1], b = list[n], p = main.point(s, side * (w - 1)); if (n < 1 || b - a > 46 || !M.decks.some(([f, g]) => a >= f && b <= g)) return flat;
     const u = clamp((s - a) / (b - a) * 2 - 1, -1, 1), deep = Math.min(MOONLIT.arch, Math.max(0, p.y - track.groundHeight(p.x, p.z)) * 0.42) * (1 - Math.sqrt(1 - Math.min(0.995, Math.abs(u) ** 2.4)));
     return clamp(room, flat, flat + deep);
   };
@@ -214,10 +219,10 @@ function road(M) {
     });
     if (m.parts) Object.assign(m.parts.at(-1), { big: true, road: true });
   }
-  M.supports = supports;
+  M.supports = supports; if (globalThis.DBG) Object.assign(DBG, { supports, decks: M.decks });
   for (const side of [-1, 1]) for (const s of supports[side]) {
-    const here = main.sample(s), p = main.point(s), foot = main.point(s, side * PIER.x), x = side * PIER.x, spot = [-1, 1].flatMap((a) => [-1, 1].map((b) => main.point(s + a * PIER.deep, side * (PIER.x + b * PIER.half)))), low = Math.min(...spot.map((q) => track.groundHeight(q.x, q.z))) - p.y - 0.8, high = Math.max(...spot.map((q) => track.groundHeight(q.x, q.z))) - p.y;
-    m.at(p.x, p.y, p.z, here.heading); M.take(foot.x, foot.z, 2.4); taken.push(foot);
+    const here = main.sample(s), p = main.point(s), out = reach.get(s * side), foot = main.point(s, side * out), x = side * out, spot = [-1, 1].flatMap((a) => [-1, 1].map((b) => main.point(s + a * PIER.deep, side * (out + b * PIER.half)))), low = Math.min(...spot.map((q) => track.groundHeight(q.x, q.z))) - p.y - 0.8, high = Math.max(...spot.map((q) => track.groundHeight(q.x, q.z))) - p.y;
+    m.at(p.x, p.y, p.z, here.heading); M.take(foot.x, foot.z, 2.4);
     if (timberAt(s)) { // two raking legs, crossed over to the other side where nobody drives through
       const other = supports[-side].includes(s), n = Math.floor(-low / 4); m.color(1.5); for (const q of [-1.6, 1.6]) m.beam([x - side * 0.6, -0.8, q * 0.3], [x + side * 1.3, low, q], 0.55, 'timber'); for (let j = 1; j <= n; j++) m.beam([x - side * 0.3, -j * 3.6, 0.7], [x + side * 0.9, -j * 3.6 - 0.2, 0.7], 0.3, 'timber');
       m.color(1.4); if (side > 0 || !other) m.beam([-w + 1, -1.1, 0.2], [w - 1, -1.1, 0.2], 0.6, 'timber');
@@ -294,6 +299,22 @@ function stonework(M) {
       m.back(); M.take(p.x, p.z, 1);
       break;
     }
+  }
+}
+
+// where a route leaves: an oak fingerpost on the corner between the two roads, with a board for each. liven() letters them
+function fingerposts(M) {
+  const { m, track, main, e } = M; M.boards = [];
+  for (const cut of track.cuts) {
+    const at = cut.samples.findIndex((p) => { const q = main.sample(main.nearest(p)); return Math.hypot(p.x - q.x, p.z - q.z) > e + cut.half + 0.9 + 3; }); if (at < 0) continue;
+    const s = main.nearest(cut.samples[at]), a = main.point(s, cut.side * e), b = cut.point(at * cut.step, -cut.side * (cut.half + 0.9)), p = a.lerp(b, 0.5), y = track.groundHeight(p.x, p.z), turn = main.sample(s - 14).heading + Math.PI, way = -cut.side;
+    m.at(p.x, y, p.z, turn); m.color(1.6).beam([0, -0.8, 0], [0.04, 4.6, 0], 0.34).color(1.2); m.round(0, 0, [[0.85, -0.4], [0.62, 0.42]], 'wall', { sides: 7, metres: 2.6 });
+    for (const [h, to, text] of [[3.62, way, cut.plan.name], [2.62, -way, cut === track.cuts[0] ? 'Whispering Woods' : 'Moonfall Bridge']]) {
+      const x0 = to < 0 ? -3.3 : -0.35, x1 = to < 0 ? 0.35 : 3.3, tip = to < 0 ? x0 : x1; m.color(1.5).box(x0, x1, h, h + 0.78, 0.18, 0.28, 'timber', { metres: 2 });
+      for (const z of [0.18, 0.28]) m.tri(v(tip, h, z), v(tip, h + 0.78, z), v(tip + to * 0.55, h + 0.39, z), 'timber', [[0, 0], [0, 0.4], [0.3, 0.2]], v(0, 0, z - 0.23)); for (const q of [0, 0.78]) m.quad(v(tip, h + q, 0.18), v(tip, h + q, 0.28), v(tip + to * 0.55, h + 0.39, 0.28), v(tip + to * 0.55, h + 0.39, 0.18), 'timber', v(0, q - 0.39, 0));
+      M.boards.push({ at: M.world((x0 + x1) / 2, h + 0.39, 0.29), turn, text });
+    }
+    m.color(1.6).beam([0, 4.5, 0], [-way * 0.95, 4.62, 0.3], 0.13).color(); M.lantern(-way * 0.85, 4.6, 0.3, { big: 1.1, halo: true }); m.back(); M.take(p.x, p.z, 1.6);
   }
 }
 
@@ -455,7 +476,9 @@ function citadel(M) {
     for (const side of [-1, 1]) {
       const a = main.point(s, side * (e + 0.46)), b = main.point(t, side * (e + 0.46)), out = a.clone().sub(main.point(s)).setY(0), mid = a.clone().lerp(b, 0.5), low = [a, b].map((p) => under(p.x, p.z, here.y - 1, 1.3)), gap = Math.max(...low.map((q) => q ?? -99));
       const floor = gap > -99 ? Math.min(here.y - 0.9, gap + 5.6) : Math.min(track.groundHeight(a.x, a.z), track.groundHeight(b.x, b.z)) - 1.5;
-      m.part('wall', () => { const bands = here.y - floor > 5 ? [floor, floor + 2.2, floor + 5, 0] : [floor, 0]; for (let q = 0; q + 1 < bands.length; q++) { const last = q + 2 === bands.length, g = 1.12 + 0.22 * Math.sin(i * 0.7 + q * 2); m.color(...(q === 0 && bands.length > 2 ? [0.66, 0.78, 0.72] : q === 1 ? [0.92, 0.98, 1] : [g, g, g * 1.03])); m.quad(v(a.x, bands[q], a.z), v(b.x, bands[q], b.z), last ? b.clone().setY(b.y - 0.8) : v(b.x, bands[q + 1], b.z), last ? a.clone().setY(a.y - 0.8) : v(a.x, bands[q + 1], a.z), 'wall', out, { u: s / 4, w: bands[q] / 4 }); } m.color(); });
+      m.part('wall', () => { const bands = here.y - floor > 5 ? [floor, floor + 2.2, floor + 5, 0] : [floor, 0]; for (let q = 0; q + 1 < bands.length; q++) { const last = q + 2 === bands.length, g = 1.12 + 0.22 * Math.sin(i * 0.7 + q * 2); m.color(...(q === 0 && bands.length > 2 ? [0.66, 0.78, 0.72] : q === 1 ? [0.92, 0.98, 1] : [g, g, g * 1.03])); m.quad(v(a.x, bands[q], a.z), v(b.x, bands[q], b.z), last ? b.clone().setY(b.y - 0.8) : v(b.x, bands[q + 1], b.z), last ? a.clone().setY(a.y - 0.8) : v(a.x, bands[q + 1], a.z), 'wall', out, { u: s / 4, w: bands[q] / 4 }); }
+        const back = out.clone().normalize().multiplyScalar(-0.6), A = a.clone().add(back), B = b.clone().add(back), at = (p, y) => v(p.x, y, p.z); // the same wall from inside, and its underside over a road
+        m.color(0.85).quad(at(A, floor), at(B, floor), at(B, b.y - 0.8), at(A, a.y - 0.8), 'wall', back, { u: s / 4, w: floor / 4 }); if (gap > -99) m.quad(at(a, floor), at(b, floor), at(B, floor), at(A, floor), 'wall', v(0, -1, 0)); for (const [p, P, n] of [[a, A, v(-here.tx, 0, -here.tz)], [b, B, v(here.tx, 0, here.tz)]]) m.quad(at(p, floor), at(P, floor), at(P, p.y - 0.8), at(p, p.y - 0.8), 'wall', n); m.color(); });
       const far = Math.hypot(mid.x - KEEP.x, mid.z - KEEP.z) > 40, tall = here.y - floor;
       if (!far || tall < 7) continue;
       const p = main.point(s + 1, side * (e + 0.46)); m.at(p.x, 0, p.z, Math.atan2(out.x, out.z));

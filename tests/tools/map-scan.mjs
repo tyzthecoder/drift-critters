@@ -98,6 +98,7 @@ export function scan(track, { step = 0.5, across = 0.6, beside = 14, T = triangl
   }
   for (const q of spots) {
     if (q.x < x0 + 4 || q.z < z0 + 4 || q.x > x0 + nx * size - 4 || q.z > z0 + nz * size - 4) continue;
+    if (track.groundHeight(q.x, q.z) > q.y + 1.5) continue; // inside a hill
     const hit = track.raycastDown(q.x, q.y + 1.6, q.z, 9); if (!hit || hit.y < track.water - 0.2) continue; const { y } = hit;
     if (hit.normal.y < 0.7) continue; // too steep to stand on
     if (track.ribbons.some((r) => r.ramps.some((a) => { const p = r.point((a.from + a.to) / 2); return Math.hypot(p.x - q.x, p.z - q.z) < 13; }))) continue; // on or beside a ramp: driven in the test instead

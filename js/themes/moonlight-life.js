@@ -14,7 +14,15 @@ const { lerp, clamp, smoothstep } = THREE.MathUtils, TURN = Math.PI * 2;
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 const FRONT = [{ x: 0, y: 0.7, z: 2.3, reach: 4.4, power: 2.6 }];
 
-const wind = { value: 0 }; let CLOTH = null, DOT = null, SWIRL = null, FALL = null, NAME = null;
+const wind = { value: 0 }; let CLOTH = null, DOT = null, SWIRL = null, FALL = null, NAME = null; const BOARDS = {};
+// gold letters painted on dark planks
+function lettering(text) {
+  const canvas = document.createElement('canvas'); canvas.width = 384; canvas.height = 56; const pen = canvas.getContext('2d');
+  pen.fillStyle = '#2a1a16'; pen.fillRect(0, 0, 384, 56); for (let k = 0; k < 7; k++) { pen.fillStyle = k % 2 ? '#33201a' : '#241612'; pen.fillRect(0, k * 8, 384, 7); }
+  pen.strokeStyle = '#d9a441'; pen.lineWidth = 3; pen.strokeRect(4, 4, 376, 48); pen.font = 'bold 32px "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif'; pen.textAlign = 'center'; pen.textBaseline = 'middle';
+  pen.fillStyle = '#5a2f10'; pen.fillText(text, 194, 32, 360); pen.fillStyle = '#ffe2a0'; pen.fillText(text, 192, 30, 360);
+  const material = new THREE.MeshLambertMaterial({ name: 'tavern name', map: new THREE.CanvasTexture(canvas), emissive: '#5a3a14' }); material.map.colorSpace = THREE.SRGBColorSpace; material.map.magFilter = THREE.NearestFilter; material.map.userData.mean = [0.2, 0.12, 0.05]; return material;
+}
 function cloth() {
   if (CLOTH) return CLOTH;
   CLOTH = new THREE.MeshLambertMaterial({ name: 'retro cloth', map: retro('trim').map, vertexColors: true, side: THREE.DoubleSide });
@@ -146,6 +154,7 @@ export function liven(M) {
   // ---------------------------------------------------------------- the sign, and the name over the road
   { const board = (w, h, kind) => { const m = new Mason(6); for (const z of [-1, 1]) m.color(2).quad(v(-w / 2, -h, z * 0.06), v(w / 2, -h, z * 0.06), v(w / 2, 0, z * 0.06), v(-w / 2, 0, z * 0.06), kind, v(0, 0, z)); m.color(1.6).box(-w / 2 - 0.06, w / 2 + 0.06, -0.07, 0.03, -0.09, 0.09, 'gold').box(-w / 2 - 0.06, w / 2 + 0.06, -h - 0.05, -h + 0.03, -0.09, 0.09, 'gold'); for (const s of [-1, 1]) m.beam([s * w * 0.36, 0, 0], [s * w * 0.36, 0.36, 0], 0.05, 'black steel'); return new THREE.Mesh(m.geometry('trim'), retro('trim')); };
     const sign = board(1.9, 1.9, 'sign'); sign.position.copy(M.sign.at).add(v(0, -0.36, 0)); sign.rotation.order = 'YXZ'; sign.rotation.y = M.sign.turn; sign.castShadow = true; group.add(sign); animate((t) => { sign.rotation.x = Math.sin(t * 1.5) * 0.13 + Math.sin(t * 0.63) * 0.08; });
-    if (!NAME) { const canvas = document.createElement('canvas'); canvas.width = 384; canvas.height = 56; const pen = canvas.getContext('2d'); pen.fillStyle = '#2a1a16'; pen.fillRect(0, 0, 384, 56); for (let k = 0; k < 7; k++) { pen.fillStyle = k % 2 ? '#33201a' : '#241612'; pen.fillRect(0, k * 8, 384, 7); } pen.strokeStyle = '#d9a441'; pen.lineWidth = 3; pen.strokeRect(4, 4, 376, 48); pen.font = 'bold 32px "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif'; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.fillStyle = '#5a2f10'; pen.fillText('Moonlight Tavern', 194, 32); pen.fillStyle = '#ffe2a0'; pen.fillText('Moonlight Tavern', 192, 30); NAME = new THREE.MeshLambertMaterial({ name: 'tavern name', map: new THREE.CanvasTexture(canvas), emissive: '#5a3a14' }); NAME.map.colorSpace = THREE.SRGBColorSpace; NAME.map.magFilter = THREE.NearestFilter; NAME.map.userData.mean = [0.2, 0.12, 0.05]; }
-    const name = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 1.25), NAME); name.position.copy(M.title.at); name.rotation.y = M.title.turn; group.add(name); }
+    NAME ??= lettering('Moonlight Tavern');
+    const name = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 1.25), NAME); name.position.copy(M.title.at); name.rotation.y = M.title.turn; group.add(name);
+    for (const { at, turn, text } of M.boards ?? []) { const plate = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.66), BOARDS[text] ??= lettering(text)); plate.position.copy(at); plate.rotation.y = turn; group.add(plate); } } // the fingerposts where a route leaves
 }
