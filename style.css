@@ -389,69 +389,6 @@ tr.you td,tr.rank-first td {background:#e9bc68;color:#263b3a;}
 .trial-table-wrap #trial-board-table{width:100%;}
 #world-ghost-note{color:var(--yellow);font-weight:700;}
 
-/* Touch driving: large, independent thumb zones, safe-area aware, no page
-   gesture on the controls. Hidden in menus, spectating, and for other inputs. */
-#touch-controls {
-  --touch-size:clamp(50px,12vw,76px);
-  --touch-gap:8px;
-  --touch-edge:14px;
-  position:fixed;inset:0;z-index:15;pointer-events:none;
-  touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
-}
-#touch-controls button {
-  min-width:var(--touch-size);height:var(--touch-size);padding:0 8px;
-  pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;
-  background:#1c343be0;color:#f8efdc;border:1px solid #f4efda91;
-  border-radius:16px;box-shadow:0 3px 8px #10232983;
-  font:700 16px "DM Sans",sans-serif;line-height:1;transform:none;transition:background-color .09s,border-color .09s;
-  -webkit-tap-highlight-color:transparent;
-}
-#touch-controls button.held,#touch-controls button:active{background:#e1bd77;color:#182d30;border-color:#fff1c7;transform:none;box-shadow:inset 0 3px 6px #76561c55}
-#touch-controls button:focus:not(:focus-visible){outline:none}
-.touch-steer,.touch-pedals,.touch-utilities{position:absolute;display:flex;gap:var(--touch-gap);pointer-events:none}
-.touch-steer{left:max(var(--touch-edge),env(safe-area-inset-left));bottom:max(var(--touch-edge),env(safe-area-inset-bottom));}
-#touch-controls .touch-steer button{font-size:26px;width:var(--touch-size)}
-.touch-pedals{right:max(var(--touch-edge),env(safe-area-inset-right));bottom:max(var(--touch-edge),env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,var(--touch-size));}
-#touch-controls .touch-drift{grid-column:1/-1;height:calc(var(--touch-size) * .78);flex-direction:column;background:#3d7370e8;border-color:#c1e0c8b3;font-size:17px}
-#touch-controls .touch-drift small{font-size:11px;font-weight:600;opacity:.85;margin-top:3px}
-#touch-controls .touch-gas{background:#4d997fe8;border-color:#d4e7c0;font-size:18px}
-#touch-controls .touch-brake{background:#a75b51e8;border-color:#f1bcaa}
-#touch-controls .touch-pedals button.held{background:#e1bd77;color:#182d30;border-color:#fff1c7}
-.touch-utilities{left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);gap:5px}
-#touch-controls .touch-utilities button{height:44px;min-width:44px;border-radius:10px;font-size:12px;padding:0 7px}
-body.touch-driving #hud{zoom:1}
-body.touch-driving #place,body.touch-driving #laps,body.touch-driving #speedo{padding:5px 9px;border-radius:9px;font-size:12px}
-body.touch-driving #place{left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top))}
-body.touch-driving #laps{right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top))}
-body.touch-driving #place-number{font-size:34px}
-body.touch-driving #laps b{font-size:20px}
-body.touch-driving #best,body.touch-driving #lap-split,body.touch-driving #rival-gap{font-size:10px}
-body.touch-driving #minimap{width:88px;height:88px;bottom:calc(clamp(50px,12vw,76px) + max(24px,env(safe-area-inset-bottom)));left:max(14px,env(safe-area-inset-left))}
-body.touch-driving #speedo{bottom:calc(clamp(50px,12vw,76px) * 1.78 + max(32px,env(safe-area-inset-bottom)));right:max(14px,env(safe-area-inset-right))}
-body.touch-driving #speed{font-size:32px}
-body.touch-driving #speed-unit{font-size:10px}
-body.touch-driving #meter{width:clamp(84px,20vw,200px);margin-left:0;transform:translateX(-50%);bottom:max(17px,env(safe-area-inset-bottom));height:10px}
-body.touch-driving #boost-label{bottom:calc(max(17px,env(safe-area-inset-bottom)) + 18px);font-size:10px}
-body.touch-driving #drift-score,body.touch-driving #practice-coach{top:60px;font-size:12px;max-width:130px;padding:6px 8px}
-.touch-settings-help{max-width:420px}
-@media (orientation:portrait) {
-  #touch-controls{--touch-size:clamp(48px,12vw,68px);--touch-edge:9px;--touch-gap:6px}
-  .touch-utilities{top:calc(max(8px,env(safe-area-inset-top)) + 86px)}
-  body.touch-driving #speedo{bottom:calc(clamp(48px,12vw,68px) * 1.78 + max(26px,env(safe-area-inset-bottom)))}
-  body.touch-driving #minimap{bottom:calc(clamp(48px,12vw,68px) + max(20px,env(safe-area-inset-bottom)))}
-  body.touch-driving #meter{width:clamp(65px,20vw,120px)}
-  body.touch-driving #drift-score,body.touch-driving #practice-coach{top:142px}
-}
-@media (pointer:coarse) {
-  .screen{padding-top:max(14px,env(safe-area-inset-top));padding-bottom:max(14px,env(safe-area-inset-bottom))}
-  .screen button{min-height:42px}
-}
-@media (max-height:350px) and (orientation:landscape) {
-  #touch-controls{--touch-size:52px;--touch-edge:8px}
-  body.touch-driving #minimap{width:65px;height:65px;bottom:72px}
-  body.touch-driving #speedo{bottom:112px}
-}
-
 /* Compact workshop: the vehicle preview remains visible beside a scrollable control panel. */
 #garage{justify-content:safe center;overflow-y:auto;gap:8px;padding-block:clamp(12px,2vh,24px)}
 #garage > *{flex-shrink:0}
@@ -528,7 +465,6 @@ body.touch-driving #drift-score,body.touch-driving #practice-coach{top:60px;font
 #tricks.pop #trick-name{animation:trick-in .28s cubic-bezier(.2,1.7,.5,1);}
 #tricks.land #trick-times{animation:trick-in .3s cubic-bezier(.2,1.9,.5,1);}
 @keyframes trick-in{from{transform:scale(.55) rotate(-4deg);opacity:.2}}
-body.touch-driving #tricks{top:20%;}
 @media(prefers-reduced-motion:reduce){#tricks *{animation:none!important}}
 
 /* the map vote: every map there is, as big pictures */
@@ -599,3 +535,6 @@ body.touch-driving #tricks{top:20%;}
 .switch:hover{background:#ffffff2e;box-shadow:none;}
 .switch::before{content:'';display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:9px;background:#d8483e;vertical-align:-1px;}
 .switch[aria-pressed=true]::before{background:#7fd6a4;}
+
+.set-group{display:contents;}
+html:not(.mobile) .mobile-only{display:none!important;}

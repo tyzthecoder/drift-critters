@@ -1,35 +1,37 @@
-import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261223-animals';
-import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261223-animals';
+import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261223-mobile';
+import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261223-mobile';
 import * as THREE from 'three';
-import { Sound } from './audio.js?v=20261223-animals';
-import { MENU_MUSIC } from './music.js?v=20261223-animals';
-import { garageViewport, turnStudio } from './garage.js?v=20261223-animals';
-import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js?v=20261223-animals';
-import { driftTargets } from './drift-score.js?v=20261223-animals';
-import { BOTS } from './bots.js?v=20261223-animals';
-import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261223-animals';
-import { CAMERA, ChaseCamera } from './camera.js?v=20261223-animals';
-import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261223-animals';
-import { listen } from './input.js?v=20261223-animals';
-import { loadModel } from './models.js?v=20261223-animals';
-import { Post } from './post.js?v=20261223-animals';
-import { LAPS, POINTS, Race } from './race.js?v=20261223-animals';
-import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261223-animals';
-import { PROTOCOL, Lobby } from './online.js?v=20261223-animals';
-import { showVote, hideVote } from './vote-screen.js?v=20261223-animals';
-import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,cupOrder,driftOrder,driftPoints } from './online-modes.js?v=20261223-animals';
-import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261223-animals';
-import { freeScene } from './cleanup.js?v=20261223-animals';
-import { ASSIST_LEVELS } from './assist.js?v=20261223-animals';
-import { Graphics, CHOICES, chip } from './graphics.js?v=20261223-animals';
-import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261223-animals';
-import { SoftRenderer } from './soft-renderer.js?v=20261223-animals';
-import { isConsole } from './input.js?v=20261223-animals';
-import { Sky, shadowQuality } from './sky.js?v=20261223-animals';
-import { sortMaterials } from './builder.js?v=20261223-animals';
-import { CUPS, TRACKS } from './tracks.js?v=20261223-animals';
-import { loadTrack } from './track.js?v=20261223-animals';
-import * as ui from './ui.js?v=20261223-animals';
+import { Sound } from './audio.js?v=20261223-mobile';
+import { MENU_MUSIC } from './music.js?v=20261223-mobile';
+import { garageViewport, turnStudio } from './garage.js?v=20261223-mobile';
+import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js?v=20261223-mobile';
+import { driftTargets } from './drift-score.js?v=20261223-mobile';
+import { BOTS } from './bots.js?v=20261223-mobile';
+import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261223-mobile';
+import { CAMERA, ChaseCamera } from './camera.js?v=20261223-mobile';
+import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261223-mobile';
+import { listen } from './input.js?v=20261223-mobile';
+import { loadModel } from './models.js?v=20261223-mobile';
+import { Post } from './post.js?v=20261223-mobile';
+import { LAPS, POINTS, Race } from './race.js?v=20261223-mobile';
+import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261223-mobile';
+import { PROTOCOL, Lobby } from './online.js?v=20261223-mobile';
+import { showVote, hideVote } from './vote-screen.js?v=20261223-mobile';
+import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,cupOrder,driftOrder,driftPoints } from './online-modes.js?v=20261223-mobile';
+import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261223-mobile';
+import { freeScene } from './cleanup.js?v=20261223-mobile';
+import { ASSIST_LEVELS } from './assist.js?v=20261223-mobile';
+import { setupMobile } from './mobile.js?v=20261223-mobile';
+import { Graphics, CHOICES, chip, phoneLevel, cardName as chipName } from './graphics.js?v=20261223-mobile';
+import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261223-mobile';
+import { SoftRenderer } from './soft-renderer.js?v=20261223-mobile';
+import { isConsole } from './input.js?v=20261223-mobile';
+import { isTouchDevice } from './touch-input.js?v=20261223-mobile';
+import { Sky, shadowQuality } from './sky.js?v=20261223-mobile';
+import { sortMaterials } from './builder.js?v=20261223-mobile';
+import { CUPS, TRACKS } from './tracks.js?v=20261223-mobile';
+import { loadTrack } from './track.js?v=20261223-mobile';
+import * as ui from './ui.js?v=20261223-mobile';
 
 const STEP = 1 / 60;
 const KART_SIZE = 0.88; // on the track, so there is room to get past each other (the garage shows them full size)
@@ -39,7 +41,8 @@ let canvas = document.getElementById('game');
 window.DRIFT_CRITTERS_STARTED = true; // the page can stop waiting for the game to load, see index.html
 const testing = new URLSearchParams(location.search).has('test');
 const weak = isConsole(navigator.userAgent) || /CrOS/.test(navigator.userAgent) || (navigator.deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4 || (!!globalThis.matchMedia?.('(pointer: coarse)')?.matches && !globalThis.matchMedia?.('(pointer: fine)')?.matches);
-const graphics = new Graphics({ choice: ui.settings.graphics ?? 'auto', weak: weak && !testing, storage: testing ? null : localStorageOrNothing(), onChange: () => applyGraphics() });
+const phone = !isConsole(navigator.userAgent) && isTouchDevice(navigator.userAgent, navigator.maxTouchPoints ?? 0, !!globalThis.matchMedia?.('(pointer: coarse)')?.matches);
+const graphics = new Graphics({ choice: ui.settings.graphics ?? 'auto', weak: weak && !testing, mobile: phone && !testing, storage: testing ? null : localStorageOrNothing(), onChange: () => applyGraphics() });
 if (graphics.crashed && ui.settings.graphics) { ui.settings.graphics = 'auto'; ui.saveSettings(); }
 function localStorageOrNothing() { try { return localStorage; } catch { return null; } }
 let renderer = null;
@@ -49,11 +52,12 @@ const remembered = () => { try { return localStorage.getItem(SOFT_KEY); } catch 
 const noWebgl = new URLSearchParams(location.search).has('nowebgl') || (!testing && remembered() === 'on');
 if (!noWebgl) {
   // smooth edges come from post.js on high graphics, so the canvas doesn't need its own as well
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: ui.settings.pixels !== true && !!graphics.now.smooth && !graphics.now.post, stencil: false, powerPreference: 'high-performance' }); }
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: ui.settings.pixels !== true && (phone ? (navigator.deviceMemory ?? 8) > 3 : !!graphics.now.smooth && !graphics.now.post), stencil: false, powerPreference: phone ? 'default' : 'high-performance' }); }
   catch { renderer = null; }
   if (renderer && !testing) {
     const kind = chip(renderer.getContext());
     if (kind === 'none' && remembered() !== 'off') { renderer.dispose(); renderer.forceContextLoss(); renderer = null; }
+    else if (phone) graphics.startPhone(phoneLevel(chipName(renderer.getContext()), navigator.deviceMemory ?? 8));
     else if (kind !== 'strong') graphics.startAt('medium');
   }
 }
@@ -87,9 +91,9 @@ const paintPicture = (scene, camera, options) => {
 const resize = () => {
   const rows = ui.PIXEL_SIZES[ui.settings.pixelSize ?? 2].lines;
   // a 4K console or TV would otherwise draw 8 million pixels, more than it can keep up with
-  const scale = Math.min(ui.settings.pixels ? 1 : Math.min(devicePixelRatio, 2), (ui.settings.pixels ? Math.min(rows, graphics.now.rows) : graphics.now.rows) / Math.max(1, innerHeight));
+  const scale = Math.min(ui.settings.pixels ? 1 : Math.min(devicePixelRatio, 2), (ui.settings.pixels ? Math.min(rows, graphics.now.rows) : graphics.now.rows) / Math.max(1, phone ? Math.min(innerHeight, innerWidth * 1.15) : innerHeight)); // a phone held upright has more rows than it needs
   canvas.classList.toggle('pixels', ui.settings.pixels);
-  lines.pixel = ui.settings.pixels ? 4 : 1;
+  lines.pixel = ui.settings.pixels ? 4 : phone ? 2 : 1;
   renderer.setSize(Math.round(innerWidth * scale), Math.round(innerHeight * scale), false);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -195,7 +199,7 @@ function copyReport(button) {
   const show = () => { const box = document.getElementById('crash-report'); box.value = text; box.hidden = false; box.select(); };
   if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, show); else show();
 }
-describe(() => ({ version: '20261223-animals', track: game?.track.id ?? '-', mode: game?.online ? 'online' : ui.settings.mode, screen: ui.screen() ?? 'racing', seconds: Math.round(performance.now() / 1000), races: racesRun,
+describe(() => ({ version: '20261223-mobile', track: game?.track.id ?? '-', mode: game?.online ? 'online' : ui.settings.mode, screen: ui.screen() ?? 'racing', seconds: Math.round(performance.now() / 1000), races: racesRun,
   graphics: graphics.level, size: `${canvas.width}x${canvas.height}`, card: cardName(), geometries: renderer.info?.memory?.geometries ?? 0, textures: renderer.info?.memory?.textures ?? 0,
   memory: performance.memory ? `${Math.round(performance.memory.usedJSHeapSize / 1e6)} MB` : '?' }));
 let racesRun = 0;
@@ -270,6 +274,7 @@ async function loadRace(trackId, player, level, entries = lineUp(player, ['trial
   if (busy) return;
   if (graphics.hopeless && !player && !online) { setNoWebgl(true); location.reload(); return; } // back at the title: come back without WebGL
   busy = true;
+  if (player) graphics.promote(); // a phone that had it easy tries a better level
   graphics.starting();
   runningFor = 0;
   ui.show('loading');
@@ -290,6 +295,7 @@ async function loadRace(trackId, player, level, entries = lineUp(player, ['trial
   forgetSkins();
   const race = new Race(track, entries, level);
   race.assist.set(ui.assistLevel());
+  mobile.layout();
   const challenge = player && (setup ? setup.mode==='drift' : !online?.racing && ui.settings.mode === 'drift');
   const practice = player && !online?.racing && ui.settings.mode === 'practice';
   if (challenge) race.enableDriftChallenge();
@@ -680,11 +686,13 @@ function react() {
         if (mine) chase.land(power);
         if (power > 5) particles.land(position);
         if (mine) chase.shake(power * 0.02);
+        if (loud && power > 5) mobile.buzz('land', Math.min(1.6, power / 9));
         if (loud && power > 4) sound.play('land', Math.min(0.9, power * 0.07), 0.9 + Math.random() * 0.2);
       } else if (type === 'hit' || type === 'bump') {
         if (power > 5) particles.hit(position);
         racer.view.impact(power);
         if (mine) chase.shake(power * 0.03);
+        if (loud && power > 3) mobile.buzz('land', Math.min(2, power / 7));
         if (loud) sound.play(type === 'bump' ? 'thud' : 'wall', Math.min(1, 0.25 + power * 0.06), type === 'bump' ? 1.25 : 0.9 + Math.random() * 0.2);
       } else if (type === 'smash') {
         particles.smash(event);
@@ -704,7 +712,7 @@ function react() {
         particles.boostBurst(racer.car, racer.view, power, event.tier ?? racer.car.boostTier);
         if (power >= 9) racer.view.cheer();
         if (mine) { chase.shake(0.06 + power * 0.008); chase.punch(power); }
-        if (loud) sound.play('boost', 0.9, 0.85 + power * 0.03);
+        if (loud) { sound.play('boost', 0.9, 0.85 + power * 0.03); mobile.buzz('boost'); }
         if (loud && power >= 9) sound.play('whoosh', 0.5, 0.8 + power * 0.02);
       } else if (type === 'driftboost') {
         if (loud) ui.message(['', 'Blue boost!', 'Orange boost!', 'Purple boost!'][event.tier], 0.75);
@@ -714,6 +722,7 @@ function react() {
         if (mine) chase.punch(3 + event.combo * 1.5);
         if (loud) {
           ui.showTrick(TRICKS[event.name].name, event);
+          mobile.buzz('trick');
           sound.play('trick', 0.7, 1 + (event.combo - 1) * 0.14); // every next one a note higher
           sound.play('whoosh', 0.4, 1.5);
           if (event.link) sound.play('ting', 0.45, 1.9);
@@ -741,10 +750,10 @@ function react() {
     if (!you) continue;
     if (event.type === 'count') {
       ui.message(event.number, 1.1, true);
-      sound.play('beep');
+      sound.play('beep'); mobile.buzz('count');
     } else if (event.type === 'go') {
       ui.message('GO!', 1, true);
-      sound.play('go');
+      sound.play('go'); mobile.buzz('go');
     } else if (event.type === 'rocket' && mine) {
       ui.message('Rocket start!', 1.2, true);
     } else if (event.type === 'botched' && mine) {
@@ -952,7 +961,7 @@ function showBallot() {
   if (ui.screen() !== 'vote') ui.show('vote');
   const fresh = $('vote-grid').childElementCount === 0 || !document.activeElement?.closest?.('#vote');
   showVote(online, { draw: ui.trackPicture, cast: (id) => online?.castVote(id), modeName: modeName(online.vote.mode ?? online.mode),
-    portrait: (p) => `models/portraits/${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20261223-animals` });
+    portrait: (p) => `models/portraits/${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20261223-mobile` });
   if (fresh) $('vote-grid').firstElementChild?.focus({ preventScroll: true });
 }
 
@@ -1150,10 +1159,13 @@ function refreshControlHints() {
     $('gamepad-hints').hidden = mode !== 'gamepad';
     $('touch-hints').hidden = mode !== 'touch';
     displayedMode = mode;
+    mobile.layout(); mobile.refresh();
   }
   const driving=mode==='touch' && !busy && !ui.screen() && !replayViewer && !paused && !!game?.race.player && game.race.player.finished===null;
-  readInput.setTouchEnabled(driving);
-  document.body.classList.toggle('touch-driving',driving);
+  readInput.setTouchEnabled(driving && !mobile.turning);
+  readInput.drive.racing=driving && game.race.time>=0;
+  if(document.body.classList.contains('touch-driving')!==driving){document.body.classList.toggle('touch-driving',driving);mobile.layout();}
+  return driving;
 }
 function act(what) {
   if (busy) return;
@@ -1232,6 +1244,7 @@ let settingsFrom = null; // the screen Settings was opened from, to go back to
 function setPaused(on) {
   paused = on && !game?.online;
   readInput.clearTouch();
+  mobile.refresh();
   ui.show(on ? 'pause' : null);
   if (on) sound.follow(null);
 }
@@ -1286,6 +1299,23 @@ const readInput = listen((action) => {
     else if (steps().indexOf(menu) > 0) act('back');
   }
 }, () => ui.screen() !== null, $('touch-controls'));
+// one step back, for the back gesture of a phone. False on the title screen: there it may leave the page
+function goBack() {
+  const menu = ui.screen();
+  if (menu === 'title') return false;
+  if (menu === null) { if (game?.race.player && !game.online) setPaused(true); }
+  else if (menu === 'pause') setPaused(false);
+  else if (menu === 'settings') act('done');
+  else if (menu === 'garage') act('garageback');
+  else if (menu === 'career' || menu === 'trialboard') act('careerback');
+  else if (menu === 'online' && !online) act('leave');
+  else if (menu === 'replay') leaveReplay();
+  else if (steps().indexOf(menu) > 0) act('back');
+  return true;
+}
+const mobile = setupMobile({ settings: ui.settings, save: ui.saveSettings, readInput, say: ui.message, race: () => (ui.screen() ? null : game?.race.player && game.race),
+  pause: () => { if (game?.race.player && !ui.screen()) setPaused(true); }, back: goBack, relayout: () => resize(), online: () => !!game?.online });
+mobile.show.most = TUNING.boostCharge.at(-1);
 document.addEventListener('visibilitychange', () => {
   if(document.hidden && replayViewer){replayViewer.playing=false;syncReplayControls();}
   if (document.hidden && game?.race.player && !ui.screen()) setPaused(true);
@@ -1310,7 +1340,16 @@ function keepUnfinished(now) {
 let runningFor = 0; // seconds since the last race was loaded
 // One bad frame is skipped and written down. When every frame fails the recovery screen comes up instead of a frozen or white picture.
 let failures = 0;
+// screens that cover what moves behind them: hardly worth drawing it on a phone
+const COVERED = new Set(['mode', 'track', 'cup', 'career', 'trialboard', 'settings', 'vote', 'loading', 'pause']);
+function drawingKind() {
+  const screen = ui.screen();
+  if (screen === null || screen === 'replay' || screen === 'spectate') return 'race';
+  if (screen === 'settings' && readInput.drive.tilting) return 'menu'; // the tilt meter moves
+  return COVERED.has(screen) && !game?.online ? 'still' : 'menu';
+}
 function safeFrame(now) {
+  if (phone && !mobile.pacer.due(now, drawingKind(), mobile.saver())) return;
   try { frame(now); failures = Math.max(0, failures - 0.02); }
   catch (error) {
     logCrash('frame', error);
@@ -1322,11 +1361,12 @@ function frame(now, draw = true) {
   const dt = Math.min((now - last) / 1000, 0.1);
   if (!busy && game && !testing) {
     if (runningFor < 6 && (runningFor += dt) >= 6) graphics.running(); // it got going without crashing
-    else if (runningFor >= 6 && !paused && !document.hidden) graphics.frame(now - last);
+    else if (runningFor >= 6 && !paused && !document.hidden && !(phone && (ui.screen() || held))) graphics.frame(now - last, busyFor);
   }
+  const began = phone ? performance.now() : 0;
   last = now;
-  refreshControlHints();
-  const input = window.game.forceInput ?? readInput(); // also in menus, so a gamepad can use them (tests can force one)
+  held = mobile.update(now, refreshControlHints(), ui.screen()); // the phone has to be turned first
+  const input = window.game.forceInput ?? readInput(now); // also in menus, so a gamepad can use them (tests can force one)
   refreshControlHints();
   if(busy)return;
   if(replayViewer){drawReplay(dt,draw);return;}
@@ -1345,7 +1385,7 @@ function frame(now, draw = true) {
     return;
   }
   const { race, track, sky, scene, particles } = game;
-  if (!paused) {
+  if (!paused && !held) {
     if (game.waiting) owed = 0; // online: everybody starts the countdown together
     for (owed += game.waiting ? 0 : dt; owed >= STEP; owed -= STEP) { race.step(input, STEP); record(race); }
     if (game.online) {race.onlinePlayers=online?.players;online?.tick(dt);}
@@ -1383,17 +1423,20 @@ function frame(now, draw = true) {
   }
   ui.updateHud(race);
   const you = race.player?.car;
+  if (you && mobile.on && !ui.screen()) mobile.show(you, race.time);
   const rush = you && !ui.screen() ? Math.max(Math.max(0, you.speed / you.topSpeed - 0.75) * 2.2, you.boostLeft > 0 ? 1 : 0, Math.min(1, you.draft / 1.5) * 0.7) : 0;
   lines.draw(paused || ui.settings.reducedMotion ? 0 : Math.min(1, rush), you?.boostLeft > 0 ? '#fff3c4' : '#ffffff', dt);
   if (!draw) return;
   sky.contacts.update(track,race.racers,camera,sky.quality);
   track.lean?.update(camera);
   paintPicture(scene, camera, { time: race.time, haze: track.look.haze ?? 0 });
+  if (phone) busyFor = performance.now() - began;
 }
+let held = false, busyFor = 0;
 
 // for tweaking in the browser console, for example game.TUNING.driftGrip = 3
 for (const b of document.querySelectorAll('[data-do=nowebgl]')) b.textContent = `No WebGL mode: ${renderer.soft ? 'on' : 'off'}`;
-window.game = { graphics, TUNING, CAMERA, BOTS, renderer, camera, sound, settings: ui.settings, nameTag, lobby: () => online };
+window.game = { mobile, readInput, graphics, TUNING, CAMERA, BOTS, renderer, camera, sound, settings: ui.settings, nameTag, lobby: () => online };
 // ?test stops the clock so automatic tests can step the game frame by frame: game.advance(seconds, drawLast)
 let fakeNow = 0;
 window.game.frameAt = (now) => frame(now, false); // one picture at a time of your choosing

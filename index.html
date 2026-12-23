@@ -5,7 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Drift Critters</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
-<link rel="stylesheet" href="style.css?v=20261223-animals">
+<link rel="stylesheet" href="style.css?v=20261223-mobile">
+<link rel="stylesheet" href="mobile.css?v=20261223-mobile">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="theme-color" content="#1f3638">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Drift Critters">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
@@ -35,21 +43,31 @@
 <div id="tricks" aria-hidden="true"><b id="trick-name"></b><span id="trick-list"></span><i id="trick-times"></i></div>
 <div id="touch-controls" hidden aria-label="Touch driving controls">
   <div class="touch-utilities">
-    <button type="button" data-touch-group="look" data-touch="lookBack" aria-label="Hold to look behind">Rear</button>
-    <button type="button" data-touch-action="camera" aria-label="Change camera">Cam</button>
-    <button type="button" data-touch-action="reset" aria-label="Reset to the track">Reset</button>
-    <button type="button" data-touch-action="pause" aria-label="Pause race">Ⅱ</button>
+    <button type="button" data-touch-group="look" data-touch="lookBack" aria-label="Hold to look behind"><svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M16 10 6 20l10 10M7 20h20c9 0 15 6 15 14"/></svg></button>
+    <button type="button" data-touch-action="camera" aria-label="Change camera"><svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 15h9l4-6h12l4 6h9v24H5z"/><circle cx="24" cy="26" r="7"/></svg></button>
+    <button type="button" data-touch-action="reset" aria-label="Reset to the track"><svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M39 25a15 15 0 1 1-5-12"/><path d="M36 4v11H25"/></svg></button>
+    <button type="button" data-touch-action="pause" aria-label="Pause race"><svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M17 10v28M31 10v28" class="thick"/></svg></button>
   </div>
-  <div class="touch-steer" data-touch-group="steer" aria-label="Steering">
-    <button type="button" data-touch="left" aria-label="Steer left">◀</button>
-    <button type="button" data-touch="right" aria-label="Steer right">▶</button>
+  <div class="touch-zone touch-steer" data-touch-group="steer" aria-label="Steering">
+    <button type="button" data-touch="left" aria-label="Steer left"><svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M30 9 14 24l16 15" class="thick"/></svg></button>
+    <button type="button" data-touch="right" aria-label="Steer right"><svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><path d="m18 9 16 15-16 15" class="thick"/></svg></button>
   </div>
-  <div class="touch-pedals" data-touch-group="pedals" aria-label="Pedals">
-    <button type="button" data-touch="drift" class="touch-drift" aria-label="Drift and accelerate, release to boost">Drift <small>+ gas</small></button>
-    <button type="button" data-touch="brake" class="touch-brake" aria-label="Brake or reverse">Brake</button>
-    <button type="button" data-touch="gas" class="touch-gas" aria-label="Accelerate">Gas</button>
+  <div class="touch-zone touch-pedals" data-touch-group="pedals" aria-label="Pedals">
+    <button type="button" data-touch="brake" class="touch-brake" aria-label="Brake or reverse"><svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><path d="m12 14 12 11 12-11M12 25l12 11 12-11"/></svg><span>Brake</span></button>
+    <button type="button" data-touch="drift" class="touch-drift" aria-label="Drift and accelerate, release to boost">
+      <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="46" id="drift-ring" pathLength="100"/></svg>
+      <svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M9 40c1-14 9-23 24-25M20 43c1-9 6-15 15-17"/><path d="m27 6 10 9-9 9"/></svg><span id="drift-word">Drift</span></button>
+    <button type="button" data-touch="gas" class="touch-gas" aria-label="Accelerate"><svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><path d="m12 24 12-11 12 11M12 36l12-11 12 11"/></svg><span>Gas</span></button>
   </div>
+  <div id="tilt-dial" aria-hidden="true" hidden><i></i></div>
 </div>
+<div id="rotate" role="dialog" aria-labelledby="rotate-title" hidden>
+  <div class="rotate-phone" aria-hidden="true"><i></i></div>
+  <h2 id="rotate-title">Turn your phone sideways</h2>
+  <p>Drift Critters is made for a wide screen. Nothing happens? Switch off the rotation lock of your phone.</p>
+  <button type="button" id="rotate-stay">Play upright anyway</button>
+</div>
+<i id="safe-probe" aria-hidden="true"></i>
 
 <section class="screen" id="title" hidden>
   <div class="title-mark"><h1>drift<span>critters</span></h1></div>
@@ -60,7 +78,7 @@
     <b>V</b> change camera, <b>R</b> back on the road, <b>Esc</b> pause. A gamepad works too.</p>
   <p class="keys" id="gamepad-hints" hidden><b>Left stick</b> steer, <b>RT / A</b> accelerate, <b>LT / B</b> brake, <b>RB / LB / X</b> drift<br>
     <b>Y</b> back on the road, <b>Right stick click</b> camera, <b>Start</b> pause.</p>
-  <p class="keys" id="touch-hints" hidden>Touch controls appear automatically in races. Steer with your left thumb, hold Gas or Drift with your right. Release Drift to boost. Landscape recommended.</p>
+  <p class="keys" id="touch-hints" hidden></p>
 </section>
 
 <section class="screen pick" id="mode" hidden>
@@ -162,6 +180,8 @@
   <button class="go" data-do="resume">Keep racing</button>
   <button data-do="restart">Start over</button>
   <button data-do="assist"></button>
+  <button class="mobile-only" data-mobile="steering"></button>
+  <button class="mobile-only" data-mobile="calibrate">Set straight ahead</button>
   <button data-do="settings">Settings</button>
   <button data-do="quit">Quit to menu</button>
 </section>
@@ -235,18 +255,48 @@
 
 <section class="screen" id="settings" hidden>
   <h2>Settings</h2>
-  <label class="slider">Volume <input type="range" id="volume" min="0" max="100" step="5"></label>
-  <label class="slider">Music <input type="range" id="music-volume" min="0" max="100" step="5"></label>
-  <div class="row"><button data-do="sound"></button><button data-do="music"></button></div>
-  <div class="row"><button data-do="pixels"></button><button data-do="pixelsize"></button></div>
-  <div class="row"><button data-do="assist"></button></div>
-  <p class="assist-help">Driving Assist helps you steer, drift and brake. <b>Off</b>: all you. <b>Light</b>: a little help. <b>Full</b>: the most help. You earn the same coins on all three.</p>
-  <div class="row"><button data-do="graphics"></button><button data-do="nowebgl"></button></div>
-  <div class="row"><button data-do="fancy"></button><button data-do="shadowQuality"></button></div>
-  <div class="row"><button data-do="mph"></button><button data-do="reducedMotion"></button></div>
-  <div class="row"><button data-do="crashreport">Copy crash report</button></div>
-  <div class="save-panel"><h3>Portable save</h3><p>Transfer career, garage unlocks, coins, modifications, records and settings. Worldwide login stays on this device.</p><div class="row"><button data-do="exportsave">Export Save</button><button data-do="importsave">Import Save</button></div><input id="save-file" type="file" accept=".json,application/json" hidden><p id="save-status" role="status"></p></div>
-  <p class="touch-settings-help">On phones and tablets, use the on-screen steering and pedals. Hold Drift to accelerate and drift; slide to Gas to release the boost.</p>
+  <div id="settings-tabs" class="mobile-only" role="group" aria-label="Settings">
+    <button data-tab="touch" aria-pressed="true">Controls</button><button data-tab="driving" aria-pressed="false">Driving</button><button data-tab="sound" aria-pressed="false">Sound</button><button data-tab="picture" aria-pressed="false">Graphics</button><button data-tab="save" aria-pressed="false">Save</button>
+  </div>
+  <div class="set-group mobile-only" data-group="touch" id="touch-settings">
+    <div class="set-row"><b>Steering</b><div class="segments"><button data-steer="touch">Touch buttons</button><button data-steer="tilt">Tilt phone</button></div></div>
+    <p id="tilt-status" role="status"></p>
+    <div id="tilt-settings">
+      <label class="slider">Tilt sensitivity <input type="range" id="tilt-sense" min="0" max="100" step="5"><output></output></label>
+      <div class="set-row"><div id="tilt-meter" aria-hidden="true"><i></i></div><button data-mobile="calibrate">Set straight ahead</button></div>
+      <p>Hold the phone the way you like to play, then press the button.</p>
+    </div>
+    <label class="slider" id="touch-sense-row">Steering sensitivity <input type="range" id="touch-sense" min="0" max="100" step="5"><output></output></label>
+    <label class="slider">Button size <input type="range" id="touch-size" min="75" max="135" step="5"><output></output></label>
+    <label class="slider">Button visibility <input type="range" id="touch-opacity" min="25" max="100" step="5"><output></output></label>
+    <div class="row"><button data-mobile="autoGas"></button><button data-mobile="haptics"></button></div>
+    <div class="row"><button data-mobile="autoFullscreen"></button><button data-mobile="defaults">Reset controls</button></div>
+  </div>
+  <div class="set-group" data-group="sound">
+    <label class="slider">Volume <input type="range" id="volume" min="0" max="100" step="5"></label>
+    <label class="slider">Music <input type="range" id="music-volume" min="0" max="100" step="5"></label>
+    <div class="row"><button data-do="sound"></button><button data-do="music"></button></div>
+  </div>
+  <div class="set-group" data-group="picture">
+    <div class="row"><button data-do="pixels"></button><button data-do="pixelsize"></button></div>
+  </div>
+  <div class="set-group" data-group="driving">
+    <div class="row"><button data-do="assist"></button></div>
+    <p class="assist-help">Driving Assist helps you steer, drift and brake. <b>Off</b>: all you. <b>Light</b>: a little help. <b>Full</b>: the most help. You earn the same coins on all three.</p>
+  </div>
+  <div class="set-group" data-group="picture">
+    <div class="row"><button data-do="graphics"></button><button data-do="nowebgl"></button></div>
+    <div class="row"><button data-do="fancy"></button><button data-do="shadowQuality"></button></div>
+    <div class="row mobile-only"><button data-mobile="saver"></button></div>
+    <p class="mobile-only">Auto keeps the race smooth: it gets lighter when your phone is warm and sharper again when it isn't.</p>
+  </div>
+  <div class="set-group" data-group="driving">
+    <div class="row"><button data-do="mph"></button><button data-do="reducedMotion"></button></div>
+  </div>
+  <div class="set-group" data-group="save">
+    <div class="row"><button data-do="crashreport">Copy crash report</button></div>
+    <div class="save-panel"><h3>Portable save</h3><p>Transfer career, garage unlocks, coins, modifications, records and settings. Worldwide login stays on this device.</p><div class="row"><button data-do="exportsave">Export Save</button><button data-do="importsave">Import Save</button></div><input id="save-file" type="file" accept=".json,application/json" hidden><p id="save-status" role="status"></p></div>
+  </div>
   <table class="controls"><tbody>
     <tr><td></td><td>Keyboard</td><td>Gamepad</td></tr>
     <tr><td>Drive</td><td>W A S D / arrows</td><td>Stick, RT or A to go, LT or B to brake</td></tr>
@@ -301,7 +351,7 @@
 // Starts the game, and never leaves you with an empty page. Browsers that can't load modules by name (older consoles) or can't
 // reach the three.js download get js/old-browsers.js: the same game in one file. Plain old JavaScript here, so it runs everywhere.
 (function () {
-  var v = '?v=20261223-animals', fallback = false;
+  var v = '?v=20261223-mobile', fallback = false;
   function tell(title, text) {
     var box = document.getElementById('loading');
     box.hidden = false; box.style.background = '#2f2836';

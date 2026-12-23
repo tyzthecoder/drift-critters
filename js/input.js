@@ -1,4 +1,6 @@
-import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261223-animals';
+import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261223-mobile';
+import { TouchDrive } from './touch-drive.js?v=20261223-mobile';
+import { Tilt } from './tilt.js?v=20261223-mobile';
 const KEYS = {
   up: ['KeyW', 'ArrowUp'],
   down: ['KeyS', 'ArrowDown'],
@@ -37,7 +39,8 @@ export function listen(onAction, inMenu, touchRoot = null) {
     globalThis.matchMedia?.('(pointer: coarse)')?.matches ?? false);
   const controls = controlState(consoleDevice,touchDevice);
   const touch = touchState();
-  const touchUI = bindTouchControls(touchRoot,touch,()=>controls.use('touch'),onAction);
+  const tilt = new Tilt(), drive = new TouchDrive(tilt);
+  const touchUI = bindTouchControls(touchRoot,touch,()=>controls.use('touch'),onAction,globalThis.document,(what)=>readInput.onPress?.(what));
   let touchEnabled=false;
   // Menu taps on a touch-capable hybrid select touch controls before a race.
   addEventListener('pointerdown',e=>{if(!consoleDevice && e.pointerType==='touch')controls.use('touch');});
@@ -64,7 +67,7 @@ export function listen(onAction, inMenu, touchRoot = null) {
     if (down && !wasDown[key]) onAction(action);
     wasDown[key] = down;
   };
-  function readInput() {
+  function readInput(now = performance.now()) {
     const on = (name) => (KEYS[name].some((code) => held.has(code)) ? 1 : 0);
     const input = { device: 'keyboard', throttle: on('up'), brake: on('down'), steer: on('left') - on('right'), drift: on('drift') === 1, lookBack: on('lookBack') === 1,
       front: on('down') ? -1 : on('up'), special: on('special') === 1 }; // which way a trick goes
@@ -83,7 +86,7 @@ export function listen(onAction, inMenu, touchRoot = null) {
       for (const key of Object.keys(wasDown)) delete wasDown[key];
       padIndex = pad?.index ?? null;
     }
-    if(controls.mode==='touch')return touchEnabled && !inMenu() ? touch.read() : {throttle:0,brake:0,steer:0,drift:false,lookBack:false};
+    if(controls.mode==='touch')return touchEnabled && !inMenu() ? drive.read(touch.read(), now) : {throttle:0,brake:0,steer:0,drift:false,lookBack:false};
     if (!pad) return input;
     const [x = 0, y = 0] = pad.axes;
     if (controls.mode === 'gamepad') { input.device = 'gamepad'; input.front = Math.abs(y) > 0.45 ? -Math.sign(y) : 0; } // see assist.js: only a stick can be turned halfway
@@ -105,9 +108,12 @@ export function listen(onAction, inMenu, touchRoot = null) {
     }
     return input;
   }
-  readInput.setTouchEnabled=value=>{touchEnabled=!!value;touchUI.setEnabled(touchEnabled);};
+  readInput.setTouchEnabled=value=>{if(touchEnabled===!!value)return;touchEnabled=!!value;drive.reset();touchUI.setEnabled(touchEnabled);};
   readInput.clearTouch=()=>touchUI.clear();
   readInput.controls = controls;
+  readInput.touchDevice = touchDevice;
+  readInput.drive = drive; // touch-drive.js: sensitivity, automatic acceleration
+  readInput.tilt = tilt;
   readInput.consoleDevice = consoleDevice;
   return readInput;
 }

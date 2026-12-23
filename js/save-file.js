@@ -1,9 +1,9 @@
 // Portable local progress. Never copy the worldwide profile secret, online nickname or arbitrary keys.
-import { TRACKS, CUPS } from './tracks.js?v=20261223-animals';
-import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261223-animals';
-import { freshCareer, loadCareer } from './career.js?v=20261223-animals';
-import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261223-animals';
-import { loadTrialBoard, rankTrial } from './trial-board.js?v=20261223-animals';
+import { TRACKS, CUPS } from './tracks.js?v=20261223-mobile';
+import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261223-mobile';
+import { freshCareer, loadCareer } from './career.js?v=20261223-mobile';
+import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261223-mobile';
+import { loadTrialBoard, rankTrial } from './trial-board.js?v=20261223-mobile';
 
 const PREFIX = 'drift-critters-';
 const tracks = TRACKS.map(t => t.id), cups = CUPS.map(c => c.id);
@@ -24,6 +24,9 @@ const preference = {
   shadowQuality: v => ['high','low','off'].includes(v),
   pixels: v => typeof v === 'boolean', fancy: v => typeof v === 'boolean', look: v => v === 2, pixelSize: v => Number.isInteger(v) && num(v,0,2),
   sound: v => typeof v === 'boolean', music: v => typeof v === 'boolean', mph: v => typeof v === 'boolean',
+  steering: v => ['touch','tilt'].includes(v), autoGas: v => typeof v === 'boolean', haptics: v => typeof v === 'boolean',
+  autoFullscreen: v => typeof v === 'boolean', saver: v => typeof v === 'boolean',
+  touchSize: v => num(v,50,200), touchOpacity: v => num(v,10,100), touchSense: v => num(v,0,100), tiltSense: v => num(v,0,100),
   reducedMotion: v => typeof v === 'boolean', volume: v => num(v,0,100), musicVolume: v => num(v,0,100),
   driver: v => drivers.includes(v), vehicle: v => rides.includes(v), track: v => tracks.includes(v),
   cup: v => cups.includes(v), level: v => levels.includes(v),

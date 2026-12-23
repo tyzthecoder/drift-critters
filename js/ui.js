@@ -1,16 +1,16 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { TUNING } from './car.js?v=20261223-animals';
-import { TIER_COLORS } from './effects.js?v=20261223-animals';
-import { LAPS, POINTS } from './race.js?v=20261223-animals';
-import { driftOrder,driftPoints,cupOrder,roundStandings } from './online-modes.js?v=20261223-animals';
-import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261223-animals';
-import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261223-animals';
-import { defaultAssist } from './assist.js?v=20261223-animals';
-import { CUPS, TRACKS } from './tracks.js?v=20261223-animals';
-import * as worldTrials from './world-trials.js?v=20261223-animals';
-import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261223-animals';
-import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261223-animals';
-import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261223-animals';
+import { TUNING } from './car.js?v=20261223-mobile';
+import { TIER_COLORS } from './effects.js?v=20261223-mobile';
+import { LAPS, POINTS } from './race.js?v=20261223-mobile';
+import { driftOrder,driftPoints,cupOrder,roundStandings } from './online-modes.js?v=20261223-mobile';
+import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261223-mobile';
+import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261223-mobile';
+import { defaultAssist } from './assist.js?v=20261223-mobile';
+import { CUPS, TRACKS } from './tracks.js?v=20261223-mobile';
+import * as worldTrials from './world-trials.js?v=20261223-mobile';
+import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261223-mobile';
+import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261223-mobile';
+import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261223-mobile';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -348,6 +348,7 @@ export const MODES = [
 
 // ---------------------------------------------------------------- menus
 
+let controls = 'keyboard'; // what the player holds, see assistFor
 let current = 'loading';
 export const screen = () => current;
 
@@ -367,11 +368,19 @@ const TIPS = [
   'Buses, cows and crabs don\'t stop for anybody. Go round them!',
   'In Time Trial your best run comes back as a see-through ghost to race.',
 ];
+const THUMB_TIPS = {
+  'Press accelerate just as the 2 shows for a rocket start. Too early and you spin!': 'Press Gas just as the 2 shows for a rocket start. Too early and you spin!',
+  'Press drift in the air for a trick. Steer for a roll, push forward or back for a flip.': 'Tap Drift in the air for a trick. Steer for a roll, tap its top or bottom edge for a flip.',
+  'On a big jump, press drift again just as a trick ends: more tricks, more boost.': 'On a big jump, tap Drift again just as a trick ends: more tricks, more boost.',
+  'Every driver has a trick of their own. Press E, or X on a controller, in the air.': 'Every driver has a trick of their own. Tap the middle of Drift in the air without steering.',
+  'Steer into a drift to charge blue, orange, then purple sparks faster.': 'Drift holds the gas too: slide your thumb from Drift to Gas to let the boost go.',
+};
 let loads = 0; // the first one is only the moving picture behind the title
+const thumbTip = (tip) => (controls === 'touch' ? THUMB_TIPS[tip] ?? tip : tip);
 export function show(name) {
   if (name === 'loading') {
     const news = loads++ > 0 && !settings.newcomer && settings.assist === undefined && !settings.assistNews; // people who raced before it existed hear about it once
-    $('tip').textContent = news ? 'New: is the driving too hard? Turn on Driving Assist in Settings.' : `Tip: ${TIPS[Math.floor(Math.random() * TIPS.length)]}`;
+    $('tip').textContent = news ? 'New: is the driving too hard? Turn on Driving Assist in Settings.' : `Tip: ${thumbTip(TIPS[Math.floor(Math.random() * TIPS.length)])}`;
     if (news) { settings.assistNews = true; saveSettings(); }
   }
   for (const section of document.querySelectorAll('.screen')) section.hidden = section.id !== name;
@@ -487,7 +496,6 @@ function updateBars(id,driver,vehicle){
 
 // Driving Assist: what the player picked, or for somebody new what suits the controls in their hands (see assist.js).
 // Somebody who already raced before it existed keeps the driving they know until they choose.
-let controls = 'keyboard';
 export const assistLevel = () => settings.assist ?? (settings.newcomer ? defaultAssist(controls) : 'off');
 export function assistFor(device) { if (controls === device) return; controls = device; refreshToggles(); }
 
@@ -539,7 +547,7 @@ export function buildMenus(onDo, onChoice) {
   const next = () => onDo('next');
   const portrait = (b, d) => {
     const image = document.createElement('img');
-    image.src = `models/portraits/${d.id}.webp?v=20261223-animals`;
+    image.src = `models/portraits/${d.id}.webp?v=20261223-mobile`;
     image.alt = ''; image.draggable = false; image.decoding = 'async';
     b.append(image, make('span', 'driver-name', d.name), make('small', 'driver-price'));
   };
@@ -669,7 +677,7 @@ export function updateHud(race) {
     const stats = race.stats;
     const tip = car.carryLeft > 0 ? 'Returning to the track…'
       : car.speed < TUNING.driftMinSpeed && !stats.driftBoosts ? 'Accelerate to build speed'
-      : !stats.driftBoosts && !car.drifting ? 'Hold Space or Shift while turning'
+      : !stats.driftBoosts && !car.drifting ? controls === 'touch' ? 'Hold Drift while turning' : 'Hold Space or Shift while turning'
       : !stats.driftBoosts && !car.tier ? 'Steer into the slide to charge sparks'
       : !stats.driftBoosts ? 'Release drift to unleash a boost!'
       : !stats.purpleBoosts ? 'Nice! Hold a longer drift for purple sparks'
@@ -706,6 +714,8 @@ export function updateHud(race) {
   style('charge', 'background', drafting ? '#9bdedb' : TIER_COLORS[car.tier]);
   say('boost-label', car.spinLeft > 0 ? 'Recovering' : !car.grounded && car.airTime > 0.15 && !(car.carryLeft > 0) ? (car.trick ? 'Drift again for a combo!' : 'Drift + a direction for a trick!') : car.boostLeft > 0 ? 'BOOST!' : car.drifting ? ['Charging', 'Blue · release to boost', 'Orange · release to boost', 'Purple · max charge'][car.tier] : drafting ? 'Slipstream · stay behind' : 'Hold drift while turning');
   style('boost-label', 'color', car.tier ? TIER_COLORS[car.tier] : '');
+  const idle = !(car.spinLeft > 0 || car.boostLeft > 0 || car.drifting || drafting || (!car.grounded && car.airTime > 0.15));
+  if (part('boost-label').was_idle !== idle) { part('boost-label').was_idle = idle; part('boost-label').classList.toggle('idle', idle); } // phones have no room for the reminder
 
   if (performance.now() - mapDrawn < 45) return; // the little map moves slowly enough
   mapDrawn = performance.now();

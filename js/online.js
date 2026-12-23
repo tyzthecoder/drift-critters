@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
-import { FINAL_SECONDS, RANDOM_MAP, REVEAL_SECONDS, VOTE_SECONDS, voteChoices, voteResult } from './map-vote.js?v=20261223-animals';
-import { TRICK_LIST, TUNING } from './car.js?v=20261223-animals';
+import { FINAL_SECONDS, RANDOM_MAP, REVEAL_SECONDS, VOTE_SECONDS, voteChoices, voteResult } from './map-vote.js?v=20261223-mobile';
+import { TRICK_LIST, TUNING } from './car.js?v=20261223-mobile';
 
 // 5: closed shortcuts and deep grass. 4: faster driving, tricks and votes for every map. Somebody with an older version has to refresh first.
 export const PROTOCOL = 5;

@@ -20,6 +20,9 @@ export const ASSIST = {
     steer: 0.42, idle: 0.04, slide: 0.55, save: 0.9, counter: 1, stick: 0.7, driftSteer: 0.1, driftSpeed: 0.8, spin: 0.45,
     brake: 0.6,        // the hardest it brakes by itself before a sharp corner
   },
+  thumbs: {            // on a phone: no wheel to feel, so it holds the lane a bit more once you let go, and helps more in a slide
+    idle: { light: 0.06, full: 0.14 }, slide: 1.2,
+  },
   bend: 1.55,          // metres a second a corner can take for each metre of its radius (good drivers take a bit more)
   mouth: 42,           // metres before a shortcut where it lets go of the wheel, so it never argues about which way to take
 };
@@ -51,9 +54,11 @@ export class Assist {
     if (!how) return input; // off: the very same input, nothing worked out
     const out = Object.assign(this.out, input, { wish: input.steer }), speed = car.speed, pace = clamp(speed / car.topSpeed, 0, 1);
     // a controller's stick gets finer round the middle the faster you go; all the way over is still all the way over
-    if (input.device === 'gamepad' && input.steer) {
+    // (tilting a phone gets the same)
+    const phone = input.device === 'touch' || input.device === 'tilt';
+    if ((input.device === 'gamepad' || input.device === 'tilt') && input.steer) {
       const most = Math.abs(input.steer);
-      out.steer = Math.sign(input.steer) * most ** (1 + how.stick * pace);
+      out.steer = Math.sign(input.steer) * most ** (1 + how.stick * pace * (phone ? 0.6 : 1));
     }
     this.hands += ((Math.abs(input.steer) > 0.06 ? 1 : 0) - this.hands) * Math.min(1, dt * (Math.abs(input.steer) > 0.06 ? 8 : 1.6)); // 1 = steering, sinks to 0 when you let go
     if (speed < 5 || car.spinLeft > 0 || car.carryLeft > 0 || car.forwardSpeed < 0) return out;
@@ -77,10 +82,10 @@ export class Assist {
     let ideal, most;
     if (car.drifting) {
       ideal = car.drifting * clamp((wrap(wanted - travel) * car.drifting - 0.2) * 4.5, -1, 1);
-      most = how.slide * lerp(0.3, 1, this.hands);
+      most = Math.min(1, how.slide * (phone ? ASSIST.thumbs.slide : 1)) * lerp(phone ? 0.5 : 0.3, 1, this.hands);
     } else {
       ideal = clamp(wrap(wanted - car.heading) * 2.2 - (Math.abs(car.slip) > 0.1 ? car.slip * how.counter : 0), -1, 1);
-      most = lerp(how.idle, how.steer, this.hands);
+      most = lerp(phone ? ASSIST.thumbs.idle[this.level] : how.idle, how.steer, this.hands);
       if (Math.abs(car.slip) > 0.16) most = Math.max(most, how.counter * 0.45 * this.hands); // the tail is out: catch it
     }
     most = lerp(most, Math.max(most, how.save), danger * this.hands);

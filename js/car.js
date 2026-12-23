@@ -1,5 +1,5 @@
-import { DriverPose } from './driver-pose.js?v=20261223-animals';
-import { Ragdoll } from './ragdoll.js?v=20261223-animals';
+import { DriverPose } from './driver-pose.js?v=20261223-mobile';
+import { Ragdoll } from './ragdoll.js?v=20261223-mobile';
 import * as THREE from 'three';
 
 // Every driving number lives here. Units are metres, seconds and radians.
@@ -128,6 +128,7 @@ export const SURFACES = {
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
+const SMOOTH = new Set(['gamepad', 'touch', 'tilt']); // steering that comes in smoothly by itself, see steerStick
 const SPINNING = { throttle: 0, brake: 0, steer: 0, drift: false };
 const GEARS = [0.24, 0.44, 0.64, 0.84, 1.18]; // share of top speed where each gear ends
 const CORNERS = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
@@ -243,7 +244,7 @@ export class Car {
       this.heading = wrapAngle(this.heading + (this.spinDirection ?? 1) * dt * 13 * Math.max(0, this.spinLeft / T.spinTime));
     }
     const turningIn = Math.abs(input.steer) > Math.abs(this.steer) || input.steer * this.steer < 0;
-    this.steer = damp(this.steer, input.steer, input.device === 'gamepad' ? T.steerStick : turningIn ? T.steerIn : T.steerOut, dt);
+    this.steer = damp(this.steer, input.steer, SMOOTH.has(input.device) ? T.steerStick : turningIn ? T.steerIn : T.steerOut, dt);
     this.recoverLeft = Math.max(0, this.recoverLeft - dt);
 
     const oldVx = this.velocity.x, oldVz = this.velocity.z;

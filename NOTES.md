@@ -260,3 +260,15 @@ test.html also runs in Node with a tiny fake `document`.
 - **Ground**: `lowerGround()` pushes land down wherever it stuck up through a road or a bridge. Hairpins no longer have a hole on the inside (each half of a road piece is turned the right way up).
 - **Looks**: heaped clouds, cast barriers with tyre stacks at their ends, new windmills, cacti, toadstools, neon tunnels (`tunnelLights`), sand pits that lie on the ground, sunny haze under Aviator Danger until you dive into the storm.
 - **Records**: local trials, board and ghosts are `v4` because grass is slower now; older ones are kept and shown apart. The worldwide list has to answer with `handling-4` before anything is sent to it.
+
+## Mobile overhaul (23 December 2026)
+- **Files**: `mobile.css` (everything for phones, only under `html.mobile`), js/mobile.js (layout, options, fullscreen, turn-your-phone, back gesture, vibration), js/touch-input.js (which finger holds what), js/touch-drive.js (fingers and tilt to driving, `WHEEL`), js/tilt.js (`TILT`), js/pacer.js (how often a phone draws), js/graphics.js (`PHONE`: scaling during a race).
+- **Classes on html**: `mobile` touch controls, `phone` small screen, `upright` portrait, `tilting`, `auto-gas`. `--u` is the size of one button: `buttonUnit` keeps it from overlapping anything at any size.
+- **Touch**: a button is on or off, so steering ramps up from about 65% to 100% in 0.18 s (at sensitivity 100 it is all there at once). A thumb always holds the closest button of its group. No fingers on the glass = everything let go.
+- **Tilt**: measures which side of the screen is higher, so it doesn't matter how far back the phone is held. Chrome and Safari can both ask for permission. No sensor or no permission: touch buttons. Needs https.
+- **Automatic gas** starts at green. Before that Drift is the pedal, for a rocket start.
+- **In the air** the top edge of Drift is a front flip, the bottom a backflip, the middle the driver's own trick or a roll.
+- **Graphics on phones**: first up to 30% less sharp in small steps, then a lighter level; back up after 10 calm seconds; a better level at the next race after 45. Battery saver (30 fps) is recognised and left alone. Menus draw at 30, paused screens at 10.
+- **Assist on phones** (`ASSIST.thumbs`): holds the lane a bit more when you let go, helps more in slides.
+- Pretend thumbs (0.13 s reactions, full assist, 4 time trials each, old controls against new): Lakeside 102 s to 88 s, Canyon 130 s to 108 s, Neon Nights 169 s to 203 s with touch but 143 s with tilt.
+- **Not tested on a real phone yet**: only in Chrome pretending to be one, without a graphics chip, so frame rate, heat, real iPhone Safari and the feel of tilting still have to be tried.
