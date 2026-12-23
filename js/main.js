@@ -1,35 +1,35 @@
-import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261222-fast';
-import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261222-fast';
+import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261223-animals';
+import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261223-animals';
 import * as THREE from 'three';
-import { Sound } from './audio.js?v=20261222-fast';
-import { MENU_MUSIC } from './music.js?v=20261222-fast';
-import { garageViewport, turnStudio } from './garage.js?v=20261222-fast';
-import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js?v=20261222-fast';
-import { driftTargets } from './drift-score.js?v=20261222-fast';
-import { BOTS } from './bots.js?v=20261222-fast';
-import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261222-fast';
-import { CAMERA, ChaseCamera } from './camera.js?v=20261222-fast';
-import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261222-fast';
-import { listen } from './input.js?v=20261222-fast';
-import { loadModel } from './models.js?v=20261222-fast';
-import { Post } from './post.js?v=20261222-fast';
-import { LAPS, POINTS, Race } from './race.js?v=20261222-fast';
-import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261222-fast';
-import { PROTOCOL, Lobby } from './online.js?v=20261222-fast';
-import { showVote, hideVote } from './vote-screen.js?v=20261222-fast';
-import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,cupOrder,driftOrder,driftPoints } from './online-modes.js?v=20261222-fast';
-import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261222-fast';
-import { freeScene } from './cleanup.js?v=20261222-fast';
-import { ASSIST_LEVELS } from './assist.js?v=20261222-fast';
-import { Graphics, CHOICES, chip } from './graphics.js?v=20261222-fast';
-import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261222-fast';
-import { SoftRenderer } from './soft-renderer.js?v=20261222-fast';
-import { isConsole } from './input.js?v=20261222-fast';
-import { Sky, shadowQuality } from './sky.js?v=20261222-fast';
-import { sortMaterials } from './builder.js?v=20261222-fast';
-import { CUPS, TRACKS } from './tracks.js?v=20261222-fast';
-import { loadTrack } from './track.js?v=20261222-fast';
-import * as ui from './ui.js?v=20261222-fast';
+import { Sound } from './audio.js?v=20261223-animals';
+import { MENU_MUSIC } from './music.js?v=20261223-animals';
+import { garageViewport, turnStudio } from './garage.js?v=20261223-animals';
+import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js?v=20261223-animals';
+import { driftTargets } from './drift-score.js?v=20261223-animals';
+import { BOTS } from './bots.js?v=20261223-animals';
+import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261223-animals';
+import { CAMERA, ChaseCamera } from './camera.js?v=20261223-animals';
+import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261223-animals';
+import { listen } from './input.js?v=20261223-animals';
+import { loadModel } from './models.js?v=20261223-animals';
+import { Post } from './post.js?v=20261223-animals';
+import { LAPS, POINTS, Race } from './race.js?v=20261223-animals';
+import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261223-animals';
+import { PROTOCOL, Lobby } from './online.js?v=20261223-animals';
+import { showVote, hideVote } from './vote-screen.js?v=20261223-animals';
+import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,cupOrder,driftOrder,driftPoints } from './online-modes.js?v=20261223-animals';
+import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261223-animals';
+import { freeScene } from './cleanup.js?v=20261223-animals';
+import { ASSIST_LEVELS } from './assist.js?v=20261223-animals';
+import { Graphics, CHOICES, chip } from './graphics.js?v=20261223-animals';
+import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261223-animals';
+import { SoftRenderer } from './soft-renderer.js?v=20261223-animals';
+import { isConsole } from './input.js?v=20261223-animals';
+import { Sky, shadowQuality } from './sky.js?v=20261223-animals';
+import { sortMaterials } from './builder.js?v=20261223-animals';
+import { CUPS, TRACKS } from './tracks.js?v=20261223-animals';
+import { loadTrack } from './track.js?v=20261223-animals';
+import * as ui from './ui.js?v=20261223-animals';
 
 const STEP = 1 / 60;
 const KART_SIZE = 0.88; // on the track, so there is room to get past each other (the garage shows them full size)
@@ -195,7 +195,7 @@ function copyReport(button) {
   const show = () => { const box = document.getElementById('crash-report'); box.value = text; box.hidden = false; box.select(); };
   if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, show); else show();
 }
-describe(() => ({ version: '20261222-fast', track: game?.track.id ?? '-', mode: game?.online ? 'online' : ui.settings.mode, screen: ui.screen() ?? 'racing', seconds: Math.round(performance.now() / 1000), races: racesRun,
+describe(() => ({ version: '20261223-animals', track: game?.track.id ?? '-', mode: game?.online ? 'online' : ui.settings.mode, screen: ui.screen() ?? 'racing', seconds: Math.round(performance.now() / 1000), races: racesRun,
   graphics: graphics.level, size: `${canvas.width}x${canvas.height}`, card: cardName(), geometries: renderer.info?.memory?.geometries ?? 0, textures: renderer.info?.memory?.textures ?? 0,
   memory: performance.memory ? `${Math.round(performance.memory.usedJSHeapSize / 1e6)} MB` : '?' }));
 let racesRun = 0;
@@ -952,7 +952,7 @@ function showBallot() {
   if (ui.screen() !== 'vote') ui.show('vote');
   const fresh = $('vote-grid').childElementCount === 0 || !document.activeElement?.closest?.('#vote');
   showVote(online, { draw: ui.trackPicture, cast: (id) => online?.castVote(id), modeName: modeName(online.vote.mode ?? online.mode),
-    portrait: (p) => `models/portraits/${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20261222-fast` });
+    portrait: (p) => `models/portraits/${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20261223-animals` });
   if (fresh) $('vote-grid').firstElementChild?.focus({ preventScroll: true });
 }
 

@@ -1,7 +1,7 @@
-import { bump, Car, signatureOf, TUNING } from './car.js?v=20261222-fast';
-import { Bot } from './bots.js?v=20261222-fast';
-import { Assist } from './assist.js?v=20261222-fast';
-import { DriftScore } from './drift-score.js?v=20261222-fast';
+import { bump, Car, signatureOf, TUNING } from './car.js?v=20261223-animals';
+import { Bot } from './bots.js?v=20261223-animals';
+import { Assist } from './assist.js?v=20261223-animals';
+import { DriftScore } from './drift-score.js?v=20261223-animals';
 
 export const LAPS = 3;
 export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1]; // per finishing place, in a Grand Prix

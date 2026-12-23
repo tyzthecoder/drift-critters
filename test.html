@@ -152,7 +152,7 @@ for (const [name, x, z, height] of [['small', 0, 10, 1.5], ['big', 14, 5, 3]]) {
     const drive = (car, seconds, each) => { for (let t = 0; t < seconds; t += STEP) { car.step(go, STEP, track); each(); } };
     // the pad with the straightest run-up (the test car drives a straight line at it)
     const bend = (pad) => Math.max(...[...Array(8)].map((_, k) => Math.abs(track.main.sample(pad.s - k * 2).curve)));
-    const pad = [...track.pads].sort((a, b) => bend(a) - bend(b))[0];
+    const pad = track.pads.filter((p) => !p.cut).sort((a, b) => bend(a) - bend(b))[0];
     const run = track.main.point(pad.s - 12, pad.side); // a short run-up on the road, lined up with the pad
     const car = start(run.x, run.z, Math.atan2(pad.x - run.x, pad.z - run.z), 20);
     car.position.y = run.y + 0.3;

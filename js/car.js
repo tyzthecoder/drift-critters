@@ -1,5 +1,5 @@
-import { DriverPose } from './driver-pose.js?v=20261222-fast';
-import { Ragdoll } from './ragdoll.js?v=20261222-fast';
+import { DriverPose } from './driver-pose.js?v=20261223-animals';
+import { Ragdoll } from './ragdoll.js?v=20261223-animals';
 import * as THREE from 'three';
 
 // Every driving number lives here. Units are metres, seconds and radians.

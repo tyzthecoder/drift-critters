@@ -1,4 +1,4 @@
-import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261222-fast';
+import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261223-animals';
 const KEYS = {
   up: ['KeyW', 'ArrowUp'],
   down: ['KeyS', 'ArrowDown'],

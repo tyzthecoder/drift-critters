@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { Builder, COLORED, onMap, seeded } from './builder.js?v=20261222-fast';
-import * as S from './shapes.js?v=20261222-fast';
-import { instancedProp } from './models.js?v=20261222-fast';
-import { THEMES } from './themes.js?v=20261222-fast';
-import { buildDecor } from './themes/decor.js?v=20261222-fast';
-import { buildGimmicks } from './themes/gimmicks.js?v=20261222-fast';
-import { buildLandscape } from './themes/landscape.js?v=20261222-fast';
-import { buildScenery } from './themes/scenery.js?v=20261222-fast';
-import { prepare } from './ray-grid.js?v=20261222-fast';
-import { TRACKS } from './tracks.js?v=20261222-fast';
+import { Builder, COLORED, onMap, seeded } from './builder.js?v=20261223-animals';
+import * as S from './shapes.js?v=20261223-animals';
+import { instancedProp } from './models.js?v=20261223-animals';
+import { THEMES } from './themes.js?v=20261223-animals';
+import { buildDecor } from './themes/decor.js?v=20261223-animals';
+import { buildGimmicks } from './themes/gimmicks.js?v=20261223-animals';
+import { buildLandscape } from './themes/landscape.js?v=20261223-animals';
+import { buildScenery } from './themes/scenery.js?v=20261223-animals';
+import { prepare } from './ray-grid.js?v=20261223-animals';
+import { TRACKS } from './tracks.js?v=20261223-animals';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const UP = new THREE.Vector3(0, 1, 0), spare = new THREE.Vector3(), WHITE = new THREE.Color('#ffffff'), capTint = new THREE.Color();

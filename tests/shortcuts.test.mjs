@@ -81,10 +81,10 @@ test('Lakeside left bend has a clear dry barrier opening, with the rest of the r
   }
 });
 
-test('Lakeside shortcut flags and both collision posts are removed without affecting other tracks', () => {
+test('the flags at a shortcut are only for show: nobody crashes into them', () => {
   const old = new Track({...track.plan, shortcut:{...track.plan.shortcut, flags:true}});
   const walls = t => new Set([...t.walls.values()].flat()).size;
-  assert.equal(walls(old)-walls(track),2);
+  assert.equal(walls(old)-walls(track),0);
   assert.equal(old.shortcut.length,track.shortcut.length);
   assert.equal(old.shortcut.span,track.shortcut.span);
   assert.ok(TRACKS.filter(t=>t.id!=='lakeside').every(t=>t.shortcut?.flags!==false));

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { Flock } from './animals.js?v=20261222-fast';
-import { Builder, COLORED, onMap } from '../builder.js?v=20261222-fast';
-import { LIT } from './landscape.js?v=20261222-fast';
+import { Flock } from './animals.js?v=20261223-animals';
+import { Builder, COLORED, onMap } from '../builder.js?v=20261223-animals';
+import { LIT } from './landscape.js?v=20261223-animals';
 
 // City Scramble and the other city tracks: blocks of shops and flats, a multi-storey car park,
 // a roundabout, billboards and pigeons. All of it is plain coloured boxes in one or two draw calls.
@@ -255,7 +255,9 @@ export function buildCity(track) {
     birds.push({ home, at: home.clone(), turn: random() * 6.3, fly: 0, vel: new THREE.Vector3(), phase: random() * 10 });
   }
   const flock = new Flock(track, birds.length);
+  let skip = 0;
   track.animations.push((time, dt, cars) => {
+    skip++;
     birds.forEach((bird, i) => {
       if (bird.fly <= 0) {
         for (const car of cars) {
@@ -275,6 +277,7 @@ export function buildCity(track) {
         else bird.at.lerp(bird.home, 1 - Math.exp(-dt * 3)); // glide home again
       }
       bird.open = (bird.open ?? 0) + (wanted - (bird.open ?? 0)) * Math.min(1, dt * 9); // wings open and fold, they don't snap
+      if (track.lean && !wanted && bird.open < 0.02 && (i + skip) % 3) return; // light graphics: walking birds move in turns
       const hungry = Math.sin(time * 0.4 + bird.phase) > -0.2, peck = hungry && !wanted ? Math.max(0, Math.sin(time * 5 + bird.phase)) ** 2 : 0;
       flock.pose(i, bird.at, bird.turn + (wanted ? 0 : Math.sin(time * 0.5 + bird.phase) * 0.6), { peck, flying: bird.open, time });
     });

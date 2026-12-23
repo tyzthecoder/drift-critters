@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { Builder, COLORED } from '../builder.js?v=20261222-fast';
-import { boxAt, palm, prism } from './desert.js?v=20261222-fast';
-import { rockStack } from './landscape.js?v=20261222-fast';
-import * as S from '../shapes.js?v=20261222-fast';
-import { ANIMALS, herdOn, bumpInto } from './animals.js?v=20261222-fast';
+import { Builder, COLORED } from '../builder.js?v=20261223-animals';
+import { boxAt, palm, prism } from './desert.js?v=20261223-animals';
+import { rockStack } from './landscape.js?v=20261223-animals';
+import * as S from '../shapes.js?v=20261223-animals';
+import { ANIMALS, herdOn, bumpInto } from './animals.js?v=20261223-animals';
 
 // Extra scenery any track can ask for in its plan, so it looks finished:
 //   cliffs: { gap, out, height }      rock walls both sides of the road (a canyon)
@@ -149,7 +149,8 @@ export function buildScenery(track) {
         herd.done();
       };
       place(0);
-      track.animations.push((time) => place(time));
+      let turn = 0;
+      track.animations.push((time) => { if (!track.lean || turn++ % 3 === 0) place(time); }); // light graphics: grazing is slow enough for every third picture
       track.forces.push((car) => { for (const a of list) if (bumpInto(car, a.x, a.at.y, a.z, a.turn, size, 0.3, false)) return; }); // as big as it looks, whichever way it stands
     }
   }
