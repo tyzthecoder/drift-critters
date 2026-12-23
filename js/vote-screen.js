@@ -61,7 +61,7 @@ export function showVote(lobby, { draw, cast, portrait, modeName }) {
     if (vote.shortcuts === false) $('vote-mode').textContent += ' · Shortcuts closed';
     $('vote-grid').replaceChildren(mapCard(RANDOM_MAP, draw, cast), ...vote.options.map((id) => mapCard(id, draw, cast)));
     const groups = new Set(vote.options.map((id) => TRACKS.find((t) => t.id === id)?.cup ?? 'classic'));
-    $('vote-filters').replaceChildren(...[['all', `All maps (${vote.options.length})`], ['classic', 'Classics'], ...CUPS.map((c) => [c.id, c.name])].filter(([id]) => id === 'all' || groups.has(id)).map(([id, name]) => {
+    $('vote-filters').replaceChildren(...[['all', `All maps (${vote.options.length})`], ...CUPS.map((c) => [c.id, c.name])].filter(([id]) => id === 'all' || groups.has(id)).map(([id, name]) => {
       const b = make('button', '', name);
       b.type = 'button'; b.dataset.filter = id; b.onclick = () => applyFilter(id);
       return b;

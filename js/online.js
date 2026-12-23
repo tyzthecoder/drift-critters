@@ -1,9 +1,10 @@
 import { Quaternion, Vector3 } from 'three';
 import { FINAL_SECONDS, RANDOM_MAP, REVEAL_SECONDS, VOTE_SECONDS, voteChoices, voteResult } from './map-vote.js?v=20261223-mobile';
+import { cleanTracks } from './championship.js?v=20261223-mobile';
 import { TRICK_LIST, TUNING } from './car.js?v=20261223-mobile';
 
-// 5: closed shortcuts and deep grass. 4: faster driving, tricks and votes for every map. Somebody with an older version has to refresh first.
-export const PROTOCOL = 5;
+// 6: new routes on every map, the sea maps and cups with a fixed list of maps. 5: closed shortcuts and deep grass. 4: faster driving, tricks and votes for every map. Somebody with an older version has to refresh first.
+export const PROTOCOL = 6;
 // Online lobbies: one player hosts and gets a 4-letter code, friends join with it.
 // Browsers talk straight to each other with PeerJS (its free public server only introduces them).
 // The host runs the bots and sends everybody's karts out ONLINE.rate times a second;
@@ -33,7 +34,7 @@ const r = (v, k = 100) => Math.round(v * k) / k;
 export class Lobby {
   // events: { change(), start(setup), go(), left(reason) }
   constructor(me, events) {
-    Object.assign(this, { me, events, players: [], track: 'lakeside', mode:'single', cup:'city', shortcuts:true, roundCounter:0, voteCounter:0, vote:null, isHost: false, links: new Map(), ready: new Set() });
+    Object.assign(this, { me, events, players: [], track: 'lakeside', mode:'single', cup:'vote', cupTracks:[], shortcuts:true, roundCounter:0, voteCounter:0, vote:null, isHost: false, links: new Map(), ready: new Set() });
   }
 
   async connect() {
@@ -114,14 +115,15 @@ export class Lobby {
   send(message) { for (const link of this.links.values()) if (link.open) link.send(message); }
 
   share() {
-    this.send({ type: 'lobby', players: this.players, track: this.track, mode:this.mode, cup:this.cup, shortcuts:this.shortcuts });
+    this.send({ type: 'lobby', players: this.players, track: this.track, mode:this.mode, cup:this.cup, cupTracks:this.cupTracks, shortcuts:this.shortcuts });
     if(this.vote)this.shareVote();
     this.events.change();
   }
 
   setTrack(track) { this.track = track; this.share(); }
   setShortcuts(on) { if (!this.isHost || this.racing || this.vote) return; this.shortcuts = !!on; this.share(); }
-  setMode(mode,cup=this.cup) { if(!this.isHost||this.racing||this.vote)return;this.mode=mode;this.cup=cup;this.share(); }
+  // cup: 'vote' or a cup's id, tracks: its maps
+  setMode(mode,cup=this.cup,tracks=this.cupTracks) { if(!this.isHost||this.racing||this.vote)return;this.mode=mode;this.cup=cup;this.cupTracks=tracks;this.share(); }
 
   // ids: every map that goes with the mode. round: { number, of } in a Grand Prix
   beginVote(ids, round = null) {
@@ -230,7 +232,7 @@ export class Lobby {
     if (m.type === 'lobby') {
       this.players = m.players;
       this.track = m.track;
-      this.shortcuts=m.shortcuts!==false;this.mode=m.mode??'single';this.cup=m.cup??'city';
+      this.shortcuts=m.shortcuts!==false;this.mode=m.mode??'single';this.cup=m.cup??'vote';this.cupTracks=cleanTracks(m.cupTracks);
       this.events.change();
     } else if(m.type==='ballot' && m.vote?.id && Array.isArray(m.vote.options) && Number.isFinite(m.vote.remaining) && !this.going){
       this.vote={...m.vote,until:Date.now()+m.vote.remaining};this.events.change();

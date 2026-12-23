@@ -1,10 +1,10 @@
 import { bump, Car, signatureOf, TUNING } from './car.js?v=20261223-mobile';
 import { Bot } from './bots.js?v=20261223-mobile';
 import { Assist } from './assist.js?v=20261223-mobile';
+export { POINTS } from './championship.js?v=20261223-mobile'; // per finishing place, in a Grand Prix
 import { DriftScore } from './drift-score.js?v=20261223-mobile';
 
 export const LAPS = 3;
-export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1]; // per finishing place, in a Grand Prix
 const COUNTDOWN = 3;        // seconds of 3, 2, 1
 const LOST_TIME = 2;        // rescue lost bots or a player falling off the floating track
 const FALL_DEPTH = 5;       // metres under the road that count as falling off it
@@ -62,6 +62,7 @@ export class Race {
     if (before < 0 && this.time >= 0) this.launch();
     const racing = this.time >= 0;
     this.track.advanceHazards?.(Math.max(0, this.time), dt);
+    if (racing) this.traffic();
     for (const racer of this.racers) {
       racer.eventStart = racer.car.events.length;
       let input = IDLE;
@@ -101,6 +102,19 @@ export class Race {
       this.slipstream(dt);
     }
     this.rank();
+  }
+
+  // who is about to come out of which route, and who passes on the main road meanwhile: opponents leave each other room there
+  traffic() {
+    for (const cut of this.track.cuts ?? []) {
+      const list = cut.traffic ??= [];
+      list.length = 0;
+      for (const racer of this.racers) {
+        racer.bot.place = racer.place; racer.bot.field = this.racers.length;
+        const left = this.track.gap(racer.progress, cut.to);
+        if (left > -20 && left < 50) list.push({ bot: racer.bot, s: racer.progress, inside: racer.on === cut });
+      }
+    }
   }
 
   // Rocket start: press the accelerator as the 2 shows. Hold it from the 3 and you spin out.
@@ -225,6 +239,7 @@ export class Race {
 
     if (missedGate && !racer.autopilot && racer.laps.length === completed) this.events.push({ type: 'checkpointMissed', racer });
 
+    if (spot?.ok) racer.on = spot.main || spot.progressOnly ? null : spot.ribbon; // which route it is on, if any
     const road = spot?.ok ? spot : track.main.sample(racer.progress); // on a shortcut, its own direction counts
     const along = car.velocity.x * road.tx + car.velocity.z * road.tz;
     racer.wrongFor = along < -3 ? racer.wrongFor + dt : 0;
@@ -265,8 +280,9 @@ export class Race {
     const spots = [0, 2.2, -2.2, 4.4, -4.4].map((d) => track.main.point(s, d, 0.4));
     const free = spots.find((p) => this.cars.every((c) => c === racer.car || Math.hypot(c.position.x - p.x, c.position.z - p.z) > 2)) ?? spots[0];
     racer.car.placeAt(free, track.main.sample(s + 0.01).heading);
-    Object.assign(racer, { progress: s, lostFor: 0, stuckFor: 0, wrongFor: 0, fallFor: 0, cornerCut: null, cutPosition: null });
+    Object.assign(racer, { progress: s, lostFor: 0, stuckFor: 0, wrongFor: 0, fallFor: 0, cornerCut: null, cutPosition: null, on: null });
     racer.bot.driftSide = 0;
+    if (!racer.bot.force) racer.bot.useShortcut = false;
     this.events.push({ type: 'respawn', racer });
   }
 

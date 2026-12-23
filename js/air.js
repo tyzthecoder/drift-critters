@@ -7,6 +7,8 @@ export const AIR = {
   petal: { count: 170, size: 0.12, fall: 0.8, wind: [1.7, 0.7], flutter: 1.1 },
   firefly: { count: 70, dot: 0.26, fall: 0, wind: [0.15, 0.1], flutter: 1.2, blink: true, low: true },
   pollen: { count: 70, dot: 0.11, fall: -0.08, wind: [0.6, 0.25], flutter: 0.6, opacity: 0.6 },
+  bubble: { count: 110, dot: 0.2, fall: -1.5, wind: [0.25, 0.1], flutter: 1.7, opacity: 0.75 },
+  plankton: { count: 150, dot: 0.17, fall: 0.12, wind: [0.2, 0.15], flutter: 0.7, blink: true },
   dust: { count: 80, dot: 0.13, fall: 0.05, wind: [4.5, 1.2], flutter: 0.5, low: true, opacity: 0.45 },
 };
 const ROOM = [46, 13, 46]; // metres: the box round the camera they live in

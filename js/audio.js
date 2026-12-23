@@ -3,7 +3,7 @@
 import { makeMusic, MENU_MUSIC } from './music.js?v=20261223-mobile';
 import { synthesize } from './synth.js?v=20261223-mobile';
 
-const MADE = ['ting', 'whoosh', 'land', 'wall', 'trick', 'thunder', 'smash', 'motor', 'roadroll', 'gravel', 'gear', 'wind']; // always made in code
+const MADE = ['ting', 'whoosh', 'land', 'wall', 'trick', 'thunder', 'smash', 'motor', 'roadroll', 'gravel', 'gear', 'wind', 'bubbles', 'undersea', 'whale']; // always made in code
 const FILES = ['engine', 'screech', 'boost', 'thud', 'splash', 'hop', 'click', 'charge', 'beep', 'go', 'lap', 'finish'];
 export const VOLUME = { engine: 0.16, screech: 0.2, music: 0.34, effects: 0.6 };
 
@@ -24,6 +24,10 @@ export class Sound {
     this.master = ctx.createGain();
     this.master.gain.value = this.on ? (this.level ?? 1) : 0;
     this.master.connect(ctx.destination);
+    // everything but the music goes through this: wide open in the air, muffled under water
+    this.muffle = ctx.createBiquadFilter();
+    this.muffle.type = 'lowpass'; this.muffle.frequency.value = 20000; this.muffle.Q.value = 0.4;
+    this.muffle.connect(this.master);
     await Promise.all(FILES.map(async (name) => {
       try {
         const response = await fetch(`sounds/${name}.wav`);
@@ -41,6 +45,8 @@ export class Sound {
     this.roadroll = this.loop('roadroll', 0);
     this.gravel = this.loop('gravel', 0);
     this.wind = this.loop('wind', 0);
+    this.undersea = this.loop('undersea', 0);
+    this.setWater(this.water);
     this.setSong(this.song ?? MENU_MUSIC);
     this.setMood(this.mood ?? 1);
   }
@@ -51,7 +57,7 @@ export class Sound {
     source.buffer = this.buffers[name];
     source.loop = true;
     gain.gain.value = volume;
-    source.connect(gain).connect(this.master);
+    source.connect(gain).connect(this.muffle);
     source.start();
     return { rate: source.playbackRate, gain: gain.gain };
   }
@@ -62,7 +68,7 @@ export class Sound {
     source.buffer = this.buffers[name];
     source.playbackRate.value = rate;
     gain.gain.value = volume * VOLUME.effects;
-    source.connect(gain).connect(this.master);
+    source.connect(gain).connect(this.muffle);
     source.onended = () => { source.disconnect(); gain.disconnect(); };
     source.start();
   }
@@ -100,7 +106,16 @@ export class Sound {
   }
 
   // slower and lower music for the graveyard
+  setWater(under) {
+    this.water = !!under;
+    if (!this.muffle) return;
+    const now = this.ctx.currentTime;
+    this.muffle.frequency.setTargetAtTime(under ? 2300 : 20000, now, 0.3);
+    this.undersea?.gain.setTargetAtTime(under ? 0.2 : 0, now, 0.6);
+  }
+
   setEnvironment(plan) {
+    this.setWater(plan.look?.underwater);
     this.exposure = plan.floating ? 0.075 : plan.offroad === "sand" ? 0.055 : 0.025;
   }
 

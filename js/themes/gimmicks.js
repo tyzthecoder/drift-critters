@@ -161,15 +161,15 @@ export function boulder(b) {
 // everybody in an online race sees the same, and they keep one steady speed on the road so you can tell where they will be
 const smooth = (x) => { const t = THREE.MathUtils.clamp(x, 0, 1); return t * t * (3 - 2 * t); };
 function walkAcross(track, kind, list) {
-  const { main } = track, { herd, first } = kind.walks === 'crab' ? { herd: new Crabs(track, list.length), first: 0 } : herdOn(track, kind.walks, list.length), rest = kind.rest, start = 0.7; // seconds to get going and to stop
+  const { herd, first } = kind.walks === 'crab' ? { herd: new Crabs(track, list.length), first: 0 } : herdOn(track, kind.walks, list.length), rest = kind.rest, start = 0.7; // seconds to get going and to stop
   const place = (time) => {
     list.forEach((c, i) => {
-      const here = main.sample(c.s), reach = main.half + 4.5, wide = reach * 2, walk = wide / c.speed + start, half = walk + rest;
+      const main = c.on, here = main.sample(c.at0), reach = main.half + 4.5, wide = reach * 2, walk = wide / c.speed + start, half = walk + rest;
       const clock = time + (c.phase % 4) / 4 * half * 2, round = Math.floor(clock / half), t = clock - round * half, there = ((round % 2) + 2) % 2 === 0;
       // metres since it set off: speeds up, walks steadily, slows down
       const far = t >= walk ? wide : t < start ? c.speed * t * t / start / 2 : t > walk - start ? wide - c.speed * (walk - t) ** 2 / start / 2 : c.speed * (t - start / 2);
       const d = there ? far - reach : reach - far, idle = Math.max(0, t - walk), going = Math.min(smooth(t / start), smooth((walk - t) / start));
-      main.point(c.s, d, 0, c.at);
+      main.point(c.at0, d, 0, c.at);
       if (Math.abs(d) > main.edge) c.at.y = Math.max(track.groundHeight(c.at.x, c.at.z), Math.min(c.at.y, track.groundHeight(c.at.x, c.at.z) + 0.3)); // feet on the grass
       const side = there ? 1 : -1, home = here.heading + side * Math.PI / 2, about = kind.sideways ? 0 : smooth((idle - (rest - 2.6)) / 2.4); // turns round on the spot just before it goes back
       c.turn = kind.sideways ? here.heading + Math.PI : home + about * Math.PI;
@@ -189,9 +189,11 @@ export function buildGimmicks(track) {
   const crossers = [];
   for (const spot of plan.crossers ?? []) {
     const kind = KINDS[spot.kind];
-    const s = track.along(spot), count = spot.count ?? 1, gap = spot.gap ?? kind.radius * 3;
+    // on a route: { route: which one, share: how far along it }
+    const on = spot.route === undefined ? main : track.cuts[spot.route], s = on === main ? track.along(spot) : on.length * spot.share, count = spot.count ?? 1, gap = spot.gap ?? kind.radius * 3;
     for (let k = 0; k < count; k++) {
-      crossers.push({ kind, s: s + (k - (count - 1) / 2) * gap, speed: (spot.speed ?? 1) * kind.speed, phase: k * 2.1 + crossers.length * 0.7, at: new THREE.Vector3(), turn: 0, roll: 0 });
+      const at0 = s + (k - (count - 1) / 2) * gap;
+      crossers.push({ kind, on, at0, s: on === main ? at0 : track.cutLap(at0, on), speed: (spot.speed ?? 1) * kind.speed, phase: k * 2.1 + crossers.length * 0.7, at: new THREE.Vector3(), turn: 0, roll: 0 });
     }
   }
   const byKind = new Map();
@@ -207,11 +209,11 @@ export function buildGimmicks(track) {
     const dummy = new THREE.Object3D();
     const place = (time) => {
       list.forEach((c, i) => {
-        const here = main.sample(c.s), reach = main.half + 5; // out past the edge, so they leave the road for a bit
+        const main = c.on, here = main.sample(c.at0), reach = main.half + 5; // out past the edge, so they leave the road for a bit
         // walk across, wait a moment at the side, walk back
         const t = ((time * c.speed / reach / 2 + c.phase) % 2 + 2) % 2, across = THREE.MathUtils.clamp(t < 1 ? t * 1.6 - 0.3 : (2 - t) * 1.6 - 0.3, 0, 1);
         const d = (across * 2 - 1) * reach;
-        main.point(c.s, d, 0, c.at);
+        main.point(c.at0, d, 0, c.at);
         const walking = across > 0 && across < 1;
         c.turn = here.heading + (t < 1 ? Math.PI / 2 : -Math.PI / 2);
         if (kind.rolls) c.roll = d / Math.max(0.3, kind.radius);
@@ -228,7 +230,7 @@ export function buildGimmicks(track) {
   }
   if (crossers.length) {
     track.crossers = crossers;
-    (track.walkers ??= []).push(...crossers.map((c) => ({ s: c.s, at: c.at, radius: c.kind.radius }))); // bots steer round these
+    (track.walkers ??= []).push(...crossers.map((c) => ({ s: c.s, at: c.at, radius: c.kind.radius, on: c.on, at0: c.at0 }))); // bots steer round these
     track.forces.push((car) => {
       for (const c of crossers) {
         const r = c.kind.radius + 0.7;
@@ -361,7 +363,7 @@ export function buildGimmicks(track) {
 
   // ---- squashy mushrooms on the road
   const mushrooms = (plan.mushrooms ?? []).map((m) => {
-    const s = track.along(m), p = main.point(s, m.side ?? 0, 0);
+    const on = m.route === undefined ? main : track.cuts[m.route], s = on === main ? track.along(m) : on.length * m.share, p = on.point(s, m.side ?? 0, 0);
     const b = new Builder();
     S.lathe(b, [[0.6, 0], [0.52, 0.2], [0.55, 0.42]], '#f7efdf', { sides: 10, at: p });
     S.lathe(b, [[0.5, 0.42], [1.2, 0.3], [1.92, 0.26]], (i, j) => (j % 2 ? '#f0d9b5' : '#dfc39a'), { sides: 16, at: p });

@@ -34,6 +34,12 @@ export const RECIPES = {
   wind: () => lowPass(make(4, t => noise() * (0.55 + 0.25 * Math.sin(TAU * 0.5 * t) + 0.15 * Math.sin(TAU * 1.25 * t))), 0.025),
   gear: () => make(0.12, (t, u) => (noise() * 0.35 + Math.sin(TAU * (145 - 85 * u) * t) * 0.65) * env(u, 0.01, 3)),
   // fallbacks for the files in /sounds
+  // a burst of bubbles: little rising chirps, each its own size
+  bubbles: () => { const drops = Array.from({ length: 16 }, (_, k) => ({ at: k * 0.045 + (k % 3) * 0.02, f: 320 + ((k * 137) % 700), d: 0.06 + (k % 4) * 0.025 })); return make(1, (t) => drops.reduce((sum, b) => { const u = (t - b.at) / b.d; return u < 0 || u > 1 ? sum : sum + Math.sin(TAU * b.f * (1 + u * 0.9) * (t - b.at)) * Math.sin(Math.PI * u) * 0.34; }, 0)); },
+  // the sea around you: a deep, slow rumble with a bubble now and then. Loops cleanly
+  undersea: () => { const low = lowPass(make(8, (t) => noise() * (0.7 + 0.3 * Math.sin(TAU * t / 4))), 0.012), drops = Array.from({ length: 11 }, (_, k) => ({ at: 0.3 + k * 0.68 + (k % 3) * 0.12, f: 260 + ((k * 211) % 420), d: 0.09 + (k % 3) * 0.03 })); const out = make(8, (t) => drops.reduce((sum, b) => { const u = (t - b.at) / b.d; return u < 0 || u > 1 ? sum : sum + Math.sin(TAU * b.f * (1 + u * 0.7) * (t - b.at)) * Math.sin(Math.PI * u) * 0.12; }, 0)); for (let i = 0; i < out.length; i++) out[i] += (low[i] ?? 0) * 0.9; return out; },
+  // a whale far away, for the deep
+  whale: () => make(3.4, (t, u) => (Math.sin(TAU * (150 * t + 26 * Math.sin(TAU * 0.42 * t) + 1.2 * Math.sin(TAU * 5 * t))) + 0.4 * Math.sin(TAU * (300 * t + 52 * Math.sin(TAU * 0.42 * t)))) * Math.sin(Math.PI * u) ** 1.4 * 0.6),
   beep: () => make(0.25, (t, u) => Math.sign(Math.sin(TAU * 660 * t)) * 0.4 * env(u, 0.005, 1)),
   go: () => make(0.6, (t, u) => Math.sign(Math.sin(TAU * 990 * t)) * 0.4 * env(u, 0.005, 1)),
   click: () => make(0.05, (t, u) => noise() * (1 - u) ** 3),

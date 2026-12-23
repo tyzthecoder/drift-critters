@@ -92,7 +92,7 @@ export const TUNING = {
   sunk: { grass: 0.3, sand: 0.32, snow: 0.34, pavement: 0.36 }, // share of top speed left by then
   roughBoost: 0.3,       // share of a boost that is left out there
   grassSpeed: 0.5,       // share of top speed left on the grass
-  dirtSpeed: 0.88,       // and on dirt shortcuts
+  dirtSpeed: 0.94,       // and on dirt routes: they are balanced by their shape, not by slow ground
   sandSpeed: 0.55,       // deep sand off the desert roads
   snowSpeed: 0.6,
   pavementSpeed: 0.72,

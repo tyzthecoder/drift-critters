@@ -40,6 +40,7 @@
   </div>
 </div>
 <div id="message" role="status"></div>
+<div id="route-name" role="status"></div>
 <div id="tricks" aria-hidden="true"><b id="trick-name"></b><span id="trick-list"></span><i id="trick-times"></i></div>
 <div id="touch-controls" hidden aria-label="Touch driving controls">
   <div class="touch-utilities">
@@ -130,6 +131,9 @@
   <h2>Critter Career</h2>
   <p id="career-subtitle"></p><p id="career-coins" class="coin-balance"></p>
   <div id="career-stats"></div>
+  <h3>Trophy cabinet</h3><p id="cup-done"></p>
+  <div id="cabinet"></div>
+  <h3 id="cup-log-title">Last championships</h3><ol id="cup-log"></ol>
   <h3>Milestones &amp; paint jobs</h3>
   <div id="career-goals"></div>
   <h3>Track mastery</h3><div id="career-tracks"></div>
@@ -167,12 +171,31 @@
 </section>
 
 <section class="screen wide" id="cup" hidden>
-  <h2>Pick a cup</h2>
-  <div class="cards" id="cup-cards"></div>
-  <h3>How tough are the others?</h3>
-  <div class="cards" id="cup-level-cards"></div>
-  <button class="switch" data-do="shortcuts"></button>
-  <div class="row"><button data-do="back">Back</button><button class="go" data-do="next">Start Grand Prix</button></div>
+  <header class="cup-top"><h2>Grand Prix</h2><button id="gp-continue" data-do="gpcontinue" hidden></button></header>
+  <div class="cards" id="cup-cards" role="group" aria-label="Cups"></div>
+  <div id="cup-detail"></div>
+  <div class="cup-foot">
+    <button data-do="back">Back</button>
+    <div class="cards" id="cup-level-cards" role="group" aria-label="How tough are the others?"></div>
+    <button class="switch" data-do="shortcuts"></button>
+    <small id="cup-best" role="status"></small>
+    <button class="go" id="cup-start" data-do="next">Start Grand Prix</button>
+  </div>
+</section>
+
+<section class="screen wide" id="custom" hidden>
+  <header class="cup-top"><h2>Your own Grand Prix</h2><span id="custom-note" role="status"></span></header>
+  <ol id="custom-order"></ol>
+  <div id="custom-grid"></div>
+  <div class="cup-foot"><button data-do="customback">Back</button><button data-do="customclear">Clear</button><button data-do="customrandom">Surprise me</button><button class="go" id="custom-done" data-do="customdone">Use these maps</button></div>
+</section>
+
+<section class="screen wide" id="standings" hidden>
+  <header><span id="standings-emblem"></span><div><small id="standings-cup"></small><h2 id="standings-title"></h2><span id="standings-dots" aria-hidden="true"></span></div></header>
+  <ol id="standings-rows"></ol>
+  <aside><div id="standings-next"></div><p id="standings-note"></p><p id="standings-wait" role="status"></p>
+    <div class="row"><button class="go" id="standings-go" data-do="nextrace">Next race</button><button class="go" id="standings-online" data-do="onlinenext" hidden>Next race</button><button id="standings-back" data-do="standingsback" hidden>Back to results</button><button id="standings-quit" data-do="quit">Save and quit</button></div>
+  </aside>
 </section>
 
 <section class="screen" id="pause" hidden>
@@ -199,14 +222,15 @@
   <table><thead><tr id="results-head"></tr></thead><tbody id="results-rows"></tbody></table>
   <p id="results-note"></p><p id="results-world" role="status" hidden></p>
   <p id="results-stats"></p><p id="results-coins" class="coin-balance" role="status"></p><p id="results-unlocks" role="status"></p>
-  <div class="row"><button class="go" id="results-next" data-do="nextrace">Next race</button><button class="go" id="results-again" data-do="restart">Race again</button><button data-do="quit">Menu</button><button id="results-spectate" data-do="spectate" hidden>Watch race</button><button class="go" id="results-online-next" data-do="onlinenext" hidden>Next race</button><button class="go" id="results-lobby" data-do="lobby">Back to lobby</button></div>
+  <div class="row"><button class="go" id="results-next" data-do="standings">Standings</button><button class="go" id="results-again" data-do="restart">Race again</button><button data-do="quit">Menu</button><button id="results-spectate" data-do="spectate" hidden>Watch race</button><button id="results-standings" data-do="standings" hidden>Standings</button><button class="go" id="results-online-next" data-do="onlinenext" hidden>Next race</button><button class="go" id="results-lobby" data-do="lobby">Back to lobby</button></div>
 </section>
 
 <section class="screen pick" id="podium" hidden>
-  <h2 id="podium-title"></h2>
+  <span id="podium-trophy" aria-hidden="true"></span><h2 id="podium-title"></h2>
   <p id="podium-cup"></p><p id="podium-unlocks" role="status"></p>
   <table><tbody id="podium-rows"></tbody></table>
-  <div class="row"><button class="go" data-do="quit">Menu</button></div>
+  <p id="podium-best" role="status"></p>
+  <div class="row"><button class="go" id="podium-again" data-do="cups">More cups</button><button id="podium-menu" data-do="quit">Menu</button><button class="go" id="podium-lobby" data-do="lobby" hidden>Back to lobby</button></div>
 </section>
 
 <section class="screen online" id="online" hidden>
@@ -231,6 +255,7 @@
       </div>
     </div>
     <label class="host-only">Mode <select id="online-mode"><option value="single">Single race</option><option value="gp">Grand Prix</option><option value="drift">Drift Challenge</option></select></label>
+    <label class="host-only" id="online-cup-row" hidden>Maps <select id="online-cup-choice"></select></label>
     <button class="switch host-only" data-do="shortcuts"></button>
     <ul id="online-players"></ul>
     <p id="online-wait" role="status">Waiting for the host to start...</p>
@@ -345,7 +370,7 @@
   <textarea id="crash-report" readonly hidden></textarea>
 </div>
 
-<section class="screen" id="loading"><h2>Loading...</h2><p id="tip"></p></section>
+<section class="screen" id="loading"><small id="loading-cup"></small><h2>Loading...</h2><p id="tip"></p></section>
 
 <script>
 // Starts the game, and never leaves you with an empty page. Browsers that can't load modules by name (older consoles) or can't

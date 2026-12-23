@@ -3,15 +3,16 @@ import { TRACKS, CUPS } from './tracks.js?v=20261223-mobile';
 import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261223-mobile';
 import { freshCareer, loadCareer } from './career.js?v=20261223-mobile';
 import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261223-mobile';
+import { CUSTOM, cleanTracks, loadHistory, mergeHistory, validateHistory } from './championship.js?v=20261223-mobile';
 import { loadTrialBoard, rankTrial } from './trial-board.js?v=20261223-mobile';
 
 const PREFIX = 'drift-critters-';
-const tracks = TRACKS.map(t => t.id), cups = CUPS.map(c => c.id);
+const tracks = TRACKS.map(t => t.id), cups = [...CUPS.map(c => c.id), CUSTOM];
 const drivers = DRIVERS.map(d => d.id), rides = VEHICLES.map(v => v.id);
 const levels = DIFFICULTIES.map(d => d.id);
-const timing = ['best-laps','best-races','best-sprints','best-trials','best-trials-v2','best-trials-v3','best-trials-v4'];
-const keys = [...timing, 'best-drifts', 'trophies', 'career-v1', 'garage-v1', 'trial-board-v2', 'trial-board-v3', 'trial-board-v4', 'settings'];
-const isBoard = k => k.startsWith('trial-board-'); // v2 = before the faster driving, v3 = when you could still cut across the grass
+const timing = ['best-laps','best-races','best-sprints','best-laps-v2','best-races-v2','best-sprints-v2','best-trials','best-trials-v2','best-trials-v3','best-trials-v4','best-trials-v5'];
+const keys = [...timing, 'best-drifts', 'trophies', 'career-v1', 'garage-v1', 'cups-v1', 'trial-board-v2', 'trial-board-v3', 'trial-board-v4', 'trial-board-v5', 'settings'];
+const isBoard = k => k.startsWith('trial-board-'); // v2 = before the faster driving, v3 = when you could still cut across the grass, v4 = before the new routes
 const object = v => v && typeof v === 'object' && !Array.isArray(v);
 const num = (v, lo, hi) => Number.isFinite(v) && v >= lo && v <= hi;
 const parse = (storage, key) => JSON.parse(storage.getItem(PREFIX + key) ?? '{}');
@@ -29,6 +30,7 @@ const preference = {
   touchSize: v => num(v,50,200), touchOpacity: v => num(v,10,100), touchSense: v => num(v,0,100), tiltSense: v => num(v,0,100),
   reducedMotion: v => typeof v === 'boolean', volume: v => num(v,0,100), musicVolume: v => num(v,0,100),
   driver: v => drivers.includes(v), vehicle: v => rides.includes(v), track: v => tracks.includes(v),
+  customCup: v => Array.isArray(v) && v.length <= 8 && cleanTracks(v).length === v.length, onlineCup: v => v === 'vote' || cups.includes(v),
   cup: v => cups.includes(v), level: v => levels.includes(v),
   mode: v => ['gp','single','trial','drift','sprint','practice'].includes(v),
   cameraView: v => ['chase','close','bumper'].includes(v),
@@ -42,6 +44,7 @@ function validate(data) {
     if (!object(v)) fail();
     const out = result[k] = {};
     if (k === 'garage-v1') { result[k] = validateGarage(v); }
+    else if (k === 'cups-v1') { result[k] = validateHistory(v, true); }
     else if (k === 'settings') {
       for (const [name, check] of Object.entries(preference)) if (Object.hasOwn(v,name)) {
         if (!check(v[name])) fail(); out[name] = v[name];
@@ -101,6 +104,7 @@ export function importSave(raw, storage = localStorage) {
     let old = parse(storage,k), next;
     if (k === 'settings') next = {...old,...v};
     else if (k === 'garage-v1') next = mergeGarage(loadGarage(storage),v);
+    else if (k === 'cups-v1') next = mergeHistory(loadHistory(storage),v);
     else if (k === 'career-v1') next = maxMerge(loadCareer(storage),v);
     else if (isBoard(k)) {
       next = loadTrialBoard(storage, PREFIX+k);

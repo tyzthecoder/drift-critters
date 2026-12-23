@@ -1,7 +1,7 @@
 // Online cups use a stable grid-slot ID, not character IDs (friends may pick
 // the same driver). The host publishes one immutable result for each round.
 import { TRACKS } from './tracks.js?v=20261223-mobile';
-import { POINTS } from './race.js?v=20261223-mobile';
+import { cleanTracks, POINTS } from './championship.js?v=20261223-mobile';
 // A Grand Prix is this many races. Before each one everybody votes, for any map that hasn't been raced yet in it.
 export const GP_ROUNDS = 4;
 export const ONLINE_MODES = ['single','gp','drift'];
@@ -13,11 +13,12 @@ export const driftOrder = (racers,players) => {
 };
 // every map a mode can be raced on. played: the ones already raced in this Grand Prix
 export const compatibleTracks = (mode, played = []) => TRACKS.map(t => t.id).filter(id => mode !== 'gp' || !played.includes(id));
-export function startSetup(mode,track,entries,shortcuts=true) {
+// cup: { cup: its id, tracks } = a fixed list of maps instead of a vote before every race
+export function startSetup(mode,track,entries,shortcuts=true,cup=null) {
   mode=ONLINE_MODES.includes(mode)?mode:'single';
   track=TRACKS.some(t=>t.id===track)?track:TRACKS[0].id;
   const lineup=entries.filter(e=>mode!=='drift'||e.owner!=='bot').map((e,slot)=>({...e,slot}));
-  return {mode,track,shortcuts,entries:lineup,...(mode==='gp'?{index:0,rounds:GP_ROUNDS,played:[track],totals:{}}:{})};
+  return {mode,track,shortcuts,entries:lineup,...(mode==='gp'?{index:0,rounds:cup?cup.tracks.length:GP_ROUNDS,played:[track],totals:{},history:[],...(cup?{cup:cup.cup,tracks:cleanTracks(cup.tracks)}:{})}:{})};
 }
 export function roundStandings(setup,race,players) {
   const drift=setup.mode==='drift', cup=setup.mode==='gp';
@@ -38,11 +39,12 @@ export function cupOrder(rows,totals) {
 export function nextCupSetup(setup,result,players,track) {
   if(setup.mode!=='gp'||result.final||result.roundId!==setup.roundId)return null;
   const free=compatibleTracks('gp',setup.played);
-  if(!free.includes(track))track=free[0]; // never the same map twice in one championship
+  if(setup.tracks?.length)track=setup.tracks[setup.index+1];
+  else if(!free.includes(track))track=free[0]; // never the same map twice in one championship
   const active=new Set(players.map(p=>p.id));
   const entries=cupOrder(result.rows,result.totals).map(row=>{
     const e=setup.entries.find(e=>e.slot===row.slot);
     return {...e,owner:active.has(e.owner)?e.owner:'bot'};
   });
-  return {...setup,index:setup.index+1,track,played:[...setup.played,track],totals:result.totals,entries};
+  return {...setup,index:setup.index+1,track,played:[...setup.played,track],totals:result.totals,history:[...(setup.history??[]),result.rows.map(r=>r.slot)],entries};
 }

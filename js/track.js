@@ -6,7 +6,10 @@ import { THEMES } from './themes.js?v=20261223-mobile';
 import { buildDecor } from './themes/decor.js?v=20261223-mobile';
 import { buildGimmicks } from './themes/gimmicks.js?v=20261223-mobile';
 import { buildLandscape } from './themes/landscape.js?v=20261223-mobile';
+import { buildCurrents } from './themes/currents.js?v=20261223-mobile';
+import { buildRouteSights } from './themes/routes.js?v=20261223-mobile';
 import { buildScenery } from './themes/scenery.js?v=20261223-mobile';
+import { CAUSTICS } from './shading.js?v=20261223-mobile';
 import { prepare } from './ray-grid.js?v=20261223-mobile';
 import { TRACKS } from './tracks.js?v=20261223-mobile';
 
@@ -82,6 +85,8 @@ export const BREAKABLE = {
   barrel: { radius: 0.5, slow: 0.08, back: 14 },
   bin: { radius: 0.4, slow: 0.05, back: 14 },
   pot: { radius: 0.45, slow: 0.05, back: 14 },
+  shell: { radius: 0.45, slow: 0.05, back: 14 },
+  urn: { radius: 0.4, slow: 0.05, back: 14 },
   hay: { radius: 0.7, slow: 0.1, back: 15 },
   chevron_l: { radius: 1.0, slow: 0.05, back: 16 },
   chevron_r: { radius: 1.0, slow: 0.05, back: 16 },
@@ -108,8 +113,9 @@ const SOLID_CLEAR = 4.5;       // trees and rocks with trunks stay this far from
 const PADS = { corner: 1 / 45, calm: 1 / 60, turn: 1.0, straight: 26, after: 6, side: 2.5, count: 4, apart: 110, launch: 45, grid: 45 }; // grid: metres behind the start line kept free
 const MOUTH = { reach: 2.5, grow: 2 }; // barrier gap where a shortcut meets the road: metres past its edge, and extra pieces each side
 const RAMP_FENCE = 0.35;       // flat tracks: road this high above the ground gets rails on both sides
+const ROUTE_WALL = 1 / 30;     // bends on a route tighter than this get a wall round the outside
 const RAIL_REACH = 1.6;        // metres of invisible wall above every barrier and rail
-const JOIN = { above: 0.04, slope: 0.12, merge: 10 }; // shortcut mouths: metres above the main road's grass shoulder, the steepest ease down after it,
+const JOIN = { above: 0.04, slope: 0.12, climb: 0.12, merge: 10 }; // shortcut mouths: metres above the main road's grass shoulder, the steepest ease down after it,
                                                       // and metres before the end where it already runs alongside the main road
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -219,6 +225,7 @@ export class Track extends World {
     super();
     Object.assign(this, { plan, id: plan.id, name: plan.name, look: plan.look });
     this.random = seeded(plan.seed ?? 1);
+    CAUSTICS.value.set(0, 0); // themes/ocean.js switches them on
     this.water = plan.water ?? -Infinity;
     this.found = { y: 0, normal: new THREE.Vector3(), surface: 'road' };
     this.spots = {}; // prop name -> where to put each copy
@@ -259,8 +266,14 @@ export class Track extends World {
       const from = this.along(ramp);
       return { from, to: from + ramp.length, height: ramp.height };
     });
-    this.rampSpots = new Set(); // road pieces with a ramp on them, so nobody has to look for ramps anywhere else
-    for (const r of this.ramps) for (let i = Math.floor(r.from / this.main.step); i <= Math.ceil(r.to / this.main.step); i++) this.rampSpots.add(i % this.main.segments);
+    this.main.ramps = this.ramps;
+    // a route's own ramps: { at: share of its length, length, height }
+    for (const cut of this.cuts) cut.ramps = (cut.plan.ramps ?? []).map(({ at, length, height }) => ({ from: cut.length * at, to: cut.length * at + length, height }));
+    // road pieces with a ramp on them, so nobody has to look for ramps anywhere else
+    for (const ribbon of this.ribbons) {
+      ribbon.rampSpots = new Set();
+      for (const r of ribbon.ramps) for (let i = Math.floor(r.from / ribbon.step); i <= Math.ceil(r.to / ribbon.step); i++) ribbon.rampSpots.add(i % ribbon.segments);
+    }
     this.nearestTwo = { best: { ribbon: null }, honest: { ribbon: null } }; // see locate()
     this.physicsAnimations = []; // collision-bearing scenery, advanced by Race
     this.animations = []; // (time, dt, cars) => {} every frame
@@ -274,8 +287,10 @@ export class Track extends World {
     this.placeProps();
     THEMES[plan.theme]?.(this);
     buildGimmicks(this);
+    buildCurrents(this);
     buildScenery(this);
     buildDecor(this);
+    buildRouteSights(this);
     buildLandscape(this);
     if (options.shortcuts === false) this.closeShortcuts();
   }
@@ -343,8 +358,9 @@ export class Track extends World {
   }
 
   addShortcut(plan) {
-    const points = plan.points.map(onMap);
-    const from = this.main.nearest(points[0]), to = this.main.nearest(points.at(-1));
+    const points = plan.points.map((p) => onMap(p)), tags = plan.points.map((p) => (typeof p[3] === 'string' ? p[3].split(' ') : []));
+    // where it leaves and comes back: the closest bit of road, or { point, offset } where the road passes over itself
+    const from = plan.from ? this.along(plan.from) : this.main.nearest(points[0]), to = plan.to ? this.along(plan.to) : this.main.nearest(points.at(-1));
     const start = this.main.point(from), end = this.main.point(to), last = points.length - 1;
     points.forEach((p, i) => { p.y += lerp(start.y, end.y, i / last); });
     points[0] = start;
@@ -354,31 +370,39 @@ export class Track extends World {
       const back = this.main.sample(to), prev = points[last - 1];
       const side = Math.sign((prev.x - back.x) * back.lx + (prev.z - back.z) * back.lz) || 1;
       const merge = this.main.point(to - JOIN.merge, side * (this.main.half - plan.width / 2));
-      if (Math.hypot(merge.x - prev.x, merge.z - prev.z) > JOIN.merge * 0.6) points.splice(last, 0, merge.setY(end.y));
+      if (Math.hypot(merge.x - prev.x, merge.z - prev.z) > JOIN.merge * 0.6) { points.splice(last, 0, merge.setY(end.y)); tags.splice(last, 0, []); }
     }
-    const cut = new Ribbon(points, { half: plan.width / 2 });
+    const cut = new Ribbon(points, { half: plan.width / 2, tags });
     // Where it leaves and joins the main road: tucked just under the main road's surface (so the main road is drawn on top),
     // then laid just above the main road's grass shoulder (so you never drive across a strip of grass to get on it),
     // then eased down to its own height no steeper than JOIN.slope.
-    const fixed = new Array(cut.samples.length).fill(false);
+    const fixed = new Array(cut.samples.length).fill(false), floor = new Array(cut.samples.length);
     for (const [n, p] of cut.samples.entries()) {
+      if (p.deck || p.bridge) continue; // up over the road, not on it
       for (let i = 0; i < this.main.segments; i++) {
         if (!this.main.inside(i, p.x, p.z) || Math.abs(this.main.hit.d) > this.main.edge + SHOULDER + plan.width / 2) continue;
+        if (Math.abs(this.main.samples[i].y - p.y) > 4.5) continue; // passes over or under it
         const { d } = this.main.hit, road = this.main.samples[i];
         const across = [-1, 0, 1].map((k) => d + k * plan.width / 2);
         // any of it on the main road: tucked under it; all of it out on the grass edge: lifted onto that
         if (across.some((x) => Math.abs(x) <= this.main.edge)) p.y = Math.min(...across.map((x) => this.main.height(road, clamp(x, -this.main.edge, this.main.edge)))) - 0.08;
         else { // just above the main road's grass edge where it lies under it (never up to the road itself, which can be banked), only ever lifted
           const edge = across.filter((x) => Math.abs(x) > this.main.edge).map((x) => this.main.height(road, clamp(x, -this.main.edge - SHOULDER, this.main.edge + SHOULDER)));
-          p.y = Math.max(p.y, Math.max(...edge) + JOIN.above);
+          floor[n] = Math.max(...edge) + JOIN.above;
         }
-        fixed[n] = true;
+        fixed[n] = floor[n] === undefined;
         break;
       }
     }
     const list = cut.samples, step = cut.step;
-    for (let n = 1; n < list.length; n++) if (!fixed[n]) list[n].y = Math.max(list[n].y, list[n - 1].y - JOIN.slope * step);
-    for (let n = list.length - 2; n >= 0; n--) if (!fixed[n]) list[n].y = Math.max(list[n].y, list[n + 1].y - JOIN.slope * step);
+    const steepest = (plan.slope ?? JOIN.slope) * step;
+    // leaving the main road's grass edge it climbs or drops no faster than JOIN.climb: no step where the two meet
+    const climb = JOIN.climb * step;
+    for (let n = 1; n < list.length; n++) if (!fixed[n]) list[n].y = Math.min(list[n].y, list[n - 1].y + climb);
+    for (let n = list.length - 2; n >= 0; n--) if (!fixed[n]) list[n].y = Math.min(list[n].y, list[n + 1].y + climb);
+    floor.forEach((low, n) => { if (low !== undefined) list[n].y = Math.max(list[n].y, low); });
+    for (let n = 1; n < list.length; n++) if (!fixed[n]) list[n].y = Math.max(list[n].y, list[n - 1].y - steepest);
+    for (let n = list.length - 2; n >= 0; n--) if (!fixed[n]) list[n].y = Math.max(list[n].y, list[n + 1].y - steepest);
     for (let n = 0; n < list.length; n++) { // and the slope the car feels, from the new heights
       const a = list[Math.max(0, n - 1)], b = list[Math.min(list.length - 1, n + 1)];
       list[n].slope = (b.y - a.y) / Math.max(0.1, Math.hypot(b.x - a.x, b.z - a.z));
@@ -396,7 +420,11 @@ export class Track extends World {
     });
     cut.laps[list.length - 1] = span;
     // paved: a proper second road (a split path), drawn like the main one; floating ones have hard edges
-    Object.assign(cut, { from, to, span, dirt: !plan.paved, plan });
+    const near = list[Math.max(0, list.length - 12)], home = this.main.sample(to);
+    const mergeSide = Math.sign((near.x - home.x) * home.lx + (near.z - home.z) * home.lz) || 1; // which side of the main road it comes back on
+    const first = list[Math.min(list.length - 1, 10)], away = this.main.sample(from);
+    const side = Math.sign((first.x - away.x) * away.lx + (first.z - away.z) * away.lz) || 1; // and which side it leaves on
+    Object.assign(cut, { from, to, span, dirt: !plan.paved, plan, side, mergeSide, flow: [], flowMain: [] });
     if (plan.paved && this.plan.floating) for (const p of cut.samples) p.deck = p.open = true; // no barriers up there: bots take care
     if (plan.deck) for (const p of cut.samples) if (p.y > this.groundY + 1.5) p.deck = p.open = true; // planks up in the air, no rails
     this.ribbons.push(cut);
@@ -419,10 +447,10 @@ export class Track extends World {
       if (a.gap || off > ribbon.edge + (a.bridge || a.deck || a.tunnel ? 0 : SHOULDER)) continue;
       let height = lerp(ribbon.height(a, d), ribbon.height(b, d), u), slope = lerp(a.slope, b.slope, u);
       if (a.stairs) { height = ribbon.height(a, d); slope = 0; } // flat steps: you bounce down them
-      if (ribbon === this.main && off <= ribbon.half) {
-        if (this.rampSpots.has(i)) {
+      if (off <= ribbon.half) {
+        if (ribbon.rampSpots.has(i)) {
           const s = (i + u) * ribbon.step;
-          for (const ramp of this.ramps) {
+          for (const ramp of ribbon.ramps) {
             if (s < ramp.from || s > ramp.to) continue;
             const long = ramp.to - ramp.from, along = (s - ramp.from) / long, lift = rampLift(ramp, along);
             if (height + lift > y + 0.1) continue; // beside or under it
@@ -787,8 +815,8 @@ export class Track extends World {
       block(-0.3, 0.3, d, d + e / 8, 5.0 + row * 0.55, 5.55 + row * 0.55, '#f7efdf');
     }
 
-    for (const ramp of this.ramps) {
-      const { from, to, height } = ramp, pieces = 14, piece = (to - from) / pieces, lift = (s) => rampLift(ramp, (s - from) / (to - from));
+    for (const main of this.ribbons) for (const ramp of main.ramps) {
+      const { from, to, height } = ramp, pieces = 14, w = main.half, e = main.edge, piece = (to - from) / pieces, lift = (s) => rampLift(ramp, (s - from) / (to - from));
       const [light, dark] = look.ramp, edge = '#f7efdf', shade = new THREE.Color(dark).multiplyScalar(0.72);
       const patch = (s0, s1, d0, d1, color, up = 0.02) => build.quad(main.point(s0, d0, lift(s0) + up), main.point(s0, d1, lift(s0) + up), main.point(s1, d1, lift(s1) + up), main.point(s1, d0, lift(s1) + up), color);
       for (let i = 0; i < pieces; i++) {
@@ -837,9 +865,9 @@ export class Track extends World {
     });
     // on shortcuts and second routes only where the plan asks for them: `pads: [0.4]` = four tenths along it
     for (const cut of this.cuts) for (const part of cut.plan.pads ?? []) {
-      const at = cut.length * part, p = cut.point(at, 0, 0.01), here = cut.sample(at);
+      const [share, side] = Array.isArray(part) ? part : [part, 0], at = cut.length * share, p = cut.point(at, side, 0.01), here = cut.sample(at);
       this.put('boost_pad', p.x, p.y, p.z, here.heading, 1, new THREE.Vector3(-here.tx * here.slope, 1, -here.tz * here.slope).normalize());
-      this.pads.push({ x: p.x, y: p.y, z: p.z, s: NaN, side: 0, cut, sin: Math.sin(here.heading), cos: Math.cos(here.heading) });
+      this.pads.push({ x: p.x, y: p.y, z: p.z, s: NaN, side, cut, at, sin: Math.sin(here.heading), cos: Math.cos(here.heading) });
     }
   }
 
@@ -890,9 +918,9 @@ export class Track extends World {
 
   // tunnels: walls both sides and a roof, for every stretch tagged 'tunnel'
   buildTunnels(build) {
-    const { main, look } = this, e = main.edge, height = 5.2;
+    const { look } = this, height = 5.2;
     const wall = look.tunnel ?? ['#8f8a86', '#7c7773', '#f0c76a'], lamps = new Builder();
-    for (let i = 0; i < main.segments; i++) {
+    for (const main of this.ribbons) for (let i = 0, e = main.edge; i < main.segments; i++) {
       if (!main.samples[i].tunnel) continue;
       const s = i * main.step, t = s + main.step;
       const around = (d0, d1) => [[s, d0], [s, d1], [t, d1], [t, d0]];
@@ -1025,11 +1053,38 @@ export class Track extends World {
         }
       }
     }
+    for (const cut of this.cuts) this.routeBarriers(build, cut);
     const mesh = build.mesh(COLORED);
     mesh.castShadow = true;
     this.solids.push(mesh);
     this.barriers.push(mesh);
     this.group.add(mesh);
+  }
+
+  // routes have rails on their bridges and a low wall round the outside of every tight bend, just like the main road
+  routeBarriers(build, cut) {
+    const { look } = this, n = cut.segments, out = cut.dirt ? 1.3 : CURB + 0.6, colors = look.barrier.colors, rails = look.rail?.colors ?? colors;
+    if (this.plan.split && cut === this.shortcut) return;
+    const others = this.ribbons.filter((r) => r !== cut);
+    // not across another road, nor where this one comes round again
+    const blocked = (p, i, room) => others.some((r) => r.samples.some((q) => Math.abs(q.y - p.y) < 3 && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < (r.edge + room) ** 2))
+      || cut.samples.some((q, k) => Math.abs(k - i) > 6 && Math.abs(q.y - p.y) < 3 && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < (cut.half + 0.6) ** 2);
+    for (const side of [1, -1]) {
+      const wanted = cut.samples.map((p) => p.curve * side < -ROUTE_WALL);
+      for (let i = 0; i < n; i++) {
+        const here = cut.samples[i], raised = (here.deck || here.bridge) && !here.open;
+        if (here.gap || here.tunnel || here.open || cut.samples[i + 1]?.gap) continue;
+        if (!raised && ![-5, -2, 0, 2, 5].some((k) => wanted[i + k])) continue;
+        const d = side * (cut.half + (raised ? 0 : out)), a = cut.point(i * cut.step, d), b = cut.point((i + 1) * cut.step, d);
+        if (blocked(a, i, 1.4) || blocked(b, i, 1.4)) continue;
+        const thick = new THREE.Vector3(here.lx, 0, here.lz).multiplyScalar(side * 0.4), height = raised ? look.rail?.height ?? 1 : look.barrier.height * 0.9;
+        const color = (raised ? rails : colors)[(i >> 1) % 2], ring = [a, b, b.clone().add(thick), a.clone().add(thick)];
+        build.box(ring.map((p) => p.clone().setY(p.y - (raised ? 0.35 : 1.2))), ring.map((p) => p.clone().setY(p.y + height)), color);
+        const cap = [a.clone().addScaledVector(thick, -0.15), b.clone().addScaledVector(thick, -0.15), b.clone().addScaledVector(thick, 1.15), a.clone().addScaledVector(thick, 1.15)];
+        build.box(cap.map((p) => p.clone().setY(p.y + height)), cap.map((p) => p.clone().setY(p.y + height + 0.1)), capTint.set(color).lerp(WHITE, 0.4).clone());
+        this.addWall(a.x, a.z, b.x, b.z, a.y + height + RAIL_REACH, b.y + height + RAIL_REACH, Math.min(a.y, b.y) - 1.5);
+      }
+    }
   }
 
   // ------------------------------------------------------------ scenery

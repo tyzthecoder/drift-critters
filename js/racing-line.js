@@ -52,18 +52,29 @@ export function lineAt(line, s, what = 'd') {
   return line[what][at(i)] * (1 - u) + line[what][at(i + 1)] * u;
 }
 
-// seconds a shortcut saves for somebody who drives both ways well (negative: it costs time)
-export function shortcutGain(track, cut) {
-  if (cut.gain !== undefined) return cut.gain;
-  const T = TUNING, drive = (ribbon, from, to, top) => {
-    const line = racingLine(ribbon);
-    let time = 0, v = 0;
+// Seconds a route saves this kart, compared with staying on the main road (negative: it costs time). stats: its own top speed,
+// grip, pull and drift. speed: how fast it arrives at the fork: somebody at full tilt loses more in a tight way in.
+const known = new WeakMap();
+export function routeGain(track, cut, stats = {}, speed = 30) {
+  const { topSpeed = 1, acceleration = 1, grip = 1, drift = 1 } = stats, key = [topSpeed, acceleration, grip, drift, Math.round(speed / 4)].map((x) => x.toFixed(2)).join();
+  if (!known.has(cut)) known.set(cut, new Map());
+  const mine = known.get(cut);
+  if (mine.has(key)) return mine.get(key);
+  const T = TUNING, pull = 11 * acceleration, drive = (ribbon, from, to, top) => {
+    const line = racingLine(ribbon), pads = ribbon === cut ? (cut.plan.pads ?? []).map((q) => (Array.isArray(q) ? q[0] : q) * cut.length) : track.pads.filter((p) => !p.cut).map((p) => p.s);
+    let time = 0, v = speed, sparks = 0;
     for (let s = from; s < to; s += 2) {
-      const pad = (cut.plan.pads ?? []).some((p) => ribbon === cut && s > p * cut.length && s < p * cut.length + 45);
-      v = Math.min(top + (pad ? T.cutPadSpeed : 0), lineAt(line, s, 'v'), v ? v + (pad ? 1.6 : 0.8) : 99);
-      time += 2 / v;
+      const at = ribbon.closed ? s % ribbon.length : s, pad = pads.some((p) => at > p && at < p + 40), bend = Math.abs(lineAt(line, at, 'curve'));
+      const corner = lineAt(line, at, 'v') * (0.75 + 0.25 * grip), dt = 2 / Math.max(8, v);
+      if (bend > 1 / 40) sparks = Math.min(1.6, sparks + dt * drift); else if (sparks > 0) sparks = Math.max(0, sparks - dt * 0.9); // sparks from a bend become speed after it
+      const most = top + (pad ? T.cutPadSpeed * 0.75 : 0) + (bend < 1 / 40 && sparks > 0.5 ? 5 : 0);
+      v = Math.min(most, corner, Math.sqrt(v * v + 2 * (pad ? 30 : pull) * 2));
+      time += 2 / Math.max(8, v);
     }
     return time;
   };
-  return (cut.gain = drive(track.main, cut.from, cut.from + cut.span, T.topSpeed) - drive(cut, 0, cut.length, T.topSpeed * (cut.dirt ? T.dirtSpeed : 1)));
+  const gain = drive(track.main, cut.from, cut.from + cut.span, T.topSpeed * topSpeed) - drive(cut, 0, cut.length, T.topSpeed * topSpeed * (cut.dirt ? T.dirtSpeed : 1)) + (cut.plan.trim ?? 0);
+  if (mine.size > 80) mine.clear();
+  mine.set(key, gain);
+  return gain;
 }

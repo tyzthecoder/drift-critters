@@ -64,7 +64,10 @@ export function claimRaceReward(race, mode, place = race?.player?.place) {
   if (amount) rewardedRaces.add(race);
   return amount;
 }
-export const cupReward = place => Number.isInteger(place)&&place>=1&&place<=8 ? 120+(8-place)*20 : 0;
+// The bonus at the end of a Grand Prix, for the place in the final table. Tougher opponents pay more, a short custom one less.
+export const CUP_BONUS = [420, 330, 260, 200, 180, 160, 140, 120];
+export const CUP_LEVEL = { easy: 1, normal: 1.25, hard: 1.5, online: 1.25 };
+export const cupReward = (place, level = 'easy', races = 4) => Number.isInteger(place)&&place>=1&&place<=8 ? Math.round(CUP_BONUS[place-1]*(CUP_LEVEL[level]??1)*Math.min(1,races/4)/5)*5 : 0;
 export function buyRide(g,id){
   const next=copy(g),ride=byId(id);
   if(!ride?.price || ownsRide(next,id) || coins(next)<ride.price)return null;

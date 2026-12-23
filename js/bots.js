@@ -1,5 +1,5 @@
 import { MathUtils, Vector3 } from 'three';
-import { lineAt, racingLine, shortcutGain } from './racing-line.js?v=20261223-mobile';
+import { lineAt, racingLine, routeGain } from './racing-line.js?v=20261223-mobile';
 import { TUNING, wrapAngle } from './car.js?v=20261223-mobile';
 
 const { clamp } = MathUtils, spot = new Vector3();
@@ -37,6 +37,16 @@ export const BOTS = {
   slideAim: 0.28,         // in a drift: how far it lets the back hang out before steering against it
   slideDare: 1.4,        // a drift takes a corner this much faster
   boostWits: 0,          // clever ones notice this much sooner
+  // which way at a fork, see choose()
+  forkFrom: 78,          // metres before a fork they make up their mind...
+  forkTo: 9,             // ...and closer than this it is too late
+  mouthLane: 0.62,       // how far they move over to the side a route leaves on
+  crowd: 0.42,           // seconds they think every kart that just went the same way costs them
+  crowdFor: 5,           // for so many seconds after it went there
+  taste: 0.55,           // seconds that somebody's own likes and dislikes are worth, different for every bot and every fork
+  risk: 0.16,            // seconds a harder route puts off somebody in front, and tempts somebody at the back
+  mergeFrom: 42,         // metres before two roads meet they look who is coming from the other one
+  mergeBeside: 11,       // metres ahead or behind that counts as arriving together
 };
 
 export class Bot {
@@ -53,15 +63,42 @@ export class Bot {
     this.plan(true);
   }
 
-  // decided once per lap
+  // a new lap: every fork has to be decided again
   plan(first) {
-    // a split path: any lap, about half the time. A shortcut: not on the first lap, more often for better bots
-    const ways = this.track.cuts ?? []; // one way a lap
-    // the better the driver, the more he knows which one is worth it: `wits` 0 = takes any, 1 = the best one there is
-    const wits = this.level.wits ?? 0.5, liked = ways.map((cut) => ({ cut, worth: shortcutGain(this.track, cut) + (this.random() - 0.5) * 2.4 * (1 - wits) })).sort((a, b) => b.worth - a.worth);
-    this.cut = liked[0]?.cut;
-    if (this.track.plan.split && this.cut === this.track.shortcut) this.useShortcut = this.random() < 0.5;
-    else this.useShortcut = !!this.cut && !(first && wits < 0.9) && this.random() < this.level.shortcut * (liked[0].worth > 0.15 ? 1 : 0.4);
+    this.first = first;
+    this.decided = new Set();
+    this.cut = undefined; this.useShortcut = false;
+    if (this.force) { this.cut = this.force; this.useShortcut = true; } // tests and tools/route-lab.mjs pick the way themselves
+  }
+
+  // Coming up to a fork: which way? Nobody has a favourite shortcut that is always right. Each way is worth the seconds it saves
+  // this kart (its own top speed, grip and pull, and how fast it is going now), then the traffic on it, how hard it is, whether
+  // this driver is in front or has something to win, and what he happens to like.
+  choose(s) {
+    const { track, car, level } = this, B = BOTS, cuts = track.cuts ?? [];
+    if (this.force !== undefined || this.inCut) return;
+    for (const cut of cuts) {
+      const ahead = track.gap(s, cut.from);
+      if (ahead > B.forkFrom || ahead < B.forkTo || this.decided.has(cut)) continue;
+      const together = cuts.filter((c) => Math.abs(track.gap(cut.from, c.from)) < 26 && !this.decided.has(c)); // forks right behind each other are one choice
+      for (const c of together) this.decided.add(c);
+      const wits = level.wits ?? 0.5, now = track.hazardTime ?? 0, place = this.place ?? 4, of = Math.max(2, this.field ?? 8), behind = (place - 1) / (of - 1);
+      const ways = [null, ...together].map((way) => {
+        const hard = way ? way.plan.hard ?? 2 : 1, flow = (way ?? cut)[way ? 'flow' : 'flowMain'] ??= [];
+        while (flow.length && (now - flow[0] > B.crowdFor || now < flow[0])) flow.shift();
+        let worth = way ? routeGain(track, way, car.stats, car.speed) * (0.35 + 0.65 * wits) : 0;
+        worth -= flow.length * B.crowd * (0.5 + 0.5 * wits);
+        worth += (behind - 0.45) * (hard - 1) * B.risk * 2 * wits;
+        worth += (this.random() - 0.5) * 2 * B.taste * (1.35 - 0.6 * wits);
+        // a beginner stays on the big road, or takes a wide, easy one
+        if (way) worth -= Math.max(0, hard - 1 - wits * 3) * 1.1 + (1 - Math.min(1, level.shortcut * 1.6)) * (hard > 1 ? 1.5 : 0.55);
+        return { way, worth, flow };
+      }).sort((x, y) => y.worth - x.worth);
+      ways[0].flow.push(now);
+      this.cut = ways[0].way ?? undefined;
+      this.useShortcut = !!this.cut;
+      return;
+    }
   }
 
   // the road this bot is on right now: curvature and points, with the shortcut swapped in
@@ -108,10 +145,11 @@ export class Bot {
     let n = 0;
     const risk = (d, need, weight) => { const o = risks[n] ??= {}; n++; o.d = d; o.need = need; o.weight = weight; };
     const p = ribbon === track.main ? ribbon.sample(s) : null, me = p ? (car.position.x - p.x) * p.lx + (car.position.z - p.z) * p.lz : wanted * room;
-    if (p) for (const w of track.walkers ?? []) {
+    for (const w of track.walkers ?? []) {
+      if ((w.on ?? track.main) !== ribbon) continue;
       const ahead = track.gap(s, w.s);
       if (ahead > B.dodgeAhead + 14 || ahead < (w.past ?? -1)) continue;
-      const here = ribbon.sample(w.s), d = (w.at.x - here.x) * here.lx + (w.at.z - here.z) * here.lz; // where it is across the road
+      const here = ribbon.sample(w.at0 ?? w.s), d = (w.at.x - here.x) * here.lx + (w.at.z - here.z) * here.lz; // where it is across the road
       if (w.seenAt === undefined || now < w.seenAt) { w.seenAt = now; w.seenD = d; w.walks = 0; }
       else if (now - w.seenAt > 0.12) { w.walks = (d - w.seenD) / (now - w.seenAt); w.seenAt = now; w.seenD = d; } // which way it walks
       const then = d + clamp((w.walks ?? 0) * Math.max(0, ahead) / Math.max(12, car.speed), -7, 7) * Math.min(1, wits + 0.2);
@@ -142,6 +180,18 @@ export class Bot {
     return best;
   }
 
+  // Two roads become one: karts that arrive together each keep to the side they come from, until they are past each other
+  mergeLane(s, lane, ribbon, at) {
+    const { track } = this, B = BOTS;
+    for (const cut of track.cuts ?? []) {
+      const left = track.gap(s, cut.to);
+      if (left < -14 || left > B.mergeFrom || !cut.traffic) continue;
+      const mine = ribbon === cut, coming = cut.traffic.some((t) => t.bot !== this && t.inside !== mine && Math.abs(track.gap(s, t.s)) < B.mergeBeside);
+      if (coming) lane += ((mine && left > 12 ? 0 : cut.mergeSide * (mine ? 0.55 : -0.5)) - lane) * 0.75;
+    }
+    return lane;
+  }
+
   think(s, dt, others, gapToPlayer = 0) {
     const { car, input, level } = this, B = BOTS, T = TUNING;
     this.time += dt;
@@ -168,12 +218,14 @@ export class Bot {
     const wrong = this.time < (this.wrongUntil ?? 0);
 
     // a shortcut can only be joined at its mouth (not halfway along it, after a put-back or at the start of a lap)
+    this.choose(s);
     const { length } = this.track, shortcut = this.cut;
     if (shortcut) { const past = ((s % length) + length - shortcut.from) % length; this.mayCut = this.inCut || past < 20 || past > length - 80; } // coming up to it, or just in
     // missed the way into the shortcut: forget about it
     const here = this.road(s);
     if (here.ribbon === this.cut && !this.onRibbon(here.ribbon, here.at, car.position)) this.useShortcut = false;
     this.inCut = this.useShortcut && here.ribbon === this.cut;
+    this.way = this.inCut ? this.cut : null; // read by the others, see mergeLane()
 
     // where to aim: own lane, moved to the inside of the corner, drifting about a little
     const ahead = s + B.lookAhead + car.speed * B.lookSpeed;
@@ -196,7 +248,12 @@ export class Bot {
       const p = ribbon.point(at, 0, 0, spot), off = (pit.x - p.x) * ribbon.sample(at).lx + (pit.z - p.z) * ribbon.sample(at).lz;
       if (Math.hypot(pit.x - p.x, pit.z - p.z) < pit.radius + 4) lane = clamp(Math.abs(off) < room ? -Math.sign(off || 1) : lane, -1, 1) * Math.min(1, (pit.core + B.pitRoom) / Math.max(1, room));
     }
+    // the way into a route: move over to its side in time. And the way back: leave room for whoever comes from the other road
+    if (this.useShortcut && ribbon === this.track.main && this.cut) { const left = this.track.gap(s, this.cut.from); if (left > 0 && left < 60) lane += (this.cut.side * B.mouthLane - lane) * Math.min(1, (60 - left) / 35); }
+    lane = this.mergeLane(s, lane, here.ribbon, here.at);
+    for (const c of this.track.streams ?? []) if (c.on === ribbon && c.power > 0 && at > c.s0 - 20 && at < c.s1 - 10 && c.lane[1] - c.lane[0] < ribbon.half * 1.6) lane += ((c.lane[0] + c.lane[1]) / 2 / room - lane) * (0.3 + 0.6 * (level.wits ?? 0.5)); // into a stream that pushes
     for (const pad of this.track.pads) {
+      if (pad.cut && pad.cut === ribbon) { if (pad.at - at > 0 && pad.at - at < 30) lane = pad.side / room; continue; }
       const left = this.track.gap(s, pad.s);
       if (left > 0 && left < 45 && ribbon === this.track.main && Math.abs(lane * room - pad.side) < 2 + tidy * 2 && !open) lane = pad.side / room;
     }

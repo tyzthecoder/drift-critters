@@ -74,6 +74,15 @@ export function makeMusic(settings = {}) {
       }
     }
   }
+  if (m.deep) { // under water: a harp running up and down the chord, and a long echo over everything
+    for (let b = 0; b < bars; b++) {
+      const chord = chords[b % chords.length], run = [0, 2, 4, 7, 9, 11, 9, 7, 4, 2];
+      for (let k = 0; k < 8; k++) { const w = TAU * hz(note(chord + run[(k + b * 3) % run.length]) + 12); add(b * bar + k * beat * .5, beat * 1.4, Math.sin(k * .9 + b) * .6, (t, d) => .05 * envelope(t, d, .006, .3) * Math.exp(-t * 3.6) * (sin(w * t) + .35 * sin(w * 2 * t) * Math.exp(-t * 7))); }
+      if (b % 2 === 0) { const w = TAU * hz(note(chord) + 24); add(b * bar + beat * 2.6, beat * 3, .5, (t, d) => .028 * envelope(t, d, .5, .8) * sin(w * t + 1.6 * sin(TAU * .32 * t))); } // something singing far away
+    }
+    const late = Math.round(beat * .75 * RATE);
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < length; i++) { const from = (i - late + length) % length, l = samples[from], r = right[from]; samples[i] += r * .26; right[i] += l * .26; }
+  }
   let peak = .001;
   for (let i=0;i<length;i++) peak = Math.max(peak,Math.abs(samples[i]),Math.abs(right[i]));
   const gain = .68 / peak;

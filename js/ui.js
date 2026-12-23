@@ -6,6 +6,9 @@ import { driftOrder,driftPoints,cupOrder,roundStandings } from './online-modes.j
 import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261223-mobile';
 import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261223-mobile';
 import { defaultAssist } from './assist.js?v=20261223-mobile';
+import { CUSTOM, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20261223-mobile';
+import { trophyArt } from './cup-art.js?v=20261223-mobile';
+import * as cupScreen from './cup-screen.js?v=20261223-mobile';
 import { CUPS, TRACKS } from './tracks.js?v=20261223-mobile';
 import * as worldTrials from './world-trials.js?v=20261223-mobile';
 import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261223-mobile';
@@ -125,16 +128,18 @@ export function awardEvent(event) {
   const next = recordEvent(career, event), earned = newUnlocks(career, next);
   career = next; saveCareer(career); refreshCareer(); return earned;
 }
-export function awardOnlineCup(place) {
-  const amount=cupReward(place);
+export function awardOnlineCup(place, races = 4) {
+  const amount=cupReward(place,'online',races);
   if(amount){garage=earn(garage,amount);saveGarage(garage);refreshWorkshop();}
   return amount;
 }
-export function awardCup(id, place) {
-  const next = recordCup(career, id, place), earned = newUnlocks(career, next);
+// the end of a Grand Prix by yourself: trophy, coins and the paint job for winning one
+export function awardCup(cup, place, level) {
+  const next = place === 1 ? recordCup(career, cup.id, place) : career, earned = newUnlocks(career, next);
   career = next; saveCareer(career); refreshCareer();
-  const bonus=cupReward(place);garage=earn(garage,bonus);saveGarage(garage);refreshWorkshop();
+  const bonus=cupReward(place,level.id,cup.tracks.length);garage=earn(garage,bonus);saveGarage(garage);refreshWorkshop();
   $('podium-unlocks').textContent = [`+${bonus} coins · Grand Prix bonus`,earned.length?`Paint unlocked: ${earned.map(m => m.paint).join(', ')}`:''].filter(Boolean).join(' · ');
+  return bonus;
 }
 export function refreshCareer() {
   const tracks = Object.values(career.tracks);
@@ -158,6 +163,7 @@ export function refreshCareer() {
     item.append(make('span', `mastery-medal medal-${t?.medal ?? 0}`, ['No medal', 'Bronze', 'Silver', 'Gold'][Math.min(3, t?.medal ?? 0)]));
     return item;
   }));
+  cupScreen.fillCabinet(allCups(), { history: cupHistory, placeOn: trophyFor });
   refreshPaints(); refreshWorkshop();
 }
 let paintChanged = () => {};
@@ -179,41 +185,51 @@ function refreshPaints() {
     return b;
   }));
 }
-const records = read('best-laps', {});
+// Maps with new routes (layout: 2 in tracks.js) start with fresh lap, race and sprint records: a time set over an old, straight
+// shortcut could never be beaten. The old ones are kept and shown. On maps that didn't change they simply stay.
+const sameRoad = new Set(TRACKS.filter((t) => !(t.layout > 1)).map((t) => t.id));
+export const oldRecords = {};
+function recordsFor(key) {
+  const old = read(key, {}), now = read(`${key}-v2`, {});
+  oldRecords[key] = old;
+  for (const [track, time] of Object.entries(old)) if (sameRoad.has(track)) now[track] = Math.min(now[track] ?? Infinity, time);
+  return now;
+}
+const records = recordsFor('best-laps');
 export const bestLap = (track) => records[track];
 export function submitLap(track, seconds) {
   if (records[track] <= seconds) return false;
   records[track] = seconds;
-  write('best-laps', records);
+  write('best-laps-v2', records);
   return true;
 }
 // best whole race (all laps) per track, from any mode
-const sprintRecords = read('best-sprints', {});
+const sprintRecords = recordsFor('best-sprints');
 export const bestSprint = (track) => sprintRecords[track];
 export function submitSprint(track, seconds) {
   if (sprintRecords[track] <= seconds) return false;
   sprintRecords[track] = seconds;
-  write('best-sprints', sprintRecords);
+  write('best-sprints-v2', sprintRecords);
   return true;
 }
-const raceRecords = read('best-races', {});
+const raceRecords = recordsFor('best-races');
 export const bestRace = (track) => raceRecords[track];
 export function submitRace(track, seconds) {
   if (raceRecords[track] <= seconds) return false;
   raceRecords[track] = seconds;
-  write('best-races', raceRecords);
+  write('best-races-v2', raceRecords);
   return true;
 }
 // Solo time trials are a separate record from races with boosts from other racers.
-// v4: since grass slows you down (23 December 2026). Older times are kept and shown, but never ranked against new ones.
-const legacyTrials = { ...read('best-trials', {}), ...read('best-trials-v2', {}), ...read('best-trials-v3', {}) };
-const trials = read('best-trials-v4', {});
+// v5: since the new routes (23 December 2026). Older times are kept and shown, but never ranked against new ones.
+const legacyTrials = { ...read('best-trials', {}), ...read('best-trials-v2', {}), ...read('best-trials-v3', {}), ...read('best-trials-v4', {}) };
+const trials = read('best-trials-v5', {});
 let trialBoard = loadTrialBoard();
 export const bestTrial = (track) => {
   const time = Math.min(trials[track] ?? Infinity, trialBoard[track]?.[0]?.time ?? Infinity);
   return Number.isFinite(time) ? time : undefined;
 };
-const legacyTrial = track => legacyTrials[track] ?? read(`ghost-v3-${track}`, {})?.time ?? read(`ghost-v2-${track}`, {})?.time ?? read(`ghost-${track}`, {})?.time;
+const legacyTrial = track => legacyTrials[track] ?? read(`ghost-v4-${track}`, {})?.time ?? read(`ghost-v3-${track}`, {})?.time ?? read(`ghost-v2-${track}`, {})?.time ?? read(`ghost-${track}`, {})?.time;
 export function submitTrialRun(track, run) {
   const result = rankTrial(trialBoard, track, run);
   trialBoard = result.board; saveTrialBoard(trialBoard);
@@ -222,7 +238,7 @@ export function submitTrialRun(track, run) {
 export function submitTrial(track, seconds) {
   if (bestTrial(track) <= seconds) return false;
   trials[track] = seconds;
-  write('best-trials-v4', trials);
+  write('best-trials-v5', trials);
   return true;
 }
 const driftRecords = read('best-drifts', {});
@@ -234,8 +250,8 @@ export function submitDrift(track, points) {
   return true;
 }
 // the time trial ghost: one recorded drive per track, saved only when it beats the last one
-export const loadGhost = (track) => read(`ghost-v4-${track}`, {}); // an older one could still cut across the grass
-export const saveGhost = (track, ghost) => write(`ghost-v4-${track}`, ghost);
+export const loadGhost = (track) => read(`ghost-v5-${track}`, {}); // an older one drives over roads that are no longer there
+export const saveGhost = (track, ghost) => write(`ghost-v5-${track}`, ghost);
 
 let replayAction = null;
 export const onReplayAction = action => { replayAction=action; };
@@ -295,11 +311,11 @@ export function refreshTrialBoard(track = boardTrack ?? settings.track) {
       if(request!==boardRequest)return;
       if(!Array.isArray(data.rows))throw Error('Invalid leaderboard response');
       render(data.rows);
-      if (data.version !== worldTrials.VERSION) $('trial-board-description').textContent = 'Worldwide · times from before the faster driving. New runs are saved on your device only.';
+      if (data.version !== worldTrials.VERSION) $('trial-board-description').textContent = 'Worldwide · times from before the new routes. New runs are saved on your device only.';
     }).catch(() => { if(request===boardRequest) $('trial-board-empty').textContent = 'Worldwide records are unavailable right now. Personal records still work.'; });
   } else render(trialBoard[plan.id] ?? []);
   const legacy = legacyTrial(plan.id);
-  $('trial-board-legacy').textContent = !world && legacy ? `Previous handling version: ${clock(legacy)} (archived personal best)` : '';
+  $('trial-board-legacy').textContent = !world && legacy ? `Before the new routes: ${clock(legacy)} (archived personal best)` : '';
 }
 export function stepTrialBoard(amount) {
   const at = TRACKS.findIndex(t => t.id === boardTrack);
@@ -327,18 +343,62 @@ export async function worldProfileAction(action) {
 export const worldEnabled = worldTrials.worldEnabled;
 export const beginWorldTrial = worldTrials.beginWorldTrial;
 export const submitWorldTrial = worldTrials.submitWorldTrial;
-// best Grand Prix finish per cup and difficulty, for the trophy on each cup card
+// best Grand Prix finish per cup and difficulty. `trophies` is where they were kept before championships had a history: still counts
 const trophies = read('trophies', {});
-export const trophyFor = (cup, level) => trophies[`${cup}-${level}`];
-export function submitTrophy(cup, level, place) {
-  const key = `${cup}-${level}`;
-  if (trophies[key] <= place) return;
-  trophies[key] = place;
-  write('trophies', trophies);
+let cupHistory = loadHistory();
+export const trophyFor = (cup, level) => { const place = Math.min(trophies[`${cup}-${level}`] ?? 99, cupHistory.best[`${cup}-${level}`]?.place ?? 99); return place < 99 ? place : undefined; };
+// a finished championship goes into the history. True when it beats everything before it
+export function submitChampionship({ cup, level, place, points, driver }) {
+  const before = trophyFor(cup.id, level), { history, better } = recordResult(cupHistory, { cup: cup.id, level, place, points, races: cup.tracks.length, when: Date.now(), driver });
+  cupHistory = history; saveHistory(history);
+  if (level !== 'online' && !(trophies[`${cup.id}-${level}`] <= place)) { trophies[`${cup.id}-${level}`] = place; write('trophies', trophies); }
+  refreshCareer();
+  return better && !(before < place);
 }
-export const TROPHY = ['🏆 Gold', '🥈 Silver', '🥉 Bronze'];
+export const TROPHY = ['Gold', 'Silver', 'Bronze'];
+
+// ---- choosing a cup
+export const chosenCup = () => cupById(settings.cup, settings.customCup);
+const allCups = () => [...CUPS, customCup(settings.customCup)];
+export function refreshCup() {
+  const cup = chosenCup(), level = DIFFICULTIES.find((l) => l.id === settings.level) ?? DIFFICULTIES[1], placeOn = (id) => trophyFor(cup.id, id);
+  for (const tile of $('cup-cards').children) cupScreen.refreshTile(tile, (id) => trophyFor(tile.dataset.value, id));
+  const kept = cupHistory.best[`${cup.id}-${level.id}`], place = placeOn(level.id);
+  cupScreen.fillCup(cup, { draw: trackPicture, level, placeOn, best: place ? { ...kept, place } : null, edit: () => showCustom() });
+  $('cup-start').disabled = !playable(cup);
+}
+let picking = [];
+export function showCustom(maps = cleanTracks(settings.customCup)) {
+  picking = maps;
+  cupScreen.fillCustom(picking, { draw: trackPicture, change: (next) => { const id = document.activeElement?.dataset?.id; showCustom(next); if (id) $('custom-grid').querySelector(`[data-id=${id}]`)?.focus({ preventScroll: true }); } });
+  if (current !== 'custom') show('custom');
+}
+export function randomCustom(random = Math.random) {
+  const all = TRACKS.map((t) => t.id);
+  for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+  showCustom(all.slice(0, Math.max(CUSTOM_RACES.usual, picking.length)));
+}
+export function keepCustom() {
+  if (picking.length < CUSTOM_RACES.least) return false;
+  settings.customCup = picking; settings.cup = CUSTOM; saveSettings();
+  for (const card of $('cup-cards').children) card.setAttribute('aria-pressed', card.dataset.value === CUSTOM);
+  refreshCup();
+  return true;
+}
+export function offerContinue(cup) { // a championship that isn't finished yet
+  $('gp-continue').hidden = !cup;
+  if (cup) $('gp-continue').textContent = `Carry on: ${cup.cup.name}, race ${cup.index + 1} of ${cup.cup.tracks.length}`;
+}
+export function showStandings(info, { online = false, host = false } = {}) {
+  cupScreen.fillStandings({ ...info, draw: trackPicture });
+  $('standings-go').hidden = online; $('standings-quit').hidden = online || !info.next;
+  $('standings-go').textContent = info.next ? 'Next race' : 'To the podium';
+  $('standings-online').hidden = !(online && host && info.next); $('standings-back').hidden = !online;
+  show('standings');
+}
+export const loadingNote = (text) => { $('loading-cup').textContent = text; };
 export const MODES = [
-  { id: 'gp', name: 'Grand Prix', about: 'Four races in a row. Points for every finish, a trophy at the end.' },
+  { id: 'gp', name: 'Grand Prix', about: 'Five cups, twenty maps, or your own championship. Points, standings and trophies.' },
   { id: 'single', name: 'Single Race', about: 'Three laps on any track against seven others.' },
   { id: 'sprint', name: 'Sprint', about: 'One fast lap against the pack. Every corner matters.' },
   { id: 'trial', name: 'Time Trial', about: 'Just you and the clock. Race your best run\'s ghost.' },
@@ -400,6 +460,7 @@ export function show(name) {
     section.querySelector('.go').textContent = practice ? 'Start practice' : drift ? 'Start drift challenge' : trial ? 'Start time trial' : settings.mode === 'sprint' ? 'Start sprint' : 'Start race';
     refreshRecords();
   }
+  if (name === 'cup') refreshCup();
   if (name === 'vehicle') {refreshPaints();refreshWorkshopStats();}
   if(name==='driver')refreshWorkshopStats();
   if(name==='garage'){workshopRide=canRaceRide()?settings.vehicle:VEHICLES[0].id;refreshWorkshop();refreshWorkshopStats();}
@@ -520,11 +581,10 @@ export function refreshRecords() {
     card.querySelector('.record').textContent = settings.mode === 'drift' ? (points ? `Best ${points.toLocaleString()} pts` : 'No drift score yet')
       : settings.mode === 'trial' ? (trial ? `Best trial ${clock(trial)}` : 'No trial time yet')
       : settings.mode === 'sprint' ? (sprint ? `Best sprint ${clock(sprint)}` : 'No sprint time yet')
-      : lap ? `Best lap ${clock(lap)}${race ? ` · race ${clock(race)}` : ''}` : 'No lap time yet';
+      : lap ? `Best lap ${clock(lap)}${race ? ` · race ${clock(race)}` : ''}` : oldRecords['best-laps'][card.dataset.value] ? `Old layout ${clock(oldRecords['best-laps'][card.dataset.value])}` : 'No lap time yet';
   }
   for (const card of $('cup-cards').children) {
-    const place = trophyFor(card.dataset.value, settings.level);
-    card.querySelector('.record').textContent = place ? `${TROPHY[place - 1] ?? `Best: ${place}${ordinal(place)}`} on ${settings.level}` : 'No trophy yet';
+    cupScreen.refreshTile(card, (id) => trophyFor(card.dataset.value, id));
   }
 }
 
@@ -569,11 +629,9 @@ export function buildMenus(onDo, onChoice) {
   }, saveSettings, next);
   cards('level-cards', 'level', DIFFICULTIES, (b, { name }) => b.append(name), saveSettings, next);
   cards('mode-cards', 'mode', MODES, card, saveSettings, next);
-  const trackName = (id) => TRACKS.find((t) => t.id === id)?.name ?? id;
-  cards('cup-cards', 'cup', CUPS, (b, cup) => {
-    b.append(make('span', 'badge', cup.badge), cup.name, make('small', '', cup.tracks.map(trackName).join(' · ')), make('small', 'record'));
-  }, saveSettings, next);
-  cards('cup-level-cards', 'level', DIFFICULTIES, (b, { name }) => b.append(name), () => { saveSettings(); refreshRecords(); }, next);
+  cards('cup-cards', 'cup', allCups(), cupScreen.cupTile, () => { saveSettings(); refreshCup(); }, () => { if (playable(chosenCup())) next(); else showCustom(); });
+  cards('cup-level-cards', 'level', DIFFICULTIES, (b, { name }) => b.append(name), () => { saveSettings(); refreshRecords(); refreshCup(); }, next);
+  $('online-cup-choice').replaceChildren(...[['vote', 'Vote before every race'], ...allCups().map((c) => [c.id, c.name])].map(([id, name]) => Object.assign(make('option', '', name), { value: id })));
   for (const b of document.querySelectorAll('[data-do]')) b.onclick = () => onDo(b.dataset.do);
   refreshToggles();
   refreshRecords();
@@ -590,6 +648,15 @@ export function message(text, seconds = 1.6, big = false) {
   void box.offsetWidth; // restarts the animation
   box.classList.add('show');
   hideAt = performance.now() + seconds * 1000;
+}
+
+// the name of the route you just turned onto
+let routeAt = 0;
+export function routeName(name) {
+  const box = $('route-name');
+  box.textContent = name;
+  box.classList.remove('show'); void box.offsetWidth; box.classList.add('show');
+  routeAt = performance.now() + 2200;
 }
 
 for (const t of TUNING.boostCharge.slice(0, -1)) { // where each boost tier starts
@@ -654,9 +721,10 @@ function style(id, name, value) { const e = part(id), key = `was_${name}`; if (e
 function hide(id, hidden) { const e = part(id); if (e.hidden !== !!hidden) e.hidden = !!hidden; }
 export function updateHud(race) {
   if (performance.now() > hideAt || current === 'results') say('message', '');
+  if (routeAt && (performance.now() > routeAt || current)) { routeAt = 0; $('route-name').classList.remove('show'); }
   tidyTricks(race && !current);
   const racer = race?.player;
-  hide('hud', !racer || current === 'results' || current === 'loading' || current === 'spectate');
+  hide('hud', !racer || current === 'results' || current === 'standings' || current === 'loading' || current === 'spectate');
   if (!racer || current === "spectate") return;
   const { car } = racer;
   const alone = race.racers.length === 1; // time trial
@@ -781,12 +849,12 @@ export function fillResults(race, newRecord, { mode = 'single', gp = null, newRa
     row.append(make('td', '', r.place), name, make('td', '', r.finished === null ? 'still racing' : clock(r.finished)));
     if (gp) {
       const earned = POINTS[r.place - 1] ?? 0;
-      row.append(make('td', '', `+${earned}`), make('td', '', (gp.totals.get(r.driver.id) ?? 0) + earned));
+      row.append(make('td', '', `+${earned}`), make('td', '', (gp.totals.get(r.driver.id) ?? 0) + (gp.counted ? 0 : earned)));
     } else row.append(make('td', '', r.laps.length ? clock(Math.min(...r.laps)) : ''));
     return row;
   }));
   $('results-note').textContent = mode === 'sprint' ? (newRace ? `New sprint record: ${clock(bestSprint(race.track.id))}!` : `Best sprint: ${clock(bestSprint(race.track.id) ?? you.finished)}`) : [newRecord ? `New best lap: ${clock(bestLap(race.track.id))}!` : '', newRace ? `New best race: ${clock(bestRace(race.track.id))}!` : ''].filter(Boolean).join('  ');
-  $('results-next').textContent = gp && gp.number === gp.of ? 'Trophies!' : 'Next race';
+  $('results-next').textContent = gp && gp.number === gp.of ? 'Final standings' : 'Standings';
   $('results-again').textContent = 'Race again';
 }
 
@@ -816,15 +884,17 @@ export function fillOnlineModeResults(race,setup,result,players,coinsEarned,cupB
     return tr;
   }));
 }
-// the end of a Grand Prix: final standings next to the podium
-export function fillPodium(cup, standings, you, level) {
-  const place = standings.findIndex((s) => s.entry === you) + 1;
-  $('podium-title').textContent = place <= 3 ? `${TROPHY[place - 1]} trophy!` : `You came ${place}${ordinal(place)}`;
-  $('podium-cup').textContent = `${cup.name} · ${level.name}`;
-  $('podium-rows').replaceChildren(...standings.map(({ entry, points }, i) => {
-    const row = make('tr', entry === you ? 'you' : '');
-    const name = make('td', '', entry === you ? `${entry.name} (you)` : entry.name);
-    row.append(make('td', '', i + 1), name, make('td', '', `${points} pts`));
+// the end of a Grand Prix: final standings next to the podium. rows: [{ name, points, you }]
+export function fillPodium(cup, rows, { level, better = false, online = false }) {
+  const place = rows.findIndex((r) => r.you) + 1, trophy = trophyOf(place);
+  $('podium-trophy').innerHTML = trophy ? trophyArt(trophy) : '';
+  $('podium-title').textContent = trophy ? `${trophy.name}!` : place ? `You came ${place}${ordinal(place)}` : 'Grand Prix';
+  $('podium-cup').textContent = `${cup.name} · ${level}`;
+  $('podium-best').textContent = better ? 'Your best result in this cup!' : '';
+  $('podium-again').hidden = $('podium-menu').hidden = online; $('podium-lobby').hidden = !online;
+  $('podium-rows').replaceChildren(...rows.map((r, i) => {
+    const row = make('tr', r.you ? 'you' : '');
+    row.append(make('td', '', i + 1), make('td', '', r.you ? `${r.name} (you)` : r.name), make('td', '', `${r.points} pts`));
     return row;
   }));
 }

@@ -75,6 +75,16 @@ export const PROPS = {
       S.lathe(b, [[0.23, y + 0.291], [0.0, y + 0.292]], '#17131c', { sides: 12 });
     }
   }),
+  // under water: a big sea snail's shell, and a painted jar from the drowned city
+  shell: geometry((b) => {
+    const cream = '#fbefdc', pink = '#f2b3a0';
+    S.lathe(b, [[0.3, 0], [0.46, 0.18], [0.42, 0.4], [0.3, 0.48], [0.32, 0.6], [0.2, 0.74], [0.21, 0.84], [0.1, 0.96], [0.02, 1.12]], (i, j) => ((i + (j >> 1)) % 2 ? cream : pink), { sides: 12 });
+    S.ball(b, v(0, 0.18, 0.42), [0.24, 0.2, 0.12], '#e58f86', { sides: 8, rings: 3 });
+  }),
+  urn: geometry((b) => {
+    S.lathe(b, [[0.2, 0], [0.16, 0.08], [0.36, 0.36], [0.4, 0.58], [0.28, 0.82], [0.14, 0.92], [0.15, 1.04], [0.26, 1.12]], (i, j) => (i === 3 ? '#e6c25a' : i === 2 ? (j % 2 ? '#3f8f9a' : '#e9efe2') : '#5aa7a0'), { sides: 12 });
+    for (const s of [-1, 1]) S.tube(b, [[s * 0.15, 1.0, 0, 0.035], [s * 0.38, 0.98, 0, 0.035], [s * 0.36, 0.72, 0, 0.035]], '#e6c25a', 5);
+  }),
   // corner signs: a red board on two legs with three white chevrons pointing the way round (left or right as you look at it)
   chevron_l: geometry((b) => chevron(b, -1)),
   chevron_r: geometry((b) => chevron(b, 1)),
