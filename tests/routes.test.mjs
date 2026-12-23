@@ -80,6 +80,6 @@ test('currents push along their own lane only, rest when their pulse says so, an
 });
 
 test('the same race goes the same way twice: everything that moves only depends on the clock', () => {
-  const run = () => drive(new Track(TRACKS.find((t) => t.id === 'coral')), { stats: {}, skill: 'hard', from: 50, to: 400, laps: 1 }).mean;
+  const run = () => drive(new Track(TRACKS.find((t) => t.id === 'coral')), { stats: {}, skill: 'hard', from: 50, to: 400, laps: 1 }).times[0];
   assert.equal(run(), run());
 });

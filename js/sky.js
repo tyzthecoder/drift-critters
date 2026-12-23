@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Air } from './air.js?v=20261223-mobile';
-import { buildBackdrop } from './backdrop.js?v=20261223-mobile';
+import { Air } from './air.js?v=20261223-grandprix';
+import { buildBackdrop } from './backdrop.js?v=20261223-grandprix';
 
 const { smoothstep } = THREE.MathUtils;
 

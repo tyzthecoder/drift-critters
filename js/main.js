@@ -1,38 +1,38 @@
-import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261223-mobile';
-import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261223-mobile';
+import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261223-grandprix';
+import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261223-grandprix';
 import * as THREE from 'three';
-import { Sound } from './audio.js?v=20261223-mobile';
-import { MENU_MUSIC } from './music.js?v=20261223-mobile';
-import { garageViewport, turnStudio } from './garage.js?v=20261223-mobile';
-import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js?v=20261223-mobile';
-import { driftTargets } from './drift-score.js?v=20261223-mobile';
-import { BOTS } from './bots.js?v=20261223-mobile';
-import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261223-mobile';
-import { CAMERA, ChaseCamera } from './camera.js?v=20261223-mobile';
-import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261223-mobile';
-import { listen } from './input.js?v=20261223-mobile';
-import { loadModel } from './models.js?v=20261223-mobile';
-import { Post } from './post.js?v=20261223-mobile';
-import { addRace, cupById, freshTable, GOING_KEY, packCup, standings, TROPHIES, unpackCup } from './championship.js?v=20261223-mobile';
-import { LAPS, Race } from './race.js?v=20261223-mobile';
-import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261223-mobile';
-import { PROTOCOL, Lobby } from './online.js?v=20261223-mobile';
-import { showVote, hideVote } from './vote-screen.js?v=20261223-mobile';
-import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,cupOrder,driftOrder,driftPoints } from './online-modes.js?v=20261223-mobile';
-import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261223-mobile';
-import { freeScene } from './cleanup.js?v=20261223-mobile';
-import { ASSIST_LEVELS } from './assist.js?v=20261223-mobile';
-import { setupMobile } from './mobile.js?v=20261223-mobile';
-import { Graphics, CHOICES, chip, phoneLevel, cardName as chipName } from './graphics.js?v=20261223-mobile';
-import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261223-mobile';
-import { SoftRenderer } from './soft-renderer.js?v=20261223-mobile';
-import { isConsole } from './input.js?v=20261223-mobile';
-import { isTouchDevice } from './touch-input.js?v=20261223-mobile';
-import { Sky, shadowQuality } from './sky.js?v=20261223-mobile';
-import { sortMaterials } from './builder.js?v=20261223-mobile';
-import { TRACKS } from './tracks.js?v=20261223-mobile';
-import { loadTrack } from './track.js?v=20261223-mobile';
-import * as ui from './ui.js?v=20261223-mobile';
+import { Sound } from './audio.js?v=20261223-grandprix';
+import { MENU_MUSIC } from './music.js?v=20261223-grandprix';
+import { garageViewport, turnStudio } from './garage.js?v=20261223-grandprix';
+import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js?v=20261223-grandprix';
+import { driftTargets } from './drift-score.js?v=20261223-grandprix';
+import { BOTS } from './bots.js?v=20261223-grandprix';
+import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261223-grandprix';
+import { CAMERA, ChaseCamera } from './camera.js?v=20261223-grandprix';
+import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261223-grandprix';
+import { listen } from './input.js?v=20261223-grandprix';
+import { loadModel } from './models.js?v=20261223-grandprix';
+import { Post } from './post.js?v=20261223-grandprix';
+import { addRace, cupById, freshTable, GOING_KEY, packCup, standings, TROPHIES, unpackCup } from './championship.js?v=20261223-grandprix';
+import { LAPS, Race } from './race.js?v=20261223-grandprix';
+import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261223-grandprix';
+import { PROTOCOL, Lobby } from './online.js?v=20261223-grandprix';
+import { showVote, hideVote } from './vote-screen.js?v=20261223-grandprix';
+import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,cupOrder,driftOrder,driftPoints } from './online-modes.js?v=20261223-grandprix';
+import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261223-grandprix';
+import { freeScene } from './cleanup.js?v=20261223-grandprix';
+import { ASSIST_LEVELS } from './assist.js?v=20261223-grandprix';
+import { setupMobile } from './mobile.js?v=20261223-grandprix';
+import { Graphics, CHOICES, chip, phoneLevel, cardName as chipName } from './graphics.js?v=20261223-grandprix';
+import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261223-grandprix';
+import { SoftRenderer } from './soft-renderer.js?v=20261223-grandprix';
+import { isConsole } from './input.js?v=20261223-grandprix';
+import { isTouchDevice } from './touch-input.js?v=20261223-grandprix';
+import { Sky, shadowQuality } from './sky.js?v=20261223-grandprix';
+import { sortMaterials } from './builder.js?v=20261223-grandprix';
+import { TRACKS } from './tracks.js?v=20261223-grandprix';
+import { loadTrack } from './track.js?v=20261223-grandprix';
+import * as ui from './ui.js?v=20261223-grandprix';
 
 const STEP = 1 / 60;
 const KART_SIZE = 0.88; // on the track, so there is room to get past each other (the garage shows them full size)
@@ -200,7 +200,7 @@ function copyReport(button) {
   const show = () => { const box = document.getElementById('crash-report'); box.value = text; box.hidden = false; box.select(); };
   if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, show); else show();
 }
-describe(() => ({ version: '20261223-mobile', track: game?.track.id ?? '-', mode: game?.online ? 'online' : ui.settings.mode, screen: ui.screen() ?? 'racing', seconds: Math.round(performance.now() / 1000), races: racesRun,
+describe(() => ({ version: '20261223-grandprix', track: game?.track.id ?? '-', mode: game?.online ? 'online' : ui.settings.mode, screen: ui.screen() ?? 'racing', seconds: Math.round(performance.now() / 1000), races: racesRun,
   graphics: graphics.level, size: `${canvas.width}x${canvas.height}`, card: cardName(), geometries: renderer.info?.memory?.geometries ?? 0, textures: renderer.info?.memory?.textures ?? 0,
   memory: performance.memory ? `${Math.round(performance.memory.usedJSHeapSize / 1e6)} MB` : '?' }));
 let racesRun = 0;
@@ -1025,7 +1025,7 @@ function showBallot() {
   if (ui.screen() !== 'vote') ui.show('vote');
   const fresh = $('vote-grid').childElementCount === 0 || !document.activeElement?.closest?.('#vote');
   showVote(online, { draw: ui.trackPicture, cast: (id) => online?.castVote(id), modeName: modeName(online.vote.mode ?? online.mode),
-    portrait: (p) => `models/portraits/${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20261223-mobile` });
+    portrait: (p) => `models/portraits/${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20261223-grandprix` });
   if (fresh) $('vote-grid').firstElementChild?.focus({ preventScroll: true });
 }
 

@@ -1,8 +1,8 @@
-import { bump, Car, signatureOf, TUNING } from './car.js?v=20261223-mobile';
-import { Bot } from './bots.js?v=20261223-mobile';
-import { Assist } from './assist.js?v=20261223-mobile';
-export { POINTS } from './championship.js?v=20261223-mobile'; // per finishing place, in a Grand Prix
-import { DriftScore } from './drift-score.js?v=20261223-mobile';
+import { bump, Car, signatureOf, TUNING } from './car.js?v=20261223-grandprix';
+import { Bot } from './bots.js?v=20261223-grandprix';
+import { Assist } from './assist.js?v=20261223-grandprix';
+export { POINTS } from './championship.js?v=20261223-grandprix'; // per finishing place, in a Grand Prix
+import { DriftScore } from './drift-score.js?v=20261223-grandprix';
 
 export const LAPS = 3;
 const COUNTDOWN = 3;        // seconds of 3, 2, 1

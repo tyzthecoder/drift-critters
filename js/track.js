@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import { Builder, COLORED, onMap, seeded } from './builder.js?v=20261223-mobile';
-import * as S from './shapes.js?v=20261223-mobile';
-import { instancedProp } from './models.js?v=20261223-mobile';
-import { THEMES } from './themes.js?v=20261223-mobile';
-import { buildDecor } from './themes/decor.js?v=20261223-mobile';
-import { buildGimmicks } from './themes/gimmicks.js?v=20261223-mobile';
-import { buildLandscape } from './themes/landscape.js?v=20261223-mobile';
-import { buildCurrents } from './themes/currents.js?v=20261223-mobile';
-import { buildRouteSights } from './themes/routes.js?v=20261223-mobile';
-import { buildScenery } from './themes/scenery.js?v=20261223-mobile';
-import { CAUSTICS } from './shading.js?v=20261223-mobile';
-import { prepare } from './ray-grid.js?v=20261223-mobile';
-import { TRACKS } from './tracks.js?v=20261223-mobile';
+import { Builder, COLORED, onMap, seeded } from './builder.js?v=20261223-grandprix';
+import * as S from './shapes.js?v=20261223-grandprix';
+import { instancedProp } from './models.js?v=20261223-grandprix';
+import { THEMES } from './themes.js?v=20261223-grandprix';
+import { buildDecor } from './themes/decor.js?v=20261223-grandprix';
+import { buildGimmicks } from './themes/gimmicks.js?v=20261223-grandprix';
+import { buildLandscape } from './themes/landscape.js?v=20261223-grandprix';
+import { buildCurrents } from './themes/currents.js?v=20261223-grandprix';
+import { buildRouteSights } from './themes/routes.js?v=20261223-grandprix';
+import { buildScenery } from './themes/scenery.js?v=20261223-grandprix';
+import { CAUSTICS } from './shading.js?v=20261223-grandprix';
+import { prepare } from './ray-grid.js?v=20261223-grandprix';
+import { TRACKS } from './tracks.js?v=20261223-grandprix';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const UP = new THREE.Vector3(0, 1, 0), spare = new THREE.Vector3(), WHITE = new THREE.Color('#ffffff'), capTint = new THREE.Color();
@@ -880,8 +880,8 @@ export class Track extends World {
   // where they're most fun, coming out of the big drift corners onto the longest straights, on the line you leave the corner on.
   padSpots() {
     const { main } = this, n = main.segments, P = PADS;
-    const planned = this.plan.pads.map((pad) => ({ s: this.along(pad), side: pad.side ?? 0 }));
-    const launch = planned.filter(({ s }) => this.ramps.some((r) => this.gap(s, r.from) > 0 && this.gap(s, r.from) < P.launch)
+    const planned = this.plan.pads.map((pad) => ({ s: this.along(pad), side: pad.side ?? 0, fixed: pad.fixed }));
+    const launch = planned.filter(({ s, fixed }) => fixed || this.ramps.some((r) => this.gap(s, r.from) > 0 && this.gap(s, r.from) < P.launch)
       || [...Array(Math.round(P.launch / main.step))].some((_, k) => main.sample(s + k * main.step).gap));
     if (this.plan.padsAsDrawn) return planned;
     const usable = (s) => {
@@ -902,10 +902,10 @@ export class Track extends World {
       if (turn > P.turn * 0.5 && straight > P.straight * 0.5 && usable(s)) exits.push({ s, side: -side * P.side, score: turn * 20 + straight + (turn > P.turn && straight > P.straight ? 1000 : 0) });
       i = Math.max(j, i + 1);
     }
-    const chosen = [...launch];
+    const chosen = [...launch], extra = planned.filter((p) => p.fixed).length; // `fixed: true` = exactly here, on top of the usual number
     // the automatic ones first, then the plan's own fill any places left
     for (const pad of [...exits.sort((a, b) => b.score - a.score), ...planned.filter((p) => usable(p.s))]) {
-      if (chosen.length >= (this.plan.padCount ?? P.count)) break;
+      if (chosen.length >= (this.plan.padCount ?? P.count) + extra) break;
       if (chosen.every((c) => Math.abs(this.gap(c.s, pad.s)) > P.apart)) chosen.push(pad);
     }
     return chosen;

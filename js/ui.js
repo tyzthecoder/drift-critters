@@ -1,19 +1,19 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { TUNING } from './car.js?v=20261223-mobile';
-import { TIER_COLORS } from './effects.js?v=20261223-mobile';
-import { LAPS, POINTS } from './race.js?v=20261223-mobile';
-import { driftOrder,driftPoints,cupOrder,roundStandings } from './online-modes.js?v=20261223-mobile';
-import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261223-mobile';
-import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261223-mobile';
-import { defaultAssist } from './assist.js?v=20261223-mobile';
-import { CUSTOM, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20261223-mobile';
-import { trophyArt } from './cup-art.js?v=20261223-mobile';
-import * as cupScreen from './cup-screen.js?v=20261223-mobile';
-import { CUPS, TRACKS } from './tracks.js?v=20261223-mobile';
-import * as worldTrials from './world-trials.js?v=20261223-mobile';
-import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261223-mobile';
-import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261223-mobile';
-import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261223-mobile';
+import { TUNING } from './car.js?v=20261223-grandprix';
+import { TIER_COLORS } from './effects.js?v=20261223-grandprix';
+import { LAPS, POINTS } from './race.js?v=20261223-grandprix';
+import { driftOrder,driftPoints,cupOrder,roundStandings } from './online-modes.js?v=20261223-grandprix';
+import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261223-grandprix';
+import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261223-grandprix';
+import { defaultAssist } from './assist.js?v=20261223-grandprix';
+import { CUSTOM, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20261223-grandprix';
+import { trophyArt } from './cup-art.js?v=20261223-grandprix';
+import * as cupScreen from './cup-screen.js?v=20261223-grandprix';
+import { CUPS, TRACKS } from './tracks.js?v=20261223-grandprix';
+import * as worldTrials from './world-trials.js?v=20261223-grandprix';
+import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261223-grandprix';
+import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261223-grandprix';
+import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261223-grandprix';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -414,6 +414,9 @@ export const screen = () => current;
 
 // shows one screen, or none during the race
 const TIPS = [
+  'Every fork is a real choice: the side routes take about as long as the main road, but suit different karts.',
+  'Under water, light streaks on the road show a current. Drive where they flow your way.',
+  'You can leave a Grand Prix after any race and carry on later.',
   'Driving Assist in Settings helps with steering, drifts and corners. You can switch it any time.',
   'Steer into a drift to charge blue, orange, then purple sparks faster.',
   'Press accelerate just as the 2 shows for a rocket start. Too early and you spin!',
@@ -607,7 +610,7 @@ export function buildMenus(onDo, onChoice) {
   const next = () => onDo('next');
   const portrait = (b, d) => {
     const image = document.createElement('img');
-    image.src = `models/portraits/${d.id}.webp?v=20261223-mobile`;
+    image.src = `models/portraits/${d.id}.webp?v=20261223-grandprix`;
     image.alt = ''; image.draggable = false; image.decoding = 'async';
     b.append(image, make('span', 'driver-name', d.name), make('small', 'driver-price'));
   };

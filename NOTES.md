@@ -272,3 +272,14 @@ test.html also runs in Node with a tiny fake `document`.
 - **Assist on phones** (`ASSIST.thumbs`): holds the lane a bit more when you let go, helps more in slides.
 - Pretend thumbs (0.13 s reactions, full assist, 4 time trials each, old controls against new): Lakeside 102 s to 88 s, Canyon 130 s to 108 s, Neon Nights 169 s to 203 s with touch but 143 s with tilt.
 - **Not tested on a real phone yet**: only in Chrome pretending to be one, without a graphics chip, so frame rate, heat, real iPhone Safari and the feel of tilting still have to be tried.
+
+## Grand Prix, sea maps and routes (23 December 2026, evening)
+- **Cups**: `CUPS` in js/tracks.js, four maps each; a new racing map must go in one (tests/grand-prix.test.mjs checks). Points, trophies, tie-breaks, history and carrying on: js/championship.js. Pictures: js/cup-art.js. Screens: js/cup-screen.js. Coins: `cupReward` in js/garage-economy.js.
+- **Saved under** `drift-critters-cups-v1` (best and log) and `drift-critters-cup-going` (a cup you left).
+- **Routes**: `routes: [{ name, style, hard, width, points, ramps, pads }]` in a plan. The scenery for each style is in js/themes/routes.js. Draw one with tools/route-designer.mjs, then time it with `node tools/route-lab.mjs mapname` and aim for less than 0.75 s on normal and hard. All the numbers: design/route-times.md. `node tools/race-lab.mjs` races 8 bots on every map at every level.
+- **Boost pads** in a plan are moved to the best corners by `padSpots()`. `fixed: true` keeps one exactly where it is, on top of the usual number.
+- **Opponents**: `choose()` in js/bots.js weighs time (`routeGain`), how crowded a route is, place and taste. `mergeLane()` finds a gap where routes meet.
+- **Sea maps**: plans in js/ocean-tracks.js, scenery in js/themes/ocean.js, `currents` and `vents` in js/themes/currents.js. Currents only depend on the race clock, so online they are the same for everybody.
+- **Records**: `layout: 2` on a map means its lap, race and sprint records start again (v2 keys) and the old ones are shown as old. Trials, ghosts and the local board are `v5`. The worldwide list has to answer with `handling-5`, and know the four new maps, before anything is sent to it.
+- **Online**: `PROTOCOL` is 6, so everybody in a lobby needs this version.
+- **Not tested on a real phone, Xbox or PlayStation.**

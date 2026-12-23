@@ -39,19 +39,22 @@ export function drive(track, { stats, skill = 'normal', way = null, from, to, la
       if (started !== null) { seen++; if (way && track.locate(racer.car.position.x, racer.car.position.z, racer.progress)?.ribbon === way) on++; }
       racer.car.events.length = 0;
     }
-    return { times, mean: times.reduce((x, y) => x + y, 0) / times.length, rescues, share: seen ? on / seen : 0 };
+    return { times, rescues, share: seen ? on / seen : 0 };
   } finally { Math.random = real; }
 }
 
-export function measure(track, cut, { skills = ['easy', 'normal', 'hard'], riders = RIDERS, seeds = [1] } = {}) {
+// the time in the middle: one unlucky lap into a mummy doesn't count
+const middle = (list) => { const l = [...list].sort((x, y) => x - y), n = l.length; return (l[(n - 1) >> 1] + l[n >> 1]) / 2; };
+
+export function measure(track, cut, { skills = ['easy', 'normal', 'hard'], riders = RIDERS, seeds = [31, 62, 93] } = {}) {
   const from = Math.max(2, cut.from - 40), to = Math.min(track.length * 2 - 2, cut.from + cut.span + 40), rows = [];
   for (const skill of skills) for (const { style, stats } of riders) {
-    let a = 0, b = 0, put = 0, share = 0;
+    const a = [], b = []; let put = 0, share = 0;
     for (const seed of seeds) {
       const one = drive(track, { stats, skill, from, to, seed }), two = drive(track, { stats, skill, way: cut, from, to, seed });
-      a += one.mean / seeds.length; b += two.mean / seeds.length; put += two.rescues; share += two.share / seeds.length;
+      a.push(...one.times); b.push(...two.times); put += two.rescues; share += two.share / seeds.length;
     }
-    rows.push({ skill, style, main: a, route: b, diff: b - a, put, share });
+    rows.push({ skill, style, main: middle(a), route: middle(b), diff: middle(b) - middle(a), put, share });
   }
   return rows;
 }
@@ -69,6 +72,6 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     }
   }
   if (process.argv.includes('--write')) {
-    writeFileSync(new URL('../design/route-times.md', import.meta.url), `# How long every route takes\n\nMade by \`node tools/route-lab.mjs --write\`: ${RIDERS.length} kinds of kart at 3 levels, alone on the road, 2 laps each way.\nSeconds compared with the main road, from 40 m before the fork to 40 m after the routes meet. Minus = the route is quicker.\n\n${out.join('\n')}\n`);
+    writeFileSync(new URL('../design/route-times.md', import.meta.url), `# How long every route takes\n\nMade by \`node tools/route-lab.mjs --write\`: ${RIDERS.length} kinds of kart at 3 levels, alone on the road, 6 laps each way, the middle time.\nSeconds compared with the main road, from 40 m before the fork to 40 m after the routes meet. Minus = the route is quicker.\n\n${out.join('\n')}\n`);
   }
 }
