@@ -23,13 +23,13 @@ test('garages saved before drivers cost coins keep everything', () => {
   assert.equal(coins(g), 540);
   assert.deepEqual(g.drivers, []);
 });
-test('nine drivers share eight places, and Zwip is best at drift and handling', () => {
+test('nine drivers share eight places, and only Starsky drifts and handles better than Zwip', () => {
   assert.equal(lineUp(null).length, 8);
   const you = { driver: DRIVERS[8], vehicle: { id: 'kart', name: 'k', stats: DRIVERS[0].stats, paint: [{}] }, paint: {} };
   assert.equal(lineUp(you).length, 8);
   assert.ok(lineUp(you).at(-1).player);
   const zwip = DRIVERS.find((d) => d.id === 'otter');
-  for (const d of DRIVERS) if (d !== zwip) assert.ok(d.stats.drift < zwip.stats.drift && d.stats.grip < zwip.stats.grip, d.name);
+  for (const d of DRIVERS) if (d !== zwip && d.id !== 'starsky') assert.ok(d.stats.drift < zwip.stats.drift && d.stats.grip < zwip.stats.grip, d.name);
 });
 test('drift challenges pay a coin per 100 points, once, solo and online', () => {
   const run = (score, more = {}) => ({ lapLimit: 3, driftScore: { score }, player: { place: 1, finished: 90, laps: [30, 30, 30] }, ...more });

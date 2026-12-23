@@ -53,10 +53,11 @@ const product = (driver, vehicle, key) => driver.stats[key] * vehicle.stats[key]
 export const combine = (driver, vehicle) => Object.fromEntries(Object.keys(STAT_NAMES).map((key) => [key, product(driver, vehicle, key)]));
 
 // Keep the original range stable when new elite cars enter the roster.
+// Starsky is stronger than the range on purpose: his bars are simply full.
 // Only the Vortex speed/acceleration bars can extend beyond their track.
 export function statBars(driver, vehicle) {
   return Object.entries(STAT_NAMES).map(([key, name]) => {
-    const all = DRIVERS.flatMap((d) => BOT_VEHICLES.map((v) => product(d, v, key)));
+    const all = DRIVERS.filter((d) => d.id !== 'starsky').flatMap((d) => BOT_VEHICLES.map((v) => product(d, v, key)));
     const low = Math.min(...all), high = Math.max(...all);
     const raw = .15 + .85 * (product(driver, vehicle, key) - low) / (high - low);
     const overflow = !!vehicle.elite && ['topSpeed','acceleration'].includes(key) && raw > 1;
