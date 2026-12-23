@@ -31,7 +31,15 @@ export function chooseSpectator(race, current, delta = 0) {
   if (i < 0) return list.find(r => r.human) ?? list[0];
   return list[(i + delta + list.length) % list.length];
 }
+// Somebody who put the phone away is still connected, but isn't racing any more: nobody has to wait for that for ever.
+const AWAY = 45, MOVED = 15; // seconds with fewer metres than that. Ask often: it only knows what it has seen
+export function standsStill(race, racer) {
+  if (racer.finished !== null) return false;
+  if (!racer.seen || Math.abs(racer.progress - racer.seen.progress) > MOVED || race.time < racer.seen.time) racer.seen = { progress: racer.progress, time: Math.max(0, race.time) };
+  return race.time - racer.seen.time > AWAY;
+}
 export function canReturnToLobby(race, players) {
+  if (race.player?.finished == null) return false;
   const connected = new Set(players.map(p => p.id));
-  return race.player?.finished != null && !race.racers.some(r => connected.has(r.owner) && r.finished === null);
+  return race.racers.filter(r => connected.has(r.owner) && r.finished === null).map(r => standsStill(race, r)).every(Boolean);
 }

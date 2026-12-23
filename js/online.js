@@ -373,7 +373,7 @@ export class Lobby {
     this.events.start(setup);
     this.waitForLoaders();
   }
-  newRound(setup) { Object.assign(this, { vote: null, setup, roundResult: null, race: null, racing: true, going: false, isLoaded: false, hold: false, startAt: 0 }); }
+  newRound(setup) { clearTimeout(this.voteTimer); Object.assign(this, { vote: null, setup, roundResult: null, race: null, racing: true, going: false, isLoaded: false, hold: false, startAt: 0 }); }
   waitForLoaders() { clearTimeout(this.readyTimer); this.readyTimer = setTimeout(() => this.go(), ONLINE.readyWait * 1000); }
 
   loaded() { // this computer finished loading the track
@@ -410,6 +410,7 @@ export class Lobby {
   }
 
   finished() { // back in the lobby, ready for another race
+    if (this.racing) this.doneRound = this.setup?.roundId;
     if (this.isHost && this.racing && this.race) { this.tellLaps(); this.send({ type: 'race-ended', roundId: this.setup?.roundId }); }
     clearTimeout(this.readyTimer);
     this.racing = this.going = false;
@@ -433,7 +434,7 @@ export class Lobby {
     else if(m.type==='ballot' && m.vote?.id && Array.isArray(m.vote.options) && Number.isFinite(m.vote.remaining) && !this.going){
       this.vote={...m.vote,until:Date.now()+m.vote.remaining-(this.link?.rtt??0)/2};this.events.change();
     } else if (m.type === 'full') this.lose('That lobby is full or already racing');
-    else if (m.type === 'start') { this.newRound(m.setup); this.events.start(m.setup); }
+    else if (m.type === 'start') { if (!m.setup || (this.racing && m.setup.roundId === this.setup?.roundId)) return; this.newRound(m.setup); this.events.start(m.setup); }
     else if (m.type === 'go') { if(m.roundId!==undefined&&m.roundId!==this.setup?.roundId)return; this.setOff(m.at); }
     else if(m.type==='round-result' && !this.roundResult && m.result?.roundId===this.setup?.roundId){this.roundResult=m.result;this.events.round?.(m.result);}
     else if (m.type === 'race-ended' && this.racing) { if (m.roundId !== undefined && m.roundId !== this.setup?.roundId) return; this.going = false; this.events.ended?.(); }
@@ -451,6 +452,7 @@ export class Lobby {
     if (Number.isInteger(m.round)) this.roundCounter = m.round;
     if (!m.racing) { if (this.going) { this.going = false; this.events.ended?.(); } this.events.change(); return; }
     if (!m.setup) return;
+    if (!this.racing && m.setup.roundId === this.doneRound) { this.events.change(); return; } // we've finished that one and are back in the lobby: don't get pulled into it again
     if (!this.racing || this.setup?.roundId !== m.setup.roundId) { this.newRound(m.setup); this.events.start(m.setup); if (m.going) this.setOff(m.at); this.events.change(); return; }
     if (m.going) { if (this.going) this.startAt = m.at; else this.setOff(m.at); }
     const { race } = this;

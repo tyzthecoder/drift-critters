@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Sound } from './audio.js?v=20261223-online';
 import { MENU_MUSIC } from './music.js?v=20261223-online';
 import { garageViewport, turnStudio } from './garage.js?v=20261223-online';
-import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby } from './spectate.js?v=20261223-online';
+import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby, standsStill } from './spectate.js?v=20261223-online';
 import { driftTargets } from './drift-score.js?v=20261223-online';
 import { BOTS } from './bots.js?v=20261223-online';
 import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261223-online';
@@ -19,8 +19,9 @@ import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster
 import { PROTOCOL, Lobby } from './online.js?v=20261223-online';
 import { showNet, noteNet } from './net-sign.js?v=20261223-online';
 import { showVote, hideVote } from './vote-screen.js?v=20261223-online';
-import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,cupOrder,driftOrder,driftPoints } from './online-modes.js?v=20261223-online';
+import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,driftPoints } from './online-modes.js?v=20261223-online';
 import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261223-online';
+import { forget, keep } from './storage.js?v=20261223-online';
 import { freeScene } from './cleanup.js?v=20261223-online';
 import { ASSIST_LEVELS } from './assist.js?v=20261223-online';
 import { setupMobile } from './mobile.js?v=20261223-online';
@@ -39,6 +40,8 @@ const STEP = 1 / 60;
 const KART_SIZE = 0.88; // on the track, so there is room to get past each other (the garage shows them full size)
 const RACERS = 8;
 
+// a slow download can still arrive after the page gave up on it and started the one-file version: never two games at once
+if (window.DRIFT_CRITTERS_STARTED) throw new Error('Drift Critters is already running');
 let canvas = document.getElementById('game');
 window.DRIFT_CRITTERS_STARTED = true; // the page can stop waiting for the game to load, see index.html
 const testing = new URLSearchParams(location.search).has('test');
@@ -97,6 +100,7 @@ const resize = () => {
   canvas.classList.toggle('pixels', ui.settings.pixels);
   lines.pixel = ui.settings.pixels ? 4 : phone ? 2 : 1;
   renderer.setSize(Math.round(innerWidth * scale), Math.round(innerHeight * scale), false);
+  if (!innerWidth || !innerHeight) return; // minimised: there is nothing to fit
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   // the HUD is laid out for about 1280 x 720: shrink it on small screens so it doesn't cover the road
@@ -208,7 +212,7 @@ let racesRun = 0;
 function cardName() { try { const gl = renderer.getContext(), more = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 80); } catch { return 'none'; } }
 watchErrors();
 if (graphics.crashed) logCrash('the last visit ended while a race was starting', 'the browser probably ran out of memory');
-addEventListener('pagehide', () => graphics.running()); // left on purpose, not crashed
+addEventListener('pagehide', () => { graphics.running(); countRace(); }); // left on purpose, not crashed
 
 // ---------------------------------------------------------------- a race on a track
 
@@ -258,7 +262,18 @@ async function makeView({ driver, vehicle, paint }) {
 // player = null: only bots, as a moving picture behind the title
 // entries: a fixed line-up (a Grand Prix keeps the same racers), otherwise a new one is drawn
 // a race that can't be loaded gets the recovery screen, never an endless Loading
+// Online a start can come in while something else is still loading. It waits for its turn; only the last one counts.
+let queued = null;
+const free = () => { // done loading: whatever was asked for meanwhile goes now
+  busy = false;
+  if (!queued) return;
+  const { how, done } = queued; queued = null;
+  startRace(...how).then(done);
+};
+// what a page shows next, or a moment later in a tab that nobody looks at: a browser draws nothing there, and the loading would wait for ever
+const nextPicture = () => new Promise((done) => { const late = setTimeout(done, 250); requestAnimationFrame(() => setTimeout(() => { clearTimeout(late); done(); })); });
 async function startRace(...how) {
+  if (busy) return new Promise((done) => { queued = { how, done }; });
   let slow;
   try {
     slow = setTimeout(() => { logCrash('loading takes very long'); stuck = true; showCrash('This is taking long', 'The connection may be slow. You can wait, or try again.'); }, 45000);
@@ -266,14 +281,14 @@ async function startRace(...how) {
     racesRun++;
     if (stuck) { stuck = false; hideCrash(false); }
   } catch (error) {
-    busy = false;
+    busy = false; queued = null;
     logCrash('race did not load', error);
     stuck = true;
     showCrash('The race didn\'t load', 'Your coins and records are safe. Try again.');
   } finally { clearTimeout(slow); }
 }
 async function loadRace(trackId, player, level, entries = lineUp(player, ['trial', 'drift', 'practice'].includes(ui.settings.mode) && !!player), setup = null) {
-  if (busy) return;
+  const lobby = online, unwanted = () => !!setup && (!!queued || !lobby || online !== lobby || !lobby.racing || lobby.setup?.roundId !== setup.roundId);
   if (graphics.hopeless && !player && !online) { setNoWebgl(true); location.reload(); return; } // back at the title: come back without WebGL
   busy = true;
   if (player) graphics.promote(); // a phone that had it easy tries a better level
@@ -282,8 +297,15 @@ async function loadRace(trackId, player, level, entries = lineUp(player, ['trial
   if (!gp && !setup) ui.loadingNote('');
   ui.show('loading');
   sound.follow(null);
-  await new Promise((r) => requestAnimationFrame(() => setTimeout(r))); // let "Loading" appear first
+  await nextPicture(); // let "Loading" appear first
   const [track, ...views] = await Promise.all([loadTrack(trackId, { shortcuts: setup ? setup.shortcuts !== false : !player || ui.settings.mode === 'trial' || ui.settings.shortcuts !== false }), ...entries.map(makeView)]);
+  if (unwanted()) { // the host left, or everybody went on to something else while this was loading
+    for (const view of views) view.pose.dispose();
+    track.dispose();
+    if (!queued) queued = { how: ['lakeside', null, DIFFICULTIES[1]], done: () => { if (online) { ui.show('online'); showLobby(); showChoice(); } } };
+    free();
+    return;
+  }
   if (game) {
     const old = game.scene;
     if (game.track !== track) game.track.dispose();
@@ -355,16 +377,16 @@ async function loadRace(trackId, player, level, entries = lineUp(player, ['trial
   chase.reset();
   if (!renderer.soft) sortMaterials(scene);
   if (renderer.compile && !testing) { track.lean?.update(camera); renderer.compile(scene, camera); } // now, not in the first corner
-  if (resume && player) { carryOn(race, resume); chase.reset(); }
-  resume = null;
+  if (resume && player && !online && resume.track === trackId && resume.mode === ui.settings.mode) { carryOn(race, resume); chase.reset(); }
+  if (player) resume = null;
   busy = false;
   ui.show(player ? null : 'title');
   if (game.online) {
-    if (!online) return; // left while it was loading
     game.waiting = !online.going;
     online.loaded();
     if (game.waiting) ui.message('Waiting for everybody...', 60);
   }
+  free();
 }
 // ---------------------------------------------------------------- game modes
 
@@ -378,27 +400,36 @@ function startChosen() {
   startCupRace();
 }
 function startCupRace() {
-  gp.counted = false;
+  gp.counted = false; gp.race = null;
   ui.loadingNote(`${gp.cup.name} · Race ${gp.index + 1} of ${gp.cup.tracks.length}`);
   const cup = gp;
-  return startRace(gp.cup.tracks[gp.index], ui.chosen(), gp.level, gp.entries).then(() => { if (gp === cup && game?.race.player) ui.message(`Race ${cup.index + 1} of ${cup.cup.tracks.length}`, 1.4); });
+  return startRace(gp.cup.tracks[gp.index], ui.chosen(), gp.level, gp.entries).then(() => { if (gp !== cup || !game?.race.player) return; cup.race = game.race; ui.message(`Race ${cup.index + 1} of ${cup.cup.tracks.length}`, 1.4); });
 }
 const restart = () => (gp ? startCupRace() : startChosen());
 // the championship as it stands between two races: kept, so you can carry on another day
-function keepCup(cup) { try { if (cup) localStorage.setItem(GOING_KEY, packCup(cup)); else localStorage.removeItem(GOING_KEY); } catch { /* private window */ } }
+function keepCup(cup) { if (cup) keep(GOING_KEY, packCup(cup)); else forget(GOING_KEY); }
 function goingCup() { try { const text = localStorage.getItem(GOING_KEY); return text && unpackCup(text, { drivers: DRIVERS, vehicles: VEHICLES, levels: DIFFICULTIES }); } catch { return null; } }
 const cupRows = (cup) => standings(cup.table).map((r) => { const entry = cup.entries.find((e) => e.driver.id === r.who); return { ...r, entry, name: entry.name, driver: entry.driver.id, you: !!entry.player }; });
-// the race just run goes on the table, once, and there it is
+// the race just run goes on the table, once. Also when you leave from the results or close the page there: a finished race counts
+function countRace() {
+  if (busy || !gp || gp.counted || !gp.race || gp.race !== game?.race || !(game.race.player.finished > 0)) return; // never the race before this one
+  addRace(gp.table, game.race.order.map((r) => r.driver.id));
+  gp.counted = true;
+  gp.rows = cupRows(gp);
+  gp.index++;
+  // the leader starts at the front of the next grid, last place at the back
+  gp.entries = gp.rows.map((r) => r.entry);
+  const over = gp.index >= gp.cup.tracks.length;
+  keepCup(over ? null : gp);
+  if (!over) return;
+  // the last race decides it: trophy and coins are yours right now, not only once you've clicked on to the podium
+  const { cup, rows, level } = gp, you = rows.find((r) => r.you);
+  gp.better = ui.submitChampionship({ cup, level: level.id, place: you.place, points: you.points, driver: you.driver });
+  ui.awardCup(cup, you.place, level);
+  ui.refreshRecords();
+}
 function cupStandings() {
-  if (!gp.counted) {
-    addRace(gp.table, game.race.order.map((r) => r.driver.id));
-    gp.counted = true;
-    gp.rows = cupRows(gp);
-    gp.index++;
-    // the leader starts at the front of the next grid, last place at the back
-    gp.entries = gp.rows.map((r) => r.entry);
-    keepCup(gp.index < gp.cup.tracks.length ? gp : null);
-  }
+  countRace();
   sound.play('ting', 0.5);
   ui.showStandings({ cup: gp.cup, race: gp.index, races: gp.cup.tracks.length, rows: gp.rows, next: gp.cup.tracks[gp.index] ?? null });
 }
@@ -406,12 +437,9 @@ function cupStandings() {
 function nextRace() {
   if (!gp.counted) { cupStandings(); return; }
   if (gp.index < gp.cup.tracks.length) { startCupRace(); return; }
-  const { cup, rows, level } = gp, you = rows.find((r) => r.you);
-  const better = ui.submitChampionship({ cup, level: level.id, place: you.place, points: you.points, driver: you.driver });
-  ui.awardCup(cup, you.place, level);
-  ui.refreshRecords();
-  showPodium(cup, rows, { level: level.name, better });
+  const { cup, rows, level, better } = gp;
   gp = null;
+  showPodium(cup, rows, { level: level.name, better });
 }
 function continueCup() {
   const kept = goingCup();
@@ -531,7 +559,7 @@ async function openWorldReplay(id,trackId,action) {
     if(replayViewer)disposeReplay();
     ui.show('trialboard');
     $('trial-replay-status').textContent=e.message || 'Replay unavailable. Try again.';
-  } finally {busy=false;}
+  } finally {free();}
 }
 function chooseWorldGhost(saved) {
   selectedWorldGhost=saved;
@@ -542,7 +570,8 @@ function chooseWorldGhost(saved) {
 }
 function disposeReplay() {
   if(!replayViewer)return;
-  replayViewer.view.pose.dispose();replayViewer.trackWorld.dispose();replayViewer.sky.dispose();replayViewer.particles.dispose();replayViewer=null;
+  const { view, trackWorld, sky, particles, scene } = replayViewer; replayViewer=null;
+  view.pose.dispose();trackWorld.dispose();sky.dispose();particles.dispose();freeScene(scene,renderer);
   chase.reset();sound.follow(null);sound.setSong(MENU_MUSIC);if(game?.track)sound.setEnvironment(game.track.plan);
 }
 function leaveReplay(raceGhost=false) {
@@ -647,17 +676,20 @@ const podium = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(P
   });
 }
 // rows: the final table, best first, each with its entry (driver, vehicle, paint)
-async function showPodium(cup, rows, { level, better = false, online: friends = false }) {
+async function showPodium(cup, rows, { level, better = false, online: friends = false, bonus = 0 }) {
+  if (busy) return;
   busy = true;
   ui.show('loading');
   const top = rows.slice(0, 3);
-  const views = await Promise.all(top.map(({ entry }) => makeView(entry)));
-  for (const view of podium.views) { podium.scene.remove(view.root); view.pose.dispose(); }
+  // without somebody's kart there is still a podium, never a Loading that stays
+  const views = await Promise.all(top.map(({ entry }) => makeView(entry).catch((error) => { logCrash('podium', error); return null; })));
+  for (const view of podium.views) { if (!view) continue; podium.scene.remove(view.root); view.pose.dispose(); }
   podium.particles?.dispose();
   podium.particles = new Particles();
   podium.scene.add(podium.particles.mesh);
   podium.views = views;
   views.forEach((view, i) => {
+    if (!view) return;
     view.root.position.set(PODIUM.steps[i].x, PODIUM.steps[i].height, 0);
     view.root.rotation.y = 0; // facing the camera
     podium.scene.add(view.root);
@@ -665,11 +697,12 @@ async function showPodium(cup, rows, { level, better = false, online: friends = 
   podium.time = 0;
   podium.cheerAt = 0;
   podium.scene.background.set(cup.color).lerp(new THREE.Color('#dff0ea'), 0.35); podium.scene.fog.color.copy(podium.scene.background);
-  ui.fillPodium(cup, rows, { level, better, online: friends });
+  ui.fillPodium(cup, rows, { level, better, online: friends, bonus });
   sound.follow(null);
   busy = false;
   ui.show('podium');
   sound.play('finish');
+  free();
 }
 function drawPodium(dt) {
   const { scene, camera: eye, particles, views, trophies } = podium;
@@ -681,10 +714,11 @@ function drawPodium(dt) {
   });
   if (podium.time > podium.cheerAt) { // everybody bounces now and then, the winner most
     podium.cheerAt = podium.time + 1.2;
-    views.forEach((view, i) => { if (Math.random() < 1 - i * 0.3) { view.cheer(); view.hop(); } });
+    views.forEach((view, i) => { if (view && Math.random() < 1 - i * 0.3) { view.cheer(); view.hop(); } });
     particles.confetti(new THREE.Vector3((Math.random() - 0.5) * 6, 2, 0));
   }
   for (const view of views) {
+    if (!view) continue;
     const at = view.root.position.clone(), turn = view.root.quaternion.clone();
     view.update({ ...PARKED, previousPosition: at, position: at, previousQuaternion: turn, quaternion: turn }, 1, dt);
   }
@@ -874,7 +908,10 @@ function react() {
       ui.updateSpectator(race, game.subject, spectatorCandidates(race).length);
     }
   }
-  if(game.online && game.onlineSetup && game.onlineSetup.mode!=='single' && online?.isHost && !game.onlineResult && lobbyReady()){
+  // the host decides when a round is over, also when it is the host who walked away and everybody else is done
+  const hostGone = game.online && online?.isHost && !!you && you.finished === null && standsStill(race, you)
+    && race.racers.every((r) => r === you || !online.players.some((p) => p.id === r.owner) || r.finished !== null || standsStill(race, r));
+  if(game.online && game.onlineSetup && game.onlineSetup.mode!=='single' && online?.isHost && !game.onlineResult && (lobbyReady() || (hostGone && race.racers.some((r) => r.human && r.finished !== null)))){
     race.rank();
     online.publishRound(roundStandings(game.onlineSetup,race,online.players));
   }
@@ -929,7 +966,9 @@ async function showChoice() {
   if (studio.pending === key) return;
   studio.pending = key;
   const wanted = studio.wanted = Symbol('preview');
-  const view = await makeView({ driver, vehicle, paint: ui.screen() === 'online' ? vehicle.paint[0] : paint });
+  let view;
+  try { view = await makeView({ driver, vehicle, paint: ui.screen() === 'online' ? vehicle.paint[0] : paint }); }
+  catch (error) { if (studio.wanted === wanted) studio.pending = null; logCrash('preview', error); return; } // the next pick tries again
   if (studio.wanted !== wanted) { view.pose.dispose(); return; } // somebody already picked something else
   studio.view?.pose.dispose();
   studio.spot.clear();
@@ -1020,7 +1059,7 @@ function onlineRows() { // the table of a championship with friends, the same fo
 function onlineStandings() {
   const { onlineSetup: setup, onlineResult: result } = game ?? {};
   if (!result || setup?.mode !== 'gp') return;
-  if (result.final) { showPodium(setupCup(setup), onlineRows(), { level: 'With friends', online: true, better: !!game.cupBetter }); return; }
+  if (result.final) { showPodium(setupCup(setup), onlineRows(), { level: 'With friends', online: true, better: !!game.cupBetter, bonus: game.cupBonus ?? 0 }); return; }
   ui.showStandings({ cup: setupCup(setup), race: setup.index + 1, races: setup.rounds, rows: onlineRows(), next: setup.tracks?.[setup.index + 1] ?? null, wait: online?.isHost ? '' : setup.tracks?.length ? 'Waiting for the host to start the next race.' : 'The next map is up to everybody\'s votes.' }, { online: true, host: online?.isHost });
 }
 let championship = null; // the Grand Prix that goes on when the vote for its next map is over: { setup, result }
@@ -1112,6 +1151,7 @@ function endOnlineRace() {
 }
 async function onlineAct(what) {
   $('online-error').textContent = '';
+  let mine = null; // the lobby this press opened
   try {
     if (what === 'online' || what === 'lobby') {
       if (what === 'lobby') {
@@ -1121,7 +1161,7 @@ async function onlineAct(what) {
       ui.show('online');
       showLobby();
       showChoice();
-      if (what === 'lobby' && !online) startDemo();
+      if (what === 'lobby' && !online) startDemo().then(() => { ui.show('online'); showLobby(); });
     } else if (what === 'leave') {
       leaveOnline();
       if (game?.race.player) startDemo(); else ui.show('title');
@@ -1130,7 +1170,7 @@ async function onlineAct(what) {
       const code = $('online-code').value;
       if (what === 'join' && code.trim().length !== 4) throw new Error('Type the 4-letter code from your friend');
       $('online-error').textContent = 'Connecting...';
-      online = new Lobby(myself(), {
+      mine = online = new Lobby(myself(), {
         change: () => {
           // A host can open a new vote while a guest is still reading results.
           if (online?.vote && !online.isHost && online.racing && !online.going && game?.online && lobbyReady()) endOnlineRace();
@@ -1146,11 +1186,11 @@ async function onlineAct(what) {
         round: (result) => {
           if(!game?.online || result.roundId!==game.onlineSetup?.roundId || game.onlineResult) return;
           game.onlineResult=result;game.table=null;game.spectatorEnded=true;
-          if(ui.screen()==='spectate')showResults();
+          if(ui.screen()==='spectate' || (online?.isHost && game.race.player.finished===null))showResults();
           const you=game.race.player, setup=game.onlineSetup;
           if(you.finished!==null){const rank=result.rows.find(r=>r.slot===you.slot)?.place;if(rank)game.coinsEarned=ui.awardRaceCoins(game.race,'online',rank);}
-          if(setup.mode==='gp' && result.final && you.finished!==null){const place=cupOrder(result.rows,result.totals).findIndex(r=>r.slot===you.slot)+1;game.cupBonus=ui.awardOnlineCup(place, setup.rounds);
-            const cup = setupCup(setup), rows = onlineRows(), mine = rows.find((r) => r.you);
+          if(setup.mode==='gp' && result.final && you.finished!==null){const cup = setupCup(setup), rows = onlineRows(), mine = rows.find((r) => r.you); // the bonus is for the place on the podium, the same table
+            game.cupBonus=ui.awardOnlineCup(mine?.place, setup.rounds);
             if (mine) game.cupBetter = ui.submitChampionship({ cup, level: 'online', place: mine.place, points: mine.points, driver: mine.driver });}
           if (ui.screen() === 'standings') onlineStandings();
         },
@@ -1167,7 +1207,8 @@ async function onlineAct(what) {
           react(); paused = true; } },
         left: (reason) => { leaveOnline(); startDemo().then(() => { ui.show('online'); showLobby(); $('online-error').textContent = reason; }); },
       });
-      if (what === 'host') { online.track = ui.settings.track; online.shortcuts = ui.settings.shortcuts !== false; online.cup = ui.settings.onlineCup ?? 'vote'; online.cupTracks = cupTracks(online.cup); await online.host(); } else await online.join(code);
+      if (what === 'host') { online.track = ui.settings.track; online.shortcuts = ui.settings.shortcuts !== false; online.cup = ui.settings.onlineCup ?? 'vote'; online.cupTracks = cupTracks(online.cup); await mine.host(); } else await mine.join(code);
+      if (online !== mine) return; // pressed again, or left, before it was there
       $('online-error').textContent = '';
       showLobby();
     } else if (what === 'startonline' && online?.isHost) {
@@ -1183,6 +1224,7 @@ async function onlineAct(what) {
       if (!online.beginVote(compatibleTracks('gp', setup.played), { number: setup.index + 2, of: setup.rounds })) { championship = null; ui.show('online'); showLobby(); $('online-error').textContent = 'Everybody has to refresh the page first.'; }
     }
   } catch (error) {
+    if (mine && online !== mine) return; // an attempt that was already given up must not close the next one
     leaveOnline();
     showLobby();
     $('online-error').textContent = `Couldn't connect: ${error.message ?? error}`;
@@ -1280,7 +1322,7 @@ function act(what) {
   else if (what === 'next' && ui.screen() === 'driver' && !ui.takeDriver()) sound.play('ting', 0.6);
   else if (what === 'next') { if(ui.screen()==='vehicle'&&!ui.canRaceRide())return; if (at === steps().length - 1) startChosen(); else { const next = steps()[at + 1]; if (next === 'cup') ui.offerContinue(goingCup()); ui.show(next); if (next === 'driver' || next === 'vehicle') showChoice(); } }
   else if (what === 'back') ui.show(steps()[at - 1]);
-  else if (what === 'restart') { if (!game?.online) restart(); }
+  else if (what === 'restart') { if (game?.online) return; if (gp && game?.race.player?.finished > 0) { cupStandings(); return; } restart(); } // a finished cup race counts: no second go at it
   else if (what === 'nextrace' && gp) nextRace();
   else if (what === 'standings') { if (game?.online) onlineStandings(); else if (gp) cupStandings(); }
   else if (what === 'standingsback') ui.show('results');
@@ -1298,7 +1340,7 @@ function act(what) {
     resume = saved; startChosen();
   }
   else if (what === 'crashreport') copyReport(document.querySelector('[data-do=crashreport]'));
-  else if (what === 'quit') { saveUnfinished(null); selectedWorldGhost=null; $('world-ghost-note').hidden=true; gp = null; leaveOnline(); startDemo(); }
+  else if (what === 'quit') { countRace(); saveUnfinished(null); selectedWorldGhost=null; $('world-ghost-note').hidden=true; gp = null; leaveOnline(); startDemo(); }
   else if (['online', 'host', 'join', 'startonline', 'lobby', 'leave', 'onlinenext'].includes(what)) onlineAct(what);
   else if (what === 'viewleft' || what === 'viewright') { studio.goal += (what === 'viewleft' ? -1 : 1) * Math.PI/3; studio.hold = 6; }
   else if (what.startsWith('replay') && replayViewer) {
@@ -1353,6 +1395,7 @@ addEventListener('click', (e) => {
   browserClick = performance.now();
 }, true);
 const readInput = listen((action) => {
+  sound.wake(); // a controller never clicks or presses a key
   if (action === 'accept' && ui.screen() !== null) {
     if (performance.now() - browserClick < ONE_PRESS) return;
     padClick = performance.now();
@@ -1385,16 +1428,9 @@ const readInput = listen((action) => {
     if (action === 'reset' && race.time > 0 && race.player.finished === null) race.respawn(race.player);
   } else if (['up', 'down', 'left', 'right'].includes(action)) ui.moveFocus(action);
   else if (action === 'accept') document.activeElement?.click?.();
-  else if (action === 'back' || action === 'pause') {
-    if (menu === 'pause') setPaused(false);
-    else if (menu === 'settings') act('done');
-    else if (menu === 'garage') act('garageback');
-    else if (menu === 'custom') act('customback');
-    else if (menu === 'career' || menu === 'trialboard') act('careerback');
-    else if (steps().indexOf(menu) > 0) act('back');
-  }
+  else if (action === 'back' || action === 'pause') goBack();
 }, () => ui.screen() !== null, $('touch-controls'));
-// one step back, for the back gesture of a phone. False on the title screen: there it may leave the page
+// one step back, for Escape, B on a controller and the back gesture of a phone. False on the title screen: there it may leave the page
 function goBack() {
   const menu = ui.screen();
   if (menu === 'title') return false;
@@ -1407,6 +1443,7 @@ function goBack() {
   else if (menu === 'career' || menu === 'trialboard') act('careerback');
   else if (menu === 'online' && !online) act('leave');
   else if (menu === 'replay') leaveReplay();
+  else if (menu === 'spectate') showResults();
   else if (steps().indexOf(menu) > 0) act('back');
   return true;
 }
