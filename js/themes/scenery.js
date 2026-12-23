@@ -3,7 +3,7 @@ import { Builder, COLORED } from '../builder.js?v=20261222-fast';
 import { boxAt, palm, prism } from './desert.js?v=20261222-fast';
 import { rockStack } from './landscape.js?v=20261222-fast';
 import * as S from '../shapes.js?v=20261222-fast';
-import { ANIMALS, Herd, bumpInto } from './animals.js?v=20261222-fast';
+import { ANIMALS, herdOn, bumpInto } from './animals.js?v=20261222-fast';
 
 // Extra scenery any track can ask for in its plan, so it looks finished:
 //   cliffs: { gap, out, height }      rock walls both sides of the road (a canyon)
@@ -136,7 +136,7 @@ export function buildScenery(track) {
     for (const kind of ['cow', 'sheep']) {
       const list = animals.filter((a) => a.kind === kind);
       if (!list.length) continue;
-      const herd = new Herd(track, kind, list.length), size = ANIMALS[kind];
+      const { herd, first } = herdOn(track, kind, list.length), size = ANIMALS[kind];
       for (const a of list) { // the slope it stands on
         const sin = Math.sin(a.turn), cos = Math.cos(a.turn), front = ground(a.x + sin * 0.6, a.z + cos * 0.6), back = ground(a.x - sin * 0.6, a.z - cos * 0.6);
         a.pitch = THREE.MathUtils.clamp(-Math.atan2(front - back, 1.2), -0.3, 0.3); a.at = v(a.x, (front + back) / 2, a.z);
@@ -144,7 +144,7 @@ export function buildScenery(track) {
       const place = (time) => {
         list.forEach((a, i) => { // eats for a while, then looks up and about
           const mood = Math.sin(time * 0.21 + a.phase) + 0.35 * Math.sin(time * 0.53 + a.phase * 2), eat = THREE.MathUtils.smoothstep(mood, -0.35, 0.15);
-          herd.pose(i, a.at, a.turn, { going: 0, graze: eat, look: Math.sin(time * 0.37 + a.phase) * 0.6, pitch: a.pitch, time: time + a.phase });
+          herd.pose(first + i, a.at, a.turn, { going: 0, graze: eat, look: Math.sin(time * 0.37 + a.phase) * 0.6, pitch: a.pitch, time: time + a.phase });
         });
         herd.done();
       };

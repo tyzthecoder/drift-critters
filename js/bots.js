@@ -6,16 +6,16 @@ const { clamp } = MathUtils, spot = new Vector3();
 
 // How bots drive. They press the same pedals as the player, on the same car.
 export const BOTS = {
-  lookAhead: 5.6,          // aims this many metres ahead, plus lookSpeed * speed
-  lookSpeed: 0.34,
-  steerGain: 2.6,        // how hard they turn towards that point
+  lookAhead: 7.5,          // aims this many metres ahead, plus lookSpeed * speed
+  lookSpeed: 0.39,
+  steerGain: 3.5,        // how hard they turn towards that point
   cornerCut: 0.55,       // how far they move to the inside of a corner, 1 = onto the curb
-  driftFrom: 1 / 65,     // corners tighter than this radius get drifted
+  driftFrom: 1 / 44,     // corners tighter than this radius get drifted
   cornering: 1.8,       // metres a second they take a corner at for each metre of its radius
-  brakeMargin: 0.92,     // lower = brakes earlier for tight corners
+  brakeMargin: 1.05,     // lower = brakes earlier for tight corners
   overtake: 15,          // metres behind somebody slower where they start to move out
-  stayOnLine: 0.5,       // how much they dislike leaving their line
-  passRoom: 2.7,         // metres sideways they aim to pass at
+  stayOnLine: 0.7,       // how much they dislike leaving their line
+  passRoom: 2.85,         // metres sideways they aim to pass at
   catchUpDistance: 120,  // metres of gap for the full effect
   openCare: 0.5,         // on roads with no barriers: brake for corners this much earlier, and keep to the middle
   openDare: 14.5,          // plus this much for somebody who knows the racing line well
@@ -32,10 +32,11 @@ export const BOTS = {
   besideLong: 3,         // ...when it is no further ahead or behind than this
   dodgeRoom: 1.6,        // metres they leave between their kart and them
   boostLift: 9,          // m/s too fast for a corner coming up before a bot gives up its boost to brake: a boost ignores the brakes
-  letGo: 0.35,            // lets go of a drift when the nose points this far (radians) past where it wants to go
-  slideAim: 0.2,         // in a drift: how far it lets the back hang out before steering against it
-  slideDare: 1.15,        // a drift takes a corner this much faster
-  boostWits: 7,          // clever ones notice this much sooner
+  rest: 0.5,             // seconds between two drifts
+  worthIt: 0.3,          // radians the road has to turn in the next second and a half before a clever one bothers to drift
+  slideAim: 0.28,         // in a drift: how far it lets the back hang out before steering against it
+  slideDare: 1.4,        // a drift takes a corner this much faster
+  boostWits: 0,          // clever ones notice this much sooner
 };
 
 export class Bot {
@@ -85,6 +86,14 @@ export class Bot {
     const first = Math.max(0, Math.floor((at - 20) / ribbon.step)), last = Math.min(ribbon.segments - 1, Math.ceil((at + 20) / ribbon.step));
     for (let i = first; i <= last; i++) if (ribbon.inside(i, x, z) && Math.abs(ribbon.hit.d) < ribbon.half + BOTS.missedBy) return true;
     return false;
+  }
+
+  // is there enough corner ahead to earn a boost by drifting through it?
+  turnsEnough(s, side) {
+    const far = Math.max(24, this.car.speed * 1.5);
+    let turned = 0;
+    for (let k = 2; k < far; k += 4) turned += Math.max(-0.02, this.curve(s + k) * side) * 4;
+    return turned > BOTS.worthIt * (this.level.wits ?? 0.5);
   }
 
   curve(s) {
@@ -200,7 +209,7 @@ export class Bot {
     for (let k = 0; k < 5; k++) sharp += this.curve(s + 4 + k * 5) / 5;
     const side = Math.sign(sharp);
     if (!this.driftSide && !open && this.time > this.restUntil && car.grounded && car.speed > T.driftMinSpeed + 5 && Math.abs(sharp) > B.driftFrom
-        && car.rough < 0.5) {
+        && car.rough < 0.5 && this.turnsEnough(s, side)) {
       if (this.random() < level.drift) {
         this.driftSide = side;
         this.driftStart = this.time;
@@ -214,14 +223,10 @@ export class Bot {
       const lost = this.time - this.driftStart > 0.35 && !car.drifting;
       // clever drivers hold on for the next colour when it is nearly there, and let go of a full one to start the next
       const wits = level.wits ?? 0.5, next = T.boostCharge[car.tier] ?? Infinity, nearly = wits > 0.6 && car.drifting && next - car.charge < 0.22 && off > -0.15;
-      // turning in more than the road does, with the wheel already hard over the other way: let go before the inside wall
-      const p = ribbon.sample(this.road(s).at), tight = here.ribbon === ribbon && this.time - this.driftStart > 0.4 && input.steer * this.driftSide < -0.6
-        && ((car.position.x - p.x) * p.lx + (car.position.z - p.z) * p.lz - lineAt(line, this.road(s).at)) * this.driftSide > 1;
       const full = wits > 0.8 && car.tier === 3 && car.charge > T.boostCharge[2] + 0.1;
-      const past = wrapAngle(wanted - car.heading) * this.driftSide < -B.letGo && this.time - this.driftStart > 0.3 && (off < 0 || !nearly);
-      if (lost || full || tight || past || (bendSoon < 1 / 110 && !nearly) || off < -0.3 || car.rough > 0.5) {
+      if (lost || full || (bendSoon < 1 / 110 && !nearly) || off < -0.3 || car.rough > 0.5) {
         this.driftSide = 0;
-        this.restUntil = this.time + (full ? 0.12 : 0.5);
+        this.restUntil = this.time + (full ? 0.12 : B.rest);
       }
     }
 

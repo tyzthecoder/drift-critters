@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Builder, COLORED } from '../builder.js?v=20261222-fast';
 import * as S from '../shapes.js?v=20261222-fast';
-import { ANIMALS, Herd, Crabs, crabSize, bumpInto } from './animals.js?v=20261222-fast';
+import { ANIMALS, herdOn, Crabs, crabSize, bumpInto } from './animals.js?v=20261222-fast';
 
 // Moving things and toys that any track can ask for, whatever its theme:
 //   crossers:  [{ kind, at: [right, up] | point, count, speed, gap }]  animals going back and forth across the road
@@ -161,7 +161,7 @@ export function boulder(b) {
 // everybody in an online race sees the same, and they keep one steady speed on the road so you can tell where they will be
 const smooth = (x) => { const t = THREE.MathUtils.clamp(x, 0, 1); return t * t * (3 - 2 * t); };
 function walkAcross(track, kind, list) {
-  const { main } = track, herd = kind.walks === 'crab' ? new Crabs(track, list.length) : new Herd(track, kind.walks, list.length), rest = kind.rest, start = 0.7; // seconds to get going and to stop
+  const { main } = track, { herd, first } = kind.walks === 'crab' ? { herd: new Crabs(track, list.length), first: 0 } : herdOn(track, kind.walks, list.length), rest = kind.rest, start = 0.7; // seconds to get going and to stop
   const place = (time) => {
     list.forEach((c, i) => {
       const here = main.sample(c.s), reach = main.half + 4.5, wide = reach * 2, walk = wide / c.speed + start, half = walk + rest;
@@ -174,7 +174,7 @@ function walkAcross(track, kind, list) {
       const side = there ? 1 : -1, home = here.heading + side * Math.PI / 2, about = kind.sideways ? 0 : smooth((idle - (rest - 2.6)) / 2.4); // turns round on the spot just before it goes back
       c.turn = kind.sideways ? here.heading + Math.PI : home + about * Math.PI;
       const eat = idle > 0 ? smooth((idle - 0.6) / 1.2) * (1 - smooth((idle - (rest - 4)) / 1.2)) : 0;
-      herd.pose(i, c.at, c.turn, { walked: kind.sideways ? d : (round * wide + far), going, graze: eat, time, look: Math.sin(time * 0.5 + c.phase) * 0.3, shuffle: about > 0 && about < 1 ? about * 2 : 0 });
+      herd.pose(first + i, c.at, c.turn, { walked: kind.sideways ? d : (round * wide + far), going, graze: eat, time, look: Math.sin(time * 0.5 + c.phase) * 0.3, shuffle: about > 0 && about < 1 ? about * 2 : 0 });
     });
     herd.done();
   };

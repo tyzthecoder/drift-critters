@@ -483,7 +483,7 @@ const TOMB_RUSH = {
 const MEADOW_LOOK = { ...LAKESIDE.look };
 
 const WINDMILL_MEADOWS = {
-  id: 'windmill', name: 'Windmill Meadows', blurb: 'Windmills, hay and cows that won\'t move', seed: 61, cup: 'grass',
+  id: 'windmill', name: 'Windmill Meadows', blurb: 'Windmills, hay and wandering cows', seed: 61, cup: 'grass',
   scenery: { herd: 16, tulips: [[-72, -22, 40, 22], [10, 10, 40, 22], [-10, -84, 30, 14]], balloons: 5 },
   width: 17,
   hills: 1.4,

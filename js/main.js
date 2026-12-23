@@ -459,7 +459,7 @@ const replayRates=[.25,.5,1,2,4], replayCameras=['Chase','Cinematic','Free'];
 function replayData(data,trackId) {
   const driver=DRIVERS.find(d=>d.id===data.driver),vehicle=VEHICLES.find(v=>v.id===data.vehicle);
   const time=data.time_ms/1000;
-  if(data.track!==trackId || !['handling-2','handling-3'].includes(data.version) || !driver || !vehicle || typeof data.nickname!=='string' ||
+  if(data.track!==trackId || !['handling-2','handling-3','handling-4'].includes(data.version) || !driver || !vehicle || typeof data.nickname!=='string' ||
       !/^[A-Za-z][A-Za-z0-9 _-]{2,15}$/.test(data.nickname) || !TRACKS.some(t=>t.id===trackId)) throw Error('Invalid replay metadata');
   return {track:trackId,driver:data.driver,vehicle:data.vehicle,nickname:data.nickname,time,rate:REPLAY_RATE,
     frames:decodeReplay(data.replay,time,data.rescues)};

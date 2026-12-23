@@ -9,9 +9,9 @@ const PREFIX = 'drift-critters-';
 const tracks = TRACKS.map(t => t.id), cups = CUPS.map(c => c.id);
 const drivers = DRIVERS.map(d => d.id), rides = VEHICLES.map(v => v.id);
 const levels = DIFFICULTIES.map(d => d.id);
-const timing = ['best-laps','best-races','best-sprints','best-trials','best-trials-v2','best-trials-v3'];
-const keys = [...timing, 'best-drifts', 'trophies', 'career-v1', 'garage-v1', 'trial-board-v2', 'trial-board-v3', 'settings'];
-const isBoard = k => k === 'trial-board-v2' || k === 'trial-board-v3'; // v2 = from before the faster driving
+const timing = ['best-laps','best-races','best-sprints','best-trials','best-trials-v2','best-trials-v3','best-trials-v4'];
+const keys = [...timing, 'best-drifts', 'trophies', 'career-v1', 'garage-v1', 'trial-board-v2', 'trial-board-v3', 'trial-board-v4', 'settings'];
+const isBoard = k => k.startsWith('trial-board-'); // v2 = before the faster driving, v3 = when you could still cut across the grass
 const object = v => v && typeof v === 'object' && !Array.isArray(v);
 const num = (v, lo, hi) => Number.isFinite(v) && v >= lo && v <= hi;
 const parse = (storage, key) => JSON.parse(storage.getItem(PREFIX + key) ?? '{}');

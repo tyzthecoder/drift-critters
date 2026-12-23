@@ -42,9 +42,9 @@ export const BOT_VEHICLES = VEHICLES.filter(v => !v.elite);
 // worth it, holds a drift for the next colour. mistakes: seconds between them. behind / ahead: the most help when the player is far
 // away, as a share of their speed.
 export const DIFFICULTIES = [
-  { id: 'easy', name: 'Easy', pace: 0.86, drift: 0.35, shortcut: 0.08, tricks: 0.15, wobble: 1.6, line: 0.25, nerve: 0.9, wits: 0.1, mistakes: 16, behind: 0.02, ahead: 0.1 },
-  { id: 'normal', name: 'Normal', pace: 0.96, drift: 0.85, shortcut: 0.4, tricks: 0.6, wobble: 0.9, line: 0.62, nerve: 1, wits: 0.6, mistakes: 45, behind: 0.03, ahead: 0.05 },
-  { id: 'hard', name: 'Hard', pace: 1, drift: 1, shortcut: 0.75, tricks: 0.95, wobble: 0.4, line: 0.84, nerve: 1.045, wits: 1, behind: 0.04, ahead: 0 },
+  { id: 'easy', name: 'Easy', pace: 0.86, drift: 0.35, shortcut: 0.08, tricks: 0.15, wobble: 1.6, line: 0.1, nerve: 0.92, wits: 0.1, mistakes: 16, behind: 0.02, ahead: 0.1 },
+  { id: 'normal', name: 'Normal', pace: 0.965, drift: 0.85, shortcut: 0.45, tricks: 0.6, wobble: 0.9, line: 0.25, nerve: 1.02, wits: 0.6, mistakes: 45, behind: 0.03, ahead: 0.05 },
+  { id: 'hard', name: 'Hard', pace: 1, drift: 1, shortcut: 0.9, tricks: 0.95, wobble: 0.5, line: 0.3, nerve: 1.12, wits: 1, behind: 0.04, ahead: 0 },
 ];
 
 export const STAT_NAMES = { topSpeed: 'Speed', acceleration: 'Acceleration', grip: 'Handling', drift: 'Drift', weight: 'Weight' };

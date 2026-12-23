@@ -209,7 +209,7 @@ test('all four City Cup tracks gain barriers without blocking the road, shortcut
   assert.equal(city.length,4);
   for(const plan of city){
     const old=new Track({...plan,cityBarriers:false}), updated=new Track(plan);
-    const count=t=>t.barriers[0].geometry.attributes.position.count;
+    const count=t=>t.barrierSpots.length;
     assert.ok(count(updated)>count(old),plan.id+' has more barriers');
     for(const ribbon of [updated.main,...updated.cuts]){
       for(let s=0;s<ribbon.length;s+=1){

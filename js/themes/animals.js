@@ -10,11 +10,11 @@ const v = (x, y, z) => new THREE.Vector3(x, y, z), { clamp, lerp } = THREE.MathU
 const TAU = Math.PI * 2;
 
 // a body through rings [z, height of the middle, half width, half height, flat top 0..1], painted by where a face is
-function barrel(b, rough, paint, sides = 18) {
-  const rings = rough.flatMap((r, i) => { // two more rings between every two, on a smooth curve, so the patches get round edges
+function barrel(b, rough, paint, sides = 14) {
+  const rings = rough.flatMap((r, i) => { // one more ring between every two, on a smooth curve, so the patches get round edges
     if (i + 1 === rough.length) return [r];
     const n = rough[i + 1], before = rough[i - 1] ?? r, after = rough[i + 2] ?? n;
-    return [0, 1 / 3, 2 / 3].map((t) => Array.from({ length: 5 }, (_, k) => { const [a, c, d, e] = [before[k] ?? 0, r[k] ?? 0, n[k] ?? 0, after[k] ?? 0]; return k ? 0.5 * (2 * c + (d - a) * t + (2 * a - 5 * c + 4 * d - e) * t * t + (3 * c - a - 3 * d + e) * t ** 3) : lerp(c, d, t); }));
+    return [0, 1 / 2].map((t) => Array.from({ length: 5 }, (_, k) => { const [a, c, d, e] = [before[k] ?? 0, r[k] ?? 0, n[k] ?? 0, after[k] ?? 0]; return k ? 0.5 * (2 * c + (d - a) * t + (2 * a - 5 * c + 4 * d - e) * t * t + (3 * c - a - 3 * d + e) * t ** 3) : lerp(c, d, t); }));
   });
   const list = rings.map(([z, y, w, h, flat = 0]) => Array.from({ length: sides }, (_, j) => {
     const a = (j + 0.5) / sides * TAU, up = Math.cos(a);
@@ -33,7 +33,7 @@ function barrel(b, rough, paint, sides = 18) {
   }
 }
 // a ball painted the same way
-function lump(b, x, y, z, [w, h, l], paint, sides = 10, rings = 5) {
+function lump(b, x, y, z, [w, h, l], paint, sides = 8, rings = 4) {
   const spot = (i, j) => { const t = Math.PI * i / rings, a = j / sides * TAU; return v(x + Math.sin(t) * Math.sin(a) * w, y + Math.cos(t) * h, z + Math.sin(t) * Math.cos(a) * l); };
   const middle = v(x, y, z);
   for (let i = 0; i < rings; i++) for (let j = 0; j < sides; j++) {
@@ -142,16 +142,24 @@ const PARTS = [['body', 1], ['head', 1], ['ears', 2], ['tailShape', 1], ['thigh'
 const LEGS = [[1, 1, 0.25], [-1, 1, 0.75], [1, -1, 0], [-1, -1, 0.5]]; // side, front or back, when
 const base = new THREE.Matrix4(), part = new THREE.Matrix4(), move = new THREE.Matrix4(), turn = new THREE.Quaternion(), at = new THREE.Vector3(), size = new THREE.Vector3(1, 1, 1), angles = new THREE.Euler(0, 0, 0, 'YXZ');
 
+// all the cows of a track together are one herd, whether they cross the road or graze: `first` is where the new ones begin
+export function herdOn(track, kind, count) {
+  const herd = (track.herds ??= {})[kind] ??= new Herd(track, kind, 48), first = herd.used;
+  herd.used = Math.min(48, first + count);
+  for (const [name, each] of PARTS) herd.meshes[name].count = herd.used * each;
+  return { herd, first };
+}
+
 export class Herd {
   constructor(track, kind, count) {
     this.kind = ANIMALS[kind];
-    this.count = count;
+    this.used = 0;
     this.meshes = {};
     for (const [name, each] of PARTS) {
       const b = new Builder();
       this.kind[name](b);
       const mesh = new THREE.InstancedMesh(b.mesh(COLORED).geometry, COLORED, count * each);
-      mesh.castShadow = true;
+      mesh.castShadow = name !== 'ears' && name !== 'tailShape'; // too small to miss
       mesh.frustumCulled = false;
       mesh.userData.moves = true;
       track.group.add(mesh);
@@ -269,19 +277,19 @@ export class Crabs {
 const PIGEON = { grey: '#9aa3b5', pale: '#c3cad6', dark: '#59607a', green: '#5f9a86', purple: '#8a76a8', beak: '#efc06a', feet: '#dd7f6a' };
 const PIGEON_PARTS = {
   body(b) {
-    S.ball(b, v(0, 0.23, 0), [0.115, 0.115, 0.19], (i) => (i > 3 ? PIGEON.pale : PIGEON.grey), { sides: 10, rings: 6 });
+    S.ball(b, v(0, 0.23, 0), [0.115, 0.115, 0.19], (i) => (i > 2 ? PIGEON.pale : PIGEON.grey), { sides: 8, rings: 4 });
     S.loft(b, [[-0.13, 0.25, 0.06, 0.035], [-0.24, 0.235, 0.075, 0.016], [-0.35, 0.22, 0.085, 0.008]].map(([z, y, w, h]) => [v(-w, y, z), v(0, y + h, z), v(w, y, z), v(0, y - h, z)]), (i) => (i ? PIGEON.dark : PIGEON.grey));
     for (const s of [-1, 1]) {
       S.tube(b, [[s * 0.045, 0.14, 0.02, 0.014], [s * 0.045, 0.015, 0.03, 0.011]], PIGEON.feet, 5);
-      for (const x of [-0.025, 0, 0.025]) S.tube(b, [[s * 0.045, 0.012, 0.02, 0.01], [s * 0.045 + x, 0.008, 0.085, 0.006]], PIGEON.feet, 4);
+      for (const x of [-0.025, 0, 0.025]) S.tube(b, [[s * 0.045, 0.012, 0.02, 0.01], [s * 0.045 + x, 0.008, 0.085, 0.006]], PIGEON.feet, 3);
     }
   },
   head(b) { // from the bottom of the neck
-    S.tube(b, [[0, -0.03, -0.03, 0.085], [0, 0.05, 0.02, 0.066], [0, 0.12, 0.04, 0.054]], (i) => (i ? PIGEON.green : PIGEON.purple), 8);
-    S.ball(b, v(0, 0.155, 0.05), [0.056, 0.056, 0.064], PIGEON.dark, { sides: 8, rings: 5 });
+    S.tube(b, [[0, -0.03, -0.03, 0.085], [0, 0.05, 0.02, 0.066], [0, 0.12, 0.04, 0.054]], (i) => (i ? PIGEON.green : PIGEON.purple), 7);
+    S.ball(b, v(0, 0.155, 0.05), [0.056, 0.056, 0.064], PIGEON.dark, { sides: 7, rings: 3 });
     S.tube(b, [[0, 0.148, 0.1, 0.02], [0, 0.135, 0.165, 0.005]], PIGEON.beak, 5);
     S.ball(b, v(0, 0.165, 0.108), [0.018, 0.012, 0.014], '#fbf6ec', { sides: 5, rings: 3 });
-    for (const s of [-1, 1]) { S.ball(b, v(s * 0.047, 0.17, 0.07), 0.017, '#f08a4b', { sides: 6, rings: 3 }); S.ball(b, v(s * 0.056, 0.17, 0.073), 0.011, '#201a26', { sides: 5, rings: 3 }); }
+    for (const s of [-1, 1]) { S.ball(b, v(s * 0.047, 0.17, 0.07), 0.017, '#f08a4b', { sides: 5, rings: 2 }); S.ball(b, v(s * 0.056, 0.17, 0.073), 0.011, '#201a26', { sides: 4, rings: 2 }); }
   },
   wing(b) { // the right one, stretched out sideways; folding turns it down along the body
     S.loft(b, [[0, 0.1, -0.12, 0.022], [0.14, 0.09, -0.15, 0.018], [0.27, 0.05, -0.17, 0.012], [0.36, -0.03, -0.16, 0.005]].map(([x, front, back, h]) => [v(x, 0, front), v(x, h, (front + back) / 2), v(x, 0, back), v(x, -h, (front + back) / 2)]), (i, j) => (i === 2 || j === 1 ? PIGEON.dark : i === 1 ? PIGEON.pale : PIGEON.grey));

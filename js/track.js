@@ -1003,9 +1003,13 @@ export class Track extends World {
         build.box(corners.map((p) => p.clone().setY(p.y - (deck ? 0.3 : 1.2))), corners.map((p) => p.clone().setY(p.y + height)), color);
         if (!bridge) { // a lighter ledge along the top and a foot along the bottom, so it looks like a cast barrier and not like a plank
           const lip = thick.clone().multiplyScalar(0.18), pale = capTint.set(color).lerp(WHITE, 0.4).clone(), deep = capTint.set(color).multiplyScalar(0.72).clone();
-          const around = (grow, y0, y1, tone) => { const m = lip.clone().multiplyScalar(grow), c = [a.clone().sub(m), b.clone().sub(m), b.clone().add(thick).add(m), a.clone().add(thick).add(m)]; build.box(c.map((p) => p.clone().setY(p.y + y0)), c.map((p) => p.clone().setY(p.y + y1)), tone); };
-          around(1, height, height + 0.1, pale);
-          if (!deck) around(1.6, -0.5, 0.24, deep);
+          const outer = [a.clone().add(thick), b.clone().add(thick)], up = (p, y, side) => p.clone().addScaledVector(lip, side).setY(p.y + y);
+          for (const [[p, q], way] of [[[a, b], -1], [outer, 1]]) {
+            const face = thick.clone().multiplyScalar(way);
+            build.quad(up(p, height, way), up(q, height, way), up(q, height + 0.1, way), up(p, height + 0.1, way), pale, face);
+            if (!deck) build.quad(up(p, 0.34, 0), up(q, 0.34, 0), up(q, -0.4, way * 2), up(p, -0.4, way * 2), deep, face); // only the faces you can see
+          }
+          build.quad(up(a, height + 0.1, -1), up(b, height + 0.1, -1), up(outer[1], height + 0.1, 1), up(outer[0], height + 0.1, 1), pale);
         }
         // the wall the cars feel is taller than the rail you see, so a kart bouncing off a bump can't hop over it
         this.addWall(a.x, a.z, b.x, b.z, a.y + height + RAIL_REACH, b.y + height + RAIL_REACH, Math.min(a.y, b.y) - 1.5);
@@ -1015,7 +1019,7 @@ export class Track extends World {
         for (const [next, end, on] of [[i - 1, a, -1], [i + 1, b, 1]]) {
           if (drawn.has((next + main.segments) % main.segments)) continue;
           const along = b.clone().sub(a).setY(0).normalize().multiplyScalar(on * 0.45), p = end.clone().addScaledVector(thick, 0.5).add(along), y = Math.max(this.groundHeight(p.x, p.z), end.y - 0.2) - 0.03;
-          for (let k = 0; k < 3; k++) S.lathe(build, [[0.2, k * 0.3 + 0.34], [0.46, k * 0.3 + 0.3], [0.54, k * 0.3 + 0.22], [0.54, k * 0.3 + 0.08], [0.46, k * 0.3], [0.2, k * 0.3 - 0.04]], k === 1 ? '#e8e2d6' : '#35323c', { sides: 10, at: new THREE.Vector3(p.x, y, p.z) });
+          for (let k = 0; k < 3; k++) S.lathe(build, [[0.44, k * 0.3 + 0.3], [0.54, k * 0.3 + 0.21], [0.54, k * 0.3 + 0.09], [0.44, k * 0.3]], k === 1 ? '#e8e2d6' : '#35323c', { sides: 9, at: new THREE.Vector3(p.x, y, p.z) });
           this.addPost(p.x, p.z, 0.4, y + 2.4, y - 1);
         }
       }

@@ -3,9 +3,9 @@ import { TUNING } from './car.js?v=20261222-fast';
 // The line a good driver takes round a road, and how fast each piece of it can be driven. Worked out once per road, from its
 // shape alone: start in the middle and keep straightening until it can't get any straighter inside the edges.
 export const LINE = {
-  edge: 2.7,     // metres it stays away from the edge of the road
+  edge: 2.65,     // metres it stays away from the edge of the road
   brakes: 24,    // metres a second squared a good driver counts on when braking
-  gentle: 0.62,  // 1 = the gentlest bends, 0 = the shortest way
+  gentle: 0.46,  // 1 = the gentlest bends, 0 = the shortest way
   grip: 0.9,     // share of what the wheel can do that a corner is planned with
 };
 const lines = new WeakMap();

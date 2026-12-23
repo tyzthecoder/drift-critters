@@ -205,15 +205,15 @@ export function submitRace(track, seconds) {
   return true;
 }
 // Solo time trials are a separate record from races with boosts from other racers.
-// v3: since the faster driving of December 2026. Older times are kept and shown, but never ranked against new ones.
-const legacyTrials = { ...read('best-trials', {}), ...read('best-trials-v2', {}) };
-const trials = read('best-trials-v3', {});
+// v4: since grass slows you down (23 December 2026). Older times are kept and shown, but never ranked against new ones.
+const legacyTrials = { ...read('best-trials', {}), ...read('best-trials-v2', {}), ...read('best-trials-v3', {}) };
+const trials = read('best-trials-v4', {});
 let trialBoard = loadTrialBoard();
 export const bestTrial = (track) => {
   const time = Math.min(trials[track] ?? Infinity, trialBoard[track]?.[0]?.time ?? Infinity);
   return Number.isFinite(time) ? time : undefined;
 };
-const legacyTrial = track => legacyTrials[track] ?? read(`ghost-v2-${track}`, {})?.time ?? read(`ghost-${track}`, {})?.time;
+const legacyTrial = track => legacyTrials[track] ?? read(`ghost-v3-${track}`, {})?.time ?? read(`ghost-v2-${track}`, {})?.time ?? read(`ghost-${track}`, {})?.time;
 export function submitTrialRun(track, run) {
   const result = rankTrial(trialBoard, track, run);
   trialBoard = result.board; saveTrialBoard(trialBoard);
@@ -222,7 +222,7 @@ export function submitTrialRun(track, run) {
 export function submitTrial(track, seconds) {
   if (bestTrial(track) <= seconds) return false;
   trials[track] = seconds;
-  write('best-trials-v3', trials);
+  write('best-trials-v4', trials);
   return true;
 }
 const driftRecords = read('best-drifts', {});
@@ -234,8 +234,8 @@ export function submitDrift(track, points) {
   return true;
 }
 // the time trial ghost: one recorded drive per track, saved only when it beats the last one
-export const loadGhost = (track) => read(`ghost-v3-${track}`, {}); // an older one drives a slower kart over ramps that have moved
-export const saveGhost = (track, ghost) => write(`ghost-v3-${track}`, ghost);
+export const loadGhost = (track) => read(`ghost-v4-${track}`, {}); // an older one could still cut across the grass
+export const saveGhost = (track, ghost) => write(`ghost-v4-${track}`, ghost);
 
 let replayAction = null;
 export const onReplayAction = action => { replayAction=action; };
