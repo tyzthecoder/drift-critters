@@ -627,6 +627,7 @@ export class Lobby {
   // which karts are driven elsewhere: everybody else's, and on guests also the bots
   attach(race) {
     this.race = race;
+    race.sharedOrder = true;
     this.told = []; this.myIndex = undefined;
     race.racers.forEach((racer, i) => {
       const owner = this.players.find((p) => p.id === racer.owner);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Builder, COLORED } from '../builder.js?v=20261225-moonlight';
 import * as S from '../shapes.js?v=20261225-moonlight';
-import { ANIMALS, herdOn, Crabs, crabSize, bumpInto } from './animals.js?v=20261225-moonlight';
+import { ANIMALS, herdOn, Crabs, crabSize, bumpInto, hitBox } from './animals.js?v=20261225-moonlight';
 
 // Moving things and toys that any track can ask for, whatever its theme:
 //   crossers:  [{ kind, at: [right, up] | point, count, speed, gap }]  animals going back and forth across the road
@@ -300,9 +300,7 @@ export function buildGimmicks(track) {
       for (const c of buses) {
         const dx = car.position.x - c.at.x, dz = car.position.z - c.at.z;
         if (dx * dx + dz * dz > 30 || Math.abs(car.position.y - c.at.y) > 2.6) continue;
-        const sin = Math.sin(c.turn), cos = Math.cos(c.turn), along = dx * sin + dz * cos, aside = dx * cos - dz * sin;
-        const a = along - THREE.MathUtils.clamp(along, -long, long), b = aside - THREE.MathUtils.clamp(aside, -wide, wide);
-        if (a * a + b * b < reach * reach) car.hitHazard(a * sin + b * cos, a * cos - b * sin, reach, GIMMICKS.busKnock);
+        hitBox(car, dx, dz, c.turn, wide, long, reach, GIMMICKS.busKnock, false, Math.sin(c.turn) * speed, Math.cos(c.turn) * speed);
       }
     });
   }

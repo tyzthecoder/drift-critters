@@ -83,6 +83,10 @@ test('a championship can be left between two races and carried on, but not tampe
   assert.deepEqual(standings(back.table), standings(table));
   for (const change of [(v) => { v.index = 9; }, (v) => { v.places[0][1] = [1, 1, 1]; v.places[1][1] = [1]; }, (v) => { v.entries[0].stats.topSpeed = 50; }, (v) => { v.tracks = ['city']; }]) { const v = JSON.parse(text); change(v); assert.equal(unpackCup(JSON.stringify(v), kit), null); }
   assert.equal(unpackCup('{', kit), null);
+  // stats just inside the limits: what the driver and the ride really have counts, with your own upgrades
+  const cheat = JSON.parse(text); for (const e of cheat.entries) e.stats.topSpeed = 3.9;
+  const fair = unpackCup(JSON.stringify(cheat), { ...kit, tuned: (ride) => ({ ...ride, stats: { ...ride.stats, topSpeed: ride.stats.topSpeed * 1.02 } }) });
+  fair.entries.forEach((e, i) => assert.ok(Math.abs(e.stats.topSpeed - entries[i].stats.topSpeed * (e.player ? 1.02 : 1)) < 1e-9));
 });
 
 test('friends can race a whole cup, map by map, with the same table for everybody', () => {

@@ -97,7 +97,7 @@ export class Race {
         this.follow(racer, dt);
         if (scoring) {
           this.driftScore.step(racer.car, racer.progress, dt, racer.lostFor === 0 && !racer.fallFor);
-          if (racer.laps.length > laps) this.driftScore.finishLap();
+          if (racer.laps.length > laps) this.driftScore.finishLap(racer.finished !== null);
         }
       }
       this.slipstream(dt);
@@ -315,7 +315,7 @@ export class Race {
   rank() {
     this.order ??= [...this.racers];
     // over the line in the very same 1/60 s: with friends everybody has to see the same order, and only the place on the grid is the same everywhere
-    const shared = this.racers.some((r) => r.remote);
+    const shared = this.sharedOrder; // set in online.js, also for when everybody else has left
     this.order.sort((a, b) => (a.finished === b.finished ? 0 : (a.finished ?? Infinity) - (b.finished ?? Infinity))
       || (shared && a.finished !== null ? this.racers.indexOf(a) - this.racers.indexOf(b) : b.progress - a.progress));
     for (let i = 0; i < this.order.length; i++) this.order[i].place = i + 1;

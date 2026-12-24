@@ -76,11 +76,12 @@ export const driftReward = points => Number.isFinite(points)&&points>0 ? Math.fl
 const rewardedRaces = new WeakSet();
 export function claimRaceReward(race, mode, place = race?.player?.place) {
   const player = race?.player;
-  if (!['single','gp','online','drift'].includes(mode) || !player ||
+  if (!['single','gp','online','drift','sprint'].includes(mode) || !player ||
       !Number.isFinite(player.finished) || player.finished <= 0 ||
       player.laps?.length !== race.lapLimit || rewardedRaces.has(race)) return 0;
   if (mode === 'drift' && !race.driftScore) return 0;
-  const amount = race.driftScore ? driftReward(race.driftScore.score) : raceReward(place); // online drift battles too
+  const amount = race.driftScore ? driftReward(race.driftScore.score) // online drift battles too
+    : mode === 'sprint' ? Math.round(raceReward(place)/3) : raceReward(place); // one lap instead of three
   if (amount) rewardedRaces.add(race);
   return amount;
 }

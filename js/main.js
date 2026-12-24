@@ -412,7 +412,7 @@ function startCupRace() {
 const restart = () => (gp ? startCupRace() : startChosen());
 // the championship as it stands between two races: kept, so you can carry on another day
 function keepCup(cup) { if (cup) keep(GOING_KEY, packCup(cup)); else forget(GOING_KEY); }
-function goingCup() { try { const text = localStorage.getItem(GOING_KEY); return text && unpackCup(text, { drivers: DRIVERS, vehicles: VEHICLES, levels: DIFFICULTIES }); } catch { return null; } }
+function goingCup() { try { const text = localStorage.getItem(GOING_KEY); return text && unpackCup(text, { drivers: DRIVERS, vehicles: VEHICLES, levels: DIFFICULTIES, tuned: ui.tuned }); } catch { return null; } }
 const cupRows = (cup) => standings(cup.table).map((r) => { const entry = cup.entries.find((e) => e.driver.id === r.who); return { ...r, entry, name: entry.name, driver: entry.driver.id, you: !!entry.player }; });
 // the race just run goes on the table, once. Also when you leave from the results or close the page there: a finished race counts
 function countRace() {

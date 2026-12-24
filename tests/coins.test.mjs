@@ -42,3 +42,8 @@ test('drift challenges pay a coin per 100 points, once, solo and online', () => 
   assert.equal(claimRaceReward({ ...run(0), driftScore: undefined }, 'drift'), 0);
   assert.equal(claimRaceReward({ ...run(0), driftScore: undefined }, 'single'), raceReward(1));
 });
+test('a sprint pays a third of a race, once', () => {
+  const race = { lapLimit: 1, player: { place: 2, finished: 30, laps: [30] } };
+  assert.equal(claimRaceReward(race, 'sprint'), Math.round(raceReward(2) / 3));
+  assert.equal(claimRaceReward(race, 'sprint'), 0);
+});

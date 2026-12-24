@@ -213,10 +213,20 @@ const headAt = new THREE.Matrix4();
 export function bumpInto(car, x, y, z, facing, { half, long }, slow, spin) {
   const dx = car.position.x - x, dz = car.position.z - z;
   if (dx * dx + dz * dz > (long + 2) ** 2 || Math.abs(car.position.y - y) > 1.7) return false;
-  const round = Math.min(half, 0.3), reach = round + 0.55, sin = Math.sin(facing), cos = Math.cos(facing), along = dx * sin + dz * cos, aside = dx * cos - dz * sin;
-  const a = along - clamp(along, round - long, long - round), c = aside - clamp(aside, round - half, half - round);
+  const round = Math.min(half, 0.3);
+  return hitBox(car, dx, dz, facing, half - round, long - round, round + 0.55, slow, spin);
+}
+// dx, dz: from its middle to the kart. half, long: the box without its round corners, reach: those and half a kart
+export function hitBox(car, dx, dz, facing, half, long, reach, slow, spin = false, vx = 0, vz = 0) {
+  const sin = Math.sin(facing), cos = Math.cos(facing), along = dx * sin + dz * cos, aside = dx * cos - dz * sin;
+  let a = along - clamp(along, -long, long), c = aside - clamp(aside, -half, half);
   if (a * a + c * c >= reach * reach) return false;
-  car.hitHazard(a * sin + c * cos, a * cos - c * sin, reach, slow, spin);
+  if (!a && !c) { // right inside: out through the nearest side
+    const deepA = long - Math.abs(along), deepC = half - Math.abs(aside);
+    if (deepA < deepC) a = along < 0 ? -0.001 : 0.001; else c = aside < 0 ? -0.001 : 0.001;
+    reach += Math.min(deepA, deepC);
+  }
+  car.hitHazard(a * sin + c * cos, a * cos - c * sin, reach, slow, spin, { vx, vz, ox: dx, oz: dz });
   return true;
 }
 

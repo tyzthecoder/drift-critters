@@ -13,6 +13,7 @@ export const TUNING = {
   accelerationCurve: 2.3, // how the push fades near top speed: higher = stays strong for longer
   recover: 1.45,         // the engine pushes this much harder for a moment after a crash or a spin...
   recoverTime: 1.4,      // ...this many seconds
+  glance: 0.5,           // hitting an animal or a bus: this share of the speed you'd lose throws you round it instead
   brake: 48,
   coast: 6.5,              // slowing down with no pedals pressed
   reverseSpeed: 9,
@@ -472,20 +473,25 @@ export class Car {
   }
 
   // Separate contact resolution from damage so overlapping hazards cannot stun-lock a kart.
-  hitHazard(dx, dz, radius, slow, spin = false) {
-    const d = Math.hypot(dx, dz);
+  // vx, vz: how fast it moves itself. ox, oz: from its middle to you, so you go round it on your own side.
+  hitHazard(dx, dz, radius, slow, spin = false, { vx = 0, vz = 0, ox = dx, oz = dz } = {}) {
+    const d = Math.hypot(dx, dz), { velocity: v } = this;
     if (d > radius) return;
     const nx = d > 1e-5 ? dx / d : -Math.sin(this.heading);
     const nz = d > 1e-5 ? dz / d : -Math.cos(this.heading);
     this.position.x += nx * (radius - d + 0.01);
     this.position.z += nz * (radius - d + 0.01);
-    if (this.hazardCooldown > 0) return;
-    const impact = Math.max(0, -(this.velocity.x * nx + this.velocity.z * nz));
-    if (this.speed < 3) return;
+    // never any further into it, also just after a hit: or you'd be running on the spot against it
+    const rx = v.x - vx, rz = v.z - vz, impact = Math.max(0, -(rx * nx + rz * nz)), before = this.speed;
+    v.x += nx * impact;
+    v.z += nz * impact;
+    if (this.hazardCooldown > 0 || Math.max(before, impact) < 3) return;
     this.hazardCooldown = 1.1;
     this.recoverLeft = TUNING.recoverTime;
-    this.velocity.x *= 1 - slow;
-    this.velocity.z *= 1 - slow;
+    const along = rx * nz - rz * nx, way = Math.sign(along + 3 * (ox * nz - oz * nx)) || 1;
+    const past = way * Math.min(Math.hypot(rx, rz), Math.abs(along) + impact * TUNING.glance) * (1 - slow);
+    v.x = vx + nz * past;
+    v.z = vz - nx * past;
     if (spin && impact > 2) this.spinOut(Math.sign(Math.sin(this.heading) * nz - Math.cos(this.heading) * nx) || 1);
     this.events.push({ type: 'hit', power: Math.max(4, impact) });
   }

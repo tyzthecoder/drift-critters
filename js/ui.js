@@ -63,6 +63,7 @@ globalThis.addEventListener?.('storage', (e) => {
 });
 export const canRaceRide = () => ownsRide(garage,settings.vehicle);
 export const ownedRide = id => ownsRide(garage,id);
+export const tuned = ride => tunedRide(ride,garage);
 export const stockMode = () => settings.mode === 'trial' || current === 'online';
 const saveWorkshop = next => { garage=next; saveGarage(garage); refreshWorkshop(); refreshWorkshopStats(); };
 export function awardRaceCoins(race, mode, place) {

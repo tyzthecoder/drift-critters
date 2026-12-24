@@ -2,6 +2,7 @@
 // Used by the single player championship (main.js) and by the online one (online-modes.js).
 import { CUPS, TRACKS, nowCalled } from './tracks.js?v=20261225-moonlight';
 import { keep, readJson } from './storage.js?v=20261225-moonlight';
+import { combine } from './roster.js?v=20261225-moonlight';
 
 export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1]; // per finishing place
 export const CUSTOM = 'custom';
@@ -113,13 +114,15 @@ export function packCup({ cup, index, level, entries, table }) {
   return JSON.stringify({ cup: cup.id, tracks: cup.tracks, index, level: level.id, entries: entries.map(({ driver, vehicle, paint, player, stats, name, ride }) => ({ driver: driver.id, vehicle: vehicle.id, paint, player: !!player, stats, name, ride })),
     places: [...table.places] });
 }
-export function unpackCup(text, { drivers, vehicles, levels }) {
+// tuned: your own ride with its upgrades. Everybody's stats are worked out again: those in the save could be anybody's.
+export function unpackCup(text, { drivers, vehicles, levels, tuned = (ride) => ride }) {
   try {
     const v = JSON.parse(text), level = levels.find((l) => l.id === v.level), cup = v.cup === CUSTOM ? customCup(v.tracks) : CUPS.find((c) => c.id === v.cup);
     if (!cup || !level || !Array.isArray(v.entries) || v.entries.length < 2 || v.entries.length > 8 || !whole(v.index, 1, cup.tracks.length - 1)) return null;
     if (!Array.isArray(v.tracks) || JSON.stringify(cup.tracks) !== JSON.stringify(v.tracks.map(nowCalled))) return null; // the cup has other maps now
     const entries = v.entries.map((e) => ({ name: String(e.name).slice(0, 20), ride: String(e.ride).slice(0, 30), driver: drivers.find((d) => d.id === e.driver), vehicle: vehicles.find((x) => x.id === e.vehicle), paint: e.paint ?? {}, player: e.player || undefined, stats: e.stats }));
     if (entries.some((e) => !e.driver || !e.vehicle || !e.stats || Object.values(e.stats).some((n) => !(n > 0.3 && n < 4))) || entries.filter((e) => e.player).length !== 1) return null;
+    for (const e of entries) e.stats = combine(e.driver, e.player ? tuned(e.vehicle) : e.vehicle);
     const table = freshTable();
     for (let race = 0; race < v.index; race++) {
       const order = v.places.map(([who, places]) => [who, places[race]]).sort((a, b) => a[1] - b[1]);

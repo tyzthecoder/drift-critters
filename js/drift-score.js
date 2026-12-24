@@ -31,9 +31,9 @@ export class DriftScore {
       this.idle = 0;
       this.chainTime += dt;
       this.driftTime += dt;
-      const distance = Math.min(fresh, car.speed * dt * 1.2);
+      const distance = Math.min(fresh, car.speed * dt * 2); // the inside of a corner is a shorter way round: it still earns the whole corner
       this.pending += distance * (3 + 5 * Math.min(1, angle / 0.75)) * this.multiplier;
-    } else if (this.pending > 0) {
+    } else if (this.pending > 0 && (car.grounded || car.airTime < 0.25)) { // a real jump keeps the chain waiting, a drift hop doesn't
       this.idle += dt;
       if (this.idle >= DRIFT_RULES.grace) this.bank();
     }
@@ -56,8 +56,9 @@ export class DriftScore {
 
   resetChain() { this.pending = this.chainTime = this.idle = 0; }
 
-  finishLap() {
-    this.bank();
+  // A chain runs on over the line, and counts for the lap you bank it in. Only the end of the race banks it for you.
+  finishLap(last = false) {
+    if (last) this.bank();
     this.laps.push(this.score - this.lapBase);
     this.lapBase = this.score;
   }
