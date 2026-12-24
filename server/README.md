@@ -17,13 +17,14 @@ Drivers, cars and upgrades come straight from `js/roster.js` and `js/garage-econ
 2. In this folder: `npx wrangler deploy`. A new database file in `migrations/` first: `npx wrangler d1 migrations apply DB --remote`. Never edit a migration that has been used.
 3. **Publish the server before the game**, always after a new map, driver, car, route or top speed. A changed map also needs `node tools/make-roads.mjs`; the test says so.
 
-**New driving** (`VERSION` in js/world-trials.js): change `VERSION` in `check.js` and add the old one to `OLDER` in `worker.js`. Old times stay on the list, under "Before the current driving". Nothing has to be deleted, ever.
+**New driving** (`VERSION` in js/world-trials.js): change `VERSION` in `check.js`, put it in front of `ALL` in `worker.js`, and leave the one before in `TAKEN` for a while: people have older games open, and their times go on the older list. Old times stay, under "Before the current driving". Nothing has to be deleted, ever. If the top speed or the strongest boost changed too, `flatOut` needs the older numbers for the older driving.
 
 Try it here: `npx wrangler d1 migrations apply DB --local`, then `npx wrangler dev`. Copy of the live database: `npx wrangler d1 export drift-critters-leaderboard --remote --output backup.sql`. D1 can also go back up to 7 days: `npx wrangler d1 time-travel`.
 
 ## What it answers
 - `GET /api/records?track=&version=`: `rows` (best per nickname, top 50) and `older`, the times from before.
 - `GET /api/replay?id=`
+- `version` is `handling-7`, or `handling-6` from a game that is still open.
 - `POST /api/start` `{version, device, nickname, track, driver, vehicle, mods}`: a ticket. `mods` is at most three of topSpeed, acceleration, grip, drift, weight.
 - `POST /api/submit` `{version, device, ticket, time, laps, rescues, replay}`
 - `POST /api/delete` `{device}`: everything that browser sent.

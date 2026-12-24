@@ -359,3 +359,17 @@ test.html also runs in Node with a tiny fake `document`.
 - **server/** is the worldwide list: a Cloudflare Worker with a D1 database on the free plan, at https://drift-critters-leaderboard.drift-critters.workers.dev. How to change, publish and back it up is in server/README.md. **Publish the server before the game** when a map, driver, car, route, the top speed or `VERSION` changes; tests/server.test.mjs says when they don't agree.
 - It replaces the first server (https://drift-critters-leaderboard.framedbluebird32.chatgpt.site), whose code nobody could reach. That one still runs and wasn't touched. To go back: its address in js/world-trials.js, but it only takes `handling-4`. The three `handling-2` records it gave out, with replays, are in server/migrations/0002_first_server.sql.
 - The list answers `rows` for the current driving and `older` for everything before it.
+
+## 24 December 2026 (late): the driving update ("handling-7")
+On `phase1-wip` only. **The server goes first**: server/PUBLISH-HANDLING-7.md.
+- **Measure before and after**: `node tools/drive-lab.mjs <folder of another version>` puts both side by side on a flat road. Laps of the computer drivers: `drive()` in tests/tools/drives.mjs, always over several seeds, one alone says little.
+- **Drift in** (`driftSwing`): the slide angle is a critically damped spring that starts from the turn the kart was already in. It used to jump 4.3 rad/s in one step, now 1.8, and 20 degrees comes one step later. `hopGrip`: the slide already bites during the hop.
+- **Drift out**: `slideGrip` is the most the tyres can pull a slide straight, `selfAlign` lets the nose come back a little. The path hooks 39 degrees instead of 47 and steering chooses how much. `gripRecovery` is gone.
+- **Stride** (`stride`, `strideFrom`, `strideTime`, `strideLoss`): clean driving adds up to 6% of top speed. A boost does not go on top of it, so the fastest anybody can go is what it was and the server's limits still fit. It also ended weaving down a straight as the quickest way for a stock kart.
+- **Keys** turn the wheel in even steps (`steerIn`, `steerOut`): a tap turns 2.9 degrees instead of 4.6, the whole wheel comes sooner. input.js remembers a tap that is over before the next slow picture.
+- **Weight** counts: heavy karts carry a boost further, need longer for their stride, sway more and slower, and swing into a drift slower.
+- **View**: on 16:9 the picture was as wide as `maxWide` lets it at 54% of top speed, so a boost added nothing that lasted, and ultrawide windows never got anything. `fovBoost` now goes past `maxWide`, `leastFov` is for ultrawide.
+- **Opponents**: `driftLook` -2. The hop turns them in sooner, so they throw it in later.
+- **Records**: trials, board and ghosts are `v7`; v6 and v5 ghosts still drive along until there is a new one. `PROTOCOL` is 14. A server that doesn't know handling-7 yet: its times are shown as older ones, never ranked (`fetchWorldTimes`).
+- **Tried and dropped**: grip only on landing (laps are the same, but a drift answers 0.2 s late), a higher `slideGrip` (the hook comes back).
+- **Known**: `node tests/browser/menus.mjs controller` fails on "no button next on driver". It did before this update too.

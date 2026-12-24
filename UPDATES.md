@@ -1,5 +1,15 @@
 # Update log
 
+## Next: the driving update (not released yet)
+- **Drifts flow**: the back swings out instead of snapping, a drift bites the moment you ask for it, and letting go carries you out of the corner in one smooth line. Steer on the way out to choose how tight.
+- **Find your stride**: drive cleanly and your car keeps pulling, a little past its usual top speed. A crash, the grass or the brakes take it away.
+- **Stronger off the line** and out of slow corners.
+- **Small corrections stay small**: a quick tap on the keys is a fine adjustment, holding is still the whole wheel.
+- **Heavy cars feel heavy**: they lean more and carry a boost further. Light ones flick from side to side.
+- **Boosts look faster**, also on very wide screens, and your tyres tell you what the slide is doing.
+- **Time trials start a new list** because the driving changed. Every older time, ghost and replay is kept and can still be watched.
+- **Your coins, cars, upgrades and unlocks are safe.** Everybody in a lobby needs this version: refresh the page once.
+
 ## 24 December 2026 (late): worldwide times are back
 - **The worldwide list takes new times again**, on all 20 maps, with every driver and car, and with your upgrades. Save a nickname under Time Trial Records and race: your best time, your upgrades and your replay go up by themselves.
 - **It has a new home**, with stricter checks: a run has to go all the way round, three times, and never faster than that car can go.
