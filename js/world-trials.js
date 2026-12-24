@@ -1,4 +1,4 @@
-import { keep, readJson } from './storage.js?v=20261226-arcade';
+import { keep, readJson } from './storage.js?v=20261227-clear';
 // A separate public API is necessary because GitHub Pages has no database or server code.
 const ROOT = 'https://drift-critters-leaderboard.framedbluebird32.chatgpt.site';
 // The driving got faster, so new times may not be ranked against old ones. The worldwide list says which driving it is for;

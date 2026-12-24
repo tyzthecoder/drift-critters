@@ -1,12 +1,12 @@
 // The map vote before an online race: every map as a big card, who voted for what, one clock for everybody and the
 // winner at the end. It only shows what the lobby says (online.js); the host decides everything.
-import { CUPS, TRACKS } from './tracks.js?v=20261226-arcade';
-import { countVotes, RANDOM_MAP } from './map-vote.js?v=20261226-arcade';
+import { CUPS, TRACKS } from './tracks.js?v=20261227-clear';
+import { countVotes, RANDOM_MAP } from './map-vote.js?v=20261227-clear';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 const cupOf = (plan) => CUPS.find((c) => c.id === plan.cup);
-const picture = (id) => `models/maps/${id}.webp?v=20261226-arcade`;
+const picture = (id) => `models/maps/${id}.webp?v=20261227-clear`;
 const nameOf = (id) => (id === RANDOM_MAP ? 'Random map' : TRACKS.find((t) => t.id === id)?.name ?? id);
 
 let shown = null;      // the ballot on screen

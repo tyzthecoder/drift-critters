@@ -1,5 +1,11 @@
 # Update log
 
+## 24 December 2026 (later): clear roads
+- **Nothing in your way**: hay bales, crates, barrels, cones, tyre stacks and the rest stand well clear of the road now, on every map and every shortcut. A wide drift stays a drift.
+- **Clipping one hardly matters**: it costs half the speed it did, and you have to really touch it.
+- **Animals, crabs, tumbleweeds, boulders and mummies** wait beside the road for longer, and bumping into one costs less speed.
+- **Everybody in a lobby needs this version**: refresh the page once.
+
 ## 24 December 2026 (evening): faster fun, fewer hiccups
 - **Boosts wait for you in the air**: a jump no longer eats your drift boost. It goes on when your wheels touch down.
 - **Boost pads always work**, also when you are already boosting, and never make a stronger boost weaker.

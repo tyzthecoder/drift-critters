@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { rayDistance } from './ray-grid.js?v=20261226-arcade';
-import { damp, wrapAngle } from './car.js?v=20261226-arcade';
+import { rayDistance } from './ray-grid.js?v=20261227-clear';
+import { damp, wrapAngle } from './car.js?v=20261227-clear';
 
 export const CAMERA = {
   distance: 4.6,      // metres behind the car

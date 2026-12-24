@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { Builder, COLORED } from '../builder.js?v=20261226-arcade';
-import * as S from '../shapes.js?v=20261226-arcade';
-import { ANIMALS, herdOn, Crabs, crabSize, bumpInto, hitBox } from './animals.js?v=20261226-arcade';
+import { Builder, COLORED } from '../builder.js?v=20261227-clear';
+import * as S from '../shapes.js?v=20261227-clear';
+import { ANIMALS, herdOn, Crabs, crabSize, bumpInto, hitBox } from './animals.js?v=20261227-clear';
 
 // Moving things and toys that any track can ask for, whatever its theme:
 //   crossers:  [{ kind, at: [right, up] | point, count, speed, gap }]  animals going back and forth across the road
@@ -9,7 +9,8 @@ import { ANIMALS, herdOn, Crabs, crabSize, bumpInto, hitBox } from './animals.js
 //   windmills: [{ at: [right, up], height, blades: true }]            big turning windmills beside (or over) the road
 //   mushrooms: [{ at | point, offset, side }]                         squashy mushrooms on the road that shoot you forward
 export const GIMMICKS = {
-  crossKnock: 0.4,     // share of speed lost when you hit something crossing
+  crossKnock: 0.25,    // share of speed lost when you hit something crossing
+  rollWait: 1.7,       // how long rolling things take over a round: 1 is hardly any wait at the side, more leaves the road free for longer
   mushroomBoost: 13,   // extra forward speed from a mushroom: more than a boost pad gives
   mushroomTime: 1.2,   // seconds it lasts
   mushroomRadius: 2.8, // metres from the middle: the cap (2 m) plus half a kart
@@ -21,11 +22,11 @@ export const GIMMICKS = {
 
 // what can cross the road: how big it is to bump into, how fast it walks (metres a second) and how to draw it
 const KINDS = {
-  cow: { radius: 1, speed: 1.9, walks: 'cow', size: ANIMALS.cow, spins: true, rest: 9 },
-  sheep: { radius: 0.7, speed: 1.7, walks: 'sheep', size: ANIMALS.sheep, rest: 6 },
+  cow: { radius: 1, speed: 1.9, walks: 'cow', size: ANIMALS.cow, spins: true, rest: 18 },
+  sheep: { radius: 0.7, speed: 1.7, walks: 'sheep', size: ANIMALS.sheep, rest: 13 },
   tumbleweed: { radius: 0.9, speed: 6, draw: tumbleweed, rolls: true },
   boulder: { radius: 1.6, speed: 4, draw: boulder, rolls: true },
-  crab: { radius: 0.7, speed: 2.6, walks: 'crab', size: crabSize, rest: 3, sideways: true },
+  crab: { radius: 0.7, speed: 2.6, walks: 'crab', size: crabSize, rest: 8, sideways: true },
 };
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -211,11 +212,12 @@ export function buildGimmicks(track) {
       list.forEach((c, i) => {
         const main = c.on, here = main.sample(c.at0), reach = main.half + 5; // out past the edge, so they leave the road for a bit
         // walk across, wait a moment at the side, walk back
-        const t = ((time * c.speed / reach / 2 + c.phase) % 2 + 2) % 2, across = THREE.MathUtils.clamp(t < 1 ? t * 1.6 - 0.3 : (2 - t) * 1.6 - 0.3, 0, 1);
+        const half = GIMMICKS.rollWait, t = ((time * c.speed / reach / 2 + c.phase) % (2 * half) + 2 * half) % (2 * half);
+        const across = THREE.MathUtils.clamp((t < half ? t : 2 * half - t) * 1.6 - (half * 1.6 - 1) / 2, 0, 1);
         const d = (across * 2 - 1) * reach;
         main.point(c.at0, d, 0, c.at);
         const walking = across > 0 && across < 1;
-        c.turn = here.heading + (t < 1 ? Math.PI / 2 : -Math.PI / 2);
+        c.turn = here.heading + (t < half ? Math.PI / 2 : -Math.PI / 2);
         if (kind.rolls) c.roll = d / Math.max(0.3, kind.radius);
         dummy.position.copy(c.at);
         dummy.rotation.set(kind.rolls ? c.roll : 0, c.turn, walking && !kind.rolls ? Math.sin(time * 8 + c.phase) * 0.06 : 0, 'YXZ');

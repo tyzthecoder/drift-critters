@@ -1,18 +1,18 @@
 import * as THREE from 'three';
-import { Builder, COLORED, onMap, seeded } from './builder.js?v=20261226-arcade';
-import * as S from './shapes.js?v=20261226-arcade';
-import { instancedProp } from './models.js?v=20261226-arcade';
-import { THEMES } from './themes.js?v=20261226-arcade';
-import { buildDecor } from './themes/decor.js?v=20261226-arcade';
-import { buildGimmicks } from './themes/gimmicks.js?v=20261226-arcade';
-import { buildLandscape } from './themes/landscape.js?v=20261226-arcade';
-import { buildCurrents } from './themes/currents.js?v=20261226-arcade';
-import { buildRouteSights } from './themes/routes.js?v=20261226-arcade';
-import { buildScenery } from './themes/scenery.js?v=20261226-arcade';
-import { CAUSTICS } from './shading.js?v=20261226-arcade';
-import { prepare } from './ray-grid.js?v=20261226-arcade';
-import { TRACKS } from './tracks.js?v=20261226-arcade';
-import { shared } from './cleanup.js?v=20261226-arcade';
+import { Builder, COLORED, onMap, seeded } from './builder.js?v=20261227-clear';
+import * as S from './shapes.js?v=20261227-clear';
+import { instancedProp } from './models.js?v=20261227-clear';
+import { THEMES } from './themes.js?v=20261227-clear';
+import { buildDecor } from './themes/decor.js?v=20261227-clear';
+import { buildGimmicks } from './themes/gimmicks.js?v=20261227-clear';
+import { buildLandscape } from './themes/landscape.js?v=20261227-clear';
+import { buildCurrents } from './themes/currents.js?v=20261227-clear';
+import { buildRouteSights } from './themes/routes.js?v=20261227-clear';
+import { buildScenery } from './themes/scenery.js?v=20261227-clear';
+import { CAUSTICS } from './shading.js?v=20261227-clear';
+import { prepare } from './ray-grid.js?v=20261227-clear';
+import { TRACKS } from './tracks.js?v=20261227-clear';
+import { shared } from './cleanup.js?v=20261227-clear';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const UP = new THREE.Vector3(0, 1, 0), spare = new THREE.Vector3(), WHITE = new THREE.Color('#ffffff'), capTint = new THREE.Color();
@@ -118,25 +118,28 @@ export class World {
 
 // Things you can smash: radius in metres, slow = share of your speed it costs, back = seconds before it's put back.
 export const BREAKABLE = {
-  cone: { radius: 0.45, slow: 0.02, back: 12 },
-  bush: { radius: 0.8, slow: 0.06, back: 15 },
-  pumpkin: { radius: 0.55, slow: 0.07, back: 15 },
-  fence: { radius: 1.25, slow: 0.08, back: 15 },
-  gravestone: { radius: 0.5, slow: 0.14, back: 18 },
-  crate: { radius: 0.6, slow: 0.08, back: 14 },
-  barrel: { radius: 0.5, slow: 0.08, back: 14 },
-  bin: { radius: 0.4, slow: 0.05, back: 14 },
-  pot: { radius: 0.45, slow: 0.05, back: 14 },
-  shell: { radius: 0.45, slow: 0.05, back: 14 },
-  urn: { radius: 0.4, slow: 0.05, back: 14 },
-  hay: { radius: 0.7, slow: 0.1, back: 15 },
-  chevron_l: { radius: 1.0, slow: 0.05, back: 16 },
-  chevron_r: { radius: 1.0, slow: 0.05, back: 16 },
-  tyres: { radius: 0.5, slow: 0.12, back: 15 },
-  arrow_l: { radius: 1.0, slow: 0.05, back: 16 },
-  arrow_r: { radius: 1.0, slow: 0.05, back: 16 },
+  cone: { radius: 0.45, slow: 0.01, back: 12 },
+  bush: { radius: 0.8, slow: 0.03, back: 15 },
+  pumpkin: { radius: 0.55, slow: 0.035, back: 15 },
+  fence: { radius: 1.25, slow: 0.04, back: 15 },
+  gravestone: { radius: 0.5, slow: 0.07, back: 18 },
+  crate: { radius: 0.6, slow: 0.04, back: 14 },
+  barrel: { radius: 0.5, slow: 0.04, back: 14 },
+  bin: { radius: 0.4, slow: 0.025, back: 14 },
+  pot: { radius: 0.45, slow: 0.025, back: 14 },
+  shell: { radius: 0.45, slow: 0.025, back: 14 },
+  urn: { radius: 0.4, slow: 0.025, back: 14 },
+  hay: { radius: 0.7, slow: 0.05, back: 15 },
+  chevron_l: { radius: 1.0, slow: 0.025, back: 16 },
+  chevron_r: { radius: 1.0, slow: 0.025, back: 16 },
+  tyres: { radius: 0.5, slow: 0.06, back: 15 },
+  arrow_l: { radius: 1.0, slow: 0.025, back: 16 },
+  arrow_r: { radius: 1.0, slow: 0.025, back: 16 },
 };
-const SMASH = { launch: 0.85, up: [4, 8], spin: 12, gravity: 22, fade: 2.2 }; // how smashed things fly
+// metres between the road's edge and a kart that would touch any of these, so a wide drift never ends in a hay bale. Least: where there
+// is no room for that. Signs just make it, the tyre stacks don't
+const ROADSIDE = 3, ROADSIDE_LEAST = 1.65;
+const SMASH = { touch: 0.5, launch: 0.85, up: [4, 8], spin: 12, gravity: 22, fade: 2.2 }; // how smashed things fly
 
 // Ramps start level with the road and get steeper towards the lip, so you roll onto them without a knock and are thrown off properly.
 export const RAMP_CURVE = 1.7;
@@ -337,6 +340,7 @@ export class Track extends World {
     buildDecor(this);
     buildRouteSights(this);
     buildLandscape(this);
+    this.clearRoadside();
     if (options.shortcuts === false) this.closeShortcuts();
   }
 
@@ -1202,11 +1206,49 @@ export class Track extends World {
   put(name, x, y, z, turn = 0, size = 1, normal) {
     const spot = { x, y, z, turn, size, normal, breakable: BREAKABLE[name] };
     (this.spots[name] ??= []).push(spot);
-    if (spot.breakable) {
-      const r = spot.breakable.radius * size;
-      addToCells(this.breakCells, spot, x - r, z - r, x + r, z + r);
-      this.breakables.push(spot);
-    }
+    if (spot.breakable) this.addBreakable(spot);
+  }
+
+  addBreakable(spot) {
+    const { x, z } = spot, r = spot.breakable.radius * spot.size;
+    addToCells(this.breakCells, spot, x - r, z - r, x + r, z + r);
+    this.breakables.push(spot);
+  }
+
+  // Whatever you can smash stands well clear of every road, whoever put it there: moved straight out, or left out where it can't and is really in the way.
+  // Done last and without this.random, so everything else on the map stays where it was.
+  clearRoadside() {
+    const kept = [], at = new THREE.Vector3();
+    for (const [name, spots] of Object.entries(this.spots)) this.spots[name] = spots.filter((spot) => {
+      if (!spot.breakable) return true;
+      const reach = spot.breakable.radius * spot.size, room = reach + SMASH.touch + ROADSIDE;
+      const floor = (x, z) => this.raycastDown(x, spot.y + 3, z, 12)?.y ?? -Infinity;
+      let { x, z } = spot, short = 0, first = 0;
+      for (let tries = 0; tries < 8; tries++) {
+        let near = null; short = 0;
+        for (const r of this.ribbons) for (const p of r.samples) {
+          const lack = Math.abs(p.y - spot.y) > 4 ? 0 : r.edge + room - Math.hypot(x - p.x, z - p.z);
+          if (lack > short) { short = lack; near = p; }
+        }
+        if (!tries) first = short;
+        if (!near) break;
+        const d = Math.hypot(x - near.x, z - near.z), side = Math.sign((x - near.x) * near.lx + (z - near.z) * near.lz) || 1;
+        x += (d > 0.5 ? (x - near.x) / d : near.lx * side) * (short + 0.02);
+        z += (d > 0.5 ? (z - near.z) / d : near.lz * side) * (short + 0.02);
+      }
+      if (x !== spot.x || z !== spot.z) {
+        const y = floor(x, z) + spot.y - floor(spot.x, spot.z);
+        if (short > 0 || !(Math.abs(y - spot.y) < 1.5) || this.groundHeight(x, z) <= this.water + 0.6 || this.pushOut(at.set(x, y, z), reach)
+          || kept.some((k) => Math.hypot(k.x - x, k.z - z) < (reach + k.breakable.radius * k.size) * 0.6)) {
+          if (first > ROADSIDE - ROADSIDE_LEAST) return false;
+        } else Object.assign(spot, { x, y, z });
+      }
+      kept.push(spot);
+      return true;
+    });
+    this.breakCells.clear();
+    this.breakables.length = 0;
+    for (const spot of kept) this.addBreakable(spot);
   }
 
   // a car touching something breakable sends it flying (once loadProps has made its mesh)
@@ -1214,7 +1256,7 @@ export class Track extends World {
     if (car.speed < 3) return;
     for (const spot of this.breakCells.get(cellKey(car.position.x, car.position.z)) ?? NOTHING) {
       if (spot.flying || !spot.mesh) continue;
-      const reach = spot.breakable.radius * spot.size + 0.75, dx = spot.x - car.position.x, dz = spot.z - car.position.z;
+      const reach = spot.breakable.radius * spot.size + SMASH.touch, dx = spot.x - car.position.x, dz = spot.z - car.position.z;
       if (dx * dx + dz * dz > reach * reach || Math.abs(car.position.y - spot.y) > 2.2) continue;
       const { velocity: v } = car, side = (Math.random() - 0.5) * 6;
       spot.flying = { time: 0, at: new THREE.Vector3(spot.x, spot.y, spot.z), turn: spot.quaternion.clone(),

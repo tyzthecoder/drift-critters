@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Builder, COLORED, onMap } from '../builder.js?v=20261226-arcade';
-import * as S from '../shapes.js?v=20261226-arcade';
+import { Builder, COLORED, onMap } from '../builder.js?v=20261227-clear';
+import * as S from '../shapes.js?v=20261227-clear';
 
 // Outback Oasis and the other desert tracks: a step pyramid full of treasure (and mummies),
 // ancient towers, palms round the oasis, cacti, and sand pits that suck you in.
@@ -10,8 +10,9 @@ export const DESERT = {
   pitDrag: 0.7,      // speed lost per second inside the pit (more towards the middle)
   pitCoreDrag: 3.2,  // and right in the middle
   mummyRadius: 0.8,  // metres: about as wide as they look with their arms out
-  mummyKnock: 0.35,  // share of speed lost when you hit one
-  mummySpeed: 0.42,  // how fast they shuffle across the road
+  mummyKnock: 0.2,   // share of speed lost when you hit one
+  mummySpeed: 0.25,  // how fast they shuffle across the road...
+  mummyWait: 1.7,    // ...and how much of that they stand by the wall instead: 1 is hardly at all
 };
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -350,7 +351,7 @@ export function buildDesert(track) {
     const place = (time) => {
       for (const { crowd, list } of kinds) {
         list.forEach((m, i) => {
-          const swing = Math.sin(time * DESERT.mummySpeed + m.phase); // shuffle from side to side
+          const swing = THREE.MathUtils.clamp(Math.sin(time * DESERT.mummySpeed + m.phase) * DESERT.mummyWait, -1, 1); // shuffle from side to side
           main.point(m.s, swing * (main.half - 1.5), 0, m.at);
           const here = main.sample(m.s);
           m.turn = here.heading + Math.PI / 2 * Math.sign(Math.cos(time * DESERT.mummySpeed + m.phase));

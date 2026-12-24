@@ -1,12 +1,13 @@
-import { FINAL_SECONDS, RANDOM_MAP, REVEAL_SECONDS, VOTE_SECONDS, voteChoices, voteResult } from './map-vote.js?v=20261226-arcade';
-import { cleanTracks } from './championship.js?v=20261226-arcade';
-import { HEAD_BYTES, KART_BYTES, kartBytes, kartIndex, KARTS, kartTime, readKart, writeKart } from './net-packets.js?v=20261226-arcade';
-import { NetKart } from './net-kart.js?v=20261226-arcade';
-import { Link, Ticker } from './net-link.js?v=20261226-arcade';
+import { FINAL_SECONDS, RANDOM_MAP, REVEAL_SECONDS, VOTE_SECONDS, voteChoices, voteResult } from './map-vote.js?v=20261227-clear';
+import { cleanTracks } from './championship.js?v=20261227-clear';
+import { HEAD_BYTES, KART_BYTES, kartBytes, kartIndex, KARTS, kartTime, readKart, writeKart } from './net-packets.js?v=20261227-clear';
+import { NetKart } from './net-kart.js?v=20261227-clear';
+import { Link, Ticker } from './net-link.js?v=20261227-clear';
 
 // 7: karts in small timed packets, one race clock for everybody, reconnecting and a new host when the old one is gone. 6: new routes on every map, the sea maps and cups with a fixed list of maps.
+// 12: animals, rolling things and mummies wait longer beside the road, by the same clock for everybody.
 // Somebody with an older version has to refresh first.
-export const PROTOCOL = 11;
+export const PROTOCOL = 12;
 // Online lobbies: one player hosts and gets a 4-letter code, friends join with it.
 // Browsers talk straight to each other with PeerJS (its free public server only introduces them).
 // Everybody drives their own kart and tells the host where it is; the host drives the bots and passes on every kart exactly
@@ -61,7 +62,7 @@ export class Lobby {
 
   async connect() {
     Peer ??= globalThis.window?.peerjs?.Peer; // tests can load it first
-    if (!Peer) { try { ({ Peer } = await import('./vendor/peerjs.js?v=20261226-arcade')); } catch { ({ Peer } = await import(ONLINE.peerjs)); } }
+    if (!Peer) { try { ({ Peer } = await import('./vendor/peerjs.js?v=20261227-clear')); } catch { ({ Peer } = await import(ONLINE.peerjs)); } }
     this.ticker ??= new Ticker(40, () => this.pulse());
     if (!this.leaving) { this.leaving = () => this.close(); globalThis.addEventListener?.('pagehide', this.leaving); }
   }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { seeded } from '../builder.js?v=20261226-arcade';
-import { shared } from '../cleanup.js?v=20261226-arcade';
+import { seeded } from '../builder.js?v=20261227-clear';
+import { shared } from '../cleanup.js?v=20261227-clear';
 
 // Small painted textures and textured building blocks for Moonlight Tavern: the look of a dark fantasy game from around 2000.
 // Everything is painted here in code when the map is first opened (about 0.2 s) and kept for the next race. Nothing is downloaded.

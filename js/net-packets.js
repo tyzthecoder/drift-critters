@@ -2,7 +2,7 @@
 // One kart is 42 bytes (45 in a Drift Challenge). As text it used to be about 170.
 // Every kart carries the race clock of the moment it was measured, so it doesn't matter how long it was under way,
 // through how many computers it went, or whether packets overtake each other.
-import { TRICK_LIST, TUNING } from './car.js?v=20261226-arcade';
+import { TRICK_LIST, TUNING } from './car.js?v=20261227-clear';
 
 export const PING = 1, PONG = 2, KARTS = 3;
 export const KART_BYTES = 45, HEAD_BYTES = 5;
