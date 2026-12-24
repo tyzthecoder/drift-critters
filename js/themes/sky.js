@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Builder, COLORED, onMap } from '../builder.js?v=20261225-moonlight';
+import { Builder, COLORED, onMap } from '../builder.js?v=20261226-arcade';
 
 // Aviator Danger: a road floating above a sea of clouds, a giant hot air balloon, push panels,
 // and a thunderstorm underneath the clouds.

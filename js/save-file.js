@@ -1,11 +1,11 @@
 // Portable local progress. Never copy the worldwide profile secret, online nickname or arbitrary keys.
-import { TRACKS, CUPS, RETIRED, nowCalled } from './tracks.js?v=20261225-moonlight';
-import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261225-moonlight';
-import { freshCareer, loadCareer } from './career.js?v=20261225-moonlight';
-import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261225-moonlight';
-import { CUSTOM, cleanTracks, loadHistory, mergeHistory, validateHistory } from './championship.js?v=20261225-moonlight';
-import { keep, readJson } from './storage.js?v=20261225-moonlight';
-import { loadTrialBoard, rankTrial } from './trial-board.js?v=20261225-moonlight';
+import { TRACKS, CUPS, RETIRED, nowCalled } from './tracks.js?v=20261226-arcade';
+import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261226-arcade';
+import { freshCareer, loadCareer } from './career.js?v=20261226-arcade';
+import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261226-arcade';
+import { CUSTOM, cleanTracks, loadHistory, mergeHistory, validateHistory } from './championship.js?v=20261226-arcade';
+import { keep, readJson } from './storage.js?v=20261226-arcade';
+import { loadTrialBoard, rankTrial } from './trial-board.js?v=20261226-arcade';
 
 const PREFIX = 'drift-critters-';
 const tracks = [...TRACKS.map(t => t.id), ...Object.keys(RETIRED)], cups = [...CUPS.map(c => c.id), CUSTOM];

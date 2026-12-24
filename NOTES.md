@@ -329,3 +329,12 @@ test.html also runs in Node with a tiny fake `document`.
 - **Camera**: feelers to both sides (`CAMERA.feeler`, `pullIn`, `letOut`); it looks for ground only up to the first roof.
 - **Checks**: `node tests/tools/map-scan.mjs moonlight [--full]` lists places, `node tests/tools/map-shots.mjs <folder> lap` takes pictures all the way round, tests/moonlight-map.test.mjs keeps it that way.
 - `PROTOCOL` is 10: the walls and the ramparts are somewhere else for a friend with the old version.
+
+## 24 December 2026 (evening): audit fixes ("handling-6")
+- **Graphics memory**: js/cleanup.js frees every material and picture that isn't marked `shared()`. A material that lives longer than a race has to be marked. `node tests/browser/memory.mjs` counts what stays behind.
+- **Hazards**: `hitBox` in js/themes/animals.js for anything with a long side; `Car.hitHazard` takes away the speed into it (relative to its own speed) and throws `TUNING.glance` of that round it.
+- **Boost**: `boostLeft` stands still in a real jump, not in a drift hop (`hopped`). `boostBrake` seconds of brake above 0.5 without gas end it; bots use exactly 0.5 when they want to keep it.
+- **Hops**: the wheel rays also look during a hop, but only a ramp that comes up faster than the hop counts. Ramps on the maps are at most 0.17 steep, where this never went wrong; from about 0.3 you went through.
+- **Stats**: Handling above 1 turns quicker (square root), Drift above 1 widens the tight end of a slide (`driftStat`). Below 1 nothing changed.
+- **Records**: trials, board and ghosts are `v6`, v5 is kept and shown; `loadGhost` falls back on v5. The worldwide list has to answer with `handling-6`, and keep its older rows, before anything is sent to it. On 24 December it still answered `handling-4`.
+- `PROTOCOL` is 11.

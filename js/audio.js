@@ -1,8 +1,8 @@
 // All sound goes through here. Files live in /sounds, see sounds/make_sounds.mjs.
 // Anything without a file is made in code instead (synth.js).
-import { makeMusic, MENU_MUSIC } from './music.js?v=20261225-moonlight';
-import { synthesize } from './synth.js?v=20261225-moonlight';
-import { Ambience } from './ambience.js?v=20261225-moonlight';
+import { makeMusic, MENU_MUSIC } from './music.js?v=20261226-arcade';
+import { synthesize } from './synth.js?v=20261226-arcade';
+import { Ambience } from './ambience.js?v=20261226-arcade';
 
 const MADE = ['ting', 'whoosh', 'land', 'wall', 'trick', 'thunder', 'smash', 'motor', 'roadroll', 'gravel', 'gear', 'wind', 'bubbles', 'undersea', 'whale']; // always made in code
 const FILES = ['engine', 'screech', 'boost', 'thud', 'splash', 'hop', 'click', 'charge', 'beep', 'go', 'lap', 'finish'];

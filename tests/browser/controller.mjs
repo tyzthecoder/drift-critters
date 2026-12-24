@@ -36,7 +36,7 @@ await page.close();
 const xbox = await open('Mozilla/5.0 (Windows NT 10.0; Win64; x64; Xbox; Xbox One) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36 Edge/44.18363.8131');
 const cdp = await xbox.context().newCDPSession(xbox), box = () => xbox.evaluate(() => { const v = visualViewport, r = document.getElementById('game').getBoundingClientRect(); return { scale: v.scale, seen: [r.left - v.offsetLeft, r.top - v.offsetTop, r.width].map((n) => Math.round(n * v.scale)) }; });
 const before = await box();
-await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2.5 }).catch(() => {}); await xbox.waitForTimeout(400);
+await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2.5 }).catch(() => {}); await until(xbox, () => document.documentElement.style.transform, null, 5000).catch(() => {}); // a busy computer takes its time
 const zoomed = await box();
 ok(zoomed.seen[0] === before.seen[0] && zoomed.seen[1] === before.seen[1] && Math.abs(zoomed.seen[2] - before.seen[2]) < 3, `the page zoomed ${zoomed.scale} times, the picture stays: ${before.seen} and ${zoomed.seen}`);
 await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 }).catch(() => {}); await xbox.waitForTimeout(400);

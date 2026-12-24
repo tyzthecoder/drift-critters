@@ -1,5 +1,5 @@
 // Local, cosmetic-only progression. No randomness, paid currency or stat upgrades.
-import { keep, readJson } from './storage.js?v=20261225-moonlight';
+import { keep, readJson } from './storage.js?v=20261226-arcade';
 export const CAREER_KEY = 'drift-critters-career-v1';
 const KEY = CAREER_KEY;
 const counter = (n) => Number.isFinite(n) && n >= 0 ? Math.min(n, 1e9) : 0;

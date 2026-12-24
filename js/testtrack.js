@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { instancedProp } from './models.js?v=20261225-moonlight';
-import { World } from './track.js?v=20261225-moonlight';
+import { instancedProp } from './models.js?v=20261226-arcade';
+import { World } from './track.js?v=20261226-arcade';
 
 // Flat ground made of ordinary meshes. Only test.html uses this map.
 class TestWorld extends World {

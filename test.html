@@ -219,10 +219,10 @@ for (const [name, x, z, height] of [['small', 0, 10, 1.5], ['big', 14, 5, 3]]) {
     car.placeAt(cow.at.clone().add(new THREE.Vector3(0, 0, -1)), 0);
     car.velocity.z = 20;
     track.affect(car, STEP);
-    const speed = car.speed;
+    const speed = car.speed, spin = car.spinLeft;
     car.position.copy(cow.at);
     track.affect(car, STEP);
-    check('cow impact spins out once, without stun-locking', car.spinLeft > 0 && speed < 20 && car.speed === speed && car.events.filter((e) => e.type === 'spin').length === 1,
+    check('cow impact spins out once, without stun-locking', spin > 0 && speed > 3 && speed < 20 && car.spinLeft === spin && car.events.filter((e) => e.type === 'spin').length === 1,
       `${speed.toFixed(1)} m/s after impact, one spin`);
     const before = cow.at.clone();
     track.advanceHazards(7, STEP);

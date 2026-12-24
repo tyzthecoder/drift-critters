@@ -1,5 +1,19 @@
 # Update log
 
+## 24 December 2026 (evening): faster fun, fewer hiccups
+- **Boosts wait for you in the air**: a jump no longer eats your drift boost. It goes on when your wheels touch down.
+- **Boost pads always work**, also when you are already boosting, and never make a stronger boost weaker.
+- **Brake to stop a boost**: gas off and brake hard. A tap or a backflip landing doesn't do it.
+- **Handling and Drift matter now**: good Handling turns in quicker, a good Drift stat slides tighter when you ask for it. Nobody got slower.
+- **Animals and buses**: you glance off and go round them instead of getting stuck, and you can't end up inside a bus.
+- **Drift Challenge**: a chain runs on over the finish line and through jumps, and the inside line earns the whole corner.
+- **Sprints pay coins**: a third of a race.
+- **Carry on after a crash** puts everybody back where they belong. That race earns coins, not records.
+- **Shortcuts off**: nothing walks around on the closed roads any more.
+- **Lighter on your device**: races leave nothing behind in the graphics memory, and Time Trial no longer waits for the worldwide list.
+- **Your records are safe.** Time Trials start a new list because boosts last longer now; your old bests are shown under it, and your old ghost still drives along until you set a new time. Lap, race, sprint and drift records stay.
+- **Everybody in a lobby needs this version**: refresh the page once.
+
 ## Moonlight Tavern: everything is solid now
 - **No more driving through stone**: bridge piers, gates, towers and walls stop you exactly where you see them. You slide along them, never get stuck in them, and what is on the road above doesn't touch the road below.
 - **Clear roads**: every pier, gate leg and tree that stood in the way is gone or moved. Gates and arches are wide and high enough for a whole pack.

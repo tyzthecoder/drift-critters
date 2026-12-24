@@ -47,8 +47,8 @@ test('opponents who fly onto the High Planks of Skyway Works at full speed stay 
 test('two friends over the line in the same moment have the same order on every computer', () => {
   const track = new Track(TRACKS[0]), entries = Array.from({ length: 3 }, (_, i) => ({ name: `${i}`, driver: DRIVERS[i], stats: combine(DRIVERS[i], VEHICLES[0]) }));
   for (const mine of [0, 1, 2]) {
-    const race = new Race(track, entries, DIFFICULTIES[1]);
-    race.racers.forEach((r, i) => { if (i !== mine) r.remote = {}; r.finished = i ? 60.5 : 61; r.progress = 900 + (i === mine ? 40 : 0); }); // your own kart is always a bit further on your own screen
+    const race = new Race(track, entries, DIFFICULTIES[1]); race.sharedOrder = true; // what Lobby.attach does
+    race.racers.forEach((r, i) => { r.finished = i ? 60.5 : 61; r.progress = 900 + (i === mine ? 40 : 0); }); // your own kart is always a bit further on your own screen
     race.rank(); assert.deepEqual(race.order.map((r) => r.name), ['1', '2', '0']);
   }
 });

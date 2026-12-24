@@ -8,8 +8,8 @@
 //   what a computer driver would have done from there. The place in the race still counts from where it must be by now.
 // - No news for a while: the kart is driven by a computer driver here until its owner is back. Nobody ever stands frozen.
 import { Quaternion, Vector3 } from 'three';
-import { damp, TRICK_LIST, TUNING, wrapAngle } from './car.js?v=20261225-moonlight';
-import { chargeOf } from './net-packets.js?v=20261225-moonlight';
+import { damp, TRICK_LIST, TUNING, wrapAngle } from './car.js?v=20261226-arcade';
+import { chargeOf } from './net-packets.js?v=20261226-arcade';
 
 export const SMOOTH = {
   keep: 16,           // last positions that are remembered

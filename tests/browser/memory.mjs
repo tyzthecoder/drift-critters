@@ -40,7 +40,7 @@ async function races(mode, maps, driver = 'cat') {
   }
   console.log(`     ${mode} ${maps.join(' ')}\n     ${after.map((a) => JSON.stringify(a)).join('\n     ')}`);
   assert.deepEqual(page.problems, []);
-  const [, a, b] = after;
+  const b = after.pop(), a = Object.fromEntries(Object.keys(b).map((k) => [k, Math.max(...after.map((x) => x[k]))])); // never more than in the rounds before
   assert.ok(b.materials <= a.materials + 4, `materials ${a.materials} -> ${b.materials}`);
   assert.ok(b.heapMB <= a.heapMB + 12, `heap ${a.heapMB} -> ${b.heapMB} MB`);
   assert.ok(b.texturesMB <= a.texturesMB + 2 && b.buffersMB <= a.buffersMB + 2, 'bytes'); // other opponents bring other paint

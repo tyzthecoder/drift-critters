@@ -1,20 +1,20 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { TUNING } from './car.js?v=20261225-moonlight';
-import { TIER_COLORS } from './effects.js?v=20261225-moonlight';
-import { LAPS, POINTS } from './race.js?v=20261225-moonlight';
-import { driftOrder,driftPoints,roundStandings } from './online-modes.js?v=20261225-moonlight';
-import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261225-moonlight';
-import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261225-moonlight';
-import { defaultAssist } from './assist.js?v=20261225-moonlight';
-import { CUSTOM, addRace, freshTable, standings, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20261225-moonlight';
-import { keep, keepBig, packGhost, peek, readJson, unpackGhost } from './storage.js?v=20261225-moonlight';
-import { trophyArt } from './cup-art.js?v=20261225-moonlight';
-import * as cupScreen from './cup-screen.js?v=20261225-moonlight';
-import { CUPS, TRACKS, nowCalled } from './tracks.js?v=20261225-moonlight';
-import * as worldTrials from './world-trials.js?v=20261225-moonlight';
-import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261225-moonlight';
-import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261225-moonlight';
-import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261225-moonlight';
+import { TUNING } from './car.js?v=20261226-arcade';
+import { TIER_COLORS } from './effects.js?v=20261226-arcade';
+import { LAPS, POINTS } from './race.js?v=20261226-arcade';
+import { driftOrder,driftPoints,roundStandings } from './online-modes.js?v=20261226-arcade';
+import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261226-arcade';
+import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261226-arcade';
+import { defaultAssist } from './assist.js?v=20261226-arcade';
+import { CUSTOM, addRace, freshTable, standings, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20261226-arcade';
+import { keep, keepBig, packGhost, peek, readJson, unpackGhost } from './storage.js?v=20261226-arcade';
+import { trophyArt } from './cup-art.js?v=20261226-arcade';
+import * as cupScreen from './cup-screen.js?v=20261226-arcade';
+import { CUPS, TRACKS, nowCalled } from './tracks.js?v=20261226-arcade';
+import * as worldTrials from './world-trials.js?v=20261226-arcade';
+import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261226-arcade';
+import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261226-arcade';
+import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261226-arcade';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -646,7 +646,7 @@ export function buildMenus(onDo, onChoice) {
   const next = () => onDo('next');
   const portrait = (b, d) => {
     const image = document.createElement('img');
-    image.src = `models/portraits/${d.id}.webp?v=20261225-moonlight`;
+    image.src = `models/portraits/${d.id}.webp?v=20261226-arcade`;
     image.alt = ''; image.draggable = false; image.decoding = 'async';
     b.append(image, make('span', 'driver-name', d.name), make('small', 'driver-price'));
   };

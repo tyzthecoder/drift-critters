@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Builder, COLORED } from '../builder.js?v=20261225-moonlight';
-import * as S from '../shapes.js?v=20261225-moonlight';
+import { Builder, COLORED } from '../builder.js?v=20261226-arcade';
+import * as S from '../shapes.js?v=20261226-arcade';
 
 // Moving water, for any track that asks for it:
 //   currents: [{ route, from, to, lane: [right, left], power, side, top, pulse: [seconds on, seconds off, first] }]
