@@ -3,6 +3,7 @@ import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file
 import * as THREE from 'three';
 import { Sound } from './audio.js?v=20261226-arcade';
 import { MENU_MUSIC } from './music.js?v=20261226-arcade';
+import { TitleCinematic, titleEngine } from './title-cinematic.js?v=20261226-arcade';
 import { garageViewport, turnStudio } from './garage.js?v=20261226-arcade';
 import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby, standsStill } from './spectate.js?v=20261226-arcade';
 import { driftTargets } from './drift-score.js?v=20261226-arcade';
@@ -95,10 +96,12 @@ const paintPicture = (scene, camera, options) => {
 };
 // pixel look: draw a fixed number of pixel rows whatever the window size, then stretch it without smoothing
 const resize = () => {
+  const titleFull = document.documentElement.classList.contains('title-cinematic');
+  const pixel = ui.settings.pixels && !titleFull;
   const rows = ui.PIXEL_SIZES[ui.settings.pixelSize ?? 2].lines;
   // a 4K console or TV would otherwise draw 8 million pixels, more than it can keep up with
-  const scale = Math.min(ui.settings.pixels ? 1 : Math.min(devicePixelRatio, 2), (ui.settings.pixels ? Math.min(rows, graphics.now.rows) : graphics.now.rows) / Math.max(1, phone ? Math.min(innerHeight, innerWidth * 1.15) : innerHeight)); // a phone held upright has more rows than it needs
-  canvas.classList.toggle('pixels', ui.settings.pixels);
+  const scale = Math.min(pixel ? 1 : Math.min(devicePixelRatio, titleFull ? 1.5 : 2), (pixel ? Math.min(rows, graphics.now.rows) : graphics.now.rows) / Math.max(1, phone ? Math.min(innerHeight, innerWidth * 1.15) : innerHeight)); // a phone held upright has more rows than it needs
+  canvas.classList.toggle('pixels', pixel);
   lines.pixel = ui.settings.pixels ? 4 : phone ? 2 : 1;
   renderer.setSize(Math.round(innerWidth * scale), Math.round(innerHeight * scale), false);
   if (!innerWidth || !innerHeight) return; // minimised: there is nothing to fit
@@ -292,6 +295,7 @@ async function loadRace(trackId, player, level, entries = lineUp(player, ['trial
   const lobby = online, unwanted = () => !!setup && (!!queued || !lobby || online !== lobby || !lobby.racing || lobby.setup?.roundId !== setup.roundId);
   if (graphics.hopeless && !player && !online) { setNoWebgl(true); location.reload(); return; } // back at the title: come back without WebGL
   busy = true;
+  if(titleActive){titleActive=false;document.documentElement.classList.remove('title-cinematic');resize();}
   if (player) graphics.promote(); // a phone that had it easy tries a better level
   graphics.starting();
   runningFor = 0;
@@ -950,6 +954,36 @@ function react() {
 
 // ---------------------------------------------------------------- the spinning preview while choosing
 
+// Title scene is lazy, so quick races do not download Starsky or the Cruiser.
+let titleShot=null, titlePending=false, titleFailed=false, titleActive=false;
+function prepareTitle() {
+  if(titleShot || titlePending || titleFailed || renderer.soft) return;
+  titlePending=true;
+  makeView({driver:DRIVERS.find(d=>d.id==='starsky'),vehicle:VEHICLES.find(v=>v.id==='car')}).then(view=>{
+    if(!view.pose.skeleton) { view.pose.dispose(); titleFailed=true; return; }
+    titleShot=new TitleCinematic(view);
+  }).catch(error=>{titleFailed=true;logCrash('title cinematic',error);}).finally(()=>{titlePending=false;});
+}
+function showTitleShot(dt,draw) {
+  if(ui.screen()!=='title' || game.race.player || renderer.soft || titleFailed) {
+    if(titleActive){titleActive=false;document.documentElement.classList.remove('title-cinematic');sound.follow(null);resize();}
+    return false;
+  }
+  prepareTitle();
+  if(!titleShot) return false;
+  const first=!titleActive;
+  if(first){titleActive=true;document.documentElement.classList.add('title-cinematic');sound.follow(null);resize();}
+  const reduced=ui.settings.reducedMotion || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  try {
+    const a=(draw || first) ? titleShot.render(renderer,dt,reduced,graphics.level==='high',first) : titleShot.animate(dt,reduced);
+    titleEngine(sound,a.rev);
+    return true;
+  } catch(error) {
+    titleFailed=true;titleActive=false;document.documentElement.classList.remove('title-cinematic');sound.follow(null);resize();logCrash('title cinematic',error);
+    return false; // preserve the original title on a device that cannot draw the portrait
+  }
+}
+
 const studio = { scene: new THREE.Scene(), spot: new THREE.Group(), camera: new THREE.PerspectiveCamera(32, 1, 0.1, 50), wanted: '', angle: .65, goal: .65, hold: 0, reveal: 1 };
 {
   const { scene, spot } = studio;
@@ -1535,7 +1569,7 @@ function frame(now, draw = true) {
   const dt = Math.max(0, Math.min((now - last) / 1000, 0.1)) || 0; // never backwards: a picture can be a little older than the moment loading was done
   if (!busy && game && !testing) {
     if (runningFor < 6 && (runningFor += dt) >= 6) graphics.running(); // it got going without crashing
-    else if (runningFor >= 6 && !paused && !document.hidden && !(phone && (ui.screen() || held))) graphics.frame(now - last, busyFor);
+    else if (runningFor >= 6 && !paused && !document.hidden && ui.screen()!=='title' && !(phone && (ui.screen() || held))) graphics.frame(now - last, busyFor);
   }
   const began = phone ? performance.now() : 0;
   last = now;
@@ -1545,6 +1579,7 @@ function frame(now, draw = true) {
   if(busy)return;
   if(replayViewer){drawReplay(dt,draw);return;}
   if (!game) return;
+  if(showTitleShot(dt,draw)) { ui.updateHud(null); lines.draw(0,'#fff',dt); return; }
   keepUnfinished(now);
   if (ui.screen() === 'podium') {
     ui.updateHud(null);
