@@ -1,8 +1,8 @@
 // The map vote before an online race: every map as a big card, who voted for what, one clock for everybody and the
 // winner at the end. It only shows what the lobby says (online.js); the host decides everything.
-import { CUPS, TRACKS } from './tracks.js?v=20270102-polish';
-import { countVotes, RANDOM_MAP, revealRun } from './map-vote.js?v=20270102-polish';
-import { bigPicture, mapPicture } from './cup-screen.js?v=20270102-polish';
+import { CUPS, TRACKS } from './tracks.js?v=20270103-board';
+import { countVotes, RANDOM_MAP, revealRun } from './map-vote.js?v=20270103-board';
+import { bigPicture, mapPicture } from './cup-screen.js?v=20270103-board';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });

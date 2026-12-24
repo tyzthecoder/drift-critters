@@ -35,19 +35,29 @@ test('the server is for the driving, the roads, drivers and cars of this very ga
 });
 test('an upgraded run gets on the list, with its upgrades and a replay that plays, and is still there later', async () => {
   const { race, call } = server(), done = await race(fast);
-  assert.deepEqual(done, { status: 200, rank: 1, improved: true, replaySaved: true, best_ms: Math.round(fast.run.time * 1000), nickname_best_ms: Math.round(fast.run.time * 1000) });
+  assert.deepEqual(done, { status: 200, rank: 1, improved: true, replaySaved: true, best_ms: Math.round(fast.run.time * 1000) });
   const { rows: [row], version } = await call('/api/records?track=lakeside&version=' + VERSION);
   assert.equal(version, VERSION); assert.deepEqual([row.nickname, row.mods, row.vehicle, row.version], ['TurboFrog', tuned, 'kart', VERSION]);
   const replay = await call('/api/replay?id=' + row.replay_id);
   assert.deepEqual(replay.mods, tuned); assert.ok(decodeReplay(replay.replay, replay.time_ms / 1000, replay.rescues).length > 300);
   assert.equal((await call('/api/replay?id=' + '0'.repeat(32))).status, 404);
 });
-test('only a better time replaces your time, and the rank counts names', async () => {
+test('only a better time replaces your time, and the rank counts players', async () => {
   const { race, call } = server(), [quick, slow] = [stock, fast].sort((a, b) => a.run.time - b.run.time);
   assert.equal((await race(slow)).improved, true); assert.equal((await race(quick, { device: other, nickname: 'Biscuit' })).rank, 1);
   const again = await race(quick); assert.ok(again.improved); const worse = await race(slow); assert.equal(worse.improved, false); assert.equal(worse.best_ms, Math.round(quick.run.time * 1000));
   assert.equal((await call('/api/records?track=lakeside')).rows.length, 2);
   assert.equal((await call('/api/delete', { device: other })).deleted, true); assert.deepEqual((await call('/api/records?track=lakeside')).rows.map((r) => r.nickname), ['TurboFrog']);
+});
+test('one row for a player on a map and a driving, whatever they drive or are called; a shared name is not a shared row', async () => {
+  const { DB, race, call } = server(), [quick, slow] = [stock, fast].sort((a, b) => a.run.time - b.run.time), third = 'ef'.repeat(16), list = async (v = VERSION) => (await call('/api/records?track=lakeside&version=' + v)).rows;
+  await race(slow); await race(quick, { nickname: 'NewName' }); await race(slow, { nickname: 'OtherCar' }); // three runs, two cars, three names, one player
+  assert.deepEqual((await list()).map((r) => [r.nickname, r.time_ms]), [['NewName', Math.round(quick.run.time * 1000)]]);
+  assert.equal((await race(slow, { device: other, nickname: 'NewName' })).rank, 2, 'somebody else with that name');
+  assert.equal((await race(quick, { device: third, nickname: 'Third' })).rank, 2, 'the same time, but later'); assert.equal((await race(slow, { device: other, nickname: 'NewName' })).rank, 3);
+  assert.deepEqual((await list()).map((r) => r.nickname), ['NewName', 'Third', 'NewName']);
+  await race(slow, { version: 'handling-6' }); assert.equal((await list('handling-6')).length, 1); assert.equal((await list()).length, 3, 'another driving is another list');
+  const before = DB.db.prepare('SELECT COUNT(*) AS n FROM records').get().n; await call('/api/records?track=lakeside'); assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM records').get().n, before, 'looking removes nothing');
 });
 test('a ticket is for one race, one browser and a real amount of time', async () => {
   const { call, older } = server(), start = async () => (await call('/api/start', { nickname: 'TurboFrog', ...stock.car })).ticket, refused = async (body, why) => { const r = await call('/api/submit', { ...stock.run, ...body }); assert.equal(r.status, 403); assert.match(r.error, why); };

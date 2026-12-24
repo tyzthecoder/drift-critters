@@ -22,7 +22,7 @@ Drivers, cars and upgrades come straight from `js/roster.js` and `js/garage-econ
 Try it here: `npx wrangler d1 migrations apply DB --local`, then `npx wrangler dev`. Copy of the live database: `npx wrangler d1 export drift-critters-leaderboard --remote --output backup.sql`. D1 can also go back up to 7 days: `npx wrangler d1 time-travel`.
 
 ## What it answers
-- `GET /api/records?track=&version=`: `rows` (best per nickname, top 50) and `older`, the times from before.
+- `GET /api/records?track=&version=`: `rows` (the best of every player, by the fingerprint of their browser and never by name, top 50) and `older`, the times from before.
 - `GET /api/replay?id=`
 - `version` is `handling-8`, or `handling-6` from a game that is still open.
 - `POST /api/start` `{version, device, nickname, track, driver, vehicle, mods}`: a ticket. `mods` is at most three of topSpeed, acceleration, grip, drift, weight.

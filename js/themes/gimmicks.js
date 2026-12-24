@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { Builder, COLORED } from '../builder.js?v=20270102-polish';
-import * as S from '../shapes.js?v=20270102-polish';
-import { ANIMALS, herdOn, Crabs, crabSize, bumpInto, hitBox } from './animals.js?v=20270102-polish';
+import { Builder, COLORED } from '../builder.js?v=20270103-board';
+import * as S from '../shapes.js?v=20270103-board';
+import { ANIMALS, herdOn, Crabs, crabSize, bumpInto, hitBox } from './animals.js?v=20270103-board';
 
 // Moving things and toys that any track can ask for, whatever its theme:
 //   crossers:  [{ kind, at: [right, up] | point, count, speed, gap }]  animals going back and forth across the road

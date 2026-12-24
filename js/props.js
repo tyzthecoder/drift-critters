@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Builder, COLORED } from './builder.js?v=20270102-polish';
-import * as S from './shapes.js?v=20270102-polish';
+import { Builder, COLORED } from './builder.js?v=20270103-board';
+import * as S from './shapes.js?v=20270103-board';
 
 // Small props made in code instead of Blender: smashable bits to put beside the road.
 // Each returns one geometry with colours, standing on y = 0, about a metre big.

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Builder, seeded } from './builder.js?v=20270102-polish';
+import { Builder, seeded } from './builder.js?v=20270103-board';
 
 // Far-off scenery behind every track: mountains, dunes, mesas or a city skyline. It belongs to the sky, so it never gets closer.
 // A look asks for it with backdrop: [layer, layer...], furthest first:

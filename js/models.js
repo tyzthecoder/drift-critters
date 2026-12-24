@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { COLORED } from './builder.js?v=20270102-polish';
-import { PROPS } from './props.js?v=20270102-polish';
-import { rimLight } from './shading.js?v=20270102-polish';
-import { shared } from './cleanup.js?v=20270102-polish';
+import { COLORED } from './builder.js?v=20270103-board';
+import { PROPS } from './props.js?v=20270103-board';
+import { rimLight } from './shading.js?v=20270103-board';
+import { shared } from './cleanup.js?v=20270103-board';
 
 const loader = new GLTFLoader();
 const files = new Map();     // path -> promise, so every file is fetched once
@@ -75,7 +75,7 @@ function placeholder(path) {
 // name is 'drivers/cat', 'vehicles/kart', 'props/pine'... Every call returns a fresh copy.
 const missing = new Set(); // asked for once and not there: don't ask the server again
 export async function loadModel(name, paint) {
-  const path = `models/${name}.glb?v=20270102-polish`;
+  const path = `models/${name}.glb?v=20270103-board`;
   if (missing.has(path)) return placeholder(path);
   if (!files.has(path)) files.set(path, loader.loadAsync(path));
   try {

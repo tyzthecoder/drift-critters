@@ -1,5 +1,5 @@
-import { keep, readJson } from './storage.js?v=20270102-polish';
-import { DEV } from './dev.js?v=20270102-polish';
+import { keep, readJson } from './storage.js?v=20270103-board';
+import { DEV } from './dev.js?v=20270103-board';
 // GitHub Pages has no database, so the worldwide list has a server of its own. Its code is in server/, see server/README.md.
 const ROOT = 'https://drift-critters-leaderboard.drift-critters.workers.dev';
 // The driving that times are for. When it changes, times from before are kept apart: change it in server/check.js too, and publish the server first.

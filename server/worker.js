@@ -23,9 +23,10 @@ async function readBody(request) {
   let body; try { body = JSON.parse(text); } catch { fail('Invalid request'); }
   return body && typeof body === 'object' && !Array.isArray(body) ? body : fail('Invalid request');
 }
-// everybody's best time, one row for a nickname
-const best = (db, version, track) => db.prepare(`SELECT nickname, driver, vehicle, mods, time_ms, lap_ms, rescues, id AS replay_id, version, source FROM (
-  SELECT *, ROW_NUMBER() OVER (PARTITION BY lower(nickname) ORDER BY time_ms, created) AS place FROM records WHERE version = ? AND track = ?) WHERE place = 1 ORDER BY time_ms, created LIMIT ${ROWS}`).bind(version, track);
+// Everybody's best time. A player is a `device`, never a name: the index records_owner allows one row for a player, a map and a
+// driving, and save() only replaces it with a faster one. Times of the first server came without a player: each stands by itself.
+const best = (db, version, track) => db.prepare(`SELECT nickname, driver, vehicle, mods, time_ms, lap_ms, rescues, id AS replay_id, version, source FROM records
+  WHERE version = ? AND track = ? ORDER BY time_ms, created LIMIT ${ROWS}`).bind(version, track);
 const shown = ({ results }) => results.map((r) => ({ ...r, mods: JSON.parse(r.mods) }));
 
 const get = {
@@ -65,10 +66,9 @@ const post = {
     if (!(time * 1000 <= now - ticket.created)) fail('Faster than the clock', 403);
     checkRun(car, { time, laps, rescues, replay });
     const { meta } = await save(DB, { ...car, version, id: newId(), device, nickname: ticket.nickname, time, laps, rescues, replay, source: 'race' });
-    const [mine, name] = await DB.batch([DB.prepare('SELECT time_ms, nickname FROM records WHERE version = ? AND track = ? AND device = ?').bind(version, car.track, device),
-      DB.prepare('SELECT MIN(time_ms) AS time_ms FROM records WHERE version = ?1 AND track = ?2 AND lower(nickname) = (SELECT lower(nickname) FROM records WHERE version = ?1 AND track = ?2 AND device = ?3)').bind(version, car.track, device)]);
-    const top = name.results[0].time_ms, { ahead } = await DB.prepare('SELECT COUNT(DISTINCT lower(nickname)) AS ahead FROM records WHERE version = ? AND track = ? AND time_ms < ?').bind(version, car.track, top).first();
-    return { rank: ahead + 1, improved: meta.changes > 0, replaySaved: meta.changes > 0, best_ms: mine.results[0].time_ms, nickname_best_ms: top };
+    const mine = await DB.prepare('SELECT time_ms, created FROM records WHERE version = ? AND track = ? AND device = ?').bind(version, car.track, device).first();
+    const { ahead } = await DB.prepare('SELECT COUNT(*) AS ahead FROM records WHERE version = ? AND track = ? AND (time_ms, created) < (?, ?)').bind(version, car.track, mine.time_ms, mine.created).first(); // in the order of the list
+    return { rank: ahead + 1, improved: meta.changes > 0, replaySaved: meta.changes > 0, best_ms: mine.time_ms };
   },
   async '/api/delete'(body, { DB }) {
     const device = await owner(body.device);

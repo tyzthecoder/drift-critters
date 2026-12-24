@@ -1,6 +1,6 @@
 // Original soft console-lounge soundtrack. No sampled or borrowed melodies.
 // A rounded electric piano, stereo glass mallets, warm pads and brushed rhythm.
-import { makeMoonlight } from './moonlight-music.js?v=20270102-polish';
+import { makeMoonlight } from './moonlight-music.js?v=20270103-board';
 const RATE = 22050, TAU = Math.PI * 2;
 export const SCALES = {
   major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10],

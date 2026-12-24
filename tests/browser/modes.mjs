@@ -94,7 +94,7 @@ const jobs = {
       const url = route.request().url(), body = route.request().postDataJSON?.();
       if (route.request().method() === 'OPTIONS') return route.fulfill(json({}));
       if (url.includes('/api/start')) { Object.assign(sent, body); return route.fulfill(json({ ticket: 'tick' })); }
-      if (url.includes('/api/submit')) { Object.assign(sent, body); sent.times = (sent.times ?? 0) + 1; return route.fulfill(json({ rank: 1, improved: true, best_ms: body.time * 1000, nickname_best_ms: body.time * 1000 })); }
+      if (url.includes('/api/submit')) { Object.assign(sent, body); sent.times = (sent.times ?? 0) + 1; return route.fulfill(json({ rank: 1, improved: true, best_ms: body.time * 1000 })); }
       if (url.includes('/api/replay')) return route.fulfill(json({ track: 'cove', version: VERSION, driver: sent.driver, vehicle: sent.vehicle, mods: sent.mods, nickname: sent.nickname, time_ms: Math.round(sent.time * 1000), rescues: sent.rescues, replay: sent.replay }));
       return route.fulfill(json({ version: VERSION, rows: sent.time ? [{ nickname: sent.nickname, time_ms: Math.round(sent.time * 1000), lap_ms: Math.round(sent.laps[0] * 1000), driver: sent.driver, vehicle: sent.vehicle, mods: sent.mods, rescues: sent.rescues, replay_id: id }] : [] }));
     });
