@@ -369,9 +369,9 @@ async function loadRace(trackId, player, level, entries = lineUp(player, ['trial
     const mine = game;
     mine.ranked = ranked;
     mine.worldStatus = ranked ? 'Starting worldwide trial…' : 'Personal record only · enable worldwide publishing in Time Trial Records';
-    ranked?.then(({ ticket, error }) => {
+    ranked?.then(({ ticket }) => {
       mine.worldStatus = ticket ? 'Ranked trial · your best time will be published'
-        : error?.older ? 'Personal record only · the worldwide list still holds times from the older driving' : 'Worldwide service unavailable · this run is personal only';
+        : 'Worldwide service unavailable · this run is personal only';
     });
   }
   Object.assign(window.game, game);

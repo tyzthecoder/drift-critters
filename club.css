@@ -531,3 +531,5 @@ tr.you td:first-child{color:var(--gold);box-shadow:-.5rem 0 var(--red)}
   #wipe{display:none}
   .screen *,#loading::before{animation:none!important;transition:none!important}
 }
+
+.older-times td{font:600 1.05rem var(--label);background:var(--rosa-2)}

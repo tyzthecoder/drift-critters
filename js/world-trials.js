@@ -1,8 +1,7 @@
 import { keep, readJson } from './storage.js?v=20261229-upgrades';
-// A separate public API is necessary because GitHub Pages has no database or server code.
+// GitHub Pages has no database, so the worldwide list has a server of its own. Its code is in server/, see server/README.md.
 const ROOT = 'https://drift-critters-leaderboard.framedbluebird32.chatgpt.site';
-// The driving got faster, so new times may not be ranked against old ones. The worldwide list says which driving it is for;
-// as long as it isn't this one, nothing is sent and runs count on this device only.
+// The driving that times are for. When it changes, times from before are kept apart: change it in server/check.js too, and publish the server first.
 export const VERSION = 'handling-6';
 const KEY = 'drift-critters-world-profile';
 const valid = name => /^[A-Za-z][A-Za-z0-9 _-]{2,15}$/.test(name) && name.trim() === name;
@@ -35,7 +34,6 @@ export const fetchWorldReplay = id => request('/api/replay?id='+encodeURICompone
 export const fetchWorldTimes = track => request('/api/records?track='+encodeURIComponent(track)+'&version='+VERSION);
 export async function beginWorldTrial(track,driver,vehicle,mods) {
   if(!worldEnabled()) return null;
-  if((await fetchWorldTimes(track)).version!==VERSION)throw Object.assign(Error('The worldwide list is for the older driving'),{older:true});
   const {ticket}=await request('/api/start',{track,driver,vehicle,mods,nickname:racingNickname()});
   if(typeof ticket!=='string')throw Error('Missing race ticket');
   return ticket;

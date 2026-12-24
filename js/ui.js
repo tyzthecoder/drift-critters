@@ -311,13 +311,14 @@ export function refreshTrialBoard(track = boardTrack ?? settings.track) {
   $('trial-board-replay-head').hidden = !world;
   $('trial-replay-status').textContent = '';
   $('trial-board-table').hidden = true;
-  const render = (rows, version) => {
+  // older: times from before the driving changed. Kept and watchable, but never ranked against new ones
+  const render = (rows, version, older = []) => {
     $('trial-board-empty').hidden = rows.length > 0;
     $('trial-board-empty').textContent = world ? 'No worldwide times yet. Set the first record!' : 'No recorded runs with the new handling yet. Set your first time!';
-    $('trial-board-table').hidden = !rows.length;
-    $('trial-board-rows').replaceChildren(...rows.map((r,i) => {
+    $('trial-board-table').hidden = !rows.length && !older.length;
+    const line = (r, i, version) => {
       const row = make('tr', i === 0 ? 'rank-first' : '');
-      row.append(make('td','',String(i+1)));
+      row.append(make('td','',i === null ? '–' : String(i+1)));
       if (world) row.append(make('td','',r.nickname));
       const mods = cleanMods(r.mods), ride = make('td','',rideName(VEHICLES.find(v => v.id === r.vehicle) ?? { name: r.vehicle }, mods)); if (mods.length) ride.title = `Upgrades: ${modNames(mods)}`;
       row.append(make('td','',clock(world ? r.time_ms/1000 : r.time)), make('td','',clock(world ? r.lap_ms/1000 : r.lap)),
@@ -336,15 +337,16 @@ export function refreshTrialBoard(track = boardTrack ?? settings.track) {
         row.append(cell);
       }
       return row;
-    }));
+    };
+    const heading = make('tr', 'older-times'), words = make('td', '', 'Before the current driving'); words.colSpan = 9; heading.append(words);
+    $('trial-board-rows').replaceChildren(...rows.map((r,i) => line(r,i,version)), ...(older.length ? [heading, ...older.map(r => line(r,null,r.version))] : []));
   };
   if (world) {
     $('trial-board-empty').hidden = false; $('trial-board-empty').textContent = 'Loading worldwide records…';
     worldTrials.fetchWorldTimes(plan.id).then(data => {
       if(request!==boardRequest)return;
       if(!Array.isArray(data.rows))throw Error('Invalid leaderboard response');
-      render(data.rows, data.version);
-      if (data.version !== worldTrials.VERSION) $('trial-board-description').textContent = 'Worldwide · times from before the last driving update. New runs are saved on your device only.';
+      render(data.rows, data.version, Array.isArray(data.older) ? data.older : []);
     }).catch(() => { if(request===boardRequest) $('trial-board-empty').textContent = 'Worldwide records are unavailable right now. Personal records still work.'; });
   } else render(trialBoard[plan.id] ?? []);
   const legacy = legacyTrial(plan.id);
