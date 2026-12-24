@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // Title-only set: reuses the original car and Starsky. No second renderer, physics,
 // post-processing buffers, video download or new model assets.
-const LOOK = { fov: 33, distance: 2.35, shadowSize: 1024, fps: 30, lowFps: 20 };
+const LOOK = { fov: 31, distance: 1.85, shadowSize: 1024, fps: 30, lowFps: 20 };
 const smooth = (a,b,t) => { const x=THREE.MathUtils.clamp((t-a)/(b-a),0,1); return x*x*(3-2*x); };
 const curve = (t,p,a,b,c,d) => smooth(a,b,t%p)*(1-smooth(c,d,t%p));
 
@@ -55,11 +56,17 @@ export class TitleCinematic {
     };
     box(0,-.09,0,24,.18,24,'#7c776e');
     // Quiet roadside workshop / timber frontage, deliberately behind the portrait.
-    box(-2,1.6,-4.5,12,3.2,.2,'#a28a6c');
-    box(-2,.18,-4.35,12,.22,.23,'#5c574b');
-    for(let i=0;i<9;i++) box(-7+i*1.4,1.7,-4.32,.12,3.4,.16,'#6e6250');
-    box(-2,3.3,-4.3,12,.22,.55,'#594e41');
-    for(let i=0;i<3;i++) box(-3.6+i*1.2,1.75,-4.29,1.04,1.1,.06,'#566d6a');
+    box(-2,1.6,-4.5,18,3.2,.2,'#a28a6c');
+    box(-2,.18,-4.35,18,.22,.23,'#5c574b');
+    for(let i=0;i<13;i++) box(-10+i*1.4,1.7,-4.32,.12,3.4,.16,'#6e6250');
+    box(-2,3.3,-4.3,18,.22,.55,'#594e41');
+    for(let i=0;i<3;i++) {
+      const x=-3.6+i*1.2;
+      box(x,1.75,-4.29,1.04,1.1,.06,'#566d6a');
+      box(x,1.75,-4.23,.055,1.1,.035,'#66594b');
+      box(x,1.75,-4.23,1.04,.055,.035,'#66594b');
+      box(x,1.17,-4.24,1.16,.09,.14,'#6c5a48');
+    }
     box(-5,.44,-2.8,1.5,.88,.8,'#8f795c',.1);
     box(-5,1,-2.8,1.55,.22,.85,'#604e3d',.1);
     box(3.8,.35,-3.6,.75,.7,.72,'#b48d57');
@@ -100,7 +107,7 @@ export class TitleCinematic {
     v.chassis.rotation.x=.014*a.rev;
     v.pose.update({lift:.005*a.breath,pitch:.012*a.breath,headRoll:-.12*a.free+.025*a.turn,
       headPitch:-.09*a.free+.025*a.breath,headYaw:.075*a.turn,
-      hands:{L:[a.free,[.065,.036+.023*a.scratch,.245]]},time:reduced?0:t},dt);
+      hands:{L:[a.free,[.055,.015+.027*a.scratch,.238]]},time:reduced?0:t},dt);
     const ear=v.pose.bones.ear_L;
     if(ear) ear.rotateZ(.2*a.ear);
     const frame=a.blink>.72?2:a.blink>.18?1:0;
@@ -108,11 +115,33 @@ export class TitleCinematic {
     return a;
   }
 
+  // An inexpensive shared reflection map, generated only on a high graphics tier.
+  // No screen-sized reflection or depth-of-field passes on any tier.
+  reflections(renderer,high) {
+    if(!high) { this.releaseReflections(); return; }
+    if(this.envTarget || this.envFailed || !renderer.isWebGLRenderer) return;
+    let pmrem,room;
+    try {
+      pmrem=new THREE.PMREMGenerator(renderer);
+      room=new RoomEnvironment();
+      this.envTarget=pmrem.fromScene(room,.045,.1,30,{size:128});
+      this.scene.environment=this.envTarget.texture;
+      this.scene.environmentIntensity=.5;
+    } catch { this.envFailed=true; }
+    finally { room?.dispose();pmrem?.dispose(); }
+  }
+  releaseReflections() {
+    if(!this.envTarget)return;
+    this.scene.environment=null;
+    this.envTarget.dispose();this.envTarget=null;
+  }
+
   render(renderer,dt,reduced,high,force=false) {
     const a=this.animate(dt,reduced);
-    if(!force && this.time-this.lastDraw<1/(high?LOOK.fps:LOOK.lowFps)) return a;
+    if(!force && this.time-this.lastDraw+1e-6<1/(high?LOOK.fps:LOOK.lowFps)) return a;
     this.lastDraw=this.time;
     this.key.castShadow=high && renderer.shadowMap.enabled;
+    this.reflections(renderer,high);
     const eye=this.camera, w=renderer.domElement.width,h=renderer.domElement.height;
     const aspect=w/Math.max(1,h);
     const v=this.view;
@@ -121,9 +150,9 @@ export class TitleCinematic {
     if(head) head.getWorldPosition(this.focus);else this.focus.copy(this.initialSeat).add(new THREE.Vector3(0,.55,0));
     this.focus.y+=.13;
     eye.aspect=aspect;
-    eye.fov=aspect<1.1?42:LOOK.fov;
-    eye.position.copy(this.focus).add(new THREE.Vector3(1.28+.045*a.turn,.28,LOOK.distance));
-    this.target.copy(this.focus);this.target.y-=aspect<1.1?.06:.08;
+    eye.fov=aspect<1.1?45:LOOK.fov;
+    eye.position.copy(this.focus).add(new THREE.Vector3(1.16+.035*a.turn,.17,LOOK.distance));
+    this.target.copy(this.focus);this.target.y-=aspect<1.1?.02:.015;
     eye.lookAt(this.target);
     eye.clearViewOffset();
     if(aspect>=1.1) eye.setViewOffset(w,h,-w*.20,0,w,h);
