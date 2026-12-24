@@ -1,6 +1,7 @@
 // Every way to play, from the menu to the results and back, in a real browser. node tests/browser/modes.mjs
 import assert from 'node:assert/strict';
 import { VERSION } from '../../js/world-trials.js';
+import { DRIVERS, VEHICLES } from '../../js/roster.js';
 import { check, finish, launch, newPage, onScreen, press, screen, serve, until } from './harness.mjs';
 
 const server = await serve(), browser = await launch();
@@ -94,20 +95,24 @@ const jobs = {
       if (route.request().method() === 'OPTIONS') return route.fulfill(json({}));
       if (url.includes('/api/start')) { Object.assign(sent, body); return route.fulfill(json({ ticket: 'tick' })); }
       if (url.includes('/api/submit')) { Object.assign(sent, body); sent.times = (sent.times ?? 0) + 1; return route.fulfill(json({ rank: 1, improved: true, best_ms: body.time * 1000, nickname_best_ms: body.time * 1000 })); }
-      if (url.includes('/api/replay')) return route.fulfill(json({ track: 'cove', version: VERSION, driver: sent.driver, vehicle: sent.vehicle, nickname: sent.nickname, time_ms: Math.round(sent.time * 1000), rescues: sent.rescues, replay: sent.replay }));
-      return route.fulfill(json({ version: VERSION, rows: sent.time ? [{ nickname: sent.nickname, time_ms: Math.round(sent.time * 1000), lap_ms: Math.round(sent.laps[0] * 1000), driver: sent.driver, vehicle: sent.vehicle, rescues: sent.rescues, replay_id: id }] : [] }));
+      if (url.includes('/api/replay')) return route.fulfill(json({ track: 'cove', version: VERSION, driver: sent.driver, vehicle: sent.vehicle, mods: sent.mods, nickname: sent.nickname, time_ms: Math.round(sent.time * 1000), rescues: sent.rescues, replay: sent.replay }));
+      return route.fulfill(json({ version: VERSION, rows: sent.time ? [{ nickname: sent.nickname, time_ms: Math.round(sent.time * 1000), lap_ms: Math.round(sent.laps[0] * 1000), driver: sent.driver, vehicle: sent.vehicle, mods: sent.mods, rescues: sent.rescues, replay_id: id }] : [] }));
     });
+    await page.addInitScript(() => { if (!localStorage.length) localStorage.setItem('drift-critters-garage-v1', JSON.stringify({ earned: 900, owned: [], drivers: [], mods: { kart: ['topSpeed', 'topSpeed', 'grip'] } })); });
     await page.goto(`${server.url}?test`); await onScreen(page, 'title');
     await page.evaluate(() => { window.game.settings.track = 'cove'; }); await press(page, 'trialboard'); await press(page, 'worldboard');
     await page.evaluate(() => { document.getElementById('world-nickname').value = 'TurboFrog'; }); await press(page, 'worldsave'); await press(page, 'boardrace');
     await onScreen(page, 'driver'); await press(page, 'next'); await press(page, 'next'); await press(page, 'next');
     const going = () => until(page, () => window.game.race?.player && window.game.race.time < 0 && !document.querySelector('.screen:not([hidden])')); await going();
     await done(page); await onScreen(page, 'results'); for (let i = 0; i < 40 && !/rank #1/i.test(await page.evaluate(() => (window.game.advance(0.1, false), document.getElementById('results-world').textContent))); i++) await page.waitForTimeout(50);
-    assert.equal(sent.times, 1); assert.ok(sent.replay.length > 100);
+    assert.equal(sent.times, 1); assert.ok(sent.replay.length > 100); assert.deepEqual(sent.mods, ['topSpeed', 'topSpeed', 'grip']);
+    const speed = await page.evaluate(() => window.game.race.player.car.stats.topSpeed), driver = DRIVERS.find((d) => d.id === sent.driver), ride = VEHICLES.find((v) => v.id === sent.vehicle);
+    assert.ok(Math.abs(speed / (driver.stats.topSpeed * ride.stats.topSpeed) - 1.04) < 1e-9, 'the race was driven with the upgrades');
+    const ghost = await saved(page, 'ghost-v6-cove'); assert.deepEqual(ghost.mods, sent.mods); assert.equal(ghost.laps.length, 3); assert.deepEqual((await saved(page, 'trial-board-v6')).cove[0].mods, sent.mods);
     await press(page, 'quit'); await onScreen(page, 'title'); await press(page, 'trialboard'); await press(page, 'worldboard');
     let first = 0;
     for (let i = 0; i < 4; i++) {
-      await until(page, () => document.querySelector('.replay-watch')); await page.evaluate(() => document.querySelector('.replay-watch').click()); await onScreen(page, 'replay');
+      await until(page, () => document.querySelector('.replay-watch')); await page.evaluate(() => document.querySelector('.replay-watch').click()); await onScreen(page, 'replay'); assert.match(await page.evaluate(() => document.getElementById('replay-ride').textContent), /\+3$/);
       for (const b of ['replaypause', 'replaypause', 'replayforward', 'replayspeed', 'replaycamera', 'replayrewind']) { await press(page, b); await page.evaluate(() => window.game.advance(0.5)); }
       const m = await page.evaluate(() => window.game.renderer.info.memory.geometries); first ||= m; assert.ok(m < first + 25, `geometries ${first} -> ${m}`);
       await press(page, 'replayexit'); await onScreen(page, 'trialboard');

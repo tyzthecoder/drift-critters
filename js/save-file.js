@@ -1,11 +1,11 @@
 // Portable local progress. Never copy the worldwide profile secret, online nickname or arbitrary keys.
-import { TRACKS, CUPS, RETIRED, nowCalled } from './tracks.js?v=20261228-square';
-import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261228-square';
-import { freshCareer, loadCareer } from './career.js?v=20261228-square';
-import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261228-square';
-import { CUSTOM, cleanTracks, loadHistory, mergeHistory, validateHistory } from './championship.js?v=20261228-square';
-import { keep, readJson } from './storage.js?v=20261228-square';
-import { loadTrialBoard, rankTrial } from './trial-board.js?v=20261228-square';
+import { TRACKS, CUPS, RETIRED, nowCalled } from './tracks.js?v=20261229-upgrades';
+import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261229-upgrades';
+import { freshCareer, loadCareer } from './career.js?v=20261229-upgrades';
+import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261229-upgrades';
+import { CUSTOM, cleanTracks, loadHistory, mergeHistory, validateHistory } from './championship.js?v=20261229-upgrades';
+import { keep, readJson } from './storage.js?v=20261229-upgrades';
+import { loadTrialBoard, normalize, rankTrial } from './trial-board.js?v=20261229-upgrades';
 
 const PREFIX = 'drift-critters-';
 const tracks = [...TRACKS.map(t => t.id), ...Object.keys(RETIRED)], cups = [...CUPS.map(c => c.id), CUSTOM];
@@ -76,7 +76,7 @@ function validate(data, strict = true) {
         for (const r of rows) {
           if (!object(r) || !num(r.time,0.001,3599.999) || !num(r.lap,0.001,r.time) ||
               !drivers.includes(r.driver) || !rides.includes(r.vehicle) || !Number.isInteger(r.rescues) || !num(r.rescues,0,1e6)) { wrong(); continue; }
-          out[id].push({time:r.time,lap:r.lap,driver:r.driver,vehicle:r.vehicle,rescues:r.rescues});
+          out[id].push(normalize(r));
         }
       }
     } else for (const [id, value] of Object.entries(v)) {

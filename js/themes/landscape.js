@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { Builder, COLORED, onMap, seeded } from '../builder.js?v=20261228-square';
-import * as S from '../shapes.js?v=20261228-square';
-import { boxAt, prism } from './desert.js?v=20261228-square';
-import { shared } from '../cleanup.js?v=20261228-square';
+import { Builder, COLORED, onMap, seeded } from '../builder.js?v=20261229-upgrades';
+import * as S from '../shapes.js?v=20261229-upgrades';
+import { boxAt, prism } from './desert.js?v=20261229-upgrades';
+import { shared } from '../cleanup.js?v=20261229-upgrades';
 
 // What makes every map look lived in. Nothing here changes the driving, except that you can bump into the big landmarks.
 //   on all of them: grass and flowers that sway, painted grid boxes, patched tarmac, flags over the start,

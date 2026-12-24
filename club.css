@@ -79,6 +79,7 @@ td{padding:.5rem .7rem;border-bottom:.08rem solid #2a1a2e59;font-variant-numeric
 .bars>div::after{content:"";position:absolute;inset:-1px 0 0;background:var(--behind);clip-path:polygon(0 0,100% 0,100% 1px,0 78%)}
 .bars i{position:absolute;left:0;top:0;bottom:0;background:repeating-linear-gradient(90deg,var(--ink) 0 .4rem,#0000 .4rem .6rem);transition:width .4s steps(14)}
 .bars .over-cap i::after{content:"";position:absolute;left:100%;top:0;bottom:0;width:var(--stat-excess);background:repeating-linear-gradient(90deg,var(--red) 0 .4rem,#0000 .4rem .6rem)}
+.bars em{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(90deg,var(--tuned) 0 .4rem,#0000 .4rem .6rem);transition:width .4s steps(14),left .4s steps(14)} /* what your upgrades add */
 
 /* names of rides, painted across the floor of the room */
 .ride-name{position:absolute;right:calc(3vw + var(--side)*.5);bottom:2.4rem;pointer-events:none;font:400 min(6.2rem,7.2vw)/1 var(--script);color:var(--chalk);transform:rotate(-4deg);transform-origin:right bottom;text-align:right;text-shadow:.05em .05em var(--ink)}

@@ -1,42 +1,43 @@
-import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261228-square';
-import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261228-square';
+import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261229-upgrades';
+import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261229-upgrades';
 import * as THREE from 'three';
-import { Sound } from './audio.js?v=20261228-square';
-import { MENU_MUSIC } from './music.js?v=20261228-square';
-import { TitleCinematic, titleEngine } from './title-cinematic.js?v=20261228-square';
-import { Clubhouse } from './clubhouse.js?v=20261228-square';
-import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby, standsStill } from './spectate.js?v=20261228-square';
-import { driftTargets } from './drift-score.js?v=20261228-square';
-import { BOTS } from './bots.js?v=20261228-square';
-import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261228-square';
-import { CAMERA, ChaseCamera } from './camera.js?v=20261228-square';
-import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261228-square';
-import { listen } from './input.js?v=20261228-square';
-import { loadModel } from './models.js?v=20261228-square';
-import { Post } from './post.js?v=20261228-square';
-import { addRace, cupById, freshTable, GOING_KEY, packCup, standings, TROPHIES, unpackCup } from './championship.js?v=20261228-square';
-import { LAPS, Race } from './race.js?v=20261228-square';
-import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261228-square';
-import { PROTOCOL, Lobby } from './online.js?v=20261228-square';
-import { showNet, noteNet } from './net-sign.js?v=20261228-square';
-import { showVote, hideVote } from './vote-screen.js?v=20261228-square';
-import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,driftPoints } from './online-modes.js?v=20261228-square';
-import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261228-square';
-import { forget, keep } from './storage.js?v=20261228-square';
-import { freeScene } from './cleanup.js?v=20261228-square';
-import { ASSIST_LEVELS } from './assist.js?v=20261228-square';
-import { setupMobile } from './mobile.js?v=20261228-square';
-import { keepPageSize } from './page-zoom.js?v=20261228-square';
-import { Graphics, CHOICES, chip, phoneLevel, cardName as chipName } from './graphics.js?v=20261228-square';
-import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261228-square';
-import { SoftRenderer } from './soft-renderer.js?v=20261228-square';
-import { isConsole } from './input.js?v=20261228-square';
-import { isTouchDevice } from './touch-input.js?v=20261228-square';
-import { Sky, shadowQuality } from './sky.js?v=20261228-square';
-import { sortMaterials } from './builder.js?v=20261228-square';
-import { TRACKS } from './tracks.js?v=20261228-square';
-import { loadTrack } from './track.js?v=20261228-square';
-import * as ui from './ui.js?v=20261228-square';
+import { Sound } from './audio.js?v=20261229-upgrades';
+import { MENU_MUSIC } from './music.js?v=20261229-upgrades';
+import { TitleCinematic, titleEngine } from './title-cinematic.js?v=20261229-upgrades';
+import { Clubhouse } from './clubhouse.js?v=20261229-upgrades';
+import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby, standsStill } from './spectate.js?v=20261229-upgrades';
+import { driftTargets } from './drift-score.js?v=20261229-upgrades';
+import { BOTS } from './bots.js?v=20261229-upgrades';
+import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261229-upgrades';
+import { CAMERA, ChaseCamera } from './camera.js?v=20261229-upgrades';
+import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261229-upgrades';
+import { listen } from './input.js?v=20261229-upgrades';
+import { loadModel } from './models.js?v=20261229-upgrades';
+import { Post } from './post.js?v=20261229-upgrades';
+import { addRace, cupById, freshTable, GOING_KEY, packCup, standings, TROPHIES, unpackCup } from './championship.js?v=20261229-upgrades';
+import { LAPS, Race } from './race.js?v=20261229-upgrades';
+import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261229-upgrades';
+import { cleanMods, fitUpgrades } from './garage-economy.js?v=20261229-upgrades';
+import { PROTOCOL, Lobby } from './online.js?v=20261229-upgrades';
+import { showNet, noteNet } from './net-sign.js?v=20261229-upgrades';
+import { showVote, hideVote } from './vote-screen.js?v=20261229-upgrades';
+import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,driftPoints } from './online-modes.js?v=20261229-upgrades';
+import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261229-upgrades';
+import { forget, keep } from './storage.js?v=20261229-upgrades';
+import { freeScene } from './cleanup.js?v=20261229-upgrades';
+import { ASSIST_LEVELS } from './assist.js?v=20261229-upgrades';
+import { setupMobile } from './mobile.js?v=20261229-upgrades';
+import { keepPageSize } from './page-zoom.js?v=20261229-upgrades';
+import { Graphics, CHOICES, chip, phoneLevel, cardName as chipName } from './graphics.js?v=20261229-upgrades';
+import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261229-upgrades';
+import { SoftRenderer } from './soft-renderer.js?v=20261229-upgrades';
+import { isConsole } from './input.js?v=20261229-upgrades';
+import { isTouchDevice } from './touch-input.js?v=20261229-upgrades';
+import { Sky, shadowQuality } from './sky.js?v=20261229-upgrades';
+import { sortMaterials } from './builder.js?v=20261229-upgrades';
+import { TRACKS } from './tracks.js?v=20261229-upgrades';
+import { loadTrack } from './track.js?v=20261229-upgrades';
+import * as ui from './ui.js?v=20261229-upgrades';
 
 const STEP = 1 / 60;
 const KART_SIZE = 0.88; // on the track, so there is room to get past each other (the garage shows them full size)
@@ -304,7 +305,7 @@ async function loadRace(trackId, player, level, entries = lineUp(player, ['trial
   sound.follow(null);
   // the worldwide ticket comes in while everything loads and counts down: a slow or missing service never keeps you waiting
   const ranked = player && !online?.racing && ui.settings.mode === 'trial' && ui.worldEnabled()
-    ? ui.beginWorldTrial(trackId, player.driver.id, player.vehicle.id).then((ticket) => ({ ticket }), (error) => ({ error })) : null;
+    ? ui.beginWorldTrial(trackId, player.driver.id, player.vehicle.id, player.mods).then((ticket) => ({ ticket }), (error) => ({ error })) : null;
   await nextPicture(); // let "Loading" appear first
   const [track, ...views] = await Promise.all([loadTrack(trackId, { shortcuts: setup ? setup.shortcuts !== false : !player || ui.settings.mode === 'trial' || ui.settings.shortcuts !== false }), ...entries.map(makeView)]);
   if (unwanted()) { // the host left, or everybody went on to something else while this was loading
@@ -360,7 +361,7 @@ async function loadRace(trackId, player, level, entries = lineUp(player, ['trial
   game = { race, track, scene, sky, particles, skids, dust, subject: race.player ?? race.racers[2], tier: 0, entries, newRace: false };
   if (online?.racing && player) { online.attach(race); game.online = true; game.onlineSetup=setup; game.waiting = !online.going; }
   // time trial: record this run, and race the saved best one as a see-through ghost
-  game.recording = player && !game.online && race.racers.length === 1 && !challenge && !practice ? { driver: player.driver.id, vehicle: player.vehicle.id, frames: [] } : null;
+  game.recording = player && !game.online && race.racers.length === 1 && !challenge && !practice ? { driver: player.driver.id, vehicle: player.vehicle.id, mods: player.mods, frames: [] } : null;
   if (selectedWorldGhost && (ui.settings.mode!=='trial' || selectedWorldGhost.track!==trackId)) selectedWorldGhost=null;
   game.ghost = game.recording ? await makeGhost(trackId) : null;
   if (game.ghost) scene.add(game.ghost.view.root);
@@ -536,7 +537,7 @@ function replayData(data,trackId) {
   const time=data.time_ms/1000;
   if(data.track!==trackId || !['handling-2','handling-3','handling-4','handling-5','handling-6'].includes(data.version) || !driver || !vehicle || typeof data.nickname!=='string' ||
       !/^[A-Za-z][A-Za-z0-9 _-]{2,15}$/.test(data.nickname) || !TRACKS.some(t=>t.id===trackId)) throw Error('Invalid replay metadata');
-  return {track:trackId,version:data.version,driver:data.driver,vehicle:data.vehicle,nickname:data.nickname,time,rate:REPLAY_RATE,
+  return {track:trackId,version:data.version,driver:data.driver,vehicle:data.vehicle,mods:cleanMods(data.mods),nickname:data.nickname,time,rate:REPLAY_RATE,
     frames:decodeReplay(data.replay,time,data.rescues)};
 }
 async function openWorldReplay(id,trackId,action) {
@@ -550,15 +551,16 @@ async function openWorldReplay(id,trackId,action) {
     ui.show('loading');
     const driver=DRIVERS.find(d=>d.id===saved.driver),vehicle=VEHICLES.find(v=>v.id===saved.vehicle);
     const [track,view]=await Promise.all([loadTrack(trackId),makeView({driver,vehicle,paint:vehicle.paint[0]})]);
+    const stats=combine(driver,fitUpgrades(vehicle,saved.mods));
     const sky=new Sky(track.look,track.lamps,shadowsNow()), scene=new THREE.Scene(), particles=new Particles();
     scene.fog=sky.fog; scene.add(track.group,sky.group,view.root,particles.mesh);
     const car={previousPosition:new THREE.Vector3(),position:new THREE.Vector3(),previousQuaternion:new THREE.Quaternion(),
-      quaternion:new THREE.Quaternion(),stats:combine(driver,vehicle),topSpeed:TUNING.topSpeed*combine(driver,vehicle).topSpeed,
+      quaternion:new THREE.Quaternion(),stats,topSpeed:TUNING.topSpeed*stats.topSpeed,
       speed:0,heading:0,slip:0,steer:0,drifting:0,rough:0,surface:'road',grounded:true,velocity:new THREE.Vector3()};
     replayViewer={...saved,trackWorld:track,view,scene,sky,car,particles,at:0,playing:true,speedIndex:2,cameraIndex:0,seeked:true};
     $('replay-course').textContent=track.plan.name+' · Time Trial';
     $('replay-name').textContent=saved.nickname;
-    $('replay-ride').textContent=driver.name+' · '+vehicle.name;
+    $('replay-ride').textContent=driver.name+' · '+ui.rideName(vehicle,saved.mods);
     $('replay-seek').max=saved.time;
     $('replay-duration').textContent=ui.clock(saved.time);
     $('replay-angle').value=35;$('replay-height').value=5;$('replay-distance').value=9;
@@ -587,7 +589,7 @@ function disposeReplay() {
   chase.reset();sound.follow(null);sound.setSong(MENU_MUSIC);if(game?.track)sound.setEnvironment(game.track.plan,game.track);
 }
 function leaveReplay(raceGhost=false) {
-  const saved=replayViewer && {track:replayViewer.track,version:replayViewer.version,driver:replayViewer.driver,vehicle:replayViewer.vehicle,nickname:replayViewer.nickname,time:replayViewer.time,rate:replayViewer.rate,frames:replayViewer.frames};
+  const saved=replayViewer && {track:replayViewer.track,version:replayViewer.version,driver:replayViewer.driver,vehicle:replayViewer.vehicle,mods:replayViewer.mods,nickname:replayViewer.nickname,time:replayViewer.time,rate:replayViewer.rate,frames:replayViewer.frames};
   disposeReplay();
   if(raceGhost && saved) chooseWorldGhost(saved);
   else {ui.show('trialboard');ui.refreshTrialBoard();}
@@ -907,8 +909,8 @@ function react() {
         else if (race.driftScore) game.newRace = ui.submitDrift(race.track.id, race.driftScore.score);
         else if (game.recording) {
           game.newRace = ui.submitTrial(race.track.id, you.finished);
-          if (game.newRace) ui.saveGhost(race.track.id, { ...game.recording, time: you.finished });
-          game.trialRank = ui.submitTrialRun(race.track.id, {time:you.finished, lap:Math.min(...you.laps), driver:you.driver.id, vehicle:you.vehicle.id, rescues:race.stats.rescues});
+          if (game.newRace) ui.saveGhost(race.track.id, { ...game.recording, time: you.finished, laps: you.laps, rescues: race.stats.rescues });
+          game.trialRank = ui.submitTrialRun(race.track.id, {time:you.finished, lap:Math.min(...you.laps), driver:you.driver.id, vehicle:you.vehicle.id, mods:game.recording.mods, rescues:race.stats.rescues});
           if (game.ranked) {
             const completed = game;
             const replay=encodeReplay(completed.recording.frames,you.finished);
@@ -1091,8 +1093,8 @@ addEventListener('pointermove', (e) => { if (club && e.pointerType === 'mouse') 
 let online = null;
 const $ = (id) => document.getElementById(id);
 // your name in the lobby, on the results and on the tag above your kart: what you typed, or your driver's name
-const myself = () => ({ name: $('online-name').value.trim().slice(0, 12) || DRIVERS.find((d) => d.id === ui.settings.driver)?.name,
-  driver: ui.settings.driver, vehicle: ui.canRaceRide()?ui.settings.vehicle:'kart' });
+const myself = () => { const vehicle = ui.canRaceRide()?ui.settings.vehicle:'kart'; return { name: $('online-name').value.trim().slice(0, 12) || DRIVERS.find((d) => d.id === ui.settings.driver)?.name,
+  driver: ui.settings.driver, vehicle, mods: ui.modsOn(vehicle) }; };
 $('online-name').value = ui.settings.playerName ?? '';
 $('online-name').onchange = () => { ui.settings.playerName = $('online-name').value.trim(); ui.saveSettings(); online?.update(myself()); };
 const modeBox=$('online-mode');
@@ -1122,7 +1124,7 @@ function showBallot() {
   if (ui.screen() !== 'vote') ui.show('vote');
   const fresh = $('vote-grid').childElementCount === 0 || !document.activeElement?.closest?.('#vote');
   showVote(online, { draw: ui.trackPicture, cast: (id) => online?.castVote(id), modeName: modeName(online.vote.mode ?? online.mode),
-    portrait: (p) => `models/portraits/face-${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20261228-square` });
+    portrait: (p) => `models/portraits/face-${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20261229-upgrades` });
   if (fresh) $('vote-grid').firstElementChild?.focus({ preventScroll: true });
 }
 
@@ -1163,8 +1165,8 @@ function showLobby() {
     who.append(tag);
     const ride = document.createElement('span');
     ride.className = 'ride';
-    ride.textContent = `${driver.name} · ${vehicle.name}`;
-    item.append(who, ui.miniStats(driver, vehicle), ride);
+    ride.textContent = `${driver.name} · ${ui.rideName(vehicle, p.mods)}`;
+    item.append(who, ui.miniStats(driver, fitUpgrades(vehicle, cleanMods(p.mods)), vehicle), ride);
     return item;
   }));
 }
@@ -1175,7 +1177,7 @@ function leaveOnline() {
 // the same line-up for everybody: the real players at the back, bots in front, at most 8
 function onlineLineUp() {
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
-  const humans = online.players.map((p) => ({ driver: p.driver, vehicle: p.vehicle, owner: p.id, nick: p.name }));
+  const humans = online.players.map((p) => ({ driver: p.driver, vehicle: p.vehicle, mods: p.mods, owner: p.id, nick: p.name }));
   const taken = new Set(humans.map((h) => h.driver));
   const bots = DRIVERS.filter((d) => !taken.has(d.id)).sort(() => Math.random() - 0.5)
     .slice(0, Math.max(0, RACERS - humans.length)).map((d) => ({ driver: d.id, vehicle: pick(BOT_VEHICLES).id, owner: 'bot' }));
@@ -1187,9 +1189,9 @@ function onlineLineUp() {
   });
 }
 function entriesFrom(setup) {
-  return setup.entries.map(({ driver: d, vehicle: v, paint, owner, nick, slot },i) => {
+  return setup.entries.map(({ driver: d, vehicle: v, mods, paint, owner, nick, slot },i) => {
     const driver = DRIVERS.find((x) => x.id === d) ?? DRIVERS[0], vehicle = VEHICLES.find((x) => x.id === v) ?? VEHICLES[0];
-    return { name: owner === 'bot' ? driver.name : nick || driver.name, ride: vehicle.name, stats: combine(driver, vehicle), driver, vehicle, owner, slot:slot??i, human: owner !== 'bot',
+    return { name: owner === 'bot' ? driver.name : nick || driver.name, ride: vehicle.name, stats: combine(driver, fitUpgrades(vehicle, cleanMods(mods))), driver, vehicle, owner, slot:slot??i, human: owner !== 'bot',
       paint: vehicle.paint[paint % vehicle.paint.length], player: owner === online.id || undefined };
   });
 }

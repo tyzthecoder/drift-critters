@@ -5,10 +5,11 @@ import { check, launch, newPage, onScreen, press, serve, until } from './harness
 const { PeerServer } = createRequire(import.meta.url)('peer');
 const server = await serve(), port = 9100 + process.pid % 800, peers = PeerServer({ port, host: '127.0.0.1', path: '/' });
 const names = ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus', 'Hal'];
-async function gather(browser, count) {
+async function gather(browser, count, mods) { // mods: the upgrades of the host's cars
   const seats = [];
   for (let i = 0; i < count; i++) {
     const page = await newPage(browser, { viewport: { width: 320, height: 180 } });
+    if (mods && !i) await page.addInitScript((mods) => { if (!localStorage.length) localStorage.setItem('drift-critters-garage-v1', JSON.stringify({ earned: 900, owned: [], drivers: [], mods })); }, mods);
     await page.goto(`${server.url}?peerserver=127.0.0.1:${port}`); await onScreen(page, 'title', 60000);
     await page.evaluate(([n, d]) => { document.getElementById('online-name').value = n; }, [names[i]]);
     await press(page, 'online'); await onScreen(page, 'online');
@@ -26,6 +27,14 @@ const done = (seats) => all(seats, (s) => until(s, () => window.game.race.player
 const clean = (seats) => { for (const s of seats) assert.deepEqual(s.problems, [], s.name); };
 const agree = async (seats) => { const order = await all(seats, (s) => s.evaluate(() => window.game.race.order.filter((r) => r.human).map((r) => `${r.name} ${r.finished?.toFixed(4)}`).join())); assert.equal(new Set(order).size, 1, order.join(' | ')); };
 const jobs = {
+  async 'upgrades count online, the same on every screen'(b) {
+    const seats = await gather(b, 2, { kart: ['topSpeed', 'topSpeed', 'topSpeed'] });
+    assert.deepEqual(await seats[1].evaluate(() => window.game.lobby().players.map((p) => p.mods.length)), [3, 0]);
+    await press(seats[0], 'startonline'); await vote(seats); await drive(seats);
+    const speeds = await all(seats, (s) => s.evaluate(() => Object.fromEntries(window.game.race.racers.filter((r) => r.human).map((r) => [r.name, r.car.stats.topSpeed / r.driver.stats.topSpeed / r.vehicle.stats.topSpeed]))));
+    for (const seen of speeds) { assert.ok(Math.abs(seen.Ann - 1.06) < 1e-9, JSON.stringify(seen)); assert.ok(Math.abs(seen.Bo - 1) < 1e-9, JSON.stringify(seen)); }
+    await done(seats); clean(seats);
+  },
   async 'three friends: vote, race, lobby, and straight into the next race'(b) {
     const seats = await gather(b, 3);
     for (let round = 0; round < 2; round++) {

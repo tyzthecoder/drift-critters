@@ -1,6 +1,6 @@
 // Earnable-only workshop economy. Purchased chassis keep their distinct base stats.
-import { VEHICLES, DRIVERS, STAT_NAMES } from './roster.js?v=20261228-square';
-import { keep, readJson, setAside } from './storage.js?v=20261228-square';
+import { VEHICLES, DRIVERS, STAT_NAMES } from './roster.js?v=20261229-upgrades';
+import { keep, readJson, setAside } from './storage.js?v=20261229-upgrades';
 export const GARAGE_KEY = 'drift-critters-garage-v1';
 export const MAX_UPGRADES = 3;
 export const UPGRADE_PRICES = [60,90,120];
@@ -14,6 +14,8 @@ export const freshGarage = () => ({earned:0, owned:[], drivers:[], mods:{}});
 export const upgrades = (g,id) => g.mods[id] ?? [];
 export const ownsRide = (g,id) => !!byId(id) && (!byId(id).price || g.owned.includes(id));
 export const ownsDriver = (g,id) => !!driverById(id) && (!driverById(id).price || g.drivers.includes(id));
+// upgrades as they come in from a friend, a file or the worldwide list: only ones that exist, never more than fit on a car
+export const cleanMods = list => Array.isArray(list) ? list.filter(k=>typeof k==='string'&&Object.hasOwn(UPGRADE_BOOST,k)).slice(0,MAX_UPGRADES) : [];
 export const upgradeCost = n => UPGRADE_PRICES[n] ?? null;
 export const tuneSpend = (g,id) => upgrades(g,id).reduce((sum,_,i) => sum+UPGRADE_PRICES[i],0);
 export const totalSpend = g => g.owned.reduce((sum,id)=>sum+(byId(id)?.price??0),0) + g.drivers.reduce((sum,id)=>sum+(driverById(id)?.price??0),0) + Object.keys(g.mods).reduce((sum,id)=>sum+tuneSpend(g,id),0);
@@ -47,8 +49,8 @@ export function salvageGarage(value) {
   g.owned=list(value.owned).filter(id=>typeof id==='string'&&byId(id)?.price);
   g.drivers=list(value.drivers).filter(id=>typeof id==='string'&&driverById(id)?.price);
   if(object(value.mods))for(const [id,mods] of Object.entries(value.mods)){
-    if(!ownsRide(g,id)||!Array.isArray(mods))continue;
-    const good=mods.filter(k=>typeof k==='string'&&Object.hasOwn(STAT_NAMES,k)).slice(0,MAX_UPGRADES);
+    if(!ownsRide(g,id))continue;
+    const good=cleanMods(mods);
     if(good.length)g.mods[id]=good;
   }
   g.earned=Math.min(MAX_COINS,Math.max(g.earned,totalSpend(g))); // you keep what you bought
@@ -107,9 +109,9 @@ export function buyUpgrade(g,id,stat){
 export function resetUpgrades(g,id){
   const next=copy(g);delete next.mods[id];return next; // refund all installed slots
 }
-export function tunedRide(ride,g,enabled=true){
-  if(!enabled||!ownsRide(g,ride.id))return ride;
-  const list=upgrades(g,ride.id);if(!list.length)return ride;
+export const tunedRide = (ride,g) => ownsRide(g,ride.id) ? fitUpgrades(ride,upgrades(g,ride.id)) : ride;
+export function fitUpgrades(ride,list){
+  if(!list.length)return ride;
   const stats={...ride.stats};
   for(const key of Object.keys(UPGRADE_BOOST)) stats[key]*=1+UPGRADE_BOOST[key]*list.filter(k=>k===key).length;
   return {...ride,stats};

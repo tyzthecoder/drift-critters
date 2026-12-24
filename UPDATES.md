@@ -1,5 +1,13 @@
 # Update log
 
+## 24 December 2026 (late): upgrades count everywhere
+- **Your car's upgrades work in every mode now**: Time Trial and racing your friends too. Still three per car, and a reset still gives every coin back.
+- **You can see what they do**: the blue part of each bar is what your upgrades add, and a bar runs on past the end when you are that good. In a lobby you see everybody's.
+- **Time trials remember the upgrades** they were driven with, on the records list and in ghosts and replays.
+- **The worldwide list doesn't take new times yet.** Its server still has to learn the current driving and the newest maps. Until then your times are kept on your own device.
+- **Your coins, cars, records and ghosts are safe.**
+- **Everybody in a lobby needs this version**: refresh the page once.
+
 ## 24 December 2026 (night): the clubhouse
 - **Choosing a driver happens in the clubhouse**: a real garage with a lounge, a workbench and the road outside. Your driver rolls in, parks and greets you in their own way.
 - **Everybody has a character**: Biscuit licks a paw, Waffles nods off, Rattles looks right round, Drowsy's wave gets there in the end. They blink, look at you and fidget.

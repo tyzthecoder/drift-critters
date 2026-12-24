@@ -348,3 +348,13 @@ test.html also runs in Node with a tiny fake `document`.
 - **A new driver** needs an entry in acting.js and club-files.js and a sticker `models/portraits/face-<id>.webp` (256 px, see-through round it); tests/clubhouse.test.mjs says what is missing.
 - **Without WebGL** the wall number and the numbers on the podium are left out (it can't draw pictures with holes), and a mesh with BackSide counts as the sky.
 - LilitaOne, DM Sans, Nunito, Fraunces and the bold italic Barlow in fonts/ are not used any more.
+
+## 24 December 2026 (late): upgrades in every mode
+- **mods** is the list of upgrades on a car, at most three keys of `UPGRADE_BOOST`. It goes along with the car: `ui.chosen().mods`, the lobby's players and entries, the local board, ghosts and the worldwide list. Everything from outside goes through `cleanMods`; `fitUpgrades(ride, mods)` gives the ride with its real stats. Nothing at all means stock.
+- **Bars**: `statBars(driver, vehicle, stock)` gives `base` (ink, red past the end), `value` (blue up to there) and `points` (the number, not squeezed).
+- **Physics are still `handling-6`**: a car without upgrades drives as before, so local records and ghosts stay. New ghosts also keep `laps` and `rescues`, which is what a worldwide submission needs.
+- `PROTOCOL` is 13.
+- **Worldwide list: the server is the blocker.** Its source is not in this repository. On 24 December it answered `handling-4` and refused `moonlight`, `coral`, `wreck`, `abyss` and `atlantis` ("Unknown track"). The game keeps the warning and sends nothing until /api/records answers `handling-6`. Don't get round that by sending an older version. What the server has to do:
+  - accept and answer `handling-6`, keep every older row and replay under its own version, and know every id in js/tracks.js and js/roster.js;
+  - take `mods` in /api/start (an array of at most 3 of topSpeed, acceleration, grip, drift, weight; missing means []), tie it to the ticket like the driver and vehicle, refuse anything else, store it, and give it back in /api/records rows and /api/replay;
+  - keep one-use tickets, elapsed time, lap and replay checks. A lap limit that was worked out for stock cars has to allow for 6% more top speed, 12% more acceleration and grip, and 18% more drift.

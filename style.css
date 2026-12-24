@@ -6,7 +6,7 @@
 @font-face{font-family:Barlow;src:url("fonts/Barlow_500.woff2") format("woff2");font-weight:500;font-display:swap}
 @font-face{font-family:Barlow;src:url("fonts/Barlow_700.woff2") format("woff2");font-weight:700;font-display:swap}
 :root{
-  --ink:#2a1a2e;--ink-2:#4b3350;--rosa:#f7cdbb;--rosa-2:#efb7a2;--rosa-3:#fce3d8;--chalk:#fff3ea;--red:#d8361f;--red-2:#8f2113;--green:#1f5a4c;--gold:#f5bb36;
+  --ink:#2a1a2e;--ink-2:#4b3350;--rosa:#f7cdbb;--rosa-2:#efb7a2;--rosa-3:#fce3d8;--chalk:#fff3ea;--red:#d8361f;--red-2:#8f2113;--green:#1f5a4c;--tuned:#1878b4;--gold:#f5bb36;
   --script:Shrikhand,Georgia,serif;--num:"Jersey 25","Barlow Condensed",monospace;--label:"Barlow Condensed","Arial Narrow",sans-serif;--text:Barlow,system-ui,sans-serif;
   --livery:#f07a1f;--livery-2:#1f8a86;
   --flag:repeating-conic-gradient(var(--ink) 0 25%,var(--chalk) 0 50%);

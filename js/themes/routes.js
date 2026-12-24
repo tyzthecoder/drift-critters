@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { Builder, COLORED } from '../builder.js?v=20261228-square';
-import * as S from '../shapes.js?v=20261228-square';
-import { LIT } from './landscape.js?v=20261228-square';
+import { Builder, COLORED } from '../builder.js?v=20261229-upgrades';
+import * as S from '../shapes.js?v=20261229-upgrades';
+import { LIT } from './landscape.js?v=20261229-upgrades';
 
 // Every route besides the main road gets a face of its own: a gate where it starts, things beside it that belong together, and one
 // landmark on the inside of its biggest bend. A route in tracks.js picks a style: { style: 'woods' }. A style is a list of small

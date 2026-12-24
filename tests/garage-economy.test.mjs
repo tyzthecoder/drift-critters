@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {VEHICLES,DRIVERS,combine,statBars} from '../js/roster.js';
-import {freshGarage,earn,coins,ownsRide,buyRide,buyUpgrade,resetUpgrades,tunedRide,raceReward,claimRaceReward,cupReward,validateGarage,mergeGarage,GARAGE_KEY} from '../js/garage-economy.js';
+import {VEHICLES,DRIVERS,STAT_NAMES,combine,statBars} from '../js/roster.js';
+import {freshGarage,earn,coins,ownsRide,buyRide,buyUpgrade,resetUpgrades,tunedRide,cleanMods,fitUpgrades,raceReward,claimRaceReward,cupReward,validateGarage,mergeGarage,GARAGE_KEY} from '../js/garage-economy.js';
 import {exportSave,importSave} from '../js/save-file.js';
 import {lineUp} from '../js/spectate.js';
+import {rankTrial,loadTrialBoard,TRIAL_BOARD_KEY} from '../js/trial-board.js';
+const pen=new Proxy({},{get:(_,k)=>/Gradient$/.test(String(k))?()=>({addColorStop(){}}):k==='measureText'?()=>({width:10}):()=>{}});
+globalThis.document??={createElement:()=>({getContext:()=>pen})};
+const {Track}=await import('../js/track.js'),{TRACKS}=await import('../js/tracks.js'),{Race}=await import('../js/race.js');
 test('coins reward finished races and cups, purchases are permanent and funds cannot go negative',()=>{
  let g=freshGarage();
  assert.ok(ownsRide(g,'kart'));assert.ok(!ownsRide(g,'roadster'));assert.equal(buyRide(g,'roadster'),null);
@@ -13,12 +17,12 @@ test('coins reward finished races and cups, purchases are permanent and funds ca
  g=buyRide(g,'roadster');assert.equal(coins(g),700);g=buyRide(g,'rally');assert.equal(coins(g),0);
  assert.equal(buyRide(g,'rally'),null);assert.equal(buyUpgrade(g,'kart','weight'),null);
 });
-test('three upgrade slots per ride, repeated stats allowed, stock time trials and refund work',()=>{
+test('three upgrade slots per ride, repeated stats allowed, upgrades reach the race and refund work',()=>{
  let g=earn(freshGarage(),1000);const kart=VEHICLES[0];
  for(let i=0;i<3;i++)g=buyUpgrade(g,kart.id,'weight');
  assert.equal(coins(g),730);assert.equal(buyUpgrade(g,kart.id,'grip'),null);
  const tune=tunedRide(kart,g);assert.equal(tune.stats.weight,kart.stats.weight*1.24);assert.equal(tune.stats.grip,kart.stats.grip);
- assert.equal(tunedRide(kart,g,false),kart);
+ assert.equal(tunedRide(VEHICLES[1],g),VEHICLES[1]);
  assert.deepEqual(lineUp({driver:DRIVERS[0],vehicle:kart,tunedVehicle:tune,paint:{}},true)[0].stats,combine(DRIVERS[0],tune));
  g=buyUpgrade(g,'car','grip');assert.equal(g.mods.car.length,1);g=resetUpgrades(g,kart.id);assert.equal(coins(g),940);assert.equal(g.mods.car.length,1);
  assert.throws(()=>validateGarage({earned:1000,owned:[],mods:{kart:['drift','drift','drift','drift']}}));
@@ -50,19 +54,20 @@ test('Vortex is an earned-only endgame unlock and retains the three-slot limit',
  for(let i=0;i<3;i++)save=buyUpgrade(save,elite.id,'topSpeed');
  assert.equal(buyUpgrade(save,elite.id,'drift'),null);
  assert.equal(coins(save),130);
- assert.equal(tunedRide(elite,save,false),elite);
  assert.equal(coins(resetUpgrades(save,elite.id)),400);
  assert.ok(lineUp(null,false,()=>.999).every(r=>r.vehicle.id!==elite.id));
 });
 
-test('Vortex extends only speed and acceleration past fixed ordinary stock bars',()=>{
+test('bars go past the ordinary range instead of stopping, and show what the upgrades add',()=>{
  const elite=VEHICLES.find(v=>v.id==='vortex'), biscuit=DRIVERS[0];
  const bars=statBars(biscuit,elite);
  assert.deepEqual(bars.filter(b=>b.value>1).map(b=>b.name),['Speed','Acceleration']);
- assert.ok(bars.filter(b=>b.overflow).every(b=>b.value<=1.24));
- for(const d of DRIVERS)for(const ride of VEHICLES){
-   const stats=statBars(d,ride);
-   assert.ok(stats.filter(b=>b.value>1).every(b=>ride.elite&&['Speed','Acceleration'].includes(b.name)));
+ for(const d of DRIVERS)for(const ride of VEHICLES)for(const key of Object.keys(ride.stats)){
+   const one=statBars(d,fitUpgrades(ride,[key]),ride),three=statBars(d,fitUpgrades(ride,[key,key,key]),ride);
+   three.forEach((b,i)=>{const mine=i===Object.keys(STAT_NAMES).indexOf(key);
+     assert.ok(b.value<1.24&&b.overflow===b.value>1);
+     assert.equal(b.base,statBars(d,ride)[i].value);
+     assert.ok(mine?b.value>one[i].value||b.value===.08:b.value===b.base,`${d.id} ${ride.id} ${key}`);});
  }
 });
 
@@ -78,4 +83,32 @@ test('multiplayer rewards completed races only, once per local race even after s
  assert.equal(claimRaceReward(next,'online'),60);
  assert.equal(claimRaceReward({lapLimit:3,player:{finished:90,laps:[45,45],place:1}},'online'),0);
  assert.equal(claimRaceReward({lapLimit:3,player:{finished:90,laps:[30,30,30],place:1}},'gp'),116);
+});
+
+test('upgrades from a friend, a file or the worldwide list never count for more than three real ones',()=>{
+ assert.deepEqual(cleanMods(['grip','grip','grip','topSpeed']),['grip','grip','grip']);
+ assert.deepEqual(cleanMods(['nope',7,['drift'],'__proto__','drift']),['drift']);
+ for(const odd of [undefined,null,'grip',{length:3},9])assert.deepEqual(cleanMods(odd),[]);
+});
+test('a time trial run keeps its upgrades on the board and in an exported save, older runs have none',()=>{
+ const run={time:52.56,lap:17,driver:'cat',vehicle:'kart',rescues:0};
+ let {board}=rankTrial({},'lakeside',run);board=rankTrial(board,'lakeside',{...run,time:51,mods:['grip','topSpeed']}).board;
+ assert.deepEqual(board.lakeside,[{...run,time:51,mods:['grip','topSpeed']},run]);
+ const m=()=>{const s=new Map();return {getItem:k=>s.get(k)??null,setItem:(k,v)=>s.set(k,v),removeItem:k=>s.delete(k)};},a=m(),b=m();
+ a.setItem(TRIAL_BOARD_KEY,JSON.stringify(board));importSave(exportSave(a),b);
+ assert.deepEqual(loadTrialBoard(b),board);
+});
+test('every upgrade changes the driving in a time trial, with the real physics',()=>{
+ const plan=TRACKS.find(t=>t.id==='lakeside'),kart=VEHICLES[0],driver=DRIVERS[0];
+ const drive=mods=>{ // 12 seconds with the wheel turned half way and drifting from the sixth
+  const track=new Track(plan),race=new Race(track,lineUp({driver,vehicle:kart,tunedVehicle:fitUpgrades(kart,mods),paint:{}},true));let top=0,early=0;
+  for(let i=0;i<60*15;i++){const t=race.time;race.step({throttle:1,brake:0,steer:t>4?.5:0,drift:t>6},1/60);race.player.car.events.length=0;race.events.length=0;top=Math.max(top,race.player.car.speed);if(t<1.5)early=race.player.car.speed;}
+  const {position:p}=race.player.car;return {top,early,at:[p.x,p.z],car:race.player.car};
+ };
+ const stock=drive([]);
+ assert.deepEqual(drive([]).at,stock.at,'the same drive twice ends in the same place');
+ assert.ok(drive(['topSpeed','topSpeed','topSpeed']).top>stock.top*1.03,'Speed');
+ assert.ok(drive(['acceleration','acceleration','acceleration']).early>stock.early*1.03,'Acceleration');
+ for(const key of ['grip','drift'])assert.notDeepEqual(drive([key,key,key]).at,stock.at,key);
+ assert.ok(drive(['weight']).car.stats.weight>stock.car.stats.weight);
 });

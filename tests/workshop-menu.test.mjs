@@ -12,7 +12,7 @@ class Element{
   insertAdjacentHTML(){}
   get childElementCount(){return this.children.length;}
   setAttribute(k,v){this.attrs[k]=String(v);}
-  matches(s){return s==='i'?this.tag==='i':s==='button'?this.tag==='button':s==='[aria-pressed=true]'?this.attrs['aria-pressed']==='true':s.startsWith('.')?this.className.split(' ').includes(s.slice(1)):false;}
+  matches(s){return s==='i'||s==='em'?this.tag===s:s==='button'?this.tag==='button':s==='[aria-pressed=true]'?this.attrs['aria-pressed']==='true':s.startsWith('.')?this.className.split(' ').includes(s.slice(1)):false;}
   querySelectorAll(s){return this.children.flatMap(c=>[...(c.matches(s)?[c]:[]),...c.querySelectorAll(s)]);}
   querySelector(s){return this.querySelectorAll(s)[0]??null;}
   focus(){if(globalThis.document.activeElement===this)return;globalThis.document.activeElement=this;this.onfocus?.();}
@@ -66,8 +66,14 @@ test('shop selection, purchase, tune and reset do not alter the race loadout',()
  assert.equal(el('garage').hidden,true);
  car('vehicle-cards','roadster').onclick({detail:1});
  assert.equal(ui.chosen().vehicle.id,'roadster');
- ui.settings.mode='trial';
- assert.deepEqual(ui.chosen().vehicle.stats,ui.chosen().tunedVehicle.stats);
+ ui.show('garage');el('mod-drift').onclick();ui.show('vehicle');
+ for(const mode of ['single','gp','sprint','drift','practice','trial']){
+  ui.settings.mode=mode;
+  assert.ok(ui.chosen().tunedVehicle.stats.drift>ui.chosen().vehicle.stats.drift,mode);
+  assert.deepEqual(ui.chosen().mods,['drift']);
+ }
+ for(const box of ['vehicle-bars','online-bars','driver-bars'])assert.ok(parseFloat(el(box).querySelectorAll('em')[3].style.width)>0,box);
+ ui.show('garage');ui.workshopAction('resetmods');ui.show('vehicle');
 });
 
 test('elite car is shown in the Garage but remains hidden in race selection until owned',()=>{

@@ -54,15 +54,14 @@ const product = (driver, vehicle, key) => driver.stats[key] * vehicle.stats[key]
 export const combine = (driver, vehicle) => Object.fromEntries(Object.keys(STAT_NAMES).map((key) => [key, product(driver, vehicle, key)]));
 
 // Keep the original range stable when new elite cars enter the roster.
-// Starsky corners and drifts beyond the range on purpose: those bars are simply full.
-// Only the Vortex speed/acceleration bars can extend beyond their track.
-export function statBars(driver, vehicle) {
+// Whoever is better than that range goes past the end of the bar. stock: the ride without its upgrades.
+export function statBars(driver, vehicle, stock = vehicle) {
   return Object.entries(STAT_NAMES).map(([key, name]) => {
     const all = DRIVERS.filter((d) => d.id !== 'starsky').flatMap((d) => BOT_VEHICLES.map((v) => product(d, v, key)));
     const low = Math.min(...all), high = Math.max(...all);
-    const raw = .15 + .85 * (product(driver, vehicle, key) - low) / (high - low);
-    const overflow = !!vehicle.elite && ['topSpeed','acceleration'].includes(key) && raw > 1;
-    // Compress the excess to fit the available UI, without rescaling ordinary cars.
-    return { name, value: overflow ? 1 + Math.min(.24, .08 + (raw-1)*.20) : Math.min(1,Math.max(.08,raw)), overflow };
+    const raw = (ride) => Math.max(.08, .15 + .85 * (product(driver, ride, key) - low) / (high - low));
+    // Compress the excess to fit the available UI (never quite 1.24), without rescaling ordinary cars.
+    const length = (n) => n > 1 ? 1 + .24 * (n - 1) / (n - .5) : n;
+    return { name, value: length(raw(vehicle)), base: length(raw(stock)), points: Math.round(raw(vehicle) * 100), overflow: raw(vehicle) > 1 };
   });
 }

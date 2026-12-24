@@ -1,13 +1,15 @@
-import { FINAL_SECONDS, RANDOM_MAP, REVEAL_SECONDS, VOTE_SECONDS, voteChoices, voteResult } from './map-vote.js?v=20261228-square';
-import { cleanTracks } from './championship.js?v=20261228-square';
-import { HEAD_BYTES, KART_BYTES, kartBytes, kartIndex, KARTS, kartTime, readKart, writeKart } from './net-packets.js?v=20261228-square';
-import { NetKart } from './net-kart.js?v=20261228-square';
-import { Link, Ticker } from './net-link.js?v=20261228-square';
+import { FINAL_SECONDS, RANDOM_MAP, REVEAL_SECONDS, VOTE_SECONDS, voteChoices, voteResult } from './map-vote.js?v=20261229-upgrades';
+import { cleanTracks } from './championship.js?v=20261229-upgrades';
+import { cleanMods } from './garage-economy.js?v=20261229-upgrades';
+import { HEAD_BYTES, KART_BYTES, kartBytes, kartIndex, KARTS, kartTime, readKart, writeKart } from './net-packets.js?v=20261229-upgrades';
+import { NetKart } from './net-kart.js?v=20261229-upgrades';
+import { Link, Ticker } from './net-link.js?v=20261229-upgrades';
 
 // 7: karts in small timed packets, one race clock for everybody, reconnecting and a new host when the old one is gone. 6: new routes on every map, the sea maps and cups with a fixed list of maps.
 // 12: animals, rolling things and mummies wait longer beside the road, by the same clock for everybody.
+// 13: everybody's upgrades count.
 // Somebody with an older version has to refresh first.
-export const PROTOCOL = 12;
+export const PROTOCOL = 13;
 // Online lobbies: one player hosts and gets a 4-letter code, friends join with it.
 // Browsers talk straight to each other with PeerJS (its free public server only introduces them).
 // Everybody drives their own kart and tells the host where it is; the host drives the bots and passes on every kart exactly
@@ -47,7 +49,7 @@ const opened = (peer) => new Promise((resolve, reject) => {
 });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const now = () => performance.now();
-const clean = (me = {}) => ({ name: String(me.name ?? 'Player').slice(0, 12), driver: String(me.driver ?? 'cat'), vehicle: String(me.vehicle ?? 'kart') });
+const clean = (me = {}) => ({ name: String(me.name ?? 'Player').slice(0, 12), driver: String(me.driver ?? 'cat'), vehicle: String(me.vehicle ?? 'kart'), mods: cleanMods(me.mods) });
 
 export class Lobby {
   // events: { change(), start(setup), go(), left(reason), round(result), ended(), voted(track), note(text), promoted(), pulse() }
@@ -62,7 +64,7 @@ export class Lobby {
 
   async connect() {
     Peer ??= globalThis.window?.peerjs?.Peer; // tests can load it first
-    if (!Peer) { try { ({ Peer } = await import('./vendor/peerjs.js?v=20261228-square')); } catch { ({ Peer } = await import(ONLINE.peerjs)); } }
+    if (!Peer) { try { ({ Peer } = await import('./vendor/peerjs.js?v=20261229-upgrades')); } catch { ({ Peer } = await import(ONLINE.peerjs)); } }
     this.ticker ??= new Ticker(40, () => this.pulse());
     if (!this.leaving) { this.leaving = () => this.close(); globalThis.addEventListener?.('pagehide', this.leaving); }
   }
@@ -247,7 +249,7 @@ export class Lobby {
     else if (m.type === 'bye') this.drop(link.peer, true);
     else if (m.type === 'vote') this.acceptVote(link.peer,m.id,m.choice);
     else if (m.type === 'me') {
-      if (player) { const { name, driver, vehicle } = m.me ?? {}; Object.assign(player, clean({ name: name ?? player.name, driver: driver ?? player.driver, vehicle: vehicle ?? player.vehicle })); }
+      if (player) { const { name, driver, vehicle, mods } = m.me ?? {}; Object.assign(player, clean({ name: name ?? player.name, driver: driver ?? player.driver, vehicle: vehicle ?? player.vehicle, mods: mods ?? player.mods })); }
       this.share();
     } else if (m.type === 'ready') {
       if (m.roundId !== undefined && m.roundId !== this.setup?.roundId) return;
