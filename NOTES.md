@@ -372,3 +372,11 @@ On `phase1-wip` only. **The server goes first**: server/PUBLISH-HANDLING-7.md.
 - **Opponents**: `driftLook` -2. The hop turns them in sooner, so they throw it in later.
 - **Records**: trials, board and ghosts are `v7`; v6 and v5 ghosts still drive along until there is a new one. `PROTOCOL` is 14. A server that doesn't know handling-7 yet: its times are shown as older ones, never ranked (`fetchWorldTimes`).
 - **Tried and dropped**: grip only on landing (laps are the same, but a drift answers 0.2 s late), a higher `slideGrip` (the hook comes back).
+
+## 24 December 2026 (night): roads that fit together, and a developer mode
+- **Where roads meet** (track.js): routes were whole strips a few centimetres under or over the main road, and the picture decided which one showed. Now every map has what only Moonlight had (`levelMouths`: a route lies on the plane of the road there), `openKerbs` lays the kerb flat across the way in, and `cutOff` in `buildRoads` draws every spot once: main road first, then the routes in order, grass only where nobody paved.
+- **Paint on the road** lies in short pieces, so it doesn't float or sink. Roofs under a leaning road (City) stay below its lowest edge.
+- **Check a map**: `node tests/tools/road-scan.mjs [track] --where`; tests/road-surface.test.mjs does it for all 20.
+- **Drift charge** (`driftChargeIn`, `driftChargeOut`) is 12% quicker: corners are over sooner with handling-7, so they gave 3 to 9% less charge than before. Top speeds are the same, so the server's limits are too.
+- **View**: `fovPast` replaces `leastFov`. The first try at handling-7 was narrower than before below top speed, and felt slower for it.
+- **Developer mode** (js/dev.js): `http://localhost:<port>/?dev`. All drivers and cars, a billion coins, a save of its own (names start with `dev:`), no Export Save, and nothing is ever sent to the worldwide list. It does nothing on any other address.

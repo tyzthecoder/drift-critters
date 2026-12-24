@@ -124,7 +124,7 @@ export function buildCity(track) {
     let j = i;
     while (j < main.segments && main.samples[j].roof && !main.samples[j].gap && j - i < 12) j++;
     const s0 = i * main.step + 0.6, s1 = j * main.step - 0.6, mid = main.point((s0 + s1) / 2), here = main.sample((s0 + s1) / 2);
-    const lowest = Math.min(...main.samples.slice(i, j).map((p) => p.y)) - 0.85;
+    const lowest = Math.min(...main.samples.slice(i, j + 1).flatMap((p) => [main.height(p, main.edge), main.height(p, -main.edge)])) - 0.85; // under its lowest edge: it leans in a bend
     const w = main.edge * 2 + 6, d = s1 - s0, h = lowest - ground;
     // turned so its depth runs along the road
     building(track, build, look, random, { x: mid.x, z: mid.z, y: ground, w, d, h, turn: here.heading, shop: false, roof: false });

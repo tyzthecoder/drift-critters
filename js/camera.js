@@ -15,15 +15,15 @@ export const CAMERA = {
   driftSwing: 0.6,    // share of the slide angle that stays visible in a drift
   fov: 62,
   fov0: 57,           // standing still
-  fovSpeed: 15,       // extra at top speed, on top of that, as far as maxWide lets it
-  fovBoost: 5,        // extra during a boost, past maxWide: so there is always something left for it
+  fovSpeed: 15,       // extra with speed, on top of that, as far as maxWide lets it
+  fovPast: 4,         // and this much at top speed whatever maxWide says: it never stops opening while you gain speed
+  fovBoost: 5,        // extra during a boost, past maxWide too: so there is always something left for it
   fovPunch: 0.7,      // degrees of instant kick per metre/second of boost, then it settles
 
   boostBack: 1.3,     // metres the camera drops back during a boost, so you feel the kick
   speedBack: 0.95,    // and a little more at top speed
   roll: 0.045,        // tilts the view into turns and drifts
-  maxWide: 100,       // degrees: very wide windows get less tall view instead of stretching at the edges...
-  leastFov: 2,        // ...but at least this much of fovSpeed, or speed wouldn't show there at all
+  maxWide: 100,       // degrees: very wide windows get less tall view instead of stretching at the edges
   minWide: 86,        // degrees: narrow windows (phones, tablets, small windows) get a taller view so you still see this much across
   maxTall: 82,        // degrees: never taller than this, it bends the edges too much
   narrowBack: 2.2,    // metres the camera sits further back on a phone held upright, where the view can't widen enough
@@ -186,13 +186,13 @@ export class ChaseCamera {
     this.camera.rotateZ(-this.tilt * C.roll * (orbit || calm || rear ? 0 : 1));
     const slow = calm || orbit ? C.fov : Math.min(C.fov, C.fov0 + (C.fov - C.fov0) * Math.min(1, pace * 2.5)); // opens up from the moment you pull away
     const base = Math.max(slow, Math.min(toWide(C.minWide), C.maxTall)); // taller on narrow screens, so they aren't zoomed in
-    // it keeps opening all the way to top speed (and a little beyond), instead of being as wide as it gets halfway there
-    const tallest = Math.max(toWide(C.maxWide), base + (calm ? 0 : C.leastFov)), open = Math.min(C.fovSpeed, tallest - base);
-    const fov = Math.min(base + (bumper ? 6 : 0), tallest) + (calm ? 0 : (bumper ? Math.max(0, open - 6) : open) * Math.min(1.15, car.speed / car.topSpeed) ** 1.6 + (car.boostLeft > 0 ? C.fovBoost : 0));
+    // wide early, where the first metres a second are, and still opening at top speed and in a boost
+    const tallest = Math.max(toWide(C.maxWide), base), rush = calm ? 0 : Math.min(1.15, car.speed / car.topSpeed) ** 1.6;
+    const fov = Math.min(base + (bumper ? 6 : 0) + C.fovSpeed * rush, tallest) + C.fovPast * rush + (!calm && car.boostLeft > 0 ? C.fovBoost : 0);
     this.punchFov = damp(this.punchFov ?? 0, 0, 5, dt);
     // the smooth part follows speed and boost, the punch is a quick kick on top that settles by itself
     this.smoothFov = damp(this.smoothFov ?? this.camera.fov, fov, car.boostLeft > 0 ? 9 : 3.5, dt);
-    this.camera.fov = Math.min(this.smoothFov + (calm ? 0 : this.punchFov), tallest + C.fovBoost + 6);
+    this.camera.fov = Math.min(this.smoothFov + (calm ? 0 : this.punchFov), tallest + C.fovPast + C.fovBoost + 6);
     this.camera.updateProjectionMatrix();
   }
 }

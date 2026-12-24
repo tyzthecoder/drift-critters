@@ -1,4 +1,5 @@
 import { keep, readJson } from './storage.js?v=20261230-stride';
+import { DEV } from './dev.js?v=20261230-stride';
 // GitHub Pages has no database, so the worldwide list has a server of its own. Its code is in server/, see server/README.md.
 const ROOT = 'https://drift-critters-leaderboard.drift-critters.workers.dev';
 // The driving that times are for. When it changes, times from before are kept apart: change it in server/check.js too, and publish the server first.
@@ -15,7 +16,7 @@ export function givingUp(ms) {
   return stop.signal;
 }
 export const racingNickname = () => profile.nickname ?? '';
-export const worldEnabled = () => profile.enabled === true && valid(racingNickname());
+export const worldEnabled = () => !DEV && profile.enabled === true && valid(racingNickname());
 export function setRacingNickname(name) {
   name = name.trim();
   if (!valid(name)) throw Error('Use 3–16 letters, numbers, spaces, underscores or hyphens, starting with a letter.');
@@ -24,6 +25,7 @@ export function setRacingNickname(name) {
 }
 export function disableWorld() { profile.enabled=false; persist(); }
 async function request(path, body) {
+  if (DEV && body) throw Error('Developer mode: nothing is sent to the worldwide list.');
   const response = await fetch(ROOT+path, {method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:undefined,
     body:body?JSON.stringify({version:VERSION,device:profile.device,...body}):undefined,signal:givingUp(path.startsWith('/api/replay') || path === '/api/submit' ? 15000 : 4500)});
   const data = await response.json();

@@ -1,6 +1,7 @@
 // Earnable-only workshop economy. Purchased chassis keep their distinct base stats.
 import { VEHICLES, DRIVERS, STAT_NAMES } from './roster.js?v=20261230-stride';
 import { keep, readJson, setAside } from './storage.js?v=20261230-stride';
+import { DEV } from './dev.js?v=20261230-stride';
 export const GARAGE_KEY = 'drift-critters-garage-v1';
 export const MAX_UPGRADES = 3;
 export const UPGRADE_PRICES = [60,90,120];
@@ -56,8 +57,11 @@ export function salvageGarage(value) {
   g.earned=Math.min(MAX_COINS,Math.max(g.earned,totalSpend(g))); // you keep what you bought
   return g;
 }
+// everything unlocked and all the coins there can be, see dev.js
+export const devGarage = saved => ({...salvageGarage({...saved,owned:VEHICLES.filter(v=>v.price).map(v=>v.id)}),earned:MAX_COINS,drivers:DRIVERS.filter(d=>d.price).map(d=>d.id)});
 export function loadGarage(storage){
   const saved=readJson(GARAGE_KEY,storage);
+  if(DEV&&!storage)return devGarage(saved);
   if(saved===null)return freshGarage();
   try{return validateGarage(saved);}catch{setAside(GARAGE_KEY,storage);return salvageGarage(saved);}
 }

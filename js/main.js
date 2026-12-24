@@ -1,3 +1,4 @@
+import { DEV } from './dev.js?v=20261230-stride'; // first: in there every save goes to a drawer of its own
 import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261230-stride';
 import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261230-stride';
 import * as THREE from 'three';
@@ -1366,6 +1367,7 @@ function act(what) {
   else if (what === 'boardprev' || what === 'boardnext') ui.stepTrialBoard(what === 'boardnext' ? 1 : -1);
   else if (what === 'exportsave') {
     try {
+      if (DEV) { $('save-status').textContent = "Developer mode: this save can't be exported."; return; }
       const url = URL.createObjectURL(new Blob([exportSave()], {type:'application/json'}));
       const a = document.createElement('a'); a.href = url; a.download = 'drift-critters-save.json';
       a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);

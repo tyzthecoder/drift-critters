@@ -70,11 +70,10 @@ export function buildDecor(track) {
     // Both choices are marked before the turn, while there is still time to steer.
     if (track.routesOpen) {
       const arrow = (road, s, lane, turn, color) => {
-        const point = (x, z) => road.point(s + z, lane + x + turn * z, .075);
-        for (const side of [-1, 1]) {
-          build.quad(point(0, 3.6), point(1.6 * side, .3), point(.88 * side, .3), point(0, 2), color);
-        }
-        build.quad(point(-.4, -3), point(.4, -3), point(.4, 2.3), point(-.4, 2.3), color);
+        // in short pieces, so it lies on the road over a crest or in a dip
+        const paint = (a, b, c, d) => { for (let k = 0; k < 4; k++) { const at = (p, q, u) => { const z = p[1] + (q[1] - p[1]) * u; return road.point(s + z, lane + p[0] + (q[0] - p[0]) * u + turn * z, .035); }; build.quad(at(a, b, k / 4), at(a, b, (k + 1) / 4), at(d, c, (k + 1) / 4), at(d, c, k / 4), color); } };
+        for (const side of [-1, 1]) paint([0, 3.6], [1.6 * side, .3], [.88 * side, .3], [0, 2]);
+        paint([-.4, -3], [-.4, 2.3], [.4, 2.3], [.4, -3]);
       };
       for (const back of [39, 17]) {
         const s = cut.from - back;
@@ -98,7 +97,7 @@ export function buildDecor(track) {
     while (gate < 40 && [-1, 1].some((sgn) => onMain(cut.point(gate, sgn * (cut.half + DECOR.flagOut))))) gate++;
     if (cut.plan.flags !== false) for (const sgn of [-1, 1]) flag(gate, sgn * (cut.half + DECOR.flagOut));
     if (track.routesOpen) for (const s of DECOR.arrows.map((a) => a + gate - 3)) { // a fat chevron pointing along it
-      const at = (d, k) => cut.point(s + k, d, 0.05);
+      const at = (d, k) => cut.point(s + k, d, 0.035);
       const w = cut.half * 0.7;
       build.quad(at(-w, 0), at(-w * 0.55, 0), at(0, 1.6), at(0, 1.1), white);
       build.quad(at(w * 0.55, 0), at(w, 0), at(0, 1.1), at(0, 1.6), white);

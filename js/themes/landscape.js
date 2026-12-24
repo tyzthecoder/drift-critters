@@ -151,7 +151,7 @@ export function buildLandscape(track) {
     const s = random() * main.length, d = (random() - 0.5) * main.half * 1.5, long = 1.6 + random() * 3.4, wide = 0.8 + random() * 1.4;
     if (!plain(s) || Math.abs(d) + wide > main.half - 0.8 || Math.abs(main.sample(s + long / 2).curve) > 1 / 24) continue;
     const step = 1, tone = tar.clone().multiplyScalar(random() < 0.7 ? 0.87 : 1.08);
-    for (let a = 0; a < long; a += step) strip(s + a, s + Math.min(long, a + step), d - wide, d + wide, tone, 0.012);
+    for (let a = 0; a < long; a += step) strip(s + a, s + Math.min(long, a + step), d - wide, d + wide, tone, 0.022);
   }
   if (plan.theme === 'city') {
     for (let s = 40; s < main.length - 40; s += 90 + random() * 50) { // zebra crossings, and drains beside the curb

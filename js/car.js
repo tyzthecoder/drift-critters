@@ -57,8 +57,8 @@ export const TUNING = {
   driftExit: 0.45,       // seconds after a drift where speed is still kept while straightening up
   hop: 3.2,              // little jump when you press drift
   hopGrip: 1.6,          // the slide already bites during it, so the kart turns when you ask and not when you land
-  driftChargeOut: 0.6,   // charge speed when steering out of the drift...
-  driftChargeIn: 1.5,    // ...and when steering hard into it, so tight lines are rewarded
+  driftChargeOut: 0.67,  // charge speed when steering out of the drift...
+  driftChargeIn: 1.68,   // ...and when steering hard into it, so tight lines are rewarded
 
   // boost: one number per tier (blue, orange, purple)
   boostCharge: [0.7, 1.6, 2.8], // seconds of drifting needed

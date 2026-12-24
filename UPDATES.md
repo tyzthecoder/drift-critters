@@ -7,6 +7,8 @@
 - **Small corrections stay small**: a quick tap on the keys is a fine adjustment, holding is still the whole wheel.
 - **Heavy cars feel heavy**: they lean more and carry a boost further. Light ones flick from side to side.
 - **Boosts look faster**, also on very wide screens, and your tyres tell you what the slide is doing.
+- **Drift boosts charge a little sooner.**
+- **Roads fit together on every map**: no more jagged edges, gaps or grass across the road where roads meet.
 - **Time trials start a new list** because the driving changed. Every older time, ghost and replay is kept and can still be watched.
 - **Your coins, cars, upgrades and unlocks are safe.** Everybody in a lobby needs this version: refresh the page once.
 

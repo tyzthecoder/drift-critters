@@ -19,7 +19,6 @@ export const MOONLIGHT = {
   id: 'moonlight', name: 'Moonlight Tavern', blurb: 'Past the old inn, through the citadel, under a moon that watches', seed: 61,
   theme: 'moonlight',
   ownLook: true, // the theme draws everything
-  levelMouths: true, // the routes leave the leaning bends on the same plane as the road
   width: 15,
   hills: 1.6, ring: 8, water: -2.6,
   lakes: [{ at: [8, -58], size: [21, 40] }, { at: [-44, -42], size: [28, 7] }, { at: [-2, 92], size: [70, 46] }, { at: [-120, 40], size: [32, 60] }], // the valley under Moonfall Bridge, and the great lake to the north
