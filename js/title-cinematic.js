@@ -121,10 +121,10 @@ export class TitleCinematic {
     // The rig's bones are flat rather than parented. Carry the distal joints
     // along the animated base to prevent the tail stretching or separating.
     const {tail_1,tail_2,tail_3}=v.pose.bones;
-    if(!reduced && tail_1 && tail_2 && tail_3){
-      tail_1.rotateY(.46*a.tail);
-      v.pose.follow(tail_2,tail_1);tail_2.rotateY(.36*titleTail(t-.035));
-      v.pose.follow(tail_3,tail_2);tail_3.rotateY(.24*titleTail(t-.07));
+    if(tail_1 && tail_2 && tail_3){
+      tail_1.rotateX(.64);tail_1.rotateY(.46*a.tail);
+      v.pose.follow(tail_2,tail_1);tail_2.rotateX(.20);tail_2.rotateY(.36*(reduced?0:titleTail(t-.035)));
+      v.pose.follow(tail_3,tail_2);tail_3.rotateX(.19);tail_3.rotateY(.24*(reduced?0:titleTail(t-.07)));
     }
     const frame=a.blink>.72?2:a.blink>.18?1:0;
     for(const b of this.blinks) b.material.map=frame?b.frames[frame-1]:b.original;

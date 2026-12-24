@@ -57,3 +57,26 @@ test('Starsky has a valid rig, stable arm lengths, visible head and bounded draw
   assert(draws-before>=190&&draws-before<=201);
   assert.equal(shot.key.castShadow,false);assert.equal(shot.scene.environment,null);
 });
+
+test('distal Starsky tail stays above the original Cruiser through its idle cycle',async()=>{
+  const view=new CarView(await model('vehicles/car'),await model('drivers/starsky'));
+  const shot=new TitleCinematic(view);
+  let mesh;view.driver.traverse(o=>{if(o.isSkinnedMesh)mesh=o});
+  const bones=view.pose.bones, sk=mesh.skeleton.bones;
+  const distal=[sk.indexOf(bones.tail_2),sk.indexOf(bones.tail_3)];
+  const ids=mesh.geometry.attributes.skinIndex, weights=mesh.geometry.attributes.skinWeight;
+  const tail=[];
+  for(let i=0;i<ids.count;i++){let weight=0;for(let q=0;q<4;q++)if(distal.includes(ids.array[4*i+q]))weight+=weights.array[4*i+q];if(weight>.6)tail.push(i);}
+  assert(tail.length>0);
+  const solid=[view.chassis.getObjectByName('body'),...view.wheels.map(w=>w.part)];
+  const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);
+  for(let t=0;t<13.6;t+=.17){
+    shot.time=t;shot.animate(0,false);shot.scene.updateMatrixWorld(true);
+    for(const i of tail){
+      const v=mesh.getVertexPosition(i,new THREE.Vector3()).applyMatrix4(mesh.matrixWorld);
+      ray.set(new THREE.Vector3(v.x,2,v.z),down);
+      const hit=ray.intersectObjects(solid,false)[0];
+      if(hit)assert(v.y>hit.point.y+.005,'tail vertex crossed the car surface');
+    }
+  }
+});
