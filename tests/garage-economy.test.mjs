@@ -101,13 +101,15 @@ test('a time trial run keeps its upgrades on the board and in an exported save, 
 test('every upgrade changes the driving in a time trial, with the real physics',()=>{
  const plan=TRACKS.find(t=>t.id==='lakeside'),kart=VEHICLES[0],driver=DRIVERS[0];
  const drive=mods=>{ // 12 seconds with the wheel turned half way and drifting from the sixth
-  const track=new Track(plan),race=new Race(track,lineUp({driver,vehicle:kart,tunedVehicle:fitUpgrades(kart,mods),paint:{}},true));let top=0,early=0;
-  for(let i=0;i<60*15;i++){const t=race.time;race.step({throttle:1,brake:0,steer:t>4?.5:0,drift:t>6},1/60);race.player.car.events.length=0;race.events.length=0;top=Math.max(top,race.player.car.speed);if(t<1.5)early=race.player.car.speed;}
-  const {position:p}=race.player.car;return {top,early,at:[p.x,p.z],car:race.player.car};
+  const track=new Track(plan),race=new Race(track,lineUp({driver,vehicle:kart,tunedVehicle:fitUpgrades(kart,mods),paint:{}},true));let early=0;
+  for(let i=0;i<60*15;i++){const t=race.time;race.step({throttle:1,brake:0,steer:t>4?.5:0,drift:t>6},1/60);race.player.car.events.length=0;race.events.length=0;if(t<1.5)early=race.player.car.speed;}
+  const {position:p}=race.player.car;return {early,at:[p.x,p.z],car:race.player.car};
  };
  const stock=drive([]);
  assert.deepEqual(drive([]).at,stock.at,'the same drive twice ends in the same place');
- assert.ok(drive(['topSpeed','topSpeed','topSpeed']).top>stock.top*1.03,'Speed');
+ const flat={pads:[],pushOut:()=>null,raycastDown:(x,y,z,reach)=>y<=reach?{y:0,normal:{x:0,y:1,z:0},surface:'road'}:null};
+ const flatOut=mods=>{const {car}=drive(mods);car.placeAt({x:0,y:0,z:0},0);for(let i=0;i<600;i++)car.step({throttle:1,brake:0,steer:0,drift:false},1/60,flat);return car.speed;};
+ assert.ok(flatOut(['topSpeed','topSpeed','topSpeed'])>flatOut([])*1.05,'Speed');
  assert.ok(drive(['acceleration','acceleration','acceleration']).early>stock.early*1.03,'Acceleration');
  for(const key of ['grip','drift'])assert.notDeepEqual(drive([key,key,key]).at,stock.at,key);
  assert.ok(drive(['weight']).car.stats.weight>stock.car.stats.weight);

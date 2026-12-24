@@ -1,24 +1,24 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { TUNING } from './car.js?v=20261229-worldwide';
-import { TIER_COLORS } from './effects.js?v=20261229-worldwide';
-import { LAPS, POINTS } from './race.js?v=20261229-worldwide';
-import { driftOrder,driftPoints,roundStandings } from './online-modes.js?v=20261229-worldwide';
-import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261229-worldwide';
-import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261229-worldwide';
-import { defaultAssist } from './assist.js?v=20261229-worldwide';
-import { CUSTOM, addRace, freshTable, standings, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20261229-worldwide';
-import { keep, keepBig, packGhost, peek, readJson, unpackGhost } from './storage.js?v=20261229-worldwide';
-import { trophyArt } from './cup-art.js?v=20261229-worldwide';
-import * as cupScreen from './cup-screen.js?v=20261229-worldwide';
-import { CUPS, TRACKS, nowCalled } from './tracks.js?v=20261229-worldwide';
-import * as worldTrials from './world-trials.js?v=20261229-worldwide';
-import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261229-worldwide';
-import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, cleanMods, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261229-worldwide';
-import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261229-worldwide';
+import { TUNING } from './car.js?v=20261230-stride';
+import { TIER_COLORS } from './effects.js?v=20261230-stride';
+import { LAPS, POINTS } from './race.js?v=20261230-stride';
+import { driftOrder,driftPoints,roundStandings } from './online-modes.js?v=20261230-stride';
+import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261230-stride';
+import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261230-stride';
+import { defaultAssist } from './assist.js?v=20261230-stride';
+import { CUSTOM, addRace, freshTable, standings, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20261230-stride';
+import { keep, keepBig, packGhost, peek, readJson, unpackGhost } from './storage.js?v=20261230-stride';
+import { trophyArt } from './cup-art.js?v=20261230-stride';
+import * as cupScreen from './cup-screen.js?v=20261230-stride';
+import { CUPS, TRACKS, nowCalled } from './tracks.js?v=20261230-stride';
+import * as worldTrials from './world-trials.js?v=20261230-stride';
+import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261230-stride';
+import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, cleanMods, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261230-stride';
+import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261230-stride';
 
 const $ = (id) => document.getElementById(id);
-import { drawIcons, icon } from './icons.js?v=20261229-worldwide';
-import { fileOf, wear } from './club-files.js?v=20261229-worldwide';
+import { drawIcons, icon } from './icons.js?v=20261230-stride';
+import { fileOf, wear } from './club-files.js?v=20261230-stride';
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 export const ordinal = (n) => ['st', 'nd', 'rd'][n - 1] ?? 'th';
 export const clock = (seconds, digits = 2) => {
@@ -55,9 +55,9 @@ globalThis.addEventListener?.('storage', (e) => {
   else if (key === 'career-v1') { career = loadCareer(); refreshCareer(); }
   else if (key === 'cups-v1') { cupHistory = loadHistory(); refreshCareer(); }
   else if (key === 'trophies') { Object.assign(trophies, read('trophies', {})); refreshCareer(); }
-  else if (key === 'trial-board-v6') trialBoard = loadTrialBoard();
+  else if (key === 'trial-board-v7') trialBoard = loadTrialBoard();
   else {
-    const mine = { 'best-laps-v2': records, 'best-races-v2': raceRecords, 'best-sprints-v2': sprintRecords, 'best-trials-v6': trials, 'best-drifts': driftRecords }[key];
+    const mine = { 'best-laps-v2': records, 'best-races-v2': raceRecords, 'best-sprints-v2': sprintRecords, 'best-trials-v7': trials, 'best-drifts': driftRecords }[key];
     if (!mine) return;
     for (const [track, value] of Object.entries(read(key, {}))) mine[track] = mine[track] === undefined ? value : key === 'best-drifts' ? Math.max(mine[track], value) : Math.min(mine[track], value);
     refreshRecords();
@@ -251,16 +251,16 @@ export function submitRace(track, seconds) {
   return true;
 }
 // Solo time trials are a separate record from races with boosts from other racers.
-// v5: since the new routes (23 December 2026). v6: since boosts wait in the air and Handling and Drift count for more (24 December 2026).
+// v5: since the new routes (23 December 2026). v6: since boosts wait in the air and Handling and Drift count for more (24 December 2026). v7: since the stride and softer drifts (handling-7).
 // Older times are kept and shown, but never ranked against new ones.
-const legacyTrials = { ...read('best-trials', {}), ...read('best-trials-v2', {}), ...read('best-trials-v3', {}), ...read('best-trials-v4', {}), ...read('best-trials-v5', {}) };
-const trials = read('best-trials-v6', {});
+const legacyTrials = { ...read('best-trials', {}), ...read('best-trials-v2', {}), ...read('best-trials-v3', {}), ...read('best-trials-v4', {}), ...read('best-trials-v5', {}), ...read('best-trials-v6', {}) };
+const trials = read('best-trials-v7', {});
 let trialBoard = loadTrialBoard();
 export const bestTrial = (track) => {
   const time = Math.min(trials[track] ?? Infinity, trialBoard[track]?.[0]?.time ?? Infinity);
   return Number.isFinite(time) ? time : undefined;
 };
-const legacyTrial = track => legacyTrials[track] ?? read(`ghost-v5-${track}`, {})?.time ?? read(`ghost-v4-${track}`, {})?.time ?? read(`ghost-v3-${track}`, {})?.time ?? read(`ghost-v2-${track}`, {})?.time ?? read(`ghost-${track}`, {})?.time;
+const legacyTrial = track => legacyTrials[track] ?? read(`ghost-v6-${track}`, {})?.time ?? read(`ghost-v5-${track}`, {})?.time ?? read(`ghost-v4-${track}`, {})?.time ?? read(`ghost-v3-${track}`, {})?.time ?? read(`ghost-v2-${track}`, {})?.time ?? read(`ghost-${track}`, {})?.time;
 export function submitTrialRun(track, run) {
   const result = rankTrial(trialBoard, track, run);
   trialBoard = result.board; saveTrialBoard(trialBoard);
@@ -269,7 +269,7 @@ export function submitTrialRun(track, run) {
 export function submitTrial(track, seconds) {
   if (bestTrial(track) <= seconds) return false;
   trials[track] = seconds;
-  write('best-trials-v6', trials);
+  write('best-trials-v7', trials);
   return true;
 }
 const driftRecords = read('best-drifts', {});
@@ -281,9 +281,9 @@ export function submitDrift(track, points) {
   return true;
 }
 // the time trial ghost: one recorded drive per track, saved only when it beats the last one
-// until you have a new one, your v5 ghost still drives along: the roads are the same. An older one drives over roads that are no longer there
-export const loadGhost = (track) => unpackGhost(read(`ghost-v6-${track}`, null) ?? read(`ghost-v5-${track}`, {}));
-export const saveGhost = (track, ghost) => keepBig(`drift-critters-ghost-v6-${track}`, JSON.stringify(packGhost(ghost)));
+// until you have a new one, your v6 or v5 ghost still drives along: the roads are the same. An older one drives over roads that are no longer there
+export const loadGhost = (track) => unpackGhost(read(`ghost-v7-${track}`, null) ?? read(`ghost-v6-${track}`, null) ?? read(`ghost-v5-${track}`, {}));
+export const saveGhost = (track, ghost) => keepBig(`drift-critters-ghost-v7-${track}`, JSON.stringify(packGhost(ghost)));
 
 let replayAction = null;
 export const onReplayAction = action => { replayAction=action; };
@@ -482,7 +482,7 @@ let loads = 0; // the first one is only the moving picture behind the title
 const thumbTip = (tip) => (controls === 'touch' ? THUMB_TIPS[tip] ?? tip : tip);
 export function show(name) {
   if (name === 'loading') {
-    $('loading').style.setProperty('--face', `url(models/portraits/face-${settings.driver}.webp?v=20261229-worldwide)`);
+    $('loading').style.setProperty('--face', `url(models/portraits/face-${settings.driver}.webp?v=20261230-stride)`);
     const news = loads++ > 0 && !settings.newcomer && settings.assist === undefined && !settings.assistNews; // people who raced before it existed hear about it once
     $('tip').textContent = news ? 'New: is the driving too hard? Turn on Driving Assist in Settings.' : `Tip: ${thumbTip(TIPS[Math.floor(Math.random() * TIPS.length)])}`;
     if (news) { settings.assistNews = true; saveSettings(); }
@@ -628,7 +628,7 @@ function addUpgrade(part,value,base){part.style.left=`${base*100}%`;part.style.w
 export const assistLevel = () => settings.assist ?? (settings.newcomer ? defaultAssist(controls) : 'off');
 export function assistFor(device) { if (controls === device) return; controls = device; refreshToggles(); }
 
-const face = (id) => Object.assign(document.createElement('img'), { src: `models/portraits/face-${id}.webp?v=20261229-worldwide`, alt: '', draggable: false, decoding: 'async' });
+const face = (id) => Object.assign(document.createElement('img'), { src: `models/portraits/face-${id}.webp?v=20261230-stride`, alt: '', draggable: false, decoding: 'async' });
 export const setTo = (b, what, value) => b.replaceChildren(`${what}: `, make('b', '', value));
 export function refreshToggles() {
   for (const b of document.querySelectorAll('[data-do=assist]')) setTo(b, 'Driving Assist', `${assistLevel()}${settings.assist ? '' : settings.newcomer ? ' (automatic)' : ''}`);
@@ -688,7 +688,7 @@ export function buildMenus(onDo, onChoice) {
   const next = () => onDo('next');
   const portrait = (b, d) => {
     const image = document.createElement('img');
-    image.src = `models/portraits/face-${d.id}.webp?v=20261229-worldwide`;
+    image.src = `models/portraits/face-${d.id}.webp?v=20261230-stride`;
     wear(b, d.id);
     image.alt = ''; image.draggable = false; image.decoding = 'async';
     b.append(make('b', 'race-no', fileOf(d.id).number), image, make('span', 'driver-name', d.name), make('small', 'driver-price'));

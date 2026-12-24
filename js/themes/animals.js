@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Builder, COLORED } from '../builder.js?v=20261229-worldwide';
-import * as S from '../shapes.js?v=20261229-worldwide';
+import { Builder, COLORED } from '../builder.js?v=20261230-stride';
+import * as S from '../shapes.js?v=20261230-stride';
 
 // Cows, sheep and crabs that really walk: a body with a head, ears, a tail and legs that move on their own. Every kind of part
 // is one instanced mesh for the whole track, so forty legs are one thing to draw. Feet stay where they are put down: how far

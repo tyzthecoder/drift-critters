@@ -49,6 +49,40 @@ test('braking hard with the gas off ends a boost; a tap, half a brake, or a back
   run(flip, BRAKE, 0.2); assert.ok(flip.boostLeft > 0);
   run(flip, BRAKE, 0.4); assert.equal(flip.boostLeft, 0);
 });
+const KEYS = { ...GAS, device: 'keyboard' }, way = (c) => Math.atan2(c.velocity.x, c.velocity.z), near = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+test('a drift starts at once but the body swings into it instead of snapping, and turns the path before you land', () => {
+  for (const speed of [14, 24, 34, 45]) for (const weight of [0.6, 1, 2.4]) {
+    const car = kart(speed, { weight }); let last = car.yawRate, jump = 0, at = 0;
+    for (let i = 1; i < 40; i++) { car.step({ ...KEYS, steer: 1, drift: true }, DT, road()); jump = Math.max(jump, Math.abs(car.yawRate - last)); last = car.yawRate; if (!at && car.slip > 0.35) at = i; if (i === 12) assert.ok(way(car) > 0.04, `${way(car)} rad after 0.2 s`); }
+    assert.ok(jump < 2.6 && at > 0 && at <= 11, `${speed} m/s, weight ${weight}: ${jump.toFixed(2)} rad/s in one step, 20 degrees after ${at} steps`);
+  }
+});
+test('letting go of a drift: no hook, no spin, no wobble, and steering picks the way out', () => {
+  const out = (steer) => { const car = run(kart(34), { ...KEYS, steer: 1, drift: true }, 1.2), from = way(car), nose = car.heading; run(car, { ...KEYS, steer }, 0.35); assert.ok(Math.abs(car.slip) < 0.2, `slip ${car.slip}`); return [near(way(car), from), near(car.heading, nose)]; };
+  const [path, nose] = out(0); assert.ok(path > 0.5 && path < 0.76, `path ${path}`); assert.ok(Math.abs(nose) < 0.12, `nose ${nose}`);
+  assert.ok(out(1)[0] > path + 0.2 && out(-1)[0] < path - 0.2);
+});
+test('no steering ever spins the kart round by itself in a drift', () => {
+  let seed = 3; const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (const stats of [{}, { weight: 3, drift: 0.8 }, { weight: 0.5, drift: 1.9, grip: 1.5 }]) { const car = kart(34, stats); let steer = 1; for (let i = 0; i < 6000; i++) { if (i % 9 === 0) steer = random() * 2 - 1; car.step({ ...KEYS, steer, drift: i % 200 < 170 }, DT, road()); assert.ok(Math.abs(car.slip) < 1.1 && Math.abs(car.yawRate) <= 9, `slip ${car.slip}`); } }
+});
+test('clean driving finds its stride, slowly and never past a boost; a hit, the grass or the brake takes it away', () => {
+  const car = run(kart(34), KEYS, 8), top = car.topSpeed; assert.ok(car.stride === 1 && Math.abs(car.speed / top - 1 - T.stride) < 0.004, `${car.speed / top}`);
+  assert.ok(run(kart(34), KEYS, 1.2).stride < 0.6); car.boost(14, 1.8, 3); let most = 0; run(car, KEYS, 1); most = car.speed; assert.ok(most <= top + 14.01, `${most}`);
+  const braked = run(run(kart(34), KEYS, 8), BRAKE, 0.4); assert.ok(braked.stride < 0.8);
+  const hit = run(kart(34), KEYS, 8); hit.hitHazard(0, -0.5, 1, 0.5); assert.equal(hit.stride, 0);
+  const off = run(kart(34), KEYS, 8), grass = { ...road(), raycastDown: (x, y, z, reach) => (y <= reach ? { y: 0, normal: UP, surface: 'grass' } : null) }; run(off, KEYS, 1.5, grass); assert.equal(off.stride, 0); assert.ok(off.speed < top * 0.4);
+});
+test('a short tap is a small correction, holding is the whole wheel, on every device', () => {
+  const tap = (frames, device) => { const car = kart(34), from = car.heading; run(car, { ...GAS, device, steer: 1 }, frames / 60); run(car, { ...GAS, device }, 0.3); return near(car.heading, from); };
+  assert.ok(tap(2, 'keyboard') < 0.035 && tap(4, 'keyboard') < 0.07, `${tap(2, 'keyboard')} ${tap(4, 'keyboard')}`);
+  for (const device of ['keyboard', 'gamepad', 'touch', 'tilt']) { const held = tap(30, device); assert.ok(held > 0.75 && held < 0.95, `${device}: ${held}`); } // nobody turns further in half a second than anybody else
+});
+test('heavy karts carry a boost further, light ones turn in quicker', () => {
+  const after = (weight) => { const car = kart(34, { weight }); car.boost(14, 0.6, 3); run(car, KEYS, 1.4); return car.speed; };
+  assert.ok(after(2) > after(1) + 0.5 && after(1) > after(0.6) + 0.3);
+  const turn = (weight) => run(kart(30, { weight }), { ...KEYS, steer: 1 }, 0.3).heading; assert.ok(turn(0.7) > turn(2) * 1.1);
+});
 test('good Handling and Drift turn tighter, and nobody turns worse than before', () => {
   const turned = (stats, drift) => { const car = kart(30, stats); let from = car.heading, sum = 0; for (let i = 0; i < 60; i++) { car.step({ ...GAS, steer: 1, drift }, DT, road()); const to = Math.atan2(car.velocity.x, car.velocity.z); sum += Math.atan2(Math.sin(to - from), Math.cos(to - from)); from = to; } return sum; };
   const plain = turned({}, false), slide = turned({}, true);

@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three';
-import { lineAt, racingLine, routeGain } from './racing-line.js?v=20261229-worldwide';
-import { TUNING, wrapAngle } from './car.js?v=20261229-worldwide';
+import { lineAt, racingLine, routeGain } from './racing-line.js?v=20261230-stride';
+import { TUNING, wrapAngle } from './car.js?v=20261230-stride';
 
 const { clamp } = MathUtils, spot = new Vector3();
 
@@ -35,6 +35,7 @@ export const BOTS = {
   rest: 0.5,             // seconds between two drifts
   worthIt: 0.3,          // radians the road has to turn in the next second and a half before a clever one bothers to drift
   slideAim: 0.28,         // in a drift: how far it lets the back hang out before steering against it
+  driftLook: -2,         // metres ahead where the corner starts when they throw it in
   slideDare: 1.4,        // a drift takes a corner this much faster
   boostWits: 0,          // clever ones notice this much sooner
   // which way at a fork, see choose()
@@ -289,7 +290,7 @@ export class Bot {
 
     // drift long corners
     let sharp = 0;
-    for (let k = 0; k < 5; k++) sharp += this.curve(s + 4 + k * 5) / 5;
+    for (let k = 0; k < 5; k++) sharp += this.curve(s + B.driftLook + k * 5) / 5;
     const side = Math.sign(sharp);
     if (!this.driftSide && !open && !flying && this.time > this.restUntil && car.grounded && car.speed > T.driftMinSpeed + 5 && Math.abs(sharp) > B.driftFrom
         && car.rough < 0.5 && this.turnsEnough(s, side)) {

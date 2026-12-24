@@ -1,6 +1,6 @@
-import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261229-worldwide';
-import { TouchDrive } from './touch-drive.js?v=20261229-worldwide';
-import { Tilt } from './tilt.js?v=20261229-worldwide';
+import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261230-stride';
+import { TouchDrive } from './touch-drive.js?v=20261230-stride';
+import { Tilt } from './tilt.js?v=20261230-stride';
 const KEYS = {
   up: ['KeyW', 'ArrowUp'],
   down: ['KeyS', 'ArrowDown'],
@@ -35,7 +35,7 @@ const part = (v, least) => (Number.isFinite(v) ? Math.max(least, Math.min(1, v))
 // onAction(name) is called once per press: the actions above.
 // inMenu() tells whether the keys belong to the menu right now, then Space presses buttons as usual.
 export function listen(onAction, inMenu, touchRoot = null) {
-  const held = new Set();
+  const held = new Set(), tapped = new Set(); // tapped: went down since the last look, so a tap shorter than one slow picture still counts
   const consoleDevice = isConsole(navigator.userAgent);
   const touchDevice = !consoleDevice && isTouchDevice(navigator.userAgent,navigator.maxTouchPoints ?? 0,
     globalThis.matchMedia?.('(pointer: coarse)')?.matches ?? false);
@@ -61,14 +61,14 @@ export function listen(onAction, inMenu, touchRoot = null) {
     const keyboardInput = Object.values(KEYS).some((keys) => keys.includes(e.code)) || ACTIONS[e.code] || e.code === 'Enter';
     // Console browser navigation may synthesize arrows/Enter; a letter key proves a keyboard is present.
     if (keyboardInput && (!consoleDevice || /^Key[A-Z]$/.test(e.code))) { controls.use('keyboard'); touchUI.clear(); }
-    held.add(e.code);
+    held.add(e.code); tapped.add(e.code);
     // a console may send arrow keys as well for the d-pad we already read ourselves: that moved two cards at a time
     if (consoleDevice && controls.mode === 'gamepad' && controls.ready && e.code.startsWith('Arrow')) return;
     if (!e.repeat && ACTIONS[e.code]) onAction(ACTIONS[e.code]);
   });
   addEventListener('keyup', (e) => held.delete(e.code));
-  addEventListener('blur', () => { held.clear(); touchUI.clear(); });
-  globalThis.document?.addEventListener?.('visibilitychange',()=>{if(document.hidden){held.clear();touchUI.clear();}});
+  addEventListener('blur', () => { held.clear(); tapped.clear(); touchUI.clear(); });
+  globalThis.document?.addEventListener?.('visibilitychange',()=>{if(document.hidden){held.clear();tapped.clear();touchUI.clear();}});
   const wasDown = {};
   const press = (key, down, action) => {
     if (down && !wasDown[key]) onAction(action);
@@ -76,9 +76,10 @@ export function listen(onAction, inMenu, touchRoot = null) {
   };
   let cameraSince = null; // since when the right stick is held in, Infinity once it has counted
   function readInput(now = performance.now()) {
-    const on = (name) => (KEYS[name].some((code) => held.has(code)) ? 1 : 0);
+    const on = (name) => (KEYS[name].some((code) => held.has(code) || tapped.has(code)) ? 1 : 0);
     const input = { device: 'keyboard', throttle: on('up'), brake: on('down'), steer: on('left') - on('right'), drift: on('drift') === 1, lookBack: on('lookBack') === 1,
       front: on('down') ? -1 : on('up'), special: on('special') === 1 }; // which way a trick goes
+    tapped.clear();
     if(inMenu() && touch.active)touchUI.clear();
     let pad;
     if (!padBlocked) {

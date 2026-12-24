@@ -5,12 +5,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { drive, TRACKS } from './tools/drives.mjs';
 import worker from '../server/worker.js';
-import { checkRun, VERSION } from '../server/check.js';
+import { checkRun, TAKEN, VERSION } from '../server/check.js';
 import { lapsOf, runFrom } from '../server/import-run.mjs';
 import { decodeReplay } from '../js/replay.js';
 import { packGhost } from '../js/storage.js';
 import { DRIVERS, VEHICLES } from '../js/roster.js';
-import { VERSION as GAME } from '../js/world-trials.js';
+import { fetchWorldTimes, VERSION as GAME } from '../js/world-trials.js';
 import { roads } from '../tools/make-roads.mjs';
 
 const folder = new URL('../server/migrations/', import.meta.url);
@@ -55,6 +55,20 @@ test('a ticket is for one race, one browser and a real amount of time', async ()
   let ticket = await start(); older(200); await refused({ ticket, device: other }, /ticket/); assert.equal((await call('/api/submit', { ticket, ...stock.run })).status, 200); await refused({ ticket }, /ticket/);
   ticket = await start(); older(3 * 3600); await refused({ ticket }, /ticket/); await refused({ ticket: 'f'.repeat(32) }, /ticket/); await refused({}, /ticket/);
 });
+test('a game from before the update can still send its times: on that driving\'s list, never on the new one', async () => {
+  const { race, call, older } = server(), before = 'handling-6'; assert.deepEqual(TAKEN, [VERSION, before]);
+  assert.equal((await race(stock, { version: before })).status, 200);
+  assert.deepEqual((await call('/api/records?track=lakeside&version=' + VERSION)).rows, [], 'not ranked with the new driving');
+  const now = await call('/api/records?track=lakeside&version=' + VERSION), then = await call('/api/records?track=lakeside&version=' + before);
+  assert.deepEqual(now.older.map((r) => r.version), [before, 'handling-2', 'handling-2'], 'but still there'); assert.equal(then.rows.length, 1); assert.equal(then.version, before);
+  assert.equal((await race(fast)).rank, 1); assert.equal((await call('/api/records?track=lakeside&version=' + before)).rows.length, 1, 'your new time does not replace the old one');
+  const { ticket } = await call('/api/start', { nickname: 'TurboFrog', ...stock.car, version: before }); older(200);
+  assert.equal((await call('/api/submit', { ticket, ...stock.run })).status, 403, 'a ticket is for one kind of driving');
+});
+test('a server that only knows the driving before never has its times ranked as new ones', async () => {
+  const was = globalThis.fetch; globalThis.fetch = async () => new Response(JSON.stringify({ track: 'lakeside', version: 'handling-6', rows: [{ nickname: 'A' }], older: [{ nickname: 'B' }] }));
+  try { const got = await fetchWorldTimes('lakeside'); assert.deepEqual([got.version, got.rows, got.older.map((r) => r.nickname)], [GAME, [], ['A', 'B']]); } finally { globalThis.fetch = was; }
+});
 test('made-up cars and names never get a ticket', async () => {
   const { call } = server();
   for (const bad of [{ mods: ['grip', 'grip', 'grip', 'grip'] }, { mods: ['turbo'] }, { mods: 'grip' }, { mods: { length: 0 } }, { track: 'nowhere' }, { track: 'constructor' }, { driver: 'x' }, { vehicle: 'x' }, { nickname: 'x' }, { nickname: '<b>bold</b>' }, { device: 'short' }, { version: 'handling-4' }])
@@ -84,7 +98,7 @@ test('the times of the first server are kept, apart from the new ones', async ()
 });
 test('an earlier run can be imported by the owner only, once, and only when its recording is right', async () => {
   const ghost = { driver: 'cat', vehicle: 'kart', time: stock.run.time, frames: stock.frames }, board = [{ time: stock.run.time, lap: Math.min(...stock.run.laps), driver: 'cat', vehicle: 'kart', rescues: 0 }];
-  const backup = (g, b = board) => ({ 'drift-critters-ghost-v6-lakeside': JSON.stringify(packGhost(g)), 'drift-critters-trial-board-v6': JSON.stringify({ lakeside: b }) });
+  const backup = (g, b = board, n = 7) => ({ [`drift-critters-ghost-v${n}-lakeside`]: JSON.stringify(packGhost(g)), [`drift-critters-trial-board-v${n}`]: JSON.stringify({ lakeside: b }) });
   lapsOf(ghost, 'lakeside').forEach((t, i) => assert.ok(Math.abs(t - stock.run.laps[i]) < 0.1, `lap ${i + 1}: ${t} ${stock.run.laps[i]}`));
   const run = runFrom(backup(ghost), 'lakeside'), { call } = server(), key = { authorization: `Bearer ${KEY}` };
   assert.throws(() => runFrom(backup(ghost, [{ ...board[0], lap: 9 }]), 'lakeside'), /best lap/); assert.throws(() => runFrom(backup({ ...ghost, frames: ghost.frames.slice(0, 400) }), 'lakeside'));
@@ -92,4 +106,5 @@ test('an earlier run can be imported by the owner only, once, and only when its 
   assert.equal((await call('/api/import', { nickname: 'Tzzyzz', ...run, time: run.time - 1 }, key)).status, 400);
   assert.equal((await call('/api/import', { nickname: 'Tzzyzz', ...run }, key)).imported, true); assert.equal((await call('/api/import', { nickname: 'Tzzyzz', ...run }, key)).imported, false);
   const { rows } = await call('/api/records?track=lakeside'); assert.equal(rows.length, 1); assert.equal(rows[0].source, 'import');
+  assert.deepEqual([runFrom(backup(ghost), 'lakeside').version, runFrom(backup(ghost, board, 6), 'lakeside').version], ['handling-7', 'handling-6'], 'an old run is never put on the new list');
 });

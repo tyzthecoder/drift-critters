@@ -1,6 +1,6 @@
-import { DriverPose } from './driver-pose.js?v=20261229-worldwide';
-import { Arcane } from './arcane.js?v=20261229-worldwide';
-import { Ragdoll } from './ragdoll.js?v=20261229-worldwide';
+import { DriverPose } from './driver-pose.js?v=20261230-stride';
+import { Arcane } from './arcane.js?v=20261230-stride';
+import { Ragdoll } from './ragdoll.js?v=20261230-stride';
 import * as THREE from 'three';
 
 // Every driving number lives here. Units are metres, seconds and radians.
@@ -9,8 +9,13 @@ import * as THREE from 'three';
 export const TUNING = {
   // engine
   topSpeed: 34,          // flat-out speed (34 = about 122 km/h on the speedometer)
-  acceleration: 34,      // push when starting off: higher = punchier launch
-  accelerationCurve: 2.3, // how the push fades near top speed: higher = stays strong for longer
+  acceleration: 36,      // push when starting off: higher = punchier launch
+  accelerationCurve: 2.6, // how the push fades near top speed: higher = stays strong for longer
+  launch: 0.3,           // and this much more from a standstill, gone at half speed
+  stride: 0.06,          // hitting your stride: clean driving at speed adds up to this share of top speed. Boosts don't add to it
+  strideFrom: 0.88,      // it builds from this share of top speed...
+  strideTime: 3.2,       // ...in so many seconds, longer for heavy karts. Corners taken without a drift hold it, a hit takes it away
+  strideLoss: 1.2,       // seconds until it is gone off the road, off the gas or on the brake
   recover: 1.45,         // the engine pushes this much harder for a moment after a crash or a spin...
   recoverTime: 1.4,      // ...this many seconds
   glance: 0.5,           // hitting an animal or a bus: this share of the speed you'd lose throws you round it instead
@@ -19,14 +24,14 @@ export const TUNING = {
   reverseSpeed: 9,
   reverseAcceleration: 20,
   overspeedDrag: 5,      // how fast boost speed bleeds away afterwards...
-  overspeedEase: 0.75,   // ...plus this share of the extra speed a second, so it settles instead of stopping dead
+  overspeedEase: 0.75,   // ...plus this share of the extra speed a second, so it settles instead of stopping dead. Less for heavy karts: they carry it on
 
   // steering
   steerSlow: 3.3,        // turn rate at low speed
   steerFast: 1.85,       // turn rate at top speed: lower = calmer at speed
   steerFullAt: 5,        // below this speed steering fades out, so you can't spin on the spot
-  steerIn: 20,           // how quickly the wheel turns in (higher = snappier)
-  steerOut: 38,          // and how quickly it is straight again when you let go
+  steerIn: 10,           // keys: whole wheels a second turning in. Even steps, so a short tap is a small correction and a hold is all of it
+  steerOut: 24,          // and how quickly it is straight again when you let go
   steerStick: 32,        // both of them for a controller's stick, which is already as smooth as your thumb
   yawResponse: 30,       // how quickly the kart follows the wheel: lower = heavier
   yawRelease: 46,        // and how quickly it stops turning
@@ -35,7 +40,9 @@ export const TUNING = {
   grip: 13,              // how fast sideways sliding is killed: lower = more like ice
   cornerKeep: 0.62,      // share of the speed lost to tyres scrubbing in an ordinary corner that you get back
   airGrip: 0.3,
-  gripRecovery: 0.16,   // tyres progressively regain their bite on drift release
+  slideGrip: 80,         // the most the tyres can pull a slide straight, m/s a second: lower = longer, softer way out of a drift
+  selfAlign: 3.2,        // the nose swings back to where you're going by itself in a big slide...
+  alignFrom: 0.16,       // ...from this slide angle
 
   // drifting
   driftMinSpeed: 9,      // must be going this fast to start a drift
@@ -45,10 +52,11 @@ export const TUNING = {
   driftTight: 1.2,       // grip multiplier when steering into it
   driftAngleMin: 0.44,   // slide angle steering out (0.44 = 25 degrees)
   driftAngleMax: 0.78,   // slide angle steering in (0.78 = 45 degrees)
-  driftSnap: 7,          // how quickly the body swings to that angle
+  driftSwing: 13,        // how quickly the body swings to that angle: it has weight, so it gathers pace first instead of snapping
   driftSpeedKeep: 0.92,  // share of the speed lost to sliding that you get back
   driftExit: 0.45,       // seconds after a drift where speed is still kept while straightening up
   hop: 3.2,              // little jump when you press drift
+  hopGrip: 1.6,          // the slide already bites during it, so the kart turns when you ask and not when you land
   driftChargeOut: 0.6,   // charge speed when steering out of the drift...
   driftChargeIn: 1.5,    // ...and when steering hard into it, so tight lines are rewarded
 
@@ -177,7 +185,8 @@ export class Car {
     this.surfaceGrip = 1;
     this.wheelTravel = [0, 0, 0, 0];
     this.forwardSpeed = 0;
-    this.gripLeft = 0;
+    this.stride = 0;        // 0..1, see TUNING.stride
+    this.slideRate = 0;
     this.powerPedal = 0;
     this.gear = 1;
     this.rpm = 0.22;
@@ -251,8 +260,8 @@ export class Car {
       input = SPINNING;
       this.heading = wrapAngle(this.heading + (this.spinDirection ?? 1) * dt * 13 * Math.max(0, this.spinLeft / T.spinTime));
     }
-    const turningIn = Math.abs(input.steer) > Math.abs(this.steer) || input.steer * this.steer < 0;
-    this.steer = damp(this.steer, input.steer, SMOOTH.has(input.device) ? T.steerStick : turningIn ? T.steerIn : T.steerOut, dt);
+    if (SMOOTH.has(input.device)) this.steer = damp(this.steer, input.steer, T.steerStick, dt);
+    else this.steer = approach(this.steer, input.steer, (Math.abs(input.steer) > Math.abs(this.steer) && input.steer * this.steer >= 0 ? T.steerIn : T.steerOut) * dt);
     this.recoverLeft = Math.max(0, this.recoverLeft - dt);
 
     const oldVx = this.velocity.x, oldVz = this.velocity.z;
@@ -383,7 +392,6 @@ export class Car {
     const pressed = input.drift && !this.driftHeld;
     this.driftHeld = input.drift;
     this.keepTime -= dt;
-    this.gripLeft = Math.max(0, this.gripLeft - dt);
     const wasLeft = this.trickLeft;
     this.trickLeft = this.grounded ? 0 : Math.max(0, wasLeft - dt);
     if (wasLeft && !this.trickLeft) { this.trickName = null; this.trickEnded = this.airTime; }
@@ -409,6 +417,7 @@ export class Car {
         && Math.abs(this.slip) < 1.5) {
       this.drifting = Math.sign(input.steer);
       this.slide = this.slip;
+      this.slideRate = this.yawRate; // goes on from the turn it was already in
       this.events.push({ type: 'driftentry', power: this.speed });
       this.charge = 0;
     }
@@ -455,7 +464,6 @@ export class Car {
     this.wantsDrift = false;
     this.charge = 0;
     this.keepTime = TUNING.driftExit;
-    this.gripLeft = TUNING.gripRecovery;
     if (withBoost && tier) {
       this.boost(TUNING.boostSpeed[tier - 1], TUNING.boostTime[tier - 1], tier);
       this.events.push({ type: 'driftboost', tier, power: TUNING.boostSpeed[tier - 1] });
@@ -499,6 +507,7 @@ export class Car {
     if (this.hazardCooldown > 0 || Math.max(before, impact) < 3) return;
     this.hazardCooldown = 1.1;
     this.recoverLeft = TUNING.recoverTime;
+    this.stride = 0;
     const along = rx * nz - rz * nx, way = Math.sign(along + 3 * (ox * nz - oz * nx)) || 1;
     const past = way * Math.min(Math.hypot(rx, rz), Math.abs(along) + impact * TUNING.glance) * (1 - slow);
     v.x = vx + nz * past;
@@ -514,7 +523,7 @@ export class Car {
     this.spinDirection = direction;
     this.wantsDrift = false;
     this.keepTime = 0;
-    this.gripLeft = 0;
+    this.stride = 0;
     this.yawRate = 0;
     this.draft = 0;
     this.boostLeft = 0;
@@ -532,11 +541,14 @@ export class Car {
   turn(dt) {
     const T = TUNING;
     const { velocity: v } = this;
+    const nimble = clamp(1 / Math.sqrt(this.stats.weight), 0.89, 1.12);
     const travel = Math.atan2(v.x, v.z);
     if (this.drifting) {
       // the body hangs at an angle to the direction of travel, steering only changes that angle
       const target = this.drifting * lerp(T.driftAngleMin, T.driftAngleMax, this.driftTightness);
-      this.slide = damp(this.slide, target, T.driftSnap, dt);
+      const swing = T.driftSwing * nimble;
+      this.slideRate += ((target - this.slide) * swing * swing - 2 * swing * this.slideRate) * dt;
+      this.slide += this.slideRate * dt;
       const targetHeading = travel + this.slide;
       this.yawRate = clamp(wrapAngle(targetHeading - this.heading) / dt, -9, 9);
       this.heading += this.yawRate * dt;
@@ -544,8 +556,9 @@ export class Car {
       const forward = v.x * Math.sin(this.heading) + v.z * Math.cos(this.heading);
       const rate = lerp(T.steerSlow, T.steerFast, clamp(Math.abs(forward) / this.topSpeed, 0, 1));
       const bite = clamp(forward / T.steerFullAt, -1, 1);
-      const agility = clamp(1 / Math.sqrt(this.stats.weight), 0.89, 1.12) * Math.sqrt(Math.max(1, this.stats.grip)); // good Handling turns in quicker, poor Handling is no slower than ever
-      const desired = this.steer * (this.grounded ? rate * bite * agility * lerp(0.7, 1, this.surfaceGrip) : T.airSteer * bite);
+      const agility = nimble * Math.sqrt(Math.max(1, this.stats.grip)); // good Handling turns in quicker, poor Handling is no slower than ever
+      let desired = this.steer * (this.grounded ? rate * bite * agility * lerp(0.7, 1, this.surfaceGrip) : T.airSteer * bite);
+      if (this.grounded && this.spinLeft <= 0) desired -= Math.sign(this.slip) * Math.max(0, Math.abs(this.slip) - T.alignFrom) * T.selfAlign;
       this.yawRate = damp(this.yawRate, desired, Math.abs(desired) < Math.abs(this.yawRate) ? T.yawRelease : T.yawResponse, dt);
       this.heading += this.yawRate * dt;
     }
@@ -566,8 +579,13 @@ export class Car {
     let forward = v.x * sin + v.z * cos;
     let sideways = v.x * cos - v.z * sin;
 
-    const top = this.topSpeed * (this.grounded ? this.surfaceSpeed : 1);
-    const speed = Math.hypot(forward, sideways);
+    const speed = Math.hypot(forward, sideways), heft = Math.sqrt(stats.weight);
+    if (this.grounded) {
+      const clean = input.throttle > 0.5 && input.brake <= 0 && !this.offShare && forward > 0;
+      if (!clean) this.stride = Math.max(0, this.stride - dt / T.strideLoss);
+      else if (speed > this.topSpeed * T.strideFrom && (this.drifting || Math.abs(this.steer) < 0.6)) this.stride = Math.min(1, this.stride + dt / (T.strideTime * heft));
+    }
+    const top = this.topSpeed * (this.grounded ? this.surfaceSpeed : 1) * (1 + T.stride * this.stride);
     if (input.brake <= 0.5 || input.throttle > 0) this.braking = 0;
     else if (!this.grounded) this.braking = T.boostBrake - T.boostBrakeAir;
     else if ((this.braking += dt) > T.boostBrake) this.boostLeft = 0;
@@ -588,15 +606,16 @@ export class Car {
       } else if (input.throttle > 0 && forward < 0) {
         forward = Math.min(0.1, forward + T.brake * input.throttle * dt);
       } else if (input.throttle > 0 && speed < top) {
-        const push = T.acceleration * stats.acceleration * (1 - (speed / top) ** T.accelerationCurve);
+        const push = T.acceleration * stats.acceleration * (1 - (speed / top) ** T.accelerationCurve) * (1 + T.launch * Math.max(0, 1 - 2 * speed / top));
         forward += push * this.powerPedal * (this.shiftLeft > 0 ? 0.8 : 1) * (this.recoverLeft > 0 ? T.recover : 1) * dt;
       } else if (input.throttle === 0) {
         forward = approach(forward, 0, T.coast * dt);
       }
-      if (speed > top) forward = Math.max(forward - lerp(T.overspeedDrag + (speed - top) * T.overspeedEase, T.grassDrag, this.rough) * dt, Math.min(forward, top));
+      if (speed > top) forward = Math.max(forward - lerp(T.overspeedDrag + (speed - top) * T.overspeedEase / heft, T.grassDrag, this.rough) * dt, Math.min(forward, top));
     }
 
-    let grip = T.airGrip;
+    const hopSlide = !this.grounded && this.drifting && this.hopped && this.airTime < 0.25;
+    let grip = hopSlide ? T.hopGrip * lerp(T.driftWide, T.driftTight, this.driftTightness) : T.airGrip;
     if (this.grounded) {
       grip = this.spinLeft > 0 ? 0.8 : this.drifting
         ? T.driftGrip * lerp(T.driftWide, T.driftTight * (1 + T.driftStat * Math.max(0, stats.drift - 1)), this.driftTightness)
@@ -604,13 +623,11 @@ export class Car {
     }
     if (this.grounded) {
       grip *= this.surfaceGrip;
-      if (!this.drifting && this.gripLeft > 0 && this.spinLeft <= 0) {
-        grip = lerp(grip, Math.min(grip, T.driftGrip * 2.2), this.gripLeft / T.gripRecovery);
-      }
+      grip = Math.min(grip, T.slideGrip * this.surfaceGrip / Math.max(1, Math.abs(sideways))); // sliding tyres only pull so hard
     }
     const before = Math.hypot(forward, sideways);
     sideways *= Math.exp(-grip * dt);
-    if (this.grounded && forward > 0 && this.spinLeft <= 0) {
+    if ((this.grounded || hopSlide) && forward > 0 && this.spinLeft <= 0) {
       const sliding = this.drifting || this.keepTime > 0;
       forward += (before - Math.hypot(forward, sideways)) * (sliding ? T.driftSpeedKeep : T.cornerKeep);
     }
@@ -634,7 +651,7 @@ export class Car {
     const hardness = clamp(into / this.topSpeed, 0, 1);
     v.x *= 1 - T.wallScrape * hardness;
     v.z *= 1 - T.wallScrape * hardness;
-    if (into > 4) this.recoverLeft = T.recoverTime;
+    if (into > 4) { this.recoverLeft = T.recoverTime; this.stride = 0; }
     if (into > 1.5) this.events.push({ type: 'hit', power: into });
     if (this.drifting && into > 6) this.endDrift(false);
     // glancing hits turn the nose along the wall, so you slide on instead of sticking
@@ -891,10 +908,12 @@ export class CarView {
     this.lean = damp(this.lean, clamp(car.steer * Math.max(0.18, effort) + car.drifting * 0.6 * effort, -1.4, 1.4), 6.5, dt);
 
     // The kart rolls out of the corner and, when it really bites, lifts its inside wheels.
-    const roll = clamp((car.sideLoad ?? 0) * 0.13 + (travel[0] + travel[2] - travel[1] - travel[3]) * 0.18, -0.19, 0.19);
-    this.bodyRoll = damp(this.bodyRoll, grounded ? roll : 0, 12, dt);
+    // Heavy ones sway further and slower, light and well planted ones stay flat and quick.
+    const heft = Math.sqrt(clamp(car.stats?.weight ?? 1, 0.6, 2.2)), sway = heft / clamp(car.stats?.grip ?? 1, 0.85, 1.5), settle = 12 / heft;
+    const roll = clamp((car.sideLoad ?? 0) * 0.13 * sway + (travel[0] + travel[2] - travel[1] - travel[3]) * 0.18, -0.19, 0.19);
+    this.bodyRoll = damp(this.bodyRoll, grounded ? roll : 0, settle, dt);
     this.chassis.rotation.z = this.bodyRoll;
-    this.pitch = damp(this.pitch, clamp((car.longLoad ?? 0) * -0.07 + (travel[2] + travel[3] - travel[0] - travel[1]) * 0.18, -0.12, 0.12), 12, dt);
+    this.pitch = damp(this.pitch, clamp((car.longLoad ?? 0) * -0.07 * sway + (travel[2] + travel[3] - travel[0] - travel[1]) * 0.18, -0.12, 0.12), settle, dt);
     this.chassis.rotation.x = this.pitch + clamp(this.recoil, -0.09, 0.09);
     this.tilt = damp(this.tilt, grounded ? this.drift * effort * lerp(0.02, 0.15, this.tight * angle) + steering * hard * 0.05 : 0, 8, dt);
 

@@ -1,8 +1,8 @@
 // All sound goes through here. Files live in /sounds, see sounds/make_sounds.mjs.
 // Anything without a file is made in code instead (synth.js).
-import { makeMusic, MENU_MUSIC } from './music.js?v=20261229-worldwide';
-import { synthesize } from './synth.js?v=20261229-worldwide';
-import { Ambience } from './ambience.js?v=20261229-worldwide';
+import { makeMusic, MENU_MUSIC } from './music.js?v=20261230-stride';
+import { synthesize } from './synth.js?v=20261230-stride';
+import { Ambience } from './ambience.js?v=20261230-stride';
 
 const MADE = ['ting', 'whoosh', 'land', 'wall', 'trick', 'thunder', 'smash', 'motor', 'roadroll', 'gravel', 'gear', 'wind', 'bubbles', 'undersea', 'whale']; // always made in code
 const FILES = ['engine', 'screech', 'boost', 'thud', 'splash', 'hop', 'click', 'charge', 'beep', 'go', 'lap', 'finish'];
@@ -197,8 +197,10 @@ export class Sound {
       set(this.gravel.gain, car.grounded ? 0.15 * grit * pace : 0);
     }
     const sliding = car.grounded && car.speed > 6 && car.rough < 0.5 ? Math.min(1, Math.max(car.tyreSlip ?? 0, Math.abs(car.slip) / 0.65)) : 0;
-    set(this.screech.gain, VOLUME.screech * Math.max(0, sliding - (car.drifting ? 0 : 0.18)), 0.04);
-    set(this.screech.rate, 0.85 + pace * 0.3);
+    // loud while the back swings out, over or back, and settling down in a slide that is held: you hear what the tyres do, not one long shriek
+    const swing = Math.min(1, Math.abs(car.slideRate ?? 0) / 2.5), bite = car.drifting ? 0.6 + 0.4 * swing : 1;
+    set(this.screech.gain, VOLUME.screech * bite * Math.max(0, sliding - (car.drifting ? 0 : 0.18)), 0.04);
+    set(this.screech.rate, 0.82 + pace * 0.22 + Math.min(0.8, Math.abs(car.slip)) * 0.2); // tighter = higher
   }
 }
 

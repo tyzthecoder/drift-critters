@@ -104,3 +104,8 @@ test('typing a name drives nothing, but Escape still works, and up and down leav
   s.key('Escape', 'keydown', box('text')); s.key('ArrowDown', 'keydown', box('range'));
   assert.equal(s.actions.length, 2); assert.ok(['back', 'pause'].includes(s.actions[0])); assert.equal(s.actions[1], 'down');
 });
+test('a tap that is over before the next slow picture still steers once, and is not stuck afterwards', () => {
+  const s = setup('Windows NT 10.0', false);
+  s.key('KeyA'); s.key('KeyA', 'keyup'); assert.equal(s.read().steer, 1); assert.equal(s.read().steer, 0);
+  s.key('ShiftLeft'); s.emit('blur'); assert.equal(s.read().drift, false);
+});

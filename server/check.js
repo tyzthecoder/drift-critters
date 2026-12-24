@@ -6,7 +6,10 @@ import { combine, DRIVERS, VEHICLES } from '../js/roster.js';
 import { cleanMods, fitUpgrades } from '../js/garage-economy.js';
 import roads from './roads.json' with { type: 'json' };
 
-export const VERSION = 'handling-6'; // the driving that new times are for: the same as VERSION in js/world-trials.js
+export const VERSION = 'handling-7'; // the driving that new times are for: the same as VERSION in js/world-trials.js
+// Still taken as well: somebody may have a game from before the update open. Those times go on that driving's own list, never on the new one.
+// handling-6 and handling-7 have the same top speed and strongest boost, so roads.json is right for both
+export const TAKEN = [VERSION, 'handling-6'];
 export const LAPS = 3;
 export const LIMITS = {
   gate: 45,     // metres from a gate that still count as passing it, on top of half the road
