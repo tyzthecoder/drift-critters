@@ -7,13 +7,21 @@ const LOOK = { fov: 31, distance: 1.85, shadowSize: 1024, fps: 30, lowFps: 20 };
 const smooth = (a,b,t) => { const x=THREE.MathUtils.clamp((t-a)/(b-a),0,1); return x*x*(3-2*x); };
 const curve = (t,p,a,b,c,d) => smooth(a,b,t%p)*(1-smooth(c,d,t%p));
 
+// Starsky holds his tail out to one side, then flicks it briskly across.
+// One second of stillness, 180 ms to cross; the tip follows just behind.
+export function titleTail(t) {
+  const phase=Math.max(0,t)%2.36;
+  if(phase<1.18) return -1+2*smooth(1,1.18,phase);
+  return 1-2*smooth(2.18,2.36,phase);
+}
+
 export function titleIdle(t, reduced=false) {
-  if (reduced) return { free:0, scratch:0, rev:0, blink:0, ear:0, breath:0, turn:0 };
+  if (reduced) return { free:0, scratch:0, rev:0, blink:0, ear:0, breath:0, turn:0, tail:0 };
   const free=curve(t,13.6,2.5,3.2,5.2,6);
   const scratch=curve(t,13.6,3.2,3.55,4.9,5.2)*Math.sin(t*23);
   const rev=Math.max(curve(t,13.6,8.1,8.8,9.0,9.8),curve(t,13.6,10.1,10.4,10.5,11)*.47);
   const blink=Math.max(curve(t,4.9,1.15,1.23,1.28,1.4),curve(t,13.6,4.1,4.24,4.65,4.9));
-  return {free,scratch,rev,blink,ear:curve(t,7.3,5.4,5.49,5.62,5.82),breath:Math.sin(t*1.9),turn:Math.sin(t*.49)};
+  return {free,scratch,rev,blink,ear:curve(t,7.3,5.4,5.49,5.62,5.82),breath:Math.sin(t*1.9),turn:Math.sin(t*.49),tail:titleTail(t)};
 }
 
 // Blink frames are temporary derivatives of the existing face atlas, not edits to
@@ -110,6 +118,14 @@ export class TitleCinematic {
       hands:{L:[a.free,[.055,.015+.027*a.scratch,.238]]},time:reduced?0:t},dt);
     const ear=v.pose.bones.ear_L;
     if(ear) ear.rotateZ(.2*a.ear);
+    // The rig's bones are flat rather than parented. Carry the distal joints
+    // along the animated base to prevent the tail stretching or separating.
+    const {tail_1,tail_2,tail_3}=v.pose.bones;
+    if(!reduced && tail_1 && tail_2 && tail_3){
+      tail_1.rotateY(.46*a.tail);
+      v.pose.follow(tail_2,tail_1);tail_2.rotateY(.36*titleTail(t-.035));
+      v.pose.follow(tail_3,tail_2);tail_3.rotateY(.24*titleTail(t-.07));
+    }
     const frame=a.blink>.72?2:a.blink>.18?1:0;
     for(const b of this.blinks) b.material.map=frame?b.frames[frame-1]:b.original;
     return a;
