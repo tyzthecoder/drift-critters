@@ -1,8 +1,8 @@
 // All sound goes through here. Files live in /sounds, see sounds/make_sounds.mjs.
 // Anything without a file is made in code instead (synth.js).
-import { MENU_MUSIC } from './music.js?v=20270103-board';
-import { cook } from './sound-worker.js?v=20270103-board';
-import { Ambience } from './ambience.js?v=20270103-board';
+import { MENU_MUSIC } from './music.js?v=20270104-records';
+import { cook } from './sound-worker.js?v=20270104-records';
+import { Ambience } from './ambience.js?v=20270104-records';
 
 const MADE = ['ting', 'whoosh', 'land', 'wall', 'trick', 'thunder', 'smash', 'motor', 'roadroll', 'gravel', 'gear', 'wind', 'bubbles', 'undersea', 'whale']; // always made in code
 const FILES = ['engine', 'screech', 'boost', 'thud', 'splash', 'hop', 'click', 'charge', 'beep', 'go', 'lap', 'finish'];
@@ -14,7 +14,7 @@ const waiting = new Map();
 function samplesOf(job) {
   if (worker === undefined) {
     try {
-      worker = new Worker(new URL('./sound-worker.js?v=20270103-board', import.meta.url), { type: 'module' });
+      worker = new Worker(new URL('./sound-worker.js?v=20270104-records', import.meta.url), { type: 'module' });
       worker.onmessage = ({ data: { id, made } }) => { waiting.get(id)?.done(made); waiting.delete(id); };
       worker.onerror = () => { worker = null; for (const { job, done } of waiting.values()) done(cook(job)); waiting.clear(); };
     } catch { worker = null; }

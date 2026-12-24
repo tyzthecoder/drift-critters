@@ -1,5 +1,5 @@
-import { keep, readJson } from './storage.js?v=20270103-board';
-import { DEV } from './dev.js?v=20270103-board';
+import { keep, readJson } from './storage.js?v=20270104-records';
+import { DEV } from './dev.js?v=20270104-records';
 // GitHub Pages has no database, so the worldwide list has a server of its own. Its code is in server/, see server/README.md.
 const ROOT = 'https://drift-critters-leaderboard.drift-critters.workers.dev';
 // The driving that times are for. When it changes, times from before are kept apart: change it in server/check.js too, and publish the server first.
@@ -35,8 +35,8 @@ async function request(path, body) {
 export const fetchWorldReplay = id => request('/api/replay?id='+encodeURIComponent(id));
 export async function fetchWorldTimes(track) {
   const data = await request('/api/records?track='+encodeURIComponent(track)+'&version='+VERSION);
-  // a server that doesn't know this driving yet answers with the one before: those times are never ranked as if they were for this one
-  return data.version === VERSION || !Array.isArray(data.rows) ? data : { ...data, version: VERSION, rows: [], older: [...data.rows, ...(Array.isArray(data.older) ? data.older : [])] };
+  // a server that doesn't know this driving yet answers with the one before: those times are not shown
+  return data.version === VERSION || !Array.isArray(data.rows) ? data : { ...data, version: VERSION, rows: [] };
 }
 export async function beginWorldTrial(track,driver,vehicle,mods) {
   if(!worldEnabled()) return null;

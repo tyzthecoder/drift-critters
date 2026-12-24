@@ -358,7 +358,7 @@ test.html also runs in Node with a tiny fake `document`.
 ## 24 December 2026 (late): a worldwide server of our own
 - **server/** is the worldwide list: a Cloudflare Worker with a D1 database on the free plan, at https://drift-critters-leaderboard.drift-critters.workers.dev. How to change, publish and back it up is in server/README.md. **Publish the server before the game** when a map, driver, car, route, the top speed or `VERSION` changes; tests/server.test.mjs says when they don't agree.
 - It replaces the first server (https://drift-critters-leaderboard.framedbluebird32.chatgpt.site), whose code nobody could reach. That one still runs and wasn't touched. To go back: its address in js/world-trials.js, but it only takes `handling-4`. The three `handling-2` records it gave out, with replays, are in server/migrations/0002_first_server.sql.
-- The list answers `rows` for the current driving and `older` for everything before it.
+- The list answers `rows` for one driving only. Since 24 December 2026 (late night) the game shows nothing from before the current one; those records and replays stay in the database.
 
 ## 24 December 2026 (late): the driving update ("handling-7")
 On `phase1-wip` only, and never released: handling-8 (at the end) replaces it.

@@ -2,7 +2,7 @@
 
 ## 24 December 2026 (late night): a tidier worldwide list
 - **You are on the list once**: your fastest time for a map, whatever you drove or were called at the time.
-- **Older times have a list for each version of the driving**, with their own ranking, and a heading you can read. Nothing was removed, and every replay still plays.
+- **Only times with the current driving are shown.** Older ones are kept safely, but no longer on the list.
 
 ## 24 December 2026: the driving update
 - **Drifts flow**: the back swings out instead of snapping, a drift bites the moment you ask for it, and letting go carries you out of the corner in one smooth line. Steer on the way out to choose how tight.

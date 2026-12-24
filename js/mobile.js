@@ -1,6 +1,6 @@
 // Everything that makes a phone feel like a console: button layout, tilt steering, fullscreen in landscape, the turn-your-phone screen,
 // the little buzzes, and its page in Settings. On a computer only the first few lines run.
-import { Pacer } from './pacer.js?v=20270103-board';
+import { Pacer } from './pacer.js?v=20270104-records';
 
 export const MOBILE = { steering: 'touch', autoGas: false, touchSize: 100, touchOpacity: 75, touchSense: 50, tiltSense: 50, haptics: true, autoFullscreen: true, saver: true };
 export const option = (settings, key) => settings[key] ?? MOBILE[key];

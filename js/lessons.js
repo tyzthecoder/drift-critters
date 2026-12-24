@@ -1,6 +1,6 @@
 // Something nobody finds out alone: tricks in the air. Said at the moment you can do them, with the buttons you are holding,
 // and no more once you have done it, have been told a few times, or have raced a lot. (The rocket start is a secret: nothing tells you.)
-import { TUNING } from './car.js?v=20270103-board';
+import { TUNING } from './car.js?v=20270104-records';
 export const ENOUGH = { trick: { done: 3, told: 5 }, races: 12 };
 const KEYS = {
   keyboard: { drift: 'Space', aim: 'an arrow key' }, gamepad: { drift: 'RB', aim: 'the left stick' },

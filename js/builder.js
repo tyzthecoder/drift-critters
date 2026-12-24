@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { groundDetail } from './shading.js?v=20270103-board';
-import { shared } from './cleanup.js?v=20270103-board';
+import { groundDetail } from './shading.js?v=20270104-records';
+import { shared } from './cleanup.js?v=20270104-records';
 
 const UP = new THREE.Vector3(0, 1, 0);
 

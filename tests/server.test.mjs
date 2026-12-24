@@ -70,14 +70,14 @@ test('a game from before the update can still send its times: on that driving\'s
   assert.equal((await race(stock, { version: before })).status, 200);
   assert.deepEqual((await call('/api/records?track=lakeside&version=' + VERSION)).rows, [], 'not ranked with the new driving');
   const now = await call('/api/records?track=lakeside&version=' + VERSION), then = await call('/api/records?track=lakeside&version=' + before);
-  assert.deepEqual(now.older.map((r) => r.version), [before, 'handling-2', 'handling-2'], 'but still there'); assert.equal(then.rows.length, 1); assert.equal(then.version, before);
+  assert.equal('older' in now, false, 'and not shown there'); assert.equal(then.rows.length, 1); assert.equal(then.version, before);
   assert.equal((await race(fast)).rank, 1); assert.equal((await call('/api/records?track=lakeside&version=' + before)).rows.length, 1, 'your new time does not replace the old one');
   const { ticket } = await call('/api/start', { nickname: 'TurboFrog', ...stock.car, version: before }); older(200);
   assert.equal((await call('/api/submit', { ticket, ...stock.run })).status, 403, 'a ticket is for one kind of driving');
 });
 test('a server that only knows the driving before never has its times ranked as new ones', async () => {
-  const was = globalThis.fetch; globalThis.fetch = async () => new Response(JSON.stringify({ track: 'lakeside', version: 'handling-6', rows: [{ nickname: 'A' }], older: [{ nickname: 'B' }] }));
-  try { const got = await fetchWorldTimes('lakeside'); assert.deepEqual([got.version, got.rows, got.older.map((r) => r.nickname)], [GAME, [], ['A', 'B']]); } finally { globalThis.fetch = was; }
+  const was = globalThis.fetch; globalThis.fetch = async () => new Response(JSON.stringify({ track: 'lakeside', version: 'handling-6', rows: [{ nickname: 'A' }] }));
+  try { const got = await fetchWorldTimes('lakeside'); assert.deepEqual([got.version, got.rows], [GAME, []]); } finally { globalThis.fetch = was; }
 });
 test('made-up cars and names never get a ticket', async () => {
   const { call } = server();
@@ -100,11 +100,10 @@ test('edited runs are refused', async () => {
 test('every map: a real run is accepted', () => {
   for (const [i, { id }] of TRACKS.entries()) { const { car, run } = drive(id, DRIVERS[i % DRIVERS.length].id, VEHICLES[i % VEHICLES.length].id, i % 2 ? ['topSpeed', 'acceleration', 'drift'] : []); assert.ok(run.time > 30, id); checkRun(car, run); }
 });
-test('the times of the first server are kept, apart from the new ones', async () => {
-  const { call } = server(), { rows, older } = await call('/api/records?track=lakeside');
-  assert.deepEqual(rows, []); assert.deepEqual(older.map((r) => [r.nickname, r.time_ms, r.version]), [['Aid700', 55600, 'handling-2'], ['Tzzyzz', 63100, 'handling-2']]);
-  assert.equal((await call('/api/records?track=tomb&version=handling-2')).rows[0].time_ms, 72683);
-  for (const r of older) { const replay = await call('/api/replay?id=' + r.replay_id); assert.ok(decodeReplay(replay.replay, replay.time_ms / 1000, replay.rescues).length > 300); }
+test('the times of the first server stay in the database with their replays, and are never shown', async () => {
+  const { DB, call } = server(), older = DB.db.prepare("SELECT * FROM records WHERE track = 'lakeside' ORDER BY time_ms").all();
+  for (const v of [VERSION, 'handling-6', 'handling-2']) assert.deepEqual((await call('/api/records?track=lakeside&version=' + v)).rows, []); assert.deepEqual(older.map((r) => [r.nickname, r.time_ms, r.version]), [['Aid700', 55600, 'handling-2'], ['Tzzyzz', 63100, 'handling-2']]);
+  for (const r of older) { const replay = await call('/api/replay?id=' + r.id); assert.ok(decodeReplay(replay.replay, replay.time_ms / 1000, replay.rescues).length > 300); }
 });
 test('an earlier run can be imported by the owner only, once, and only when its recording is right', async () => {
   const ghost = { driver: 'cat', vehicle: 'kart', time: stock.run.time, frames: stock.frames }, board = [{ time: stock.run.time, lap: Math.min(...stock.run.laps), driver: 'cat', vehicle: 'kart', rescues: 0 }];

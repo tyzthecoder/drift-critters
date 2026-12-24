@@ -1,4 +1,4 @@
-import { DRIVERS, BOT_VEHICLES, combine } from './roster.js?v=20270103-board';
+import { DRIVERS, BOT_VEHICLES, combine } from './roster.js?v=20270104-records';
 
 const GRID = 8;
 // Every driver races independently. Keep the local player at the back of the grid.

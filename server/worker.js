@@ -2,7 +2,6 @@
 import { checkCar, checkRun, knownTrack, TAKEN, VERSION } from './check.js';
 import { MAX_REPLAY_TEXT } from '../js/replay.js';
 
-const ALL = [VERSION, 'handling-6', 'handling-5', 'handling-4', 'handling-3', 'handling-2']; // newest first
 const TICKET_LIFE = 2 * 3600e3, ROWS = 50;
 const HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
   'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-max-age': '86400' };
@@ -31,10 +30,9 @@ const shown = ({ results }) => results.map((r) => ({ ...r, mods: JSON.parse(r.mo
 
 const get = {
   async '/api/records'(url, { DB }) {
-    const track = url.searchParams.get('track'), asked = url.searchParams.get('version'), version = ALL.includes(asked) ? asked : VERSION;
+    const track = url.searchParams.get('track'), asked = url.searchParams.get('version'), version = TAKEN.includes(asked) ? asked : VERSION; // times of any other driving stay in the database and are never shown
     if (!knownTrack(track)) fail('Unknown track');
-    const [rows, ...older] = (await DB.batch(ALL.slice(ALL.indexOf(version)).map((v) => best(DB, v, track)))).map(shown);
-    return { track, version, rows, older: older.flat() };
+    return { track, version, rows: shown(await best(DB, version, track).all()) };
   },
   async '/api/replay'(url, { DB }) {
     const id = url.searchParams.get('id');

@@ -727,4 +727,3 @@ tr.you td:first-child{color:var(--gold);box-shadow:-.5rem 0 var(--red)}
   .screen,.screen *,#loading::before{animation:none!important;transition:none!important}
 }
 
-#trialboard .older-times td{font:600 1.25rem/1 var(--label);height:2.4rem;background:var(--rosa-2);color:var(--ink)}

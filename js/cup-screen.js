@@ -1,24 +1,24 @@
 // The Grand Prix screens: choosing a cup, putting your own one together, the table between two races, and the trophy cabinet.
 // They only show things. What a championship is and what is saved lives in championship.js.
-import { CUPS, TRACKS } from './tracks.js?v=20270103-board';
-import { CUSTOM, CUSTOM_RACES, mostPoints, trophyOf } from './championship.js?v=20270103-board';
-import { cupBanner, cupEmblem, trophyArt } from './cup-art.js?v=20270103-board';
-import { DIFFICULTIES } from './roster.js?v=20270103-board';
+import { CUPS, TRACKS } from './tracks.js?v=20270104-records';
+import { CUSTOM, CUSTOM_RACES, mostPoints, trophyOf } from './championship.js?v=20270104-records';
+import { cupBanner, cupEmblem, trophyArt } from './cup-art.js?v=20270104-records';
+import { DIFFICULTIES } from './roster.js?v=20270104-records';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 const drawing = (html, className = '') => { const box = make('span', className); box.innerHTML = html; return box; };
 const nth = (n) => `${n}${['st', 'nd', 'rd'][n - 1] ?? 'th'}`;
-export const mapPicture = (id) => `models/maps/${id}.webp?v=20270103-board`;
+export const mapPicture = (id) => `models/maps/${id}.webp?v=20270104-records`;
 // the same picture for a whole window: the browser takes the size that fits its screen, and until that is there you see the small one
 export function bigPicture(image, id, sizes = 'max(100vw, 178vh)') {
   image.style.background = `url(${mapPicture(id)}) 50% 62% / cover`;
   image.sizes = sizes;
-  image.srcset = [[800, ''], [1600, '-1600'], [2880, '-2880']].map(([wide, size]) => `models/maps/${id}${size}.webp?v=20270103-board ${wide}w`).join(', ');
+  image.srcset = [[800, ''], [1600, '-1600'], [2880, '-2880']].map(([wide, size]) => `models/maps/${id}${size}.webp?v=20270104-records ${wide}w`).join(', ');
   return image;
 }
 const plan = (id) => TRACKS.find((t) => t.id === id);
-const portrait = (id) => `models/portraits/face-${id}.webp?v=20270103-board`;
+const portrait = (id) => `models/portraits/face-${id}.webp?v=20270104-records`;
 
 // a map as a little photo with its outline over it
 function preview(id, draw, number) {
