@@ -76,9 +76,10 @@ test('the tune and the sounds of the night are finite, loud enough and loop with
   assert.ok(Math.abs(samples[0] - samples.at(-1)) < 0.2);
   for (const [name, build] of Object.entries(PLACE)) { const s = build(); assert.ok(s.length > 5000 && s.every(Number.isFinite) && Math.max(...s.slice(0, 40000)) > 0.02, name); }
 });
-test('Merlor corners and drifts better than most, and Starsky stays the strongest', () => {
+test('Merlor corners and drifts better than most, and only Starsky does it better still', () => {
   const starsky = DRIVERS.find((d) => d.id === 'starsky'), sum = (d) => Object.values(d.stats).reduce((a, b) => a + b, 0);
-  for (const key of Object.keys(merlor.stats)) assert.ok(merlor.stats[key] < starsky.stats[key], key);
+  for (const key of ['grip', 'drift']) for (const d of DRIVERS) if (d !== starsky) assert.ok(d.stats[key] < starsky.stats[key], `${d.name} ${key}`);
+  assert.ok(starsky.stats.topSpeed <= 1 && starsky.stats.acceleration <= 1, 'the ride brings the speed');
   for (const d of DRIVERS) if (!d.price) assert.ok(merlor.stats.drift > d.stats.drift && merlor.stats.grip > d.stats.grip, d.name);
   assert.ok(sum(merlor) < sum(starsky));
   assert.equal(signatureOf('merlor'), 'arcane');

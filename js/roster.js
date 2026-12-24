@@ -15,7 +15,7 @@ export const DRIVERS = [
   { id: 'frog', name: 'Chad', about: 'Never doubts himself. Quick off the line, steady in the corners.', floppy: 0.8, stats: { topSpeed: 0.99, acceleration: 1.18, grip: 1.08, drift: 1.02, weight: 0.8 } },
   // Zwip took over Pebble's id: records and the worldwide list know drivers by it
   { id: 'otter', name: 'Zwip', about: 'Green, from far away, never in a hurry. A natural at drifting and tight corners.', price: 5000, floppy: 1.5, stats: { topSpeed: 1.0, acceleration: 0.94, grip: 1.22, drift: 1.3, weight: 0.8 } },
-  { id: 'starsky', name: 'Starsky', about: 'Biscuit\'s cousin. Nicked ear, white chin, elite all-round racer.', price: 7500, floppy: 1.1, stats: { topSpeed: 1.03, acceleration: 1.28, grip: 1.26, drift: 1.38, weight: 1.45 } },
+  { id: 'starsky', name: 'Starsky', about: 'Biscuit\'s cousin. Nicked ear, white chin. Nobody corners or drifts like him.', price: 7500, floppy: 1.1, stats: { topSpeed: 1.0, acceleration: 1.0, grip: 1.38, drift: 1.6, weight: 1.45 } },
   { id: 'merlor', name: 'Merlor', about: 'Older than the moon. Forgets your name, never a corner.', price: 6000, floppy: 0.9, stats: { topSpeed: 1.005, acceleration: 1.04, grip: 1.19, drift: 1.285, weight: 0.92 } },
 ];
 
@@ -54,7 +54,7 @@ const product = (driver, vehicle, key) => driver.stats[key] * vehicle.stats[key]
 export const combine = (driver, vehicle) => Object.fromEntries(Object.keys(STAT_NAMES).map((key) => [key, product(driver, vehicle, key)]));
 
 // Keep the original range stable when new elite cars enter the roster.
-// Starsky is stronger than the range on purpose: his bars are simply full.
+// Starsky corners and drifts beyond the range on purpose: those bars are simply full.
 // Only the Vortex speed/acceleration bars can extend beyond their track.
 export function statBars(driver, vehicle) {
   return Object.entries(STAT_NAMES).map(([key, name]) => {

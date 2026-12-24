@@ -240,13 +240,13 @@ function road(M) {
 
 function land({ m, track }) {
   const { x0, z0, size, nx, nz, heights } = track.ground, H = (i, j) => heights[j * (nx + 1) + i], P = (i, j) => v(x0 + i * size, H(i, j), z0 + j * size), n = v(0, 0, 0);
-  const yard = onMap([68, -34]), bailey = onMap([110, 10]);
+  const yard = onMap([68, -34]);
   const shade = (p) => 0.78 + 0.5 * cloud(p.x / 160 + 9, p.z / 160 + 9, 9, 70, 3), tint = (p, steep) => { const s = shade(p) * (p.y < track.water + 1.6 ? 0.72 : 1); return steep ? [s * 1.05, s * 1.05, s * 1.12] : [s, s * 1.02, s]; };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const a = P(i, j), b = P(i + 1, j), c = P(i, j + 1), d = P(i + 1, j + 1);
     for (const t of [[a, d, b], [a, c, d]]) {
       n.copy(t[1]).sub(t[0]).cross(t[2].clone().sub(t[0])).normalize();
-      const steep = Math.abs(n.y) < 0.74, mid = t[0].clone().add(t[1]).add(t[2]).divideScalar(3), paved = Math.hypot(mid.x - yard.x, mid.z - yard.z) < 15 || (Math.abs(mid.x - bailey.x) < 6.5 && Math.abs(mid.z - bailey.z) < 34);
+      const steep = Math.abs(n.y) < 0.74, mid = t[0].clone().add(t[1]).add(t[2]).divideScalar(3), paved = Math.hypot(mid.x - yard.x, mid.z - yard.z) < 15;
       if (mid.y < track.water - 2.4) continue; // under the lake
       const kind = steep ? 'rock' : paved ? 'cobble' : 'ground', uv = steep ? (p) => [(Math.abs(n.x) > Math.abs(n.z) ? p.z : p.x) / 7, p.y / 7] : (p) => [p.x / 5.5, p.z / 5.5];
       m.color(...(paved ? [0.8, 0.8, 0.85] : tint(mid, steep)));

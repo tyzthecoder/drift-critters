@@ -5,6 +5,8 @@
 - **Boost pads always work**, also when you are already boosting, and never make a stronger boost weaker.
 - **Brake to stop a boost**: gas off and brake hard. A tap or a backflip landing doesn't do it.
 - **Handling and Drift matter now**: good Handling turns in quicker, a good Drift stat slides tighter when you ask for it. Nobody got slower.
+- **Starsky is a specialist now**: ordinary speed and acceleration, but nobody corners or drifts like him. Give him a fast ride and he shines.
+- **Moonlight Tavern**: the strip between the main road and the Castle Courtyard is clean grass with kerbs. It looked like broken road with grass sticking through.
 - **Animals and buses**: you glance off and go round them instead of getting stuck, and you can't end up inside a bus.
 - **Drift Challenge**: a chain runs on over the finish line and through jumps, and the inside line earns the whole corner.
 - **Sprints pay coins**: a third of a race.
