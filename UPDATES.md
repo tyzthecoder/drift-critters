@@ -4,6 +4,7 @@
 - **Boosts wait for you in the air**: a jump no longer eats your drift boost. It goes on when your wheels touch down.
 - **Boost pads always work**, also when you are already boosting, and never make a stronger boost weaker.
 - **Brake to stop a boost**: gas off and brake hard. A tap or a backflip landing doesn't do it.
+- **New title screen**: Starsky waits in the car, scratches, blinks, revs and flicks a tail. New players start with fine pixels; your own choice stays.
 - **Handling and Drift matter now**: good Handling turns in quicker, a good Drift stat slides tighter when you ask for it. Nobody got slower.
 - **Starsky is a specialist now**: ordinary speed and acceleration, but nobody corners or drifts like him. Give him a fast ride and he shines.
 - **Moonlight Tavern**: the strip between the main road and the Castle Courtyard is clean grass with kerbs. It looked like broken road with grass sticking through.
