@@ -55,7 +55,10 @@ jobs['controller: every menu can be walked through, and a slider can be moved'] 
   await press(page, 'online'); await onScreen(page, 'online'); lost.push(...await reach()); await push(1); await onScreen(page, 'title');
   for (const id of ['career', 'garage']) { await press(page, id); await onScreen(page, id); lost.push(...await reach()); await push(1); await onScreen(page, 'title'); }
   lost.push(...await reach()); await press(page, 'play');
-  for (const id of ['mode', 'driver', 'vehicle', 'track']) { await onScreen(page, id); lost.push(...await reach()); if (id !== 'track') await press(page, 'next'); }
+  for (const id of ['mode', 'driver', 'vehicle', 'track']) { await onScreen(page, id); lost.push(...await reach());
+    // walking over the drivers ends on one who still costs coins: then there is nothing to go on with, until you pick your own again
+    if (id === 'driver') { assert.ok(await page.evaluate(() => document.getElementById('driver-next').disabled)); await page.evaluate(() => { document.querySelector('#driver-cards [data-value="cat"]').click(); window.game.advance(0.1, false); }); }
+    if (id !== 'track') await press(page, 'next'); }
   assert.deepEqual(lost, []); clean(page);
 };
 const seconds = +(process.argv[3] ?? 25);

@@ -372,4 +372,3 @@ On `phase1-wip` only. **The server goes first**: server/PUBLISH-HANDLING-7.md.
 - **Opponents**: `driftLook` -2. The hop turns them in sooner, so they throw it in later.
 - **Records**: trials, board and ghosts are `v7`; v6 and v5 ghosts still drive along until there is a new one. `PROTOCOL` is 14. A server that doesn't know handling-7 yet: its times are shown as older ones, never ranked (`fetchWorldTimes`).
 - **Tried and dropped**: grip only on landing (laps are the same, but a drift answers 0.2 s late), a higher `slideGrip` (the hook comes back).
-- **Known**: `node tests/browser/menus.mjs controller` fails on "no button next on driver". It did before this update too.
