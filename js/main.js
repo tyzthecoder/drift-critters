@@ -295,7 +295,7 @@ async function loadRace(trackId, player, level, entries = lineUp(player, ['trial
   const lobby = online, unwanted = () => !!setup && (!!queued || !lobby || online !== lobby || !lobby.racing || lobby.setup?.roundId !== setup.roundId);
   if (graphics.hopeless && !player && !online) { setNoWebgl(true); location.reload(); return; } // back at the title: come back without WebGL
   busy = true;
-  if(titleActive){titleActive=false;document.documentElement.classList.remove('title-cinematic');resize();}
+  if(titleActive){titleActive=false;titleShot?.releaseReflections();document.documentElement.classList.remove('title-cinematic');resize();}
   if (player) graphics.promote(); // a phone that had it easy tries a better level
   graphics.starting();
   runningFor = 0;
@@ -955,6 +955,7 @@ function react() {
 // ---------------------------------------------------------------- the spinning preview while choosing
 
 // Title scene is lazy, so quick races do not download Starsky or the Cruiser.
+const TITLE_BACKDROP = new Set(['title', 'settings', 'mode', 'track', 'cup', 'custom', 'career', 'trialboard', 'vote']);
 let titleShot=null, titlePending=false, titleFailed=false, titleActive=false;
 function prepareTitle() {
   if(titleShot || titlePending || titleFailed || renderer.soft) return;
@@ -965,8 +966,8 @@ function prepareTitle() {
   }).catch(error=>{titleFailed=true;logCrash('title cinematic',error);}).finally(()=>{titlePending=false;});
 }
 function showTitleShot(dt,draw) {
-  if(ui.screen()!=='title' || game.race.player || renderer.soft || titleFailed) {
-    if(titleActive){titleActive=false;document.documentElement.classList.remove('title-cinematic');sound.follow(null);resize();}
+  if(!TITLE_BACKDROP.has(ui.screen()) || game.race.player || renderer.soft || titleFailed) {
+    if(titleActive){titleActive=false;titleShot?.releaseReflections();document.documentElement.classList.remove('title-cinematic');sound.follow(null);resize();}
     return false;
   }
   prepareTitle();
@@ -979,7 +980,7 @@ function showTitleShot(dt,draw) {
     titleEngine(sound,a.rev);
     return true;
   } catch(error) {
-    titleFailed=true;titleActive=false;document.documentElement.classList.remove('title-cinematic');sound.follow(null);resize();logCrash('title cinematic',error);
+    titleFailed=true;titleActive=false;titleShot?.releaseReflections();document.documentElement.classList.remove('title-cinematic');sound.follow(null);resize();logCrash('title cinematic',error);
     return false; // preserve the original title on a device that cannot draw the portrait
   }
 }
@@ -1569,7 +1570,7 @@ function frame(now, draw = true) {
   const dt = Math.max(0, Math.min((now - last) / 1000, 0.1)) || 0; // never backwards: a picture can be a little older than the moment loading was done
   if (!busy && game && !testing) {
     if (runningFor < 6 && (runningFor += dt) >= 6) graphics.running(); // it got going without crashing
-    else if (runningFor >= 6 && !paused && !document.hidden && ui.screen()!=='title' && !(phone && (ui.screen() || held))) graphics.frame(now - last, busyFor);
+    else if (runningFor >= 6 && !paused && !document.hidden && !titleActive && !(phone && (ui.screen() || held))) graphics.frame(now - last, busyFor);
   }
   const began = phone ? performance.now() : 0;
   last = now;
@@ -1651,7 +1652,7 @@ window.game = { mobile, readInput, graphics, TUNING, CAMERA, BOTS, renderer, cam
 // ?test stops the clock so automatic tests can step the game frame by frame: game.advance(seconds, drawLast)
 let fakeNow = 0;
 window.game.frameAt = (now) => frame(now, false); // one picture at a time of your choosing
-window.game.drawAt = () => { const t = game.track; game.sky.contacts.update(t, game.race.racers, camera, game.sky.quality); t.lean?.update(camera); paintPicture(game.scene, camera, { time: game.race.time, haze: t.look.haze ?? 0 }); }; // draw what is there now, to measure it
+window.game.drawAt = () => { if(titleActive && titleShot){titleShot.render(renderer,0,ui.settings.reducedMotion,graphics.level==='high',true);return;} const t = game.track; game.sky.contacts.update(t, game.race.racers, camera, game.sky.quality); t.lean?.update(camera); paintPicture(game.scene, camera, { time: game.race.time, haze: t.look.haze ?? 0 }); }; // draw what is there now, to measure it
 window.game.advance = (seconds, drawLast = true) => {
   const frames = Math.round(seconds * 60);
   for (let i = 0; i < frames; i++) { fakeNow += 1000 / 60; frame(fakeNow, drawLast && i === frames - 1); }
