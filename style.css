@@ -715,3 +715,37 @@ svg.trophy{width:22px;height:22px;display:block;margin:0;color:#fff7e866;}
 body:has(#title:not([hidden])) #message.burst,.phone #title #touch-hints:empty{display:none}
 .phone:not(.upright) #title h1{font-size:min(22vh,11vw)}
 @media(max-height:480px){.phone #title .row button{min-height:42px}}
+
+/* Roadside portrait: original title typography, paper-painted controls and a quiet,
+   asymmetric composition. Scoped to the cinematic; all other screens keep their layout. */
+html.title-cinematic #title{
+  --rail:min(350px,41vw);
+  padding-left:clamp(22px,6vw,112px);
+  gap:9px;
+  background:linear-gradient(90deg,#322a23e8 0%,#322a23af 30%,#322a2300 60%);
+}
+html.title-cinematic #title .title-mark{margin-bottom:clamp(10px,3vh,32px)}
+html.title-cinematic #title h1{color:#f6e6c8;transform:rotate(-3deg);-webkit-text-stroke:.065em #3e3027;text-shadow:0 .065em #3e3027}
+html.title-cinematic #title h1 span{color:#dfab79;text-shadow:0 .065em #3e3027}
+html.title-cinematic #title .go,html.title-cinematic #title .row button,html.title-cinematic #title .carry-on{
+  border:2px solid #4b392c;border-radius:3px;background:#e5d4af;color:#43362b;box-shadow:0 3px #4b392c;
+  font-family:"Nunito",sans-serif;font-weight:800;text-transform:none;letter-spacing:0;
+}
+html.title-cinematic #title .go{background:#d4a16b;font-size:24px}
+html.title-cinematic #title .row{grid-template-columns:1fr 1fr;gap:7px}
+html.title-cinematic #title .row button{font-size:14px;min-height:42px}
+html.title-cinematic #title .row svg{stroke:#685942}
+html.title-cinematic #title #menu-coins{color:#685138}
+html.title-cinematic #title button:hover,html.title-cinematic #title button:focus-visible{background:#c5caa1;color:#332c22;transform:translateY(-1px)}
+html.title-cinematic #title button:active{transform:translateY(2px);box-shadow:none}
+html.title-cinematic #title button:focus-visible{outline:2px solid #ffecb9;outline-offset:3px}
+@media(max-height:520px) and (orientation:landscape){
+  html.title-cinematic #title{--rail:min(310px,45vw);padding-left:3vw;gap:5px}
+  html.title-cinematic #title .title-mark{margin-bottom:5px}
+  html.title-cinematic #title .go{font-size:19px;padding:7px 12px;margin-bottom:2px}
+  html.title-cinematic #title .row button{min-height:34px;padding:5px 8px;font-size:12px}
+}
+@media(orientation:portrait){
+  html.title-cinematic #title{--rail:min(350px,88vw);padding:16px;justify-content:flex-end;background:linear-gradient(0deg,#322a23ef 0%,#322a23a0 52%,transparent 85%)}
+  html.title-cinematic #title .title-mark{margin-bottom:12px}
+}
