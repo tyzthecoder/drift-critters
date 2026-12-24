@@ -943,6 +943,7 @@ function react() {
 // ---------------------------------------------------------------- the spinning preview while choosing
 
 // Title scene is lazy, so quick races do not download Starsky or the Cruiser.
+const TITLE_BACKDROP = new Set(['title', 'settings', 'mode', 'track', 'cup', 'custom', 'career', 'trialboard', 'vote']);
 let titleShot=null, titlePending=false, titleFailed=false, titleActive=false;
 function prepareTitle() {
   if(titleShot || titlePending || titleFailed || renderer.soft) return;
@@ -953,7 +954,7 @@ function prepareTitle() {
   }).catch(error=>{titleFailed=true;logCrash('title cinematic',error);}).finally(()=>{titlePending=false;});
 }
 function showTitleShot(dt,draw) {
-  if(ui.screen()!=='title' || game.race.player || renderer.soft || titleFailed) {
+  if(!TITLE_BACKDROP.has(ui.screen()) || game.race.player || renderer.soft || titleFailed) {
     if(titleActive){titleActive=false;titleShot?.releaseReflections();document.documentElement.classList.remove('title-cinematic');sound.follow(null);resize();}
     return false;
   }
@@ -1556,7 +1557,7 @@ function frame(now, draw = true) {
   const dt = Math.max(0, Math.min((now - last) / 1000, 0.1)) || 0; // never backwards: a picture can be a little older than the moment loading was done
   if (!busy && game && !testing) {
     if (runningFor < 6 && (runningFor += dt) >= 6) graphics.running(); // it got going without crashing
-    else if (runningFor >= 6 && !paused && !document.hidden && ui.screen()!=='title' && !(phone && (ui.screen() || held))) graphics.frame(now - last, busyFor);
+    else if (runningFor >= 6 && !paused && !document.hidden && !titleActive && !(phone && (ui.screen() || held))) graphics.frame(now - last, busyFor);
   }
   const began = phone ? performance.now() : 0;
   last = now;
