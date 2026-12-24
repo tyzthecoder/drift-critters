@@ -47,3 +47,14 @@ test('the host decides about shortcuts for everybody, and they are open unless s
   assert.equal(startSetup('single', 'autumn', entries).shortcuts, true);
   assert.equal(startSetup('single', 'autumn', entries, false).shortcuts, false);
 });
+
+test('nothing walks or grows on a closed route, so nobody makes way for it', () => {
+  let open = 0;
+  for (const plan of TRACKS) {
+    const shut = new Track(plan, { shortcuts: false });
+    assert.ok(!(shut.walkers ?? []).some((w) => shut.closedCuts.includes(w.on)), plan.id);
+    assert.equal(shut.mushrooms?.length ?? 0, (plan.mushrooms ?? []).filter((m) => m.route === undefined).length, plan.id);
+    open += (plan.crossers ?? []).filter((c) => c.route !== undefined).length;
+  }
+  assert.ok(open > 0, 'some maps do have them when the routes are open');
+});

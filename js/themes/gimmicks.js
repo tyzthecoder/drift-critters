@@ -183,11 +183,11 @@ function walkAcross(track, kind, list) {
 }
 
 export function buildGimmicks(track) {
-  const { plan, main } = track;
+  const { plan, main } = track, open = (spot) => spot.route === undefined || track.routesOpen; // nothing on a route behind a wall: opponents and the assist would still mind it
 
   // ---- things crossing the road
   const crossers = [];
-  for (const spot of plan.crossers ?? []) {
+  for (const spot of (plan.crossers ?? []).filter(open)) {
     const kind = KINDS[spot.kind];
     // on a route: { route: which one, share: how far along it }
     const on = spot.route === undefined ? main : track.cuts[spot.route], s = on === main ? track.along(spot) : on.length * spot.share, count = spot.count ?? 1, gap = spot.gap ?? kind.radius * 3;
@@ -362,7 +362,7 @@ export function buildGimmicks(track) {
   }
 
   // ---- squashy mushrooms on the road
-  const mushrooms = (plan.mushrooms ?? []).map((m) => {
+  const mushrooms = (plan.mushrooms ?? []).filter(open).map((m) => {
     const on = m.route === undefined ? main : track.cuts[m.route], s = on === main ? track.along(m) : on.length * m.share, p = on.point(s, m.side ?? 0, 0);
     const b = new Builder();
     S.lathe(b, [[0.6, 0], [0.52, 0.2], [0.55, 0.42]], '#f7efdf', { sides: 10, at: p });

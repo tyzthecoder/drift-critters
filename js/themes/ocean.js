@@ -3,6 +3,7 @@ import { Builder, COLORED, onMap, seeded } from '../builder.js?v=20261225-moonli
 import * as S from '../shapes.js?v=20261225-moonlight';
 import { CAUSTICS } from '../shading.js?v=20261225-moonlight';
 import { kitOf as kitFrom, STYLES } from './routes.js?v=20261225-moonlight';
+import { shared } from '../cleanup.js?v=20261225-moonlight';
 
 const kitOf = (solid, glow, random, look, colors) => Object.assign(kitFrom(solid, glow, random, look), colors && { colors }); // the box of bricks the routes use
 
@@ -19,10 +20,10 @@ export const OCEAN = {
 
 const { lerp, clamp } = THREE.MathUtils, TURN = Math.PI * 2;
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
-const LIT = new THREE.MeshBasicMaterial({ vertexColors: true });
+const LIT = shared(new THREE.MeshBasicMaterial({ vertexColors: true }));
 
 const swell = { value: 0 };
-const KELP = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
+const KELP = shared(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true }));
 KELP.onBeforeCompile = (shader) => {
   shader.uniforms.swell = swell;
   shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float swell;')

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { seeded } from '../builder.js?v=20261225-moonlight';
+import { shared } from '../cleanup.js?v=20261225-moonlight';
 
 // Small painted textures and textured building blocks for Moonlight Tavern: the look of a dark fantasy game from around 2000.
 // Everything is painted here in code when the map is first opened (about 0.2 s) and kept for the next race. Nothing is downloaded.
@@ -191,11 +192,11 @@ export function retro(name) {
   const material = glow ? new THREE.MeshBasicMaterial({ name: 'retro glow', vertexColors: true })
     : wet ? new THREE.MeshPhongMaterial({ ...base, map, bumpMap: bumps, bumpScale: 1.4, specularMap: bumps, specular: '#8f9ad8', shininess: 26 })
         : new THREE.MeshLambertMaterial({ ...base, map, ...(name === 'flora' ? { alphaTest: 0.5, side: THREE.DoubleSide } : {}) });
-  materials.set(name, material);
+  materials.set(name, shared(material));
   return material;
 }
 export const WINDOWS = () => { // the trim pictures again, lit from inside
-  if (!materials.has('windows')) materials.set('windows', new THREE.MeshBasicMaterial({ name: 'retro windows', vertexColors: true, map: picture('trim').map }));
+  if (!materials.has('windows')) materials.set('windows', shared(new THREE.MeshBasicMaterial({ name: 'retro windows', vertexColors: true, map: picture('trim').map })));
   return materials.get('windows');
 };
 const tileAt = Object.fromEntries(TILES.map(([name], i) => [name, [i % 4, Math.floor(i / 4)]]));

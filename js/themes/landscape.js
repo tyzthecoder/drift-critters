@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Builder, COLORED, onMap, seeded } from '../builder.js?v=20261225-moonlight';
 import * as S from '../shapes.js?v=20261225-moonlight';
 import { boxAt, prism } from './desert.js?v=20261225-moonlight';
+import { shared } from '../cleanup.js?v=20261225-moonlight';
 
 // What makes every map look lived in. Nothing here changes the driving, except that you can bump into the big landmarks.
 //   on all of them: grass and flowers that sway, painted grid boxes, patched tarmac, flags over the start,
@@ -24,11 +25,11 @@ const TURN = Math.PI * 2;
 const SHIRTS = ['#d66a60', '#58aea6', '#e8bd66', '#8573a8', '#7fb2cc', '#f7efdf', '#e5959e', '#5d9b4f'];
 const SKINS = ['#e8c4a0', '#c99470', '#8d5f43', '#f0d3b4'];
 // lit from inside: brighter than white, so it glows (see js/post.js)
-export const LIT = new THREE.MeshBasicMaterial({ vertexColors: true });
+export const LIT = shared(new THREE.MeshBasicMaterial({ vertexColors: true }));
 const bright = (color, power = 1.5) => new THREE.Color(color).multiplyScalar(power);
 
 const breeze = { value: 0 };
-const SWAY = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+const SWAY = shared(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
 SWAY.onBeforeCompile = (shader) => {
   shader.uniforms.breeze = breeze;
   shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float breeze;')

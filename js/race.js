@@ -285,6 +285,13 @@ export class Race {
     this.events.push({ type: racer.finished === null ? 'lap' : 'finish', racer, time, lap: racer.laps.length });
   }
 
+  // the first place at or before s that isn't a hole or a sand pit
+  safeSpot(s) {
+    const { track } = this, unsafe = (at) => track.main.sample(at + 0.01).gap || track.main.sample(at + 6).gap || track.hazard?.(track.main.point(at));
+    for (let k = 0; k < 60 && unsafe(s); k++) s -= track.main.step;
+    return s;
+  }
+
   // back to the last checkpoint
   respawn(racer) {
     if (racer === this.player && racer.finished === null) { this.driftScore?.breakChain(); this.stats.rescues++; }
@@ -293,8 +300,7 @@ export class Race {
     let s = Math.max(back, racer.checkpoint * step - step);
     // put back twice in a row at the same place: one checkpoint further back
     if (racer.lastRespawn && this.time - racer.lastRespawn.time < 6 && Math.abs(track.gap(racer.lastRespawn.s, s)) < 5) s -= step;
-    const unsafe = (at) => track.main.sample(at + 0.01).gap || track.main.sample(at + 6).gap || track.hazard?.(track.main.point(at));
-    for (let k = 0; k < 60 && unsafe(s); k++) s -= track.main.step; // not into a hole or a sand pit
+    s = this.safeSpot(s);
     racer.lastRespawn = { time: this.time, s };
     // next to the middle when somebody is already standing there
     const spots = [0, 2.2, -2.2, 4.4, -4.4].map((d) => track.main.point(s, d, 0.4));

@@ -196,7 +196,8 @@ export class SkidMarks {
     const shape = new THREE.PlaneGeometry(0.26, 0.7).rotateX(-Math.PI / 2);
     this.mesh = new THREE.InstancedMesh(shape, new THREE.MeshBasicMaterial({ color: '#3a3440', transparent: true, opacity: 0.38, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), MARKS);
-    this.mesh.frustumCulled = false;
+    this.mesh.frustumCulled = this.mesh.visible = false;
+    this.mesh.count = 0; // drawn so far: none, and never more than were ever put down (see update)
     this.mesh.renderOrder = 1;
     this.items = Array.from({ length: MARKS }, () => ({ position: new THREE.Vector3(), turn: 0, life: 0 }));
     this.next = 0;
@@ -224,6 +225,7 @@ export class SkidMarks {
         item.length = contiguous ? Math.max(0.7, Math.min(1.8, before.distanceTo(this.point))) : 0.7;
         item.life = MARK_LIFE;
         item.drawn = null; // put it down on the next update
+        this.mesh.count = Math.max(this.mesh.count, this.next + 1);
         this.next = (this.next + 1) % MARKS;
         this.last.set(wheel, this.point.clone());
       }
@@ -231,11 +233,14 @@ export class SkidMarks {
   }
 
   update(dt) {
-    let changed = false;
-    this.items.forEach((m, i) => {
-      if (m.life <= 0 && !m.drawn) return;
+    if (!this.mesh.count) return;
+    let changed = false, left = false;
+    for (let i = 0; i < this.mesh.count; i++) {
+      const m = this.items[i];
+      if (m.life <= 0 && !m.drawn) continue;
+      left = true;
       m.life -= dt;
-      if (m.drawn && m.life > 1.2) return; // lying still, not shrinking yet
+      if (m.drawn && m.life > 1.2) continue; // lying still, not shrinking yet
       m.drawn = m.life > 0;
       changed = true;
       this.dummy.position.copy(m.position);
@@ -244,9 +249,10 @@ export class SkidMarks {
       this.dummy.scale.set(fade, fade, fade * (m.length ?? 0.7) / 0.7);
       this.dummy.updateMatrix();
       this.mesh.setMatrixAt(i, this.dummy.matrix);
-    });
-    if (!changed) return;
-    this.mesh.instanceMatrix.needsUpdate = true;
+    }
+    if (changed) this.mesh.instanceMatrix.needsUpdate = true;
+    if (!left) this.mesh.count = this.next = 0; // all gone: start again at the front
+    this.mesh.visible = left;
   }
 }
 

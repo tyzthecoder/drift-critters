@@ -206,6 +206,8 @@ function refreshPaints() {
 // Maps with new routes (layout: 2 in tracks.js) start with fresh lap, race and sprint records: a time set over an old, straight
 // shortcut could never be beaten. The old ones are kept and shown. On maps that didn't change they simply stay.
 const sameRoad = new Set(TRACKS.filter((t) => !(t.layout > 1)).map((t) => t.id));
+// a ghost can only be raced on the roads it was driven on: handling-5 came together with the new routes
+export const sameRoads = (version, track) => sameRoad.has(track) || Number(String(version).split('-')[1]) >= 5;
 export const oldRecords = {};
 function recordsFor(key) {
   const old = read(key, {}), now = read(`${key}-v2`, {});
@@ -297,7 +299,7 @@ export function refreshTrialBoard(track = boardTrack ?? settings.track) {
   $('trial-board-replay-head').hidden = !world;
   $('trial-replay-status').textContent = '';
   $('trial-board-table').hidden = true;
-  const render = rows => {
+  const render = (rows, version) => {
     $('trial-board-empty').hidden = rows.length > 0;
     $('trial-board-empty').textContent = world ? 'No worldwide times yet. Set the first record!' : 'No recorded runs with the new handling yet. Set your first time!';
     $('trial-board-table').hidden = !rows.length;
@@ -316,7 +318,7 @@ export function refreshTrialBoard(track = boardTrack ?? settings.track) {
           ghost.setAttribute('aria-label','Race ghost of '+r.nickname);
           watch.onclick=()=>replayAction?.(r.replay_id,plan.id,'watch');
           ghost.onclick=()=>replayAction?.(r.replay_id,plan.id,'ghost');
-          cell.append(watch,ghost);
+          cell.append(watch,...(sameRoads(version,plan.id)?[ghost]:[]));
         } else cell.append(make('small','no-replay','Unavailable'));
         row.append(cell);
       }
@@ -328,7 +330,7 @@ export function refreshTrialBoard(track = boardTrack ?? settings.track) {
     worldTrials.fetchWorldTimes(plan.id).then(data => {
       if(request!==boardRequest)return;
       if(!Array.isArray(data.rows))throw Error('Invalid leaderboard response');
-      render(data.rows);
+      render(data.rows, data.version);
       if (data.version !== worldTrials.VERSION) $('trial-board-description').textContent = 'Worldwide · times from before the new routes. New runs are saved on your device only.';
     }).catch(() => { if(request===boardRequest) $('trial-board-empty').textContent = 'Worldwide records are unavailable right now. Personal records still work.'; });
   } else render(trialBoard[plan.id] ?? []);

@@ -1,5 +1,6 @@
 // Every way to play, from the menu to the results and back, in a real browser. node tests/browser/modes.mjs
 import assert from 'node:assert/strict';
+import { VERSION } from '../../js/world-trials.js';
 import { check, finish, launch, newPage, onScreen, press, screen, serve, until } from './harness.mjs';
 
 const server = await serve(), browser = await launch();
@@ -93,8 +94,8 @@ const jobs = {
       if (route.request().method() === 'OPTIONS') return route.fulfill(json({}));
       if (url.includes('/api/start')) { Object.assign(sent, body); return route.fulfill(json({ ticket: 'tick' })); }
       if (url.includes('/api/submit')) { Object.assign(sent, body); sent.times = (sent.times ?? 0) + 1; return route.fulfill(json({ rank: 1, improved: true, best_ms: body.time * 1000, nickname_best_ms: body.time * 1000 })); }
-      if (url.includes('/api/replay')) return route.fulfill(json({ track: 'cove', version: 'handling-5', driver: sent.driver, vehicle: sent.vehicle, nickname: sent.nickname, time_ms: Math.round(sent.time * 1000), rescues: sent.rescues, replay: sent.replay }));
-      return route.fulfill(json({ version: 'handling-5', rows: sent.time ? [{ nickname: sent.nickname, time_ms: Math.round(sent.time * 1000), lap_ms: Math.round(sent.laps[0] * 1000), driver: sent.driver, vehicle: sent.vehicle, rescues: sent.rescues, replay_id: id }] : [] }));
+      if (url.includes('/api/replay')) return route.fulfill(json({ track: 'cove', version: VERSION, driver: sent.driver, vehicle: sent.vehicle, nickname: sent.nickname, time_ms: Math.round(sent.time * 1000), rescues: sent.rescues, replay: sent.replay }));
+      return route.fulfill(json({ version: VERSION, rows: sent.time ? [{ nickname: sent.nickname, time_ms: Math.round(sent.time * 1000), lap_ms: Math.round(sent.laps[0] * 1000), driver: sent.driver, vehicle: sent.vehicle, rescues: sent.rescues, replay_id: id }] : [] }));
     });
     await page.goto(`${server.url}?test`); await onScreen(page, 'title');
     await page.evaluate(() => { window.game.settings.track = 'cove'; }); await press(page, 'trialboard'); await press(page, 'worldboard');
@@ -113,6 +114,27 @@ const jobs = {
     }
     await until(page, () => document.querySelector('.replay-ghost')); await page.evaluate(() => document.querySelector('.replay-ghost').click()); await onScreen(page, 'driver'); await press(page, 'next'); await press(page, 'next'); await press(page, 'next'); await going();
     assert.ok(await page.evaluate(() => !!window.game.ghost)); await page.evaluate(() => window.game.advance(8)); clean(page);
+  },
+  async 'worldwide list that takes for ever: the race starts anyway, and a late ticket still counts'() {
+    const page = await newPage(browser); let answer, sent = 0; const waiting = new Promise((r) => { answer = r; }), json = (data) => ({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(data) });
+    await page.addInitScript(() => { AbortSignal.timeout = () => new AbortController().signal; localStorage.setItem('drift-critters-world-profile', JSON.stringify({ nickname: 'TurboFrog', enabled: true, device: 'ab'.repeat(16) })); });
+    await page.context().route(/leaderboard/, async (route) => {
+      const url = route.request().url(); if (route.request().method() === 'OPTIONS') return route.fulfill(json({}));
+      if (url.includes('/api/submit')) { sent++; return route.fulfill(json({ rank: 1, improved: true, best_ms: 1, nickname_best_ms: 1 })); }
+      await waiting; return route.fulfill(json(url.includes('/api/start') ? { ticket: 'tick' } : { version: VERSION, rows: [] }));
+    });
+    await page.goto(`${server.url}?test&quick=cove&mode=trial`); await until(page, () => window.game?.race?.player && !document.querySelector('.screen:not([hidden])'));
+    await done(page); await onScreen(page, 'results'); assert.equal(sent, 0); answer();
+    for (let i = 0; i < 60 && !sent; i++) await page.waitForTimeout(50);
+    assert.equal(sent, 1); clean(page);
+  },
+  async 'grand prix: starting a race again halfway keeps the points, after the finish it goes to the standings'() {
+    const page = await open(); await walk(page, 'gp', async () => {});
+    await page.evaluate(() => window.game.advance(8, false)); await page.keyboard.press('Escape'); await onScreen(page, 'pause'); await press(page, 'restart');
+    await until(page, () => window.game.race?.player && window.game.race.time < 0 && !document.querySelector('.screen:not([hidden])'));
+    await done(page); await onScreen(page, 'results'); await page.evaluate(() => document.querySelector('[data-do="restart"]').click()); await onScreen(page, 'standings');
+    assert.equal((await saved(page, 'cup-going')).index, 1); await press(page, 'nextrace');
+    await until(page, () => window.game.race?.player && window.game.race.time < 0 && !document.querySelector('.screen:not([hidden])')); clean(page);
   },
   async 'the page is closed in the middle of a race: carry on where you were'() {
     const page = await newPage(browser); await page.goto(`${server.url}?quick=city&mode=single`); await until(page, () => window.game?.race?.player && window.game.race.time > 1);

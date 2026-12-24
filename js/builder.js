@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { groundDetail } from './shading.js?v=20261225-moonlight';
+import { shared } from './cleanup.js?v=20261225-moonlight';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -45,7 +46,7 @@ export class Builder {
   }
 }
 
-const colored = () => groundDetail(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+const colored = () => shared(groundDetail(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
 export const COLORED = colored();
 
 // The same paint for things drawn many at once. It looks exactly alike, but the graphics chip needs another program for it, and

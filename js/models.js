@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { COLORED } from './builder.js?v=20261225-moonlight';
 import { PROPS } from './props.js?v=20261225-moonlight';
 import { rimLight } from './shading.js?v=20261225-moonlight';
+import { shared } from './cleanup.js?v=20261225-moonlight';
 
 const loader = new GLTFLoader();
 const files = new Map();     // path -> promise, so every file is fetched once
@@ -43,8 +44,8 @@ function retroMaterial(source, paint = {}) {
       map.colorSpace = THREE.SRGBColorSpace;
       map.magFilter = map.minFilter = THREE.NearestFilter;
     }
-    if (source.name.endsWith('_glow')) { materials.set(key, new THREE.MeshBasicMaterial({ name: source.name, map })); return materials.get(key); } // eyes and crystals that shine by themselves
-    materials.set(key, rimLight(new THREE.MeshLambertMaterial({ name: source.name, map, flatShading: true, vertexColors: source.vertexColors })));
+    if (source.name.endsWith('_glow')) { materials.set(key, shared(new THREE.MeshBasicMaterial({ name: source.name, map }))); return materials.get(key); } // eyes and crystals that shine by themselves
+    materials.set(key, shared(rimLight(new THREE.MeshLambertMaterial({ name: source.name, map, flatShading: true, vertexColors: source.vertexColors }))));
   }
   return materials.get(key);
 }

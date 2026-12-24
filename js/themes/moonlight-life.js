@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { onMap, seeded } from '../builder.js?v=20261225-moonlight';
 import { Mason, WINDOWS, retro, shine, tileAt } from './retro.js?v=20261225-moonlight';
+import { shared } from '../cleanup.js?v=20261225-moonlight';
 
 // Everything in Moonlight Tavern that moves: fire, smoke, embers, cloth, water, mist, ravens and everybody who lives there.
 // It only depends on the clock and nothing here can be bumped into. Each kind of thing is one mesh, however many there are.
@@ -21,11 +22,11 @@ function lettering(text) {
   pen.fillStyle = '#2a1a16'; pen.fillRect(0, 0, 384, 56); for (let k = 0; k < 7; k++) { pen.fillStyle = k % 2 ? '#33201a' : '#241612'; pen.fillRect(0, k * 8, 384, 7); }
   pen.strokeStyle = '#d9a441'; pen.lineWidth = 3; pen.strokeRect(4, 4, 376, 48); pen.font = 'bold 32px "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif'; pen.textAlign = 'center'; pen.textBaseline = 'middle';
   pen.fillStyle = '#5a2f10'; pen.fillText(text, 194, 32, 360); pen.fillStyle = '#ffe2a0'; pen.fillText(text, 192, 30, 360);
-  const material = new THREE.MeshLambertMaterial({ name: 'tavern name', map: new THREE.CanvasTexture(canvas), emissive: '#5a3a14' }); material.map.colorSpace = THREE.SRGBColorSpace; material.map.magFilter = THREE.NearestFilter; material.map.userData.mean = [0.2, 0.12, 0.05]; return material;
+  const material = shared(new THREE.MeshLambertMaterial({ name: 'tavern name', map: new THREE.CanvasTexture(canvas), emissive: '#5a3a14' })); material.map.colorSpace = THREE.SRGBColorSpace; material.map.magFilter = THREE.NearestFilter; material.map.userData.mean = [0.2, 0.12, 0.05]; return material;
 }
 function cloth() {
   if (CLOTH) return CLOTH;
-  CLOTH = new THREE.MeshLambertMaterial({ name: 'retro cloth', map: retro('trim').map, vertexColors: true, side: THREE.DoubleSide });
+  CLOTH = shared(new THREE.MeshLambertMaterial({ name: 'retro cloth', map: retro('trim').map, vertexColors: true, side: THREE.DoubleSide }));
   CLOTH.onBeforeCompile = (shader) => {
     shader.uniforms.wind = wind;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float wind;')

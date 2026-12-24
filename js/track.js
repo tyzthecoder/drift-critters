@@ -12,10 +12,11 @@ import { buildScenery } from './themes/scenery.js?v=20261225-moonlight';
 import { CAUSTICS } from './shading.js?v=20261225-moonlight';
 import { prepare } from './ray-grid.js?v=20261225-moonlight';
 import { TRACKS } from './tracks.js?v=20261225-moonlight';
+import { shared } from './cleanup.js?v=20261225-moonlight';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const UP = new THREE.Vector3(0, 1, 0), spare = new THREE.Vector3(), WHITE = new THREE.Color('#ffffff'), capTint = new THREE.Color();
-const LAMPLIGHT = new THREE.MeshBasicMaterial({ vertexColors: true }); // glows by itself
+const LAMPLIGHT = shared(new THREE.MeshBasicMaterial({ vertexColors: true })); // glows by itself
 const CELL = 12;
 const cellKey = (x, z) => (Math.floor(x / CELL) + 500) * 1000 + Math.floor(z / CELL) + 500;
 const NOTHING = [];

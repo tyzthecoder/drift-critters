@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -56,7 +57,7 @@ test('the one-file game for older browsers was rebuilt after the last change', a
     if (f.isDirectory()) walk(`${at}/${f.name}`);
     else if (f.name.endsWith('.js') && f.name !== 'old-browsers.js') hash.update(f.name).update(readFileSync(`${at}/${f.name}`, 'utf8').replaceAll('\r\n', '\n'));
   });
-  walk(new URL('../js', import.meta.url).pathname);
+  walk(fileURLToPath(new URL('../js', import.meta.url)));
   assert.ok(readFileSync(new URL('../js/old-browsers.js', import.meta.url), 'utf8').slice(0, 200).includes(hash.digest('hex').slice(0, 16)), 'run node tools/build-old-browsers.mjs');
 });
 

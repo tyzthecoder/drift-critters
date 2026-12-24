@@ -298,6 +298,9 @@ async function loadRace(trackId, player, level, entries = lineUp(player, ['trial
   if (!gp && !setup) ui.loadingNote('');
   ui.show('loading');
   sound.follow(null);
+  // the worldwide ticket comes in while everything loads and counts down: a slow or missing service never keeps you waiting
+  const ranked = player && !online?.racing && ui.settings.mode === 'trial' && ui.worldEnabled()
+    ? ui.beginWorldTrial(trackId, player.driver.id, player.vehicle.id).then((ticket) => ({ ticket }), (error) => ({ error })) : null;
   await nextPicture(); // let "Loading" appear first
   const [track, ...views] = await Promise.all([loadTrack(trackId, { shortcuts: setup ? setup.shortcuts !== false : !player || ui.settings.mode === 'trial' || ui.settings.shortcuts !== false }), ...entries.map(makeView)]);
   if (unwanted()) { // the host left, or everybody went on to something else while this was loading
@@ -315,7 +318,6 @@ async function loadRace(trackId, player, level, entries = lineUp(player, ['trial
     game.ghost?.view.pose.dispose();
     game.particles.dispose();
     freeScene(old, renderer);
-    game.skids.mesh.material.dispose();
     game = null; // so that nothing of the last race stays in memory while the next one is put together
   }
   forgetSkins();
@@ -359,13 +361,13 @@ async function loadRace(trackId, player, level, entries = lineUp(player, ['trial
   game.ghost = game.recording ? await makeGhost(trackId) : null;
   if (game.ghost) scene.add(game.ghost.view.root);
   if (game.recording) {
-    game.worldStatus = ui.worldEnabled() ? 'Starting worldwide trial…' : 'Personal record only · enable worldwide publishing in Time Trial Records';
-    if (ui.worldEnabled()) {
-      try {
-        game.worldTicket = await ui.beginWorldTrial(trackId, player.driver.id, player.vehicle.id);
-        game.worldStatus = 'Ranked trial · your best time will be published';
-      } catch (error) { game.worldStatus = error?.older ? 'Personal record only · the worldwide list still holds times from before the new routes' : 'Worldwide service unavailable · this run is personal only'; }
-    }
+    const mine = game;
+    mine.ranked = ranked;
+    mine.worldStatus = ranked ? 'Starting worldwide trial…' : 'Personal record only · enable worldwide publishing in Time Trial Records';
+    ranked?.then(({ ticket, error }) => {
+      mine.worldStatus = ticket ? 'Ranked trial · your best time will be published'
+        : error?.older ? 'Personal record only · the worldwide list still holds times from the older driving' : 'Worldwide service unavailable · this run is personal only';
+    });
   }
   Object.assign(window.game, game);
   sound.setSong(player ? track.look.music ?? {} : MENU_MUSIC);
@@ -382,6 +384,7 @@ async function loadRace(trackId, player, level, entries = lineUp(player, ['trial
   if (player) resume = null;
   busy = false;
   ui.show(player ? null : 'title');
+  if (race.resumed) ui.message('Carrying on. This one earns coins, not records', 3);
   if (game.online) {
     game.waiting = !online.going;
     online.loaded();
@@ -529,7 +532,7 @@ function replayData(data,trackId) {
   const time=data.time_ms/1000;
   if(data.track!==trackId || !['handling-2','handling-3','handling-4','handling-5'].includes(data.version) || !driver || !vehicle || typeof data.nickname!=='string' ||
       !/^[A-Za-z][A-Za-z0-9 _-]{2,15}$/.test(data.nickname) || !TRACKS.some(t=>t.id===trackId)) throw Error('Invalid replay metadata');
-  return {track:trackId,driver:data.driver,vehicle:data.vehicle,nickname:data.nickname,time,rate:REPLAY_RATE,
+  return {track:trackId,version:data.version,driver:data.driver,vehicle:data.vehicle,nickname:data.nickname,time,rate:REPLAY_RATE,
     frames:decodeReplay(data.replay,time,data.rescues)};
 }
 async function openWorldReplay(id,trackId,action) {
@@ -562,10 +565,14 @@ async function openWorldReplay(id,trackId,action) {
     $('trial-replay-status').textContent=e.message || 'Replay unavailable. Try again.';
   } finally {free();}
 }
+function clearWorldGhost() { selectedWorldGhost=null; $('world-ghost-note').hidden=true; }
 function chooseWorldGhost(saved) {
+  if(!ui.sameRoads(saved.version,saved.track)) { // it would drive through walls
+    ui.show('trialboard'); $('trial-replay-status').textContent='Driven on the old roads of this map: you can watch it, but not race it.'; return;
+  }
   selectedWorldGhost=saved;
   $('world-ghost-note').hidden=false;
-  $('world-ghost-note').textContent='Ghost queued: '+saved.nickname+' · '+TRACKS.find(t=>t.id===saved.track).name;
+  $('world-ghost-name').textContent='Ghost queued: '+saved.nickname+' · '+TRACKS.find(t=>t.id===saved.track).name;
   ui.settings.track=saved.track;ui.settings.mode='trial';ui.saveSettings();
   ui.show('driver');showChoice();
 }
@@ -576,7 +583,7 @@ function disposeReplay() {
   chase.reset();sound.follow(null);sound.setSong(MENU_MUSIC);if(game?.track)sound.setEnvironment(game.track.plan,game.track);
 }
 function leaveReplay(raceGhost=false) {
-  const saved=replayViewer && {track:replayViewer.track,driver:replayViewer.driver,vehicle:replayViewer.vehicle,nickname:replayViewer.nickname,time:replayViewer.time,rate:replayViewer.rate,frames:replayViewer.frames};
+  const saved=replayViewer && {track:replayViewer.track,version:replayViewer.version,driver:replayViewer.driver,vehicle:replayViewer.vehicle,nickname:replayViewer.nickname,time:replayViewer.time,rate:replayViewer.rate,frames:replayViewer.frames};
   disposeReplay();
   if(raceGhost && saved) chooseWorldGhost(saved);
   else {ui.show('trialboard');ui.refreshTrialBoard();}
@@ -852,7 +859,7 @@ function react() {
       if (race.practice) { ui.message(`Lap ${event.lap + 1}`, 1); continue; }
       const previous = ui.bestLap(race.track.id);
       if (!race.driftScore) race.lastLapDelta = previous ? event.time - previous : null;
-      const record = !race.driftScore && !race.sprint && ui.submitLap(race.track.id, event.time);
+      const record = !race.driftScore && !race.sprint && !race.resumed && ui.submitLap(race.track.id, event.time);
       newRecord ||= record;
       if (event.type === 'lap') {
         sound.play('lap');
@@ -863,16 +870,21 @@ function react() {
         ui.message('Finish!', 2.5, true);
         particles.confetti(you.car.position);
         resultsAt = race.time + 2.6;
-        if (race.driftScore) game.newRace = ui.submitDrift(race.track.id, race.driftScore.score);
+        if (race.resumed) game.newRace = false;
+        else if (race.driftScore) game.newRace = ui.submitDrift(race.track.id, race.driftScore.score);
         else if (game.recording) {
           game.newRace = ui.submitTrial(race.track.id, you.finished);
           if (game.newRace) ui.saveGhost(race.track.id, { ...game.recording, time: you.finished });
           game.trialRank = ui.submitTrialRun(race.track.id, {time:you.finished, lap:Math.min(...you.laps), driver:you.driver.id, vehicle:you.vehicle.id, rescues:race.stats.rescues});
-          if (game.worldTicket) {
+          if (game.ranked) {
             const completed = game;
-            completed.worldStatus = 'Submitting worldwide time…';
             const replay=encodeReplay(completed.recording.frames,you.finished);
-            ui.submitWorldTrial(completed.worldTicket, {time:you.finished, laps:you.laps, rescues:race.stats.rescues, ...(replay?{replay}:{})}).then(result => {
+            completed.ranked.then(({ ticket }) => {
+              if (!ticket) return null;
+              completed.worldStatus = 'Submitting worldwide time…';
+              return ui.submitWorldTrial(ticket, {time:you.finished, laps:you.laps, rescues:race.stats.rescues, ...(replay?{replay}:{})});
+            }).then(result => {
+              if (!result) return;
               completed.worldStatus = result.nickname_best_ms < result.best_ms ? `Worldwide rank #${result.rank} · faster time under this nickname still stands` : result.improved ? `Worldwide rank #${result.rank} · time submitted!${result.replaySaved?' · Replay saved':''}` : `Worldwide rank #${result.rank} · your best time still stands`;
             }).catch(() => { completed.worldStatus = 'Worldwide submission failed · personal time saved'; });
           }
@@ -1300,7 +1312,8 @@ function act(what) {
   if (busy) return;
   const at = steps().indexOf(ui.screen());
   sound.play('click', 0.6);
-  if (what === 'play') { selectedWorldGhost=null; $('world-ghost-note').hidden=true;ui.show('mode'); }
+  if (what === 'play') { clearWorldGhost(); ui.show('mode'); }
+  else if (what === 'clearghost') clearWorldGhost();
   else if (what === 'garage') { ui.show('garage'); showChoice(); }
   else if (what === 'garageback') ui.show('title');
   else if (['buyride','resetmods'].includes(what)) ui.workshopAction(what);
@@ -1319,7 +1332,7 @@ function act(what) {
     } catch (e) { $('save-status').textContent = e.message; }
   }
   else if (what === 'importsave') $('save-file').click();
-  else if (what === 'boardrace') { selectedWorldGhost=null; $('world-ghost-note').hidden=true; ui.settings.track = ui.selectedBoardTrack(); ui.settings.mode = 'trial'; ui.saveSettings(); ui.show('driver'); showChoice(); }
+  else if (what === 'boardrace') { clearWorldGhost(); ui.settings.track = ui.selectedBoardTrack(); ui.settings.mode = 'trial'; ui.saveSettings(); ui.show('driver'); showChoice(); }
   else if (what === 'next' && ui.screen() === 'driver' && !ui.takeDriver()) sound.play('ting', 0.6);
   else if (what === 'next') { if(ui.screen()==='vehicle'&&!ui.canRaceRide())return; if (at === steps().length - 1) startChosen(); else { const next = steps()[at + 1]; if (next === 'cup') ui.offerContinue(goingCup()); ui.show(next); if (next === 'driver' || next === 'vehicle') showChoice(); } }
   else if (what === 'back') ui.show(steps()[at - 1]);
@@ -1341,7 +1354,7 @@ function act(what) {
     resume = saved; startChosen();
   }
   else if (what === 'crashreport') copyReport(document.querySelector('[data-do=crashreport]'));
-  else if (what === 'quit') { countRace(); saveUnfinished(null); selectedWorldGhost=null; $('world-ghost-note').hidden=true; gp = null; leaveOnline(); startDemo(); }
+  else if (what === 'quit') { countRace(); saveUnfinished(null); clearWorldGhost(); gp = null; leaveOnline(); startDemo(); }
   else if (['online', 'host', 'join', 'startonline', 'lobby', 'leave', 'onlinenext'].includes(what)) onlineAct(what);
   else if (what === 'viewleft' || what === 'viewright') { studio.goal += (what === 'viewleft' ? -1 : 1) * Math.PI/3; studio.hold = 6; }
   else if (what.startsWith('replay') && replayViewer) {

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { allTriangles, paint, simplify } from './simple-shapes.js?v=20261225-moonlight';
+import { shared } from './cleanup.js?v=20261225-moonlight';
 
 // Light graphics for phones, consoles, Chromebooks and old laptops. While a track loads, everything on it that never moves
 // (land, road, buildings, trees, rocks) is melted together into a few big pieces with the light already painted on, so the graphics
@@ -14,8 +15,8 @@ export const LEAN = {
   fog: { medium: 1, low: 0.75, lowest: 0.55, simple: 0.6 },      // the haze comes closer, and nothing behind it is drawn
   lamp: { reach: 8.5, light: 0.75 },                // light painted under lamps at night
 };
-const FLAT = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-const BAKED = new THREE.MeshBasicMaterial({ vertexColors: true });
+const FLAT = shared(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+const BAKED = shared(new THREE.MeshBasicMaterial({ vertexColors: true }));
 
 class Pile { // coloured triangles, growing
   constructor() { this.n = 0; this.p = new Float32Array(9 * 256); this.c = new Uint8Array(9 * 256); }
