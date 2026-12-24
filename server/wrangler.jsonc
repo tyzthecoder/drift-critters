@@ -1,0 +1,10 @@
+{
+  "name": "drift-critters-leaderboard",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "d1_databases": [{ "binding": "DB", "database_name": "drift-critters-leaderboard", "database_id": "local", "migrations_dir": "migrations" }],
+  // at most 30 posts a minute from one address
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }]
+}
