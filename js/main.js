@@ -1,42 +1,42 @@
-import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261228-clubhouse';
-import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261228-clubhouse';
+import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261228-square';
+import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261228-square';
 import * as THREE from 'three';
-import { Sound } from './audio.js?v=20261228-clubhouse';
-import { MENU_MUSIC } from './music.js?v=20261228-clubhouse';
-import { TitleCinematic, titleEngine } from './title-cinematic.js?v=20261228-clubhouse';
-import { Clubhouse } from './clubhouse.js?v=20261228-clubhouse';
-import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby, standsStill } from './spectate.js?v=20261228-clubhouse';
-import { driftTargets } from './drift-score.js?v=20261228-clubhouse';
-import { BOTS } from './bots.js?v=20261228-clubhouse';
-import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261228-clubhouse';
-import { CAMERA, ChaseCamera } from './camera.js?v=20261228-clubhouse';
-import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261228-clubhouse';
-import { listen } from './input.js?v=20261228-clubhouse';
-import { loadModel } from './models.js?v=20261228-clubhouse';
-import { Post } from './post.js?v=20261228-clubhouse';
-import { addRace, cupById, freshTable, GOING_KEY, packCup, standings, TROPHIES, unpackCup } from './championship.js?v=20261228-clubhouse';
-import { LAPS, Race } from './race.js?v=20261228-clubhouse';
-import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261228-clubhouse';
-import { PROTOCOL, Lobby } from './online.js?v=20261228-clubhouse';
-import { showNet, noteNet } from './net-sign.js?v=20261228-clubhouse';
-import { showVote, hideVote } from './vote-screen.js?v=20261228-clubhouse';
-import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,driftPoints } from './online-modes.js?v=20261228-clubhouse';
-import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261228-clubhouse';
-import { forget, keep } from './storage.js?v=20261228-clubhouse';
-import { freeScene } from './cleanup.js?v=20261228-clubhouse';
-import { ASSIST_LEVELS } from './assist.js?v=20261228-clubhouse';
-import { setupMobile } from './mobile.js?v=20261228-clubhouse';
-import { keepPageSize } from './page-zoom.js?v=20261228-clubhouse';
-import { Graphics, CHOICES, chip, phoneLevel, cardName as chipName } from './graphics.js?v=20261228-clubhouse';
-import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261228-clubhouse';
-import { SoftRenderer } from './soft-renderer.js?v=20261228-clubhouse';
-import { isConsole } from './input.js?v=20261228-clubhouse';
-import { isTouchDevice } from './touch-input.js?v=20261228-clubhouse';
-import { Sky, shadowQuality } from './sky.js?v=20261228-clubhouse';
-import { sortMaterials } from './builder.js?v=20261228-clubhouse';
-import { TRACKS } from './tracks.js?v=20261228-clubhouse';
-import { loadTrack } from './track.js?v=20261228-clubhouse';
-import * as ui from './ui.js?v=20261228-clubhouse';
+import { Sound } from './audio.js?v=20261228-square';
+import { MENU_MUSIC } from './music.js?v=20261228-square';
+import { TitleCinematic, titleEngine } from './title-cinematic.js?v=20261228-square';
+import { Clubhouse } from './clubhouse.js?v=20261228-square';
+import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby, standsStill } from './spectate.js?v=20261228-square';
+import { driftTargets } from './drift-score.js?v=20261228-square';
+import { BOTS } from './bots.js?v=20261228-square';
+import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261228-square';
+import { CAMERA, ChaseCamera } from './camera.js?v=20261228-square';
+import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261228-square';
+import { listen } from './input.js?v=20261228-square';
+import { loadModel } from './models.js?v=20261228-square';
+import { Post } from './post.js?v=20261228-square';
+import { addRace, cupById, freshTable, GOING_KEY, packCup, standings, TROPHIES, unpackCup } from './championship.js?v=20261228-square';
+import { LAPS, Race } from './race.js?v=20261228-square';
+import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261228-square';
+import { PROTOCOL, Lobby } from './online.js?v=20261228-square';
+import { showNet, noteNet } from './net-sign.js?v=20261228-square';
+import { showVote, hideVote } from './vote-screen.js?v=20261228-square';
+import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,driftPoints } from './online-modes.js?v=20261228-square';
+import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261228-square';
+import { forget, keep } from './storage.js?v=20261228-square';
+import { freeScene } from './cleanup.js?v=20261228-square';
+import { ASSIST_LEVELS } from './assist.js?v=20261228-square';
+import { setupMobile } from './mobile.js?v=20261228-square';
+import { keepPageSize } from './page-zoom.js?v=20261228-square';
+import { Graphics, CHOICES, chip, phoneLevel, cardName as chipName } from './graphics.js?v=20261228-square';
+import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261228-square';
+import { SoftRenderer } from './soft-renderer.js?v=20261228-square';
+import { isConsole } from './input.js?v=20261228-square';
+import { isTouchDevice } from './touch-input.js?v=20261228-square';
+import { Sky, shadowQuality } from './sky.js?v=20261228-square';
+import { sortMaterials } from './builder.js?v=20261228-square';
+import { TRACKS } from './tracks.js?v=20261228-square';
+import { loadTrack } from './track.js?v=20261228-square';
+import * as ui from './ui.js?v=20261228-square';
 
 const STEP = 1 / 60;
 const KART_SIZE = 0.88; // on the track, so there is room to get past each other (the garage shows them full size)
@@ -1002,7 +1002,7 @@ function showTitleShot(dt,draw) {
   prepareTitle();
   if(!titleShot) return false;
   const first=!titleActive, sheet=document.querySelector(`#${ui.screen()} .sheet`);
-  if(draw || first) titleShot.asideGoal=sheet ? Math.min(.42,sheet.offsetWidth/innerWidth/2) : .2;
+  if(draw || first){const part=sheet ? sheet.offsetWidth/innerWidth : .4;titleShot.asideGoal=Math.min(.42,part/2);titleShot.below=part>.9 && innerHeight>innerWidth;}
   if(first){titleActive=true;document.documentElement.classList.add('title-cinematic');sound.follow(null);resize();}
   const reduced=ui.settings.reducedMotion || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   try {
@@ -1122,7 +1122,7 @@ function showBallot() {
   if (ui.screen() !== 'vote') ui.show('vote');
   const fresh = $('vote-grid').childElementCount === 0 || !document.activeElement?.closest?.('#vote');
   showVote(online, { draw: ui.trackPicture, cast: (id) => online?.castVote(id), modeName: modeName(online.vote.mode ?? online.mode),
-    portrait: (p) => `models/portraits/face-${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20261228-clubhouse` });
+    portrait: (p) => `models/portraits/face-${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20261228-square` });
   if (fresh) $('vote-grid').firstElementChild?.focus({ preventScroll: true });
 }
 

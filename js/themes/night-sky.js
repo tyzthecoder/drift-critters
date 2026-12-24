@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Builder, seeded } from '../builder.js?v=20261228-clubhouse';
+import { Builder, seeded } from '../builder.js?v=20261228-square';
 
 // The painted night of Moonlight Tavern: a sky full of torn violet cloud, a moon with an old stone face, stars, falling stars,
 // castles on the horizon and, now and then, a dragon in front of the moon. The two pictures come from tools/paint-moonlight-sky.py.

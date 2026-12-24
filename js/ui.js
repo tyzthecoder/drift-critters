@@ -1,24 +1,24 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { TUNING } from './car.js?v=20261228-clubhouse';
-import { TIER_COLORS } from './effects.js?v=20261228-clubhouse';
-import { LAPS, POINTS } from './race.js?v=20261228-clubhouse';
-import { driftOrder,driftPoints,roundStandings } from './online-modes.js?v=20261228-clubhouse';
-import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261228-clubhouse';
-import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261228-clubhouse';
-import { defaultAssist } from './assist.js?v=20261228-clubhouse';
-import { CUSTOM, addRace, freshTable, standings, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20261228-clubhouse';
-import { keep, keepBig, packGhost, peek, readJson, unpackGhost } from './storage.js?v=20261228-clubhouse';
-import { trophyArt } from './cup-art.js?v=20261228-clubhouse';
-import * as cupScreen from './cup-screen.js?v=20261228-clubhouse';
-import { CUPS, TRACKS, nowCalled } from './tracks.js?v=20261228-clubhouse';
-import * as worldTrials from './world-trials.js?v=20261228-clubhouse';
-import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261228-clubhouse';
-import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261228-clubhouse';
-import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261228-clubhouse';
+import { TUNING } from './car.js?v=20261228-square';
+import { TIER_COLORS } from './effects.js?v=20261228-square';
+import { LAPS, POINTS } from './race.js?v=20261228-square';
+import { driftOrder,driftPoints,roundStandings } from './online-modes.js?v=20261228-square';
+import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261228-square';
+import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261228-square';
+import { defaultAssist } from './assist.js?v=20261228-square';
+import { CUSTOM, addRace, freshTable, standings, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20261228-square';
+import { keep, keepBig, packGhost, peek, readJson, unpackGhost } from './storage.js?v=20261228-square';
+import { trophyArt } from './cup-art.js?v=20261228-square';
+import * as cupScreen from './cup-screen.js?v=20261228-square';
+import { CUPS, TRACKS, nowCalled } from './tracks.js?v=20261228-square';
+import * as worldTrials from './world-trials.js?v=20261228-square';
+import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261228-square';
+import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261228-square';
+import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261228-square';
 
 const $ = (id) => document.getElementById(id);
-import { drawIcons, icon } from './icons.js?v=20261228-clubhouse';
-import { fileOf, wear } from './club-files.js?v=20261228-clubhouse';
+import { drawIcons, icon } from './icons.js?v=20261228-square';
+import { fileOf, wear } from './club-files.js?v=20261228-square';
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 export const ordinal = (n) => ['st', 'nd', 'rd'][n - 1] ?? 'th';
 export const clock = (seconds, digits = 2) => {
@@ -476,7 +476,7 @@ let loads = 0; // the first one is only the moving picture behind the title
 const thumbTip = (tip) => (controls === 'touch' ? THUMB_TIPS[tip] ?? tip : tip);
 export function show(name) {
   if (name === 'loading') {
-    $('loading').style.setProperty('--face', `url(models/portraits/face-${settings.driver}.webp?v=20261228-clubhouse)`);
+    $('loading').style.setProperty('--face', `url(models/portraits/face-${settings.driver}.webp?v=20261228-square)`);
     const news = loads++ > 0 && !settings.newcomer && settings.assist === undefined && !settings.assistNews; // people who raced before it existed hear about it once
     $('tip').textContent = news ? 'New: is the driving too hard? Turn on Driving Assist in Settings.' : `Tip: ${thumbTip(TIPS[Math.floor(Math.random() * TIPS.length)])}`;
     if (news) { settings.assistNews = true; saveSettings(); }
@@ -619,7 +619,7 @@ function updateBars(id,driver,vehicle){
 export const assistLevel = () => settings.assist ?? (settings.newcomer ? defaultAssist(controls) : 'off');
 export function assistFor(device) { if (controls === device) return; controls = device; refreshToggles(); }
 
-const face = (id) => Object.assign(document.createElement('img'), { src: `models/portraits/face-${id}.webp?v=20261228-clubhouse`, alt: '', draggable: false, decoding: 'async' });
+const face = (id) => Object.assign(document.createElement('img'), { src: `models/portraits/face-${id}.webp?v=20261228-square`, alt: '', draggable: false, decoding: 'async' });
 export const setTo = (b, what, value) => b.replaceChildren(`${what}: `, make('b', '', value));
 export function refreshToggles() {
   for (const b of document.querySelectorAll('[data-do=assist]')) setTo(b, 'Driving Assist', `${assistLevel()}${settings.assist ? '' : settings.newcomer ? ' (automatic)' : ''}`);
@@ -679,7 +679,7 @@ export function buildMenus(onDo, onChoice) {
   const next = () => onDo('next');
   const portrait = (b, d) => {
     const image = document.createElement('img');
-    image.src = `models/portraits/face-${d.id}.webp?v=20261228-clubhouse`;
+    image.src = `models/portraits/face-${d.id}.webp?v=20261228-square`;
     wear(b, d.id);
     image.alt = ''; image.draggable = false; image.decoding = 'async';
     b.append(make('b', 'race-no', fileOf(d.id).number), image, make('span', 'driver-name', d.name), make('small', 'driver-price'));

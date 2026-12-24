@@ -1,11 +1,11 @@
 // Portable local progress. Never copy the worldwide profile secret, online nickname or arbitrary keys.
-import { TRACKS, CUPS, RETIRED, nowCalled } from './tracks.js?v=20261228-clubhouse';
-import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261228-clubhouse';
-import { freshCareer, loadCareer } from './career.js?v=20261228-clubhouse';
-import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261228-clubhouse';
-import { CUSTOM, cleanTracks, loadHistory, mergeHistory, validateHistory } from './championship.js?v=20261228-clubhouse';
-import { keep, readJson } from './storage.js?v=20261228-clubhouse';
-import { loadTrialBoard, rankTrial } from './trial-board.js?v=20261228-clubhouse';
+import { TRACKS, CUPS, RETIRED, nowCalled } from './tracks.js?v=20261228-square';
+import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261228-square';
+import { freshCareer, loadCareer } from './career.js?v=20261228-square';
+import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261228-square';
+import { CUSTOM, cleanTracks, loadHistory, mergeHistory, validateHistory } from './championship.js?v=20261228-square';
+import { keep, readJson } from './storage.js?v=20261228-square';
+import { loadTrialBoard, rankTrial } from './trial-board.js?v=20261228-square';
 
 const PREFIX = 'drift-critters-';
 const tracks = [...TRACKS.map(t => t.id), ...Object.keys(RETIRED)], cups = [...CUPS.map(c => c.id), CUSTOM];
