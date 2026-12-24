@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { Builder, COLORED, onMap, seeded } from '../builder.js?v=20261227-clear';
-import * as S from '../shapes.js?v=20261227-clear';
-import { CAUSTICS } from '../shading.js?v=20261227-clear';
-import { kitOf as kitFrom, STYLES } from './routes.js?v=20261227-clear';
-import { shared } from '../cleanup.js?v=20261227-clear';
+import { Builder, COLORED, onMap, seeded } from '../builder.js?v=20261228-clubhouse';
+import * as S from '../shapes.js?v=20261228-clubhouse';
+import { CAUSTICS } from '../shading.js?v=20261228-clubhouse';
+import { kitOf as kitFrom, STYLES } from './routes.js?v=20261228-clubhouse';
+import { shared } from '../cleanup.js?v=20261228-clubhouse';
 
 const kitOf = (solid, glow, random, look, colors) => Object.assign(kitFrom(solid, glow, random, look), colors && { colors }); // the box of bricks the routes use
 

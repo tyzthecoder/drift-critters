@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { onMap, seeded } from '../builder.js?v=20261227-clear';
-import { rampLift } from '../track.js?v=20261227-clear';
-import { Mason, archLine, cloud, retro } from './retro.js?v=20261227-clear';
-import { harden } from './solid.js?v=20261227-clear';
-import { liven } from './moonlight-life.js?v=20261227-clear';
+import { onMap, seeded } from '../builder.js?v=20261228-clubhouse';
+import { rampLift } from '../track.js?v=20261228-clubhouse';
+import { Mason, archLine, cloud, retro } from './retro.js?v=20261228-clubhouse';
+import { harden } from './solid.js?v=20261228-clubhouse';
+import { liven } from './moonlight-life.js?v=20261228-clubhouse';
 
 // Moonlight Tavern: an old inn, a haunted forest, a royal citadel, a bridge under the moon and the ruins of something older.
 // The track (js/track.js) makes the driving: roads and the walls beside them. Because of plan.ownLook this file draws all of it, and stands

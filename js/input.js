@@ -1,6 +1,6 @@
-import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261227-clear';
-import { TouchDrive } from './touch-drive.js?v=20261227-clear';
-import { Tilt } from './tilt.js?v=20261227-clear';
+import { touchState, isTouchDevice, bindTouchControls } from './touch-input.js?v=20261228-clubhouse';
+import { TouchDrive } from './touch-drive.js?v=20261228-clubhouse';
+import { Tilt } from './tilt.js?v=20261228-clubhouse';
 const KEYS = {
   up: ['KeyW', 'ArrowUp'],
   down: ['KeyS', 'ArrowDown'],
@@ -113,6 +113,8 @@ export function listen(onAction, inMenu, touchRoot = null) {
       press('stick right', x > 0.6, 'right');
       press('stick up', y < -0.6, 'up');
       press('stick down', y > 0.6, 'down');
+      press('left shoulder', pad.buttons[4]?.pressed ?? false, 'viewleft'); // turns the kart in the clubhouse
+      press('right shoulder', pad.buttons[5]?.pressed ?? false, 'viewright');
     } else {
       for (const key of ['stick left', 'stick right', 'stick up', 'stick down']) wasDown[key] = false;
     }

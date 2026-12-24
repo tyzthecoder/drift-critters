@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { Flock } from './animals.js?v=20261227-clear';
-import { Builder, COLORED, onMap } from '../builder.js?v=20261227-clear';
-import { LIT } from './landscape.js?v=20261227-clear';
+import { Flock } from './animals.js?v=20261228-clubhouse';
+import { Builder, COLORED, onMap } from '../builder.js?v=20261228-clubhouse';
+import { LIT } from './landscape.js?v=20261228-clubhouse';
 
 // City Scramble and the other city tracks: blocks of shops and flats, a multi-storey car park,
 // a roundabout, billboards and pigeons. All of it is plain coloured boxes in one or two draw calls.

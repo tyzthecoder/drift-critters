@@ -1,22 +1,24 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { TUNING } from './car.js?v=20261227-clear';
-import { TIER_COLORS } from './effects.js?v=20261227-clear';
-import { LAPS, POINTS } from './race.js?v=20261227-clear';
-import { driftOrder,driftPoints,roundStandings } from './online-modes.js?v=20261227-clear';
-import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261227-clear';
-import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261227-clear';
-import { defaultAssist } from './assist.js?v=20261227-clear';
-import { CUSTOM, addRace, freshTable, standings, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20261227-clear';
-import { keep, keepBig, packGhost, peek, readJson, unpackGhost } from './storage.js?v=20261227-clear';
-import { trophyArt } from './cup-art.js?v=20261227-clear';
-import * as cupScreen from './cup-screen.js?v=20261227-clear';
-import { CUPS, TRACKS, nowCalled } from './tracks.js?v=20261227-clear';
-import * as worldTrials from './world-trials.js?v=20261227-clear';
-import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261227-clear';
-import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261227-clear';
-import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261227-clear';
+import { TUNING } from './car.js?v=20261228-clubhouse';
+import { TIER_COLORS } from './effects.js?v=20261228-clubhouse';
+import { LAPS, POINTS } from './race.js?v=20261228-clubhouse';
+import { driftOrder,driftPoints,roundStandings } from './online-modes.js?v=20261228-clubhouse';
+import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261228-clubhouse';
+import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261228-clubhouse';
+import { defaultAssist } from './assist.js?v=20261228-clubhouse';
+import { CUSTOM, addRace, freshTable, standings, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20261228-clubhouse';
+import { keep, keepBig, packGhost, peek, readJson, unpackGhost } from './storage.js?v=20261228-clubhouse';
+import { trophyArt } from './cup-art.js?v=20261228-clubhouse';
+import * as cupScreen from './cup-screen.js?v=20261228-clubhouse';
+import { CUPS, TRACKS, nowCalled } from './tracks.js?v=20261228-clubhouse';
+import * as worldTrials from './world-trials.js?v=20261228-clubhouse';
+import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261228-clubhouse';
+import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261228-clubhouse';
+import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261228-clubhouse';
 
 const $ = (id) => document.getElementById(id);
+import { drawIcons, icon } from './icons.js?v=20261228-clubhouse';
+import { fileOf, wear } from './club-files.js?v=20261228-clubhouse';
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 export const ordinal = (n) => ['st', 'nd', 'rd'][n - 1] ?? 'th';
 export const clock = (seconds, digits = 2) => {
@@ -63,6 +65,7 @@ globalThis.addEventListener?.('storage', (e) => {
 });
 export const canRaceRide = () => ownsRide(garage,settings.vehicle);
 export const ownedRide = id => ownsRide(garage,id);
+export const ownedDriver = id => ownsDriver(garage,id);
 export const tuned = ride => tunedRide(ride,garage);
 export const stockMode = () => settings.mode === 'trial' || current === 'online';
 const saveWorkshop = next => { garage=next; saveGarage(garage); refreshWorkshop(); refreshWorkshopStats(); };
@@ -79,7 +82,7 @@ export function takeDriver() {
   const driver = DRIVERS.find((d) => d.id === settings.driver);
   if (!locked(driver.id)) return true;
   const next = buyDriver(garage, driver.id);
-  if (next) { saveWorkshop(next); $('driver-wallet').textContent += ` · ${driver.name} is yours!`; }
+  if (next) { saveWorkshop(next); $('driver-wallet').textContent += ` · ${driver.name} is yours!`; replay($('driver-signed')); }
   return false;
 }
 function refreshDrivers() {
@@ -88,14 +91,17 @@ function refreshDrivers() {
   for (const card of $('driver-cards').children) {
     const d = DRIVERS.find((x) => x.id === card.dataset.value), shut = locked(d.id);
     card.classList.toggle('locked', shut);
-    card.querySelector('.driver-price').textContent = shut ? `${d.price.toLocaleString()} coins` : '';
+    card.querySelector('.driver-price').textContent = shut ? d.price.toLocaleString() : '';
+    card.setAttribute('aria-label', shut ? `${d.name}, free agent, ${d.price.toLocaleString()} coins` : d.name);
   }
   for (const card of $('online-drivers').children) card.disabled = locked(card.dataset.value);
   if (!driver) return;
   const go = $('driver-next'), shut = locked(driver.id), short = (driver.price ?? 0) - balance;
   if (!shut) lastOwned = driver.id;
   go.disabled = shut && short > 0;
-  go.textContent = !shut ? 'Choose ride →' : short > 0 ? `${short.toLocaleString()} coins to go` : `Buy for ${driver.price.toLocaleString()}`;
+  go.textContent = !shut ? 'Choose ride' : short > 0 ? `${short.toLocaleString()} coins to go` : `Sign for ${driver.price.toLocaleString()}`;
+  $('driver').classList.toggle('free-agent', shut); $('driver-contract').hidden = !shut;
+  if (shut) { $('driver-fee').textContent = `${driver.price.toLocaleString()} coins`; $('driver-saved').style.setProperty('--saved', `${Math.min(1, balance / driver.price) * 100}%`); $('driver-signed').hidden = true; }
 }
 export function refreshWorkshop() {
   refreshDrivers();
@@ -117,7 +123,7 @@ export function refreshWorkshop() {
       button.onclick=()=>{const next=buyUpgrade(garage,workshopRide,key);if(next)saveWorkshop(next);};
       $('mod-list').append(button);
     }
-    const n=list.filter(k=>k===key).length;button.textContent=`${label} +${Math.round(UPGRADE_BOOST[key]*100)}% · ${n}/3`;
+    const n=list.filter(k=>k===key).length;button.dataset.n=n;button.textContent=`${label} +${Math.round(UPGRADE_BOOST[key]*100)}% · ${n}/3`;
     button.disabled=!owned||cost===null||balance<cost;
   }
   for(const card of $('workshop-cards').children){
@@ -435,6 +441,11 @@ let controls = 'keyboard'; // what the player holds, see assistFor
 let current = 'loading';
 export const screen = () => current;
 
+// starts the css animation of something from the beginning
+function replay(box) { box.hidden = false; box.classList.remove('play'); void box.offsetWidth; box.classList.add('play'); }
+// where a screen happens. Between two places three stripes cover the cut, between two screens in the same place nothing does
+const place = (name) => (['driver', 'vehicle', 'garage', 'online'].includes(name) ? 'club' : name === 'podium' ? 'podium' : !name || ['loading', 'pause', 'results', 'standings', 'spectate', 'replay'].includes(name) ? 'race' : 'title');
+
 // shows one screen, or none during the race
 const TIPS = [
   'Every fork is a real choice: the side routes take about as long as the main road, but suit different karts.',
@@ -465,11 +476,14 @@ let loads = 0; // the first one is only the moving picture behind the title
 const thumbTip = (tip) => (controls === 'touch' ? THUMB_TIPS[tip] ?? tip : tip);
 export function show(name) {
   if (name === 'loading') {
+    $('loading').style.setProperty('--face', `url(models/portraits/face-${settings.driver}.webp?v=20261228-clubhouse)`);
     const news = loads++ > 0 && !settings.newcomer && settings.assist === undefined && !settings.assistNews; // people who raced before it existed hear about it once
     $('tip').textContent = news ? 'New: is the driving too hard? Turn on Driving Assist in Settings.' : `Tip: ${thumbTip(TIPS[Math.floor(Math.random() * TIPS.length)])}`;
     if (news) { settings.assistNews = true; saveSettings(); }
   }
+  if (current !== name && place(current) !== place(name)) replay($('wipe'));
   for (const section of document.querySelectorAll('.screen')) section.hidden = section.id !== name;
+  if (name !== current) $('driver-signed').hidden = true;
   current = name;
   if (name !== 'driver' && locked(settings.driver)) { settings.driver = lastOwned; saveSettings(); refreshWorkshopStats(); } // only looked at him: back to one you own
   if(['driver','vehicle','online'].includes(name) && !canRaceRide()){settings.vehicle='kart';saveSettings();refreshWorkshopStats();}
@@ -491,7 +505,7 @@ export function show(name) {
   if(name==='driver')refreshWorkshopStats();
   if(name==='garage'){workshopRide=canRaceRide()?settings.vehicle:VEHICLES[0].id;refreshWorkshop();refreshWorkshopStats();}
   if(name==='online')refreshWorkshop();
-  if (name === 'settings') { section.scrollTop = 0; section.querySelector('[data-do=assist]').focus({ focusVisible: true }); return; }
+  if (name === 'settings') { section.querySelector('.sheet').scrollTop = 0; section.querySelector('[data-do=assist]').focus({ focusVisible: true }); return; }
   (section.querySelector('[aria-pressed=true]') ?? [...section.querySelectorAll('.go')].find(b => b.getClientRects().length && !b.disabled) ?? [...section.querySelectorAll('button')].find(b => b.getClientRects().length && !b.disabled))?.focus({ focusVisible: true });
 }
 
@@ -524,7 +538,11 @@ export function moveFocus(direction) {
     score = ahead + Math.abs(aside) * 2;
     best = b;
   }
+  // out of the drivers: back onto the one that is picked, not the one that happens to be closest
+  const album = $('driver-cards');
+  if (best?.parentElement === album && from.parentElement !== album) best = album.querySelector('[aria-pressed=true]') ?? best;
   best?.focus({ focusVisible: true });
+  if (best?.parentElement === album && from.parentElement === album) best.click(); // going along the row is looking at them. Nothing is bought or started by it
 }
 
 export function trackPicture(plan) {
@@ -580,16 +598,18 @@ export function previewChoice(){
   return {...selection,vehicle,paint:vehicle.paint[0]};
 }
 
+const STAT_ICONS=['topSpeed','acceleration','grip','drift','weight']; // in the order of statBars
 function updateBars(id,driver,vehicle){
   const bars=$(id), stats=statBars(driver,vehicle);
-  if(!bars.children.length)for(const {name} of stats){
-    const bar=make('div');bar.append(make('i'));bars.append(make('span','',name),bar);
+  if(!bars.children.length)for(const [i,{name}] of stats.entries()){
+    const bar=make('div'),label=make('span','',name);bar.append(make('i'));label.insertAdjacentHTML('afterbegin',icon(STAT_ICONS[i]));bars.append(label,bar,make('b'));
   }
   stats.forEach(({value,overflow},i)=>{
     const fill=bars.querySelectorAll('i')[i], track=fill.parentElement;
     fill.style.width=`${Math.min(value,1)*100}%`;
     fill.style.setProperty('--stat-excess',`${overflow ? (value-1)*100 : 0}%`);
     track?.classList.toggle('over-cap',overflow);
+    const number=bars.querySelectorAll('b')[i];if(number)number.textContent=Math.round(value*100);
     fill.title=overflow?'Above the normal stock range':'';
   });
 }
@@ -599,18 +619,21 @@ function updateBars(id,driver,vehicle){
 export const assistLevel = () => settings.assist ?? (settings.newcomer ? defaultAssist(controls) : 'off');
 export function assistFor(device) { if (controls === device) return; controls = device; refreshToggles(); }
 
+const face = (id) => Object.assign(document.createElement('img'), { src: `models/portraits/face-${id}.webp?v=20261228-clubhouse`, alt: '', draggable: false, decoding: 'async' });
+export const setTo = (b, what, value) => b.replaceChildren(`${what}: `, make('b', '', value));
 export function refreshToggles() {
-  for (const b of document.querySelectorAll('[data-do=assist]')) b.textContent = `Driving Assist: ${assistLevel()}${settings.assist ? '' : settings.newcomer ? ' (automatic)' : ''}`;
-  for (const b of document.querySelectorAll('[data-do=shortcuts]')) { b.textContent = `Shortcuts: ${settings.shortcuts === false ? 'off' : 'on'}`; b.setAttribute('aria-pressed', String(settings.shortcuts !== false)); }
-  for (const b of document.querySelectorAll('[data-do=graphics]')) b.textContent = `Graphics: ${settings.graphics ?? 'auto'}`;
-  for (const b of document.querySelectorAll('[data-do=shadowQuality]')) b.textContent = `Shadows: ${['high','low','off'].includes(settings.shadowQuality) ? settings.shadowQuality : 'high'}`;
-  for (const b of document.querySelectorAll('[data-do=pixels]')) b.textContent = `Pixel look: ${settings.pixels ? 'on' : 'off'}`;
-  for (const b of document.querySelectorAll('[data-do=pixelsize]')) b.textContent = `Pixels: ${PIXEL_SIZES[settings.pixelSize ?? 2].name}`;
-  for (const b of document.querySelectorAll('[data-do=fancy]')) b.textContent = `Fancy graphics: ${settings.fancy !== false ? 'on' : 'off'}`;
-  for (const b of document.querySelectorAll('[data-do=sound]')) b.textContent = `Sound: ${settings.sound ? 'on' : 'off'}`;
-  for (const b of document.querySelectorAll('[data-do=mph]')) b.textContent = `Speed in: ${settings.mph ? 'mph' : 'km/h'}`;
-  for (const b of document.querySelectorAll('[data-do=reducedMotion]')) b.textContent = `Reduced motion: ${settings.reducedMotion ? 'on' : 'off'}`;
-  for (const b of document.querySelectorAll('[data-do=music]')) b.textContent = `Music: ${settings.music !== false ? 'on' : 'off'}`;
+  for (const b of document.querySelectorAll('[data-do=assist]')) setTo(b, 'Driving Assist', `${assistLevel()}${settings.assist ? '' : settings.newcomer ? ' (automatic)' : ''}`);
+  for (const b of document.querySelectorAll('[data-do=shortcuts]')) { setTo(b, 'Shortcuts', settings.shortcuts === false ? 'off' : 'on'); b.setAttribute('aria-pressed', String(settings.shortcuts !== false)); }
+  for (const b of document.querySelectorAll('[data-do=graphics]')) setTo(b, 'Graphics', settings.graphics ?? 'auto');
+  for (const b of document.querySelectorAll('[data-do=shadowQuality]')) setTo(b, 'Shadows', ['high','low','off'].includes(settings.shadowQuality) ? settings.shadowQuality : 'high');
+  for (const b of document.querySelectorAll('[data-do=pixels]')) setTo(b, 'Pixel look', settings.pixels ? 'on' : 'off');
+  for (const b of document.querySelectorAll('[data-do=pixelsize]')) setTo(b, 'Pixels', PIXEL_SIZES[settings.pixelSize ?? 2].name);
+  for (const b of document.querySelectorAll('[data-do=fancy]')) setTo(b, 'Fancy graphics', settings.fancy !== false ? 'on' : 'off');
+  for (const b of document.querySelectorAll('[data-do=sound]')) setTo(b, 'Sound', settings.sound ? 'on' : 'off');
+  for (const b of document.querySelectorAll('[data-do=mph]')) setTo(b, 'Speed in', settings.mph ? 'mph' : 'km/h');
+  document.documentElement?.classList.toggle('still', !!settings.reducedMotion);
+  for (const b of document.querySelectorAll('[data-do=reducedMotion]')) setTo(b, 'Reduced motion', settings.reducedMotion ? 'on' : 'off');
+  for (const b of document.querySelectorAll('[data-do=music]')) setTo(b, 'Music', settings.music !== false ? 'on' : 'off');
 }
 
 export function refreshRecords() {
@@ -627,6 +650,18 @@ export function refreshRecords() {
   }
 }
 
+// everything personal on the driver screen, in their own two colours
+let filed = null;
+function showFile({ id, name, about }) {
+  if (filed === id) return;
+  const file = fileOf(id);
+  wear($('driver'), id);
+  $('garage-name').textContent = name; $('driver-role').textContent = file.role;
+  $('driver-about').replaceChildren(make('q', '', about), ...file.file.map(([what, text]) => { const line = make('p'); line.append(make('small', '', what), text); return line; }));
+  if (filed) replay($('driver-intro'));
+  filed = id;
+}
+
 // onDo gets what a button says in data-do, onChoice runs when a driver or vehicle is picked
 export function buildMenus(onDo, onChoice) {
   paintChanged = onChoice;
@@ -635,10 +670,8 @@ export function buildMenus(onDo, onChoice) {
     saveSettings();
     const { driver, vehicle, tunedVehicle } = chosen();
     if (!driver || !vehicle) return; // an old saved choice that no longer exists, fixed a moment later
-    const about = $('driver-about');
-    about.replaceChildren(make('b', '', driver.name), driver.about);
-    $('garage-name').textContent = driver.name;
-    $('garage-ride').textContent = vehicle.name;
+    showFile(driver); $('garage-ride').textContent = vehicle.name;
+    for (const e of document.querySelectorAll('.ride-name')) e.textContent = previewChoice().vehicle.name;
     for(const id of ['driver-bars','vehicle-bars','online-bars'])updateBars(id,driver,id==='online-bars'?vehicle:tunedVehicle);
     refreshWorkshop();onChoice();
   };
@@ -646,20 +679,21 @@ export function buildMenus(onDo, onChoice) {
   const next = () => onDo('next');
   const portrait = (b, d) => {
     const image = document.createElement('img');
-    image.src = `models/portraits/${d.id}.webp?v=20261227-clear`;
+    image.src = `models/portraits/face-${d.id}.webp?v=20261228-clubhouse`;
+    wear(b, d.id);
     image.alt = ''; image.draggable = false; image.decoding = 'async';
-    b.append(image, make('span', 'driver-name', d.name), make('small', 'driver-price'));
+    b.append(make('b', 'race-no', fileOf(d.id).number), image, make('span', 'driver-name', d.name), make('small', 'driver-price'));
   };
-  cards('driver-cards', 'driver', DRIVERS, portrait, changed, () => { if (!locked(settings.driver)) next(); }); // buying is only ever done with the button
+  cards('driver-cards', 'driver', DRIVERS, portrait, changed, () => { if (locked(settings.driver)) $('driver-next').focus({ focusVisible: true }); else next(); }); // buying is only ever done with the button
   if(!canRaceRide())settings.vehicle=VEHICLES[0].id;
   cards('vehicle-cards','vehicle',VEHICLES,card,changed,next);
   for(const ride of VEHICLES){
     const b=make('button','card');b.dataset.value=ride.id;if(ride.elite)b.classList.add('elite-ride');card(b,ride);b.append(make('small','ride-lock'));
-    const select=()=>{workshopRide=ride.id;refreshWorkshop();onChoice();};
+    const select=()=>{workshopRide=ride.id;refreshWorkshop();onChoice();for(const e of document.querySelectorAll('.ride-name'))e.textContent=ride.name;};
     b.onclick=select;$('workshop-cards').append(b);
   }
   // the same pickers in the online lobby (they share the saved choice with the menus above)
-  cards('online-drivers', 'driver', DRIVERS, (b, d) => { b.append(d.name); }, changed, () => {});
+  cards('online-drivers', 'driver', DRIVERS, (b, d) => { b.append(face(d.id), d.name); }, changed, () => {});
   cards('online-vehicles', 'vehicle', VEHICLES, (b, { name }) => b.append(name), changed, () => {});
   cards('track-cards', 'track', TRACKS, (b, plan) => {
     b.append(make('small', 'cup', CUPS.find((c) => c.id === plan.cup)?.name ?? 'Classic'), plan.name);
@@ -667,11 +701,16 @@ export function buildMenus(onDo, onChoice) {
     b.append(make('small', '', plan.blurb), make('small', 'record'));
   }, saveSettings, next);
   cards('level-cards', 'level', DIFFICULTIES, (b, { name }) => b.append(name), saveSettings, next);
-  cards('mode-cards', 'mode', MODES, card, saveSettings, next);
+  cards('mode-cards', 'mode', MODES, (b, mode) => { card(b, mode); b.insertAdjacentHTML('afterbegin', icon(mode.id)); }, saveSettings, next);
   cards('cup-cards', 'cup', allCups(), cupScreen.cupTile, () => { saveSettings(); refreshCup(); }, () => { if (playable(chosenCup())) next(); else showCustom(); });
   cards('cup-level-cards', 'level', DIFFICULTIES, (b, { name }) => b.append(name), () => { saveSettings(); refreshRecords(); refreshCup(); }, next);
   $('online-cup-choice').replaceChildren(...[['vote', 'Vote before every race'], ...allCups().map((c) => [c.id, c.name])].map(([id, name]) => Object.assign(make('option', '', name), { value: id })));
   for (const b of document.querySelectorAll('[data-do]')) b.onclick = () => onDo(b.dataset.do);
+  for (const box of document.querySelectorAll('.steps')) { // race, driver, ride, track: how far you are
+    box.replaceChildren(...['Race', 'Driver', 'Ride', 'Track'].map((name, i) => make('span', i + 1 === +box.dataset.at ? 'now' : i + 1 < box.dataset.at ? 'done' : '', name)));
+    box.setAttribute('aria-label', `Step ${box.dataset.at} of 4`);
+  }
+  drawIcons();
   refreshToggles();
   refreshRecords();
   refreshCareer();
@@ -887,6 +926,7 @@ export function fillResults(race, newRecord, { mode = 'single', gp = null, newRa
   $('results-rows').replaceChildren(...race.order.map((r) => {
     const row = make('tr', r === you ? 'you' : '');
     const name = make('td', '', r === you ? `${r.name} (you)` : r.name);
+    name.prepend(face(r.driver.id));
     name.append(make('small', '', `  ${r.ride}`));
     row.append(make('td', '', r.place), name, make('td', '', r.finished === null ? 'still racing' : clock(r.finished)));
     if (gp) {
@@ -923,6 +963,7 @@ export function fillOnlineModeResults(race,setup,result,players,coinsEarned,cupB
     if(!r)return make('tr');
     const tr=make('tr',r===you?'you':'');
     const name=make('td','',r.name+(r===you?' (you)':''));
+    name.prepend(face(r.driver.id));
     tr.append(make('td','',i+1),name);
     if(drift)tr.append(make('td','',row.score.toLocaleString()),make('td','',row.time==null?'still racing':clock(row.time)));
     else if(finalCup)tr.append(make('td','',data.totals[row.slot]??0));

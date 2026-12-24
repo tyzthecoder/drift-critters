@@ -53,6 +53,7 @@ function blinkFrames(map) {
 export class TitleCinematic {
   constructor(view) {
     this.view=view; this.time=0; this.lastDraw=-Infinity;
+    this.asideGoal=this.aside=.2; // how far he sits from the middle, as part of the width: half of what a menu covers
     this.scene=new THREE.Scene();
     this.scene.background=new THREE.Color('#b6a18a');
     this.scene.fog=new THREE.FogExp2('#b6a18a',.068);
@@ -155,6 +156,7 @@ export class TitleCinematic {
   render(renderer,dt,reduced,high,force=false) {
     const a=this.animate(dt,reduced);
     if(!force && this.time-this.lastDraw+1e-6<1/(high?LOOK.fps:LOOK.lowFps)) return a;
+    this.aside+=(this.asideGoal-this.aside)*(force || reduced ? 1 : 1-Math.exp(-7*Math.min(.1,this.time-Math.max(0,this.lastDraw))));
     this.lastDraw=this.time;
     this.key.castShadow=high && renderer.shadowMap.enabled;
     this.reflections(renderer,high);
@@ -171,7 +173,8 @@ export class TitleCinematic {
     this.target.copy(this.focus);this.target.y-=aspect<1.1?.02:.015;
     eye.lookAt(this.target);
     eye.clearViewOffset();
-    if(aspect>=1.1) eye.setViewOffset(w,h,-w*.20,0,w,h);
+    if(aspect>=1.1) eye.setViewOffset(w,h,-w*this.aside,0,w,h);
+    else eye.setViewOffset(w,h,0,h*.2,w,h); // a phone held up: the menu is the lower half
     eye.updateProjectionMatrix();
     renderer.setRenderTarget(null);renderer.setScissorTest(false);renderer.render(this.scene,eye);
     return a;

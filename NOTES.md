@@ -338,3 +338,13 @@ test.html also runs in Node with a tiny fake `document`.
 - **Stats**: Handling above 1 turns quicker (square root), Drift above 1 widens the tight end of a slide (`driftStat`). Below 1 nothing changed.
 - **Records**: trials, board and ghosts are `v6`, v5 is kept and shown; `loadGhost` falls back on v5. The worldwide list has to answer with `handling-6`, and keep its older rows, before anything is sent to it. On 24 December it still answered `handling-4`.
 - `PROTOCOL` is 11.
+
+## 24 December 2026 (night): the Motor Club look
+- **The idea**: The Drift Critters Motor Club, about 1978. Pink sports paper, ink, die-cut stickers, rubber stamps, chequers. Flat colours, square or torn edges, no blur, no pills. Tokens are in `:root` in style.css.
+- **Files**: style.css is fonts, tokens and the numbers during a race; club.css is every menu; mobile.css is phones and the driving buttons. A menu is `.screen` > `.sheet` (paper) with a `.mast` and a sticky `.foot`; `.stage` is the part of the window left for the kart.
+- **Letters**: Shrikhand for names, Jersey 25 for every number, Barlow Condensed for labels, Barlow for sentences. A rem follows the height of the window, `--side` keeps things together on very wide ones.
+- **js/clubhouse.js** is the room (one mesh with painted corners, about 20 draws in all). `SHOTS` says how many metres of kart have to fit in `.stage`. Nothing is drawn while no menu shows it.
+- **js/acting.js**: how everybody sits, their habits and their greeting, as angles for DriverPose. **js/club-files.js**: number, colours and the club file. **js/faces.js**: blinking, painted on the skin. **js/icons.js**: 12 by 12 pixel icons, `<i data-icon="cup">`.
+- **A new driver** needs an entry in acting.js and club-files.js and a sticker `models/portraits/face-<id>.webp` (256 px, see-through round it); tests/clubhouse.test.mjs says what is missing.
+- **Without WebGL** the wall number and the numbers on the podium are left out (it can't draw pictures with holes), and a mesh with BackSide counts as the sky.
+- LilitaOne, DM Sans, Nunito, Fraunces and the bold italic Barlow in fonts/ are not used any more.

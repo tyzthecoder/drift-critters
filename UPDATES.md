@@ -1,5 +1,13 @@
 # Update log
 
+## 24 December 2026 (night): the clubhouse
+- **Choosing a driver happens in the clubhouse**: a real garage with a lounge, a workbench and the road outside. Your driver rolls in, parks and greets you in their own way.
+- **Everybody has a character**: Biscuit licks a paw, Waffles nods off, Rattles looks right round, Drowsy's wave gets there in the end. They blink, look at you and fidget.
+- **A sticker album** instead of a row of buttons, with a club file for everybody: number, job, what they run on, what they shout on the radio.
+- **Drivers you don't have yet are free agents**: you see what they cost, how much you have saved up, and there is a stamp when they sign. Prices and stats are the same.
+- **All menus have the same new look**, from the title to the podium, which has a full grandstand now. Phones, tablets, very wide screens and controllers included. LB and RB turn the kart.
+- **Nothing you earned or set has changed.**
+
 ## 24 December 2026 (later): clear roads
 - **Nothing in your way**: hay bales, crates, barrels, cones, tyre stacks and the rest stand well clear of the road now, on every map and every shortcut. A wide drift stays a drift.
 - **Clipping one hardly matters**: it costs half the speed it did, and you have to really touch it.

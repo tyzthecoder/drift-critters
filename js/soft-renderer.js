@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { allTriangles, paint, simplify } from './simple-shapes.js?v=20261227-clear';
+import { allTriangles, paint, simplify } from './simple-shapes.js?v=20261228-clubhouse';
 
 // Draws the game without WebGL: every pixel is worked out by the processor and put on an ordinary 2D canvas.
 // Used by itself when a browser has no WebGL, only a pretend one, or keeps losing it, and from Settings > No WebGL mode.
@@ -129,7 +129,9 @@ export class SoftRenderer {
     this.eye = { x: e[12], y: e[13], z: e[14] };
     this.sx = camera.projectionMatrix.elements[0] * view.w / 2;
     this.sy = camera.projectionMatrix.elements[5] * view.h / 2;
-    this.cx = view.x + view.w / 2; this.cy = view.y + view.h / 2;
+    const [offX, offY] = camera.projectionMatrix.elements.slice(8, 10); // a menu can push the middle of the picture aside
+    this.cx = view.x + view.w / 2 * (1 - offX); this.cy = view.y + view.h / 2 * (1 + offY);
+    this.midX = offX / camera.projectionMatrix.elements[0]; this.midY = offY / camera.projectionMatrix.elements[5];
     this.x0 = Math.max(0, view.x); this.x1 = Math.min(this.w, view.x + view.w); this.y0 = Math.max(0, view.y); this.y1 = Math.min(this.h, view.y + view.h);
     this.sideX = Math.hypot(1, view.w / 2 / this.sx); this.sideY = Math.hypot(1, view.h / 2 / this.sy); // for telling what's out of view
     this.wideX = view.w / 2 / this.sx; this.wideY = view.h / 2 / this.sy;
@@ -195,7 +197,7 @@ export class SoftRenderer {
   sees(x, y, z, r, foggy = true) {
     const m = this.toEye, d = -(m[2] * x + m[6] * y + m[10] * z + m[14]);
     if (d < -r || (foggy && this.fog && d - r > this.fog.far)) return -1;
-    const px = Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]), py = Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]);
+    const px = Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12] - d * this.midX), py = Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13] - d * this.midY);
     if (px - d * this.wideX > r * this.sideX || py - d * this.wideY > r * this.sideY) return -1;
     return Math.max(SOFT.near, d);
   }

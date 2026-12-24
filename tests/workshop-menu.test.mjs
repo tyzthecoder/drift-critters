@@ -85,7 +85,7 @@ test('elite car is shown in the Garage but remains hidden in race selection unti
  assert.ok(fills[0].parentElement.className.includes('over-cap'));
  car('workshop-cards','kart').onclick();
  assert.ok(fills.every(f=>f.style['--stat-excess']==='0%' && !f.parentElement.className.includes('over-cap')));
- const css=readFileSync(new URL('../style.css',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../club.css',import.meta.url),'utf8');
  assert.doesNotMatch(css,/\.bars\.has-overflow[^{}]*\{[^}]*padding/);
  assert.match(css,/\.bars \.over-cap i::after\{[^}]*left:100%/);
 });
@@ -102,8 +102,8 @@ test('online finish coins immediately persist to the Garage and cannot be awarde
 });
 
 test('online cup and drift results render shared standings and coin rewards',()=>{
- const a={name:'Host',owner:'host',slot:0,finished:60,progress:100,netDrift:800};
- const b={name:'Guest',owner:'guest',slot:1,finished:70,progress:100,netDrift:1200};
+ const a={name:'Host',driver:{id:'cat'},owner:'host',slot:0,finished:60,progress:100,netDrift:800};
+ const b={name:'Guest',driver:{id:'dog'},owner:'guest',slot:1,finished:70,progress:100,netDrift:1200};
  const racers=[a,b], race={racers,player:a,order:racers};
  const rows=[{slot:1,place:1,time:70,score:1200,points:15},{slot:0,place:2,time:60,score:800,points:12}];
  const totals={0:24,1:30};

@@ -1,42 +1,42 @@
-import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261227-clear';
-import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261227-clear';
+import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261228-clubhouse';
+import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261228-clubhouse';
 import * as THREE from 'three';
-import { Sound } from './audio.js?v=20261227-clear';
-import { MENU_MUSIC } from './music.js?v=20261227-clear';
-import { TitleCinematic, titleEngine } from './title-cinematic.js?v=20261227-clear';
-import { garageViewport, turnStudio } from './garage.js?v=20261227-clear';
-import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby, standsStill } from './spectate.js?v=20261227-clear';
-import { driftTargets } from './drift-score.js?v=20261227-clear';
-import { BOTS } from './bots.js?v=20261227-clear';
-import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261227-clear';
-import { CAMERA, ChaseCamera } from './camera.js?v=20261227-clear';
-import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261227-clear';
-import { listen } from './input.js?v=20261227-clear';
-import { loadModel } from './models.js?v=20261227-clear';
-import { Post } from './post.js?v=20261227-clear';
-import { addRace, cupById, freshTable, GOING_KEY, packCup, standings, TROPHIES, unpackCup } from './championship.js?v=20261227-clear';
-import { LAPS, Race } from './race.js?v=20261227-clear';
-import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261227-clear';
-import { PROTOCOL, Lobby } from './online.js?v=20261227-clear';
-import { showNet, noteNet } from './net-sign.js?v=20261227-clear';
-import { showVote, hideVote } from './vote-screen.js?v=20261227-clear';
-import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,driftPoints } from './online-modes.js?v=20261227-clear';
-import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261227-clear';
-import { forget, keep } from './storage.js?v=20261227-clear';
-import { freeScene } from './cleanup.js?v=20261227-clear';
-import { ASSIST_LEVELS } from './assist.js?v=20261227-clear';
-import { setupMobile } from './mobile.js?v=20261227-clear';
-import { keepPageSize } from './page-zoom.js?v=20261227-clear';
-import { Graphics, CHOICES, chip, phoneLevel, cardName as chipName } from './graphics.js?v=20261227-clear';
-import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261227-clear';
-import { SoftRenderer } from './soft-renderer.js?v=20261227-clear';
-import { isConsole } from './input.js?v=20261227-clear';
-import { isTouchDevice } from './touch-input.js?v=20261227-clear';
-import { Sky, shadowQuality } from './sky.js?v=20261227-clear';
-import { sortMaterials } from './builder.js?v=20261227-clear';
-import { TRACKS } from './tracks.js?v=20261227-clear';
-import { loadTrack } from './track.js?v=20261227-clear';
-import * as ui from './ui.js?v=20261227-clear';
+import { Sound } from './audio.js?v=20261228-clubhouse';
+import { MENU_MUSIC } from './music.js?v=20261228-clubhouse';
+import { TitleCinematic, titleEngine } from './title-cinematic.js?v=20261228-clubhouse';
+import { Clubhouse } from './clubhouse.js?v=20261228-clubhouse';
+import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby, standsStill } from './spectate.js?v=20261228-clubhouse';
+import { driftTargets } from './drift-score.js?v=20261228-clubhouse';
+import { BOTS } from './bots.js?v=20261228-clubhouse';
+import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261228-clubhouse';
+import { CAMERA, ChaseCamera } from './camera.js?v=20261228-clubhouse';
+import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261228-clubhouse';
+import { listen } from './input.js?v=20261228-clubhouse';
+import { loadModel } from './models.js?v=20261228-clubhouse';
+import { Post } from './post.js?v=20261228-clubhouse';
+import { addRace, cupById, freshTable, GOING_KEY, packCup, standings, TROPHIES, unpackCup } from './championship.js?v=20261228-clubhouse';
+import { LAPS, Race } from './race.js?v=20261228-clubhouse';
+import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261228-clubhouse';
+import { PROTOCOL, Lobby } from './online.js?v=20261228-clubhouse';
+import { showNet, noteNet } from './net-sign.js?v=20261228-clubhouse';
+import { showVote, hideVote } from './vote-screen.js?v=20261228-clubhouse';
+import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,driftPoints } from './online-modes.js?v=20261228-clubhouse';
+import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261228-clubhouse';
+import { forget, keep } from './storage.js?v=20261228-clubhouse';
+import { freeScene } from './cleanup.js?v=20261228-clubhouse';
+import { ASSIST_LEVELS } from './assist.js?v=20261228-clubhouse';
+import { setupMobile } from './mobile.js?v=20261228-clubhouse';
+import { keepPageSize } from './page-zoom.js?v=20261228-clubhouse';
+import { Graphics, CHOICES, chip, phoneLevel, cardName as chipName } from './graphics.js?v=20261228-clubhouse';
+import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261228-clubhouse';
+import { SoftRenderer } from './soft-renderer.js?v=20261228-clubhouse';
+import { isConsole } from './input.js?v=20261228-clubhouse';
+import { isTouchDevice } from './touch-input.js?v=20261228-clubhouse';
+import { Sky, shadowQuality } from './sky.js?v=20261228-clubhouse';
+import { sortMaterials } from './builder.js?v=20261228-clubhouse';
+import { TRACKS } from './tracks.js?v=20261228-clubhouse';
+import { loadTrack } from './track.js?v=20261228-clubhouse';
+import * as ui from './ui.js?v=20261228-clubhouse';
 
 const STEP = 1 / 60;
 const KART_SIZE = 0.88; // on the track, so there is room to get past each other (the garage shows them full size)
@@ -169,7 +169,7 @@ function withoutWebgl(why) {
   try { old.dispose(); } catch { /* it's gone already */ }
   setNoWebgl(true); // and next time straight away. Settings can switch it back
   window.game.renderer = renderer;
-  for (const b of document.querySelectorAll('[data-do=nowebgl]')) b.textContent = 'No WebGL mode: on';
+  for (const b of document.querySelectorAll('[data-do=nowebgl]')) ui.setTo(b, 'No WebGL mode', 'on');
   applyGraphics();
   if (!testing) renderer.setAnimationLoop(safeFrame);
 }
@@ -650,6 +650,28 @@ const podium = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(P
   const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 28).rotateX(-Math.PI / 2), paint('#8fbc7a'));
   floor.receiveShadow = true;
   scene.add(sun, floor);
+  // the grandstand behind them: one painted picture on a bent wall, so a full house costs one draw
+  const crowd = document.createElement('canvas'); crowd.width = 512; crowd.height = 96;
+  const brush = crowd.getContext('2d'), box = (color, x, y, w, h) => { brush.fillStyle = color; brush.fillRect(x, y, w, h); };
+  const coats = ['#d8361f', '#f5bb36', '#3f63c9', '#fff3ea', '#7a5cc0', '#ec7a2c', '#2f9a63'], furs = ['#e08a3c', '#8a6a4a', '#f0d9b8', '#6fae3a', '#c9a27c', '#4b3350'];
+  box('#1f5a4c', 0, 0, 512, 96);
+  for (let row = 0; row < 6; row++) {
+    const y = 8 + row * 12; box(row % 2 ? '#2b4f49' : '#264740', 0, y, 512, 12);
+    for (let x = row % 2 * 4; x < 512; x += 8) {
+      const n = (x * 7 + row * 131 + (x >> 3) * 53) % 97; if (n < 9) continue; // an empty seat
+      const fur = furs[n % furs.length], up = n % 3;
+      box(coats[(n + row) % coats.length], x + 1, y + 7 - up, 6, 6); box(fur, x + 2, y + 2 - up, 4, 5);
+      if (n % 2) { box(fur, x + 2, y + 1 - up, 1, 1); box(fur, x + 5, y + 1 - up, 1, 1); }
+    }
+  }
+  for (let x = 0; x < 512; x += 4) for (let y = 0; y < 8; y += 4) box((x + y) / 4 % 2 ? '#2a1a2e' : '#fff3ea', x, y, 4, 4);
+  box('#d8361f', 0, 80, 512, 16); box('#fff3ea', 0, 80, 512, 2);
+  Object.assign(brush, { fillStyle: '#fff3ea', font: '400 13px Shrikhand, serif', textBaseline: 'middle' });
+  for (let x = 14; x < 512; x += 128) brush.fillText('Drift Critters', x, 89);
+  const map = new THREE.CanvasTexture(crowd); map.colorSpace = THREE.SRGBColorSpace; map.magFilter = THREE.NearestFilter; map.wrapS = THREE.RepeatWrapping; map.repeat.x = -2;
+  const stand = new THREE.Mesh(new THREE.CylinderGeometry(19, 19, 7.2, 96, 12, true, Math.PI * .62, Math.PI * .76), new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, fog: false }));
+  stand.position.set(0, 3.6, 6);
+  scene.add(stand);
   PODIUM.steps.forEach(({ x, height, color }, i) => {
     const step = new THREE.Mesh(new THREE.BoxGeometry(3.2, height, 3.2), paint(color));
     step.position.set(x, height / 2, 0);
@@ -658,11 +680,11 @@ const podium = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(P
     const label = document.createElement('canvas');
     label.width = label.height = 64;
     const pen = label.getContext('2d');
-    Object.assign(pen, { fillStyle: '#2f2836', font: 'bold 52px Fredoka, sans-serif', textAlign: 'center', textBaseline: 'middle' });
+    Object.assign(pen, { fillStyle: '#2f2836', font: '58px "Jersey 25", sans-serif', textAlign: 'center', textBaseline: 'middle' });
     pen.fillText(i + 1, 32, 36);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(label), transparent: true }));
     sign.position.set(x, height / 2, 1.61);
-    scene.add(step, sign);
+    scene.add(step); if (!renderer.soft) scene.add(sign); // it can't draw a picture with holes
   });
   // a gold, a silver and a bronze trophy turning over the three of them, each with a shape of its own
   const outlines = {
@@ -716,6 +738,7 @@ async function showPodium(cup, rows, { level, better = false, online: friends = 
   sound.play('finish');
   free();
 }
+const PARKED = { speed: 0, steer: 0, drifting: 0, slip: 0, forwardSpeed: 0 }; // sat still
 function drawPodium(dt) {
   const { scene, camera: eye, particles, views, trophies } = podium;
   podium.time += dt;
@@ -736,10 +759,16 @@ function drawPodium(dt) {
   }
   particles.update(dt);
   const angle = Math.sin(podium.time * PODIUM.spin) * PODIUM.sway;
-  sideView(scene, eye, PODIUM.fov, PODIUM.distance, PODIUM.fit, () => {
-    eye.position.set(Math.sin(angle) * PODIUM.distance, PODIUM.height, Math.cos(angle) * PODIUM.distance);
-    eye.lookAt(0, PODIUM.lookAt, 0);
-  });
+  renderer.getSize(canvasSize);
+  const { x: w, y: h } = canvasSize, sheet = document.querySelector('#podium .sheet')?.getBoundingClientRect(), left = innerWidth > innerHeight ? (sheet?.right ?? 0) / innerWidth : 0;
+  eye.aspect = w / h;
+  eye.fov = Math.max(PODIUM.fov, 2 * THREE.MathUtils.radToDeg(Math.atan(PODIUM.fit / 2 / PODIUM.distance / eye.aspect / Math.max(.3, 1 - left))));
+  eye.position.set(Math.sin(angle) * PODIUM.distance, PODIUM.height, Math.cos(angle) * PODIUM.distance);
+  eye.lookAt(0, PODIUM.lookAt, 0);
+  eye.setViewOffset(w, h, -left / 2 * w, 0, w, h);
+  eye.updateProjectionMatrix();
+  renderer.setRenderTarget(null);
+  renderer.render(scene, eye);
 }
 const startDemo = () => startRace('lakeside', null, DIFFICULTIES[1]);
 
@@ -972,7 +1001,8 @@ function showTitleShot(dt,draw) {
   }
   prepareTitle();
   if(!titleShot) return false;
-  const first=!titleActive;
+  const first=!titleActive, sheet=document.querySelector(`#${ui.screen()} .sheet`);
+  if(draw || first) titleShot.asideGoal=sheet ? Math.min(.42,sheet.offsetWidth/innerWidth/2) : .2;
   if(first){titleActive=true;document.documentElement.classList.add('title-cinematic');sound.follow(null);resize();}
   const reduced=ui.settings.reducedMotion || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   try {
@@ -985,110 +1015,75 @@ function showTitleShot(dt,draw) {
   }
 }
 
-const studio = { scene: new THREE.Scene(), spot: new THREE.Group(), camera: new THREE.PerspectiveCamera(32, 1, 0.1, 50), wanted: '', angle: .65, goal: .65, hold: 0, reveal: 1 };
-{
-  const { scene, spot } = studio;
-  scene.background = new THREE.Color('#87aba6');
-  scene.add(new THREE.AmbientLight(new THREE.Color().setRGB(0.62, 0.74, 0.82), 1.1));
-  scene.add(new THREE.HemisphereLight('#c8e9ed', '#a89c80', 0.8));
-  const sun = new THREE.DirectionalLight('#fff3df', 2.6);
-  sun.position.set(4, 7, 5);
-  sun.castShadow = true;
-  Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 });
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.radius = 3;
-  const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 2.1, 0.3, 14), new THREE.MeshLambertMaterial({ color: '#d4b17b', flatShading: true }));
-  plate.position.y = -0.15;
-  plate.receiveShadow = true;
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 24).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#769f97' }));
-  floor.position.y = -0.3;
-  floor.receiveShadow = true;
-  scene.add(sun, plate, floor, spot);
-}
+// The clubhouse is built the first time somebody goes there, so a quick race never pays for it.
+const CLUB = new Set(['driver', 'vehicle', 'garage', 'online']);
+let club = null;
+const calm = () => !!ui.settings.reducedMotion || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+const studio = { wanted: null, pending: null, key: '' };
 
 async function showChoice() {
   const { driver, vehicle, paint } = ui.previewChoice();
-  if (!driver || !vehicle) return;
-  const key = JSON.stringify([driver.id, vehicle.id, ui.screen() === 'online' ? vehicle.paint[0] : paint]);
-  if (studio.key === key && studio.view) { studio.wanted = Symbol('preview'); studio.pending = null; return; }
+  if (!driver || !vehicle || !CLUB.has(ui.screen())) return;
+  club ??= new Clubhouse();
+  club.spotlight(driver.id, !ui.ownedDriver(driver.id));
+  const colours = ui.screen() === 'online' ? vehicle.paint[0] : paint, key = JSON.stringify([driver.id, vehicle.id, colours]);
+  if (studio.key === key && club.parked) { studio.wanted = Symbol('preview'); studio.pending = null; return; }
   if (studio.pending === key) return;
   studio.pending = key;
   const wanted = studio.wanted = Symbol('preview');
   let view;
-  try { view = await makeView({ driver, vehicle, paint: ui.screen() === 'online' ? vehicle.paint[0] : paint }); }
+  try { view = await makeView({ driver, vehicle, paint: colours }); }
   catch (error) { if (studio.wanted === wanted) studio.pending = null; logCrash('preview', error); return; } // the next pick tries again
   if (studio.wanted !== wanted) { view.pose.dispose(); return; } // somebody already picked something else
-  studio.view?.pose.dispose();
-  studio.spot.clear();
-  studio.spot.add(view.root);
-  studio.view = view;
+  const before = studio.key ? JSON.parse(studio.key) : [];
+  club.bring(view, driver.id, { same: before[0] === driver.id && before[1] === vehicle.id, still: calm() });
   studio.key = key;
   studio.pending = null;
-  studio.reveal = ui.settings.reducedMotion ? 1 : 0;
 }
-const PARKED = { speed: 0, steer: 0, drifting: 0, slip: 0, forwardSpeed: 0, previousPosition: new THREE.Vector3(), position: new THREE.Vector3(), previousQuaternion: new THREE.Quaternion(), quaternion: new THREE.Quaternion() };
-
-// Where the preview sits: the space right of the menu, kart on a turntable, seen at 3/4 from slightly above.
-const STUDIO = {
-  distance: 8.6,   // metres from the middle of the turntable
-  height: 3.6,     // camera height: higher = looking down more
-  lookAt: 0.6,     // height of the point it aims at
-  fov: 24,         // vertical view angle when there is plenty of room
-  fit: 4.8,        // metres across that must always be visible, so narrow spaces zoom out instead of cutting off
-  spin: 0.7,       // turntable speed, radians per second
-};
-const studioSize = new THREE.Vector2();
-
-function drawStudio(dt, time) {
-  // The showroom doesn't need a 240 Hz render loop. Space draws evenly and
-  // advance the turntable by the real time since its last picture.
-  const interval=1/(['high','medium'].includes(graphics.level)?60:30);
-  const gap=time-(studio.lastPaint??-Infinity);
-  const reset=gap<0 || gap>.2 || studio.nextPaint===undefined;
-  if(!reset && time+.0001<studio.nextPaint) return;
-  if(!reset) dt=Math.min(.1,gap);
-  studio.lastPaint=time;
-  studio.nextPaint=reset?time+interval:Math.max(time,studio.nextPaint+interval);
-  const { scene, spot, camera: eye, view } = studio;
-  const ease = turnStudio(studio,dt,ui.settings.reducedMotion);
-  spot.rotation.y = studio.angle;
-  spot.scale.setScalar(.93 + .07 * ease);
-  spot.position.y = -.07 * (1-ease);
-  view?.update(PARKED, 1, dt);
-  sideView(scene, eye, STUDIO.fov, STUDIO.distance, STUDIO.fit, () => {
-    eye.position.set(0, STUDIO.height, STUDIO.distance);
-    eye.lookAt(0, STUDIO.lookAt, 0);
-  });
+// a new driver signs for the club: the lights come up and everybody finds out
+function welcome() {
+  if (!club) return;
+  club.spotlight(ui.settings.driver, false);
+  club.hello();
+  if (!calm()) {
+    if (!club.bits) { club.bits = new Particles(true); club.scene.add(club.bits.mesh); }
+    club.bits.confetti(new THREE.Vector3(0, 0.6, 0.4));
+  }
+  sound.play('finish', 0.7);
 }
 
-// Draws a scene only into the part of the canvas that the menu doesn't cover, with that part's own shape, so nothing stretches.
-// fit: metres across that must stay visible, so narrow spaces zoom out instead of cutting things off
-function sideView(scene, eye, fov, distance, fit, aim) {
-  renderer.getSize(studioSize);
-  const { x: w, y: h } = studioSize;
-  const menu = document.querySelector('.screen:not([hidden])')?.getBoundingClientRect().width ?? 0;
-  const stage = ui.screen() === 'driver' ? document.getElementById('garage-stage').getBoundingClientRect() : null;
-  const viewport = stage ? garageViewport(stage,innerWidth,innerHeight,w,h) : null;
-  const left = viewport?.left ?? Math.round(w * Math.min(0.6, menu / innerWidth));
-  const bottom = viewport?.bottom ?? 0;
-  const free = viewport?.width ?? Math.max(1,w-left);
-  const height = viewport?.height ?? h;
-  renderer.setScissorTest(false);
-  renderer.setViewport(0, 0, w, h);
-  renderer.setClearColor(scene.background);
-  renderer.clear();
-  renderer.setViewport(left, bottom, free, height);
-  renderer.setScissor(left, bottom, free, height);
-  renderer.setScissorTest(true);
-  eye.aspect = free / height;
-  const needed = 2 * THREE.MathUtils.radToDeg(Math.atan(fit / 2 / distance / eye.aspect));
-  eye.fov = Math.max(fov, needed);
-  eye.clearViewOffset();
-  aim();
-  eye.updateProjectionMatrix();
-  renderer.render(scene, eye);
-  renderer.setScissorTest(false);
-  renderer.setViewport(0, 0, w, h);
+const canvasSize = new THREE.Vector2();
+function drawClub(dt, time) {
+  // No need for a 240 Hz picture here. Frames are spaced evenly, and the room moves by the real time since the last one.
+  const interval = 1 / (['high', 'medium'].includes(graphics.level) ? 60 : 30), gap = time - (studio.lastPaint ?? -Infinity);
+  const fresh = gap < 0 || gap > .2 || studio.nextPaint === undefined;
+  if (!fresh && time + .0001 < studio.nextPaint) return;
+  if (!fresh) dt = Math.min(.1, gap);
+  studio.lastPaint = time;
+  studio.nextPaint = fresh ? time + interval : Math.max(time, studio.nextPaint + interval);
+  club ??= new Clubhouse();
+  const still = calm();
+  renderer.getSize(canvasSize);
+  club.floor.visible = !renderer.soft && renderer.shadowMap.enabled;
+  club.sign.mesh.visible = !renderer.soft; // it can't draw a picture with holes
+  club.animate(dt, still);
+  club.frame(ui.screen(), canvasSize.x, canvasSize.y, dt, still, placeInPicture(ui.screen()));
+  renderer.setRenderTarget(null);
+  renderer.render(club.scene, club.camera);
+}
+// Where the kart goes: the middle of the part of the screen that no menu covers (css says which part, with .stage).
+function placeInPicture(name) {
+  const stage = document.querySelector(`#${name} .stage`)?.getBoundingClientRect();
+  if (!stage?.width || !stage.height) return {};
+  const x = (stage.left + stage.width / 2) / innerWidth, y = (stage.top + stage.height / 2) / innerHeight;
+  return { x, y, wide: stage.width / innerWidth, tall: stage.height / innerHeight };
+}
+addEventListener('pointermove', (e) => { if (club && e.pointerType === 'mouse') { club.pointer.x = e.clientX / innerWidth * 2 - 1; club.pointer.y = e.clientY / innerHeight * 2 - 1; } }, { passive: true });
+{ // turn the kart round by dragging it
+  let from = null;
+  addEventListener('pointerdown', (e) => { if (CLUB.has(ui.screen()) && e.target.closest?.('.stage')) from = e.clientX; });
+  addEventListener('pointermove', (e) => { if (from === null || !club) return; club.rotate((e.clientX - from) * .011); from = e.clientX; }, { passive: true });
+  for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => { from = null; });
 }
 
 // ---------------------------------------------------------------- online lobbies
@@ -1127,7 +1122,7 @@ function showBallot() {
   if (ui.screen() !== 'vote') ui.show('vote');
   const fresh = $('vote-grid').childElementCount === 0 || !document.activeElement?.closest?.('#vote');
   showVote(online, { draw: ui.trackPicture, cast: (id) => online?.castVote(id), modeName: modeName(online.vote.mode ?? online.mode),
-    portrait: (p) => `models/portraits/${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20261227-clear` });
+    portrait: (p) => `models/portraits/face-${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20261228-clubhouse` });
   if (fresh) $('vote-grid').firstElementChild?.focus({ preventScroll: true });
 }
 
@@ -1377,7 +1372,7 @@ function act(what) {
   }
   else if (what === 'importsave') $('save-file').click();
   else if (what === 'boardrace') { clearWorldGhost(); ui.settings.track = ui.selectedBoardTrack(); ui.settings.mode = 'trial'; ui.saveSettings(); ui.show('driver'); showChoice(); }
-  else if (what === 'next' && ui.screen() === 'driver' && !ui.takeDriver()) sound.play('ting', 0.6);
+  else if (what === 'next' && ui.screen() === 'driver' && !ui.takeDriver()) { if (ui.ownedDriver(ui.settings.driver)) welcome(); else sound.play('ting', 0.6); }
   else if (what === 'next') { if(ui.screen()==='vehicle'&&!ui.canRaceRide())return; if (at === steps().length - 1) startChosen(); else { const next = steps()[at + 1]; if (next === 'cup') ui.offerContinue(goingCup()); ui.show(next); if (next === 'driver' || next === 'vehicle') showChoice(); } }
   else if (what === 'back') ui.show(steps()[at - 1]);
   else if (what === 'restart') { if (game?.online) return; if (gp && game?.race.player?.finished > 0) { cupStandings(); return; } restart(); } // a finished cup race counts: no second go at it
@@ -1400,7 +1395,7 @@ function act(what) {
   else if (what === 'crashreport') copyReport(document.querySelector('[data-do=crashreport]'));
   else if (what === 'quit') { countRace(); saveUnfinished(null); clearWorldGhost(); gp = null; leaveOnline(); startDemo(); }
   else if (['online', 'host', 'join', 'startonline', 'lobby', 'leave', 'onlinenext'].includes(what)) onlineAct(what);
-  else if (what === 'viewleft' || what === 'viewright') { studio.goal += (what === 'viewleft' ? -1 : 1) * Math.PI/3; studio.hold = 6; }
+  else if (what === 'viewleft' || what === 'viewright') club?.rotate((what === 'viewleft' ? -1 : 1) * Math.PI / 3);
   else if (what.startsWith('replay') && replayViewer) {
     const r=replayViewer;
     if(what==='replayexit')leaveReplay();
@@ -1485,6 +1480,7 @@ const readInput = listen((action) => {
     }
     if (action === 'reset' && race.time > 0 && race.player.finished === null) race.respawn(race.player);
   } else if (['up', 'down', 'left', 'right'].includes(action)) ui.moveFocus(action);
+  else if (action === 'viewleft' || action === 'viewright') act(action);
   else if (action === 'accept') document.activeElement?.click?.();
   else if (action === 'back' || action === 'pause') goBack();
 }, () => ui.screen() !== null, $('touch-controls'));
@@ -1597,10 +1593,10 @@ function frame(now, draw = true) {
     if (draw) drawPodium(dt);
     return;
   }
-  if (['driver', 'vehicle', 'garage', 'online'].includes(ui.screen())) { // the turntable: your driver in your ride
+  if (CLUB.has(ui.screen())) { // your driver in your ride, in the clubhouse
     ui.updateHud(null);
     lines.draw(0, '#fff', dt);
-    if (draw) drawStudio(dt, now / 1000);
+    if (draw) drawClub(dt, now / 1000);
     return;
   }
   const { race, track, sky, scene, particles } = game;
@@ -1656,7 +1652,7 @@ function frame(now, draw = true) {
 let held = false, busyFor = 0, healed;
 
 // for tweaking in the browser console, for example game.TUNING.driftGrip = 3
-for (const b of document.querySelectorAll('[data-do=nowebgl]')) b.textContent = `No WebGL mode: ${renderer.soft ? 'on' : 'off'}`;
+for (const b of document.querySelectorAll('[data-do=nowebgl]')) ui.setTo(b, 'No WebGL mode', renderer.soft ? 'on' : 'off');
 window.game = { mobile, readInput, graphics, TUNING, CAMERA, BOTS, renderer, camera, sound, settings: ui.settings, nameTag, lobby: () => online };
 // ?test stops the clock so automatic tests can step the game frame by frame: game.advance(seconds, drawLast)
 let fakeNow = 0;
