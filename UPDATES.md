@@ -1,6 +1,6 @@
 # Update log
 
-## Next: the driving update (not released yet)
+## 24 December 2026: the driving update
 - **Drifts flow**: the back swings out instead of snapping, a drift bites the moment you ask for it, and letting go carries you out of the corner in one smooth line. Steer on the way out to choose how tight.
 - **Find your stride**: drive cleanly and your car keeps pulling, a little past its usual top speed. A crash, the grass or the brakes take it away.
 - **Stronger off the line** and out of slow corners.

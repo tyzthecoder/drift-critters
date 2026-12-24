@@ -398,4 +398,4 @@ On `phase1-wip` only, and never released: handling-8 (at the end) replaces it.
 - **Rides you don't own** can be looked at on the ride screen; `show()` puts your own last one back when you leave, `takeRide()` unlocks.
 - **Menu frames**, 1366 x 768, before -> after: title 28 -> 60 a second; Race! worst frame 300 -> 113 ms; choose a driver 150 -> 67 ms; quit 235 -> 27 ms. With the processor 4 times slower: quit 1102 -> 73 ms, choose a driver 317 -> 134 ms.
 - The chequered tyre in the title is tread blocks in the model, not a fault.
-- **Before publishing**: the server first, see server/PUBLISH-HANDLING-8.md. The live one is still on handling-6.
+- **Published**: the server first, see server/PUBLISH-HANDLING-8.md. Done on 24 December 2026: the live server takes handling-8 and handling-6.
