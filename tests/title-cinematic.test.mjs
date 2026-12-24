@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CarView } from '../js/car.js';
-import { TitleCinematic, titleIdle } from '../js/title-cinematic.js';
+import { TitleCinematic, titleIdle, titleTail } from '../js/title-cinematic.js';
 
 // Headless geometry test: decode the real GLB skeleton and geometry, substitute
 // image dimensions only (no browser or GPU required). Rendering is tested separately.
@@ -28,6 +28,9 @@ test('title timeline is bounded and respects reduced motion',()=>{
   }
   assert(titleIdle(4).free>.9);assert(titleIdle(8.9).rev>.9);
   assert(Object.values(titleIdle(4,true)).every(v=>v===0));
+  assert.equal(titleTail(.5),-1);assert.equal(titleTail(1.5),1);
+  assert(Math.abs(titleTail(1.09))<.001);assert(Math.abs(titleTail(2.27))<.001);
+  assert.equal(titleTail(2.36),-1);
 });
 test('Starsky has a valid rig, stable arm lengths, visible head and bounded draws',async()=>{
   const view=new CarView(await model('vehicles/car'),await model('drivers/starsky'));
@@ -40,6 +43,7 @@ test('Starsky has a valid rig, stable arm lengths, visible head and bounded draw
     const bones=view.pose.bones;
     for(const bone of Object.values(bones)) assert(bone.position.toArray().every(Number.isFinite));
     for(const l of view.pose.limbs) if(l.arm) assert((l.root.position.distanceTo(l.mid.position)+l.mid.position.distanceTo(l.end.position))/(l.upper+l.lower)<1.015);
+    for(const [parent,child] of [[bones.tail_1,bones.tail_2],[bones.tail_2,bones.tail_3]]) assert(Math.abs(parent.position.distanceTo(child.position)-parent.userData.rest.distanceTo(child.userData.rest))<1e-5);
     const head=bones.head.getWorldPosition(new THREE.Vector3()).project(shot.camera);
     assert(Math.abs(head.x)<.8&&Math.abs(head.y)<.8);
   }
