@@ -83,8 +83,12 @@ export class DriverPose {
         const [free = 0, where = 'up'] = hands[side > 0 ? 'L' : 'R'] ?? [];
         l.free = free;
         if (free > 0) {
-          const [x, y, z] = REACH[where];
-          spot.set(x * side, y, z).sub(chest.userData.rest).applyQuaternion(chest.quaternion).add(chest.position);
+          // An explicit head-relative target is used only by the title cinematic.
+          if (Array.isArray(where)) spot.set(where[0] * side, where[1], where[2]).applyQuaternion(head.quaternion).add(head.position);
+          else {
+            const [x, y, z] = REACH[where];
+            spot.set(x * side, y, z).sub(chest.userData.rest).applyQuaternion(chest.quaternion).add(chest.position);
+          }
           goal.lerp(spot, free);
         }
         if (p.ragdoll) l.free = Math.max(free, p.ragdoll.hand(side > 0 ? 'L' : 'R', goal, root.position, (l.upper + l.lower) * .98, chest.position, dt));
