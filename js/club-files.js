@@ -27,3 +27,19 @@ export const fileOf = (id) => FILES[id] ?? FILES.cat;
 export const onInk = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return r * .3 + g * .59 + b * .11 > 122 ? '#2a1a2e' : '#fff3ea'; };
 // everything css needs to dress something in somebody's colours
 export const wear = (box, id) => { const { ink, second } = fileOf(id); box.style.setProperty('--livery', ink); box.style.setProperty('--livery-2', second); box.style.setProperty('--on-livery', onInk(ink)); };
+// The logbook of every ride: what the numbers in roster.js feel like. ink, second: its racing stripes
+export const RIDES = {
+  kart: { ink: '#e8563f', second: '#f5bb36', word: 'The honest all-rounder. If you lose, it was you.',
+    file: [['Shines', 'Quick flicks from side to side'], ['Struggles', 'Gets shoved about by the big ones'], ['Club note', 'Smells of cat. Always has']] },
+  car: { ink: '#4f97b0', second: '#fff3ea', word: 'Long legs and lovely manners. Keep it rolling and it flies.',
+    file: [['Shines', 'Long straights, steady corners'], ['Struggles', 'Slow off the line, slow to charge a drift'], ['Club note', 'There is still a picnic in the boot']] },
+  truck: { ink: '#7d5a9c', second: '#f5bb36', word: 'Twice the weight of the kart, and it knows. Go through, not round.',
+    file: [['Shines', 'Pulls away hard, carries a boost for ages'], ['Struggles', 'Runs wide when you turn in late'], ['Club note', 'Counts as two parking spaces']] },
+  roadster: { ink: '#2f9479', second: '#fff0c4', word: 'Made for going sideways. Straight on is just the bit in between.',
+    file: [['Shines', 'Charges a drift faster than anything else'], ['Struggles', 'Least grip, lowest top speed'], ['Club note', 'Needs new rear tyres. Again']] },
+  rally: { ink: '#e0a01f', second: '#b8432f', word: 'Fast, planted, no nonsense. It would like you to use the racing line.',
+    file: [['Shines', 'Holds corners others have to slide through'], ['Struggles', 'Takes its time to charge a drift'], ['Club note', 'The mud is original. Do not wash']] },
+  vortex: { ink: '#2f3c63', second: '#ffce3a', word: 'The prototype nobody signed off. Every other ride ends up in its mirrors.',
+    file: [['Shines', 'Brutal launch, highest top speed'], ['Struggles', 'Drifts charge slowly, so hold them'], ['Club note', 'Do not ask what the red button did']] },
+};
+export const rideFile = (id) => RIDES[id] ?? RIDES.kart;

@@ -71,7 +71,20 @@ test('clean driving finds its stride, slowly and never past a boost; a hit, the 
   assert.ok(run(kart(34), KEYS, 1.2).stride < 0.6); car.boost(14, 1.8, 3); let most = 0; run(car, KEYS, 1); most = car.speed; assert.ok(most <= top + 14.01, `${most}`);
   const braked = run(run(kart(34), KEYS, 8), BRAKE, 0.4); assert.ok(braked.stride < 0.8);
   const hit = run(kart(34), KEYS, 8); hit.hitHazard(0, -0.5, 1, 0.5); assert.equal(hit.stride, 0);
-  const off = run(kart(34), KEYS, 8), grass = { ...road(), raycastDown: (x, y, z, reach) => (y <= reach ? { y: 0, normal: UP, surface: 'grass' } : null) }; run(off, KEYS, 1.5, grass); assert.equal(off.stride, 0); assert.ok(off.speed < top * 0.4);
+  const off = run(kart(34), KEYS, 8), grass = { ...road(), raycastDown: (x, y, z, reach) => (y <= reach ? { y: 0, normal: UP, surface: 'grass' } : null) }; run(off, KEYS, 1.5, grass); assert.equal(off.stride, 0); assert.ok(off.speed < top * 0.45);
+});
+test('a slip onto the grass is a warning, staying on it is slow, and a boost is no way across', () => {
+  const grass = { ...road(), raycastDown: (x, y, z, reach) => (y <= reach ? { y: 0, normal: UP, surface: 'grass' } : null) }, top = kart(34).topSpeed;
+  const slip = run(kart(35), GAS, 0.5, grass).speed / top, stay = run(kart(35), GAS, 2.5, grass).speed / top; assert.ok(slip > 0.62 && stay > 0.36 && stay < 0.42, `${slip} ${stay}`);
+  const boosted = kart(35); boosted.boost(T.boostSpeed[2], T.boostTime[2], 3); assert.ok(run(boosted, GAS, 1.5, grass).speed < top * 0.55, `${boosted.speed}`);
+});
+test('a small knock on the wall costs a drift one colour, a crash all of it', () => {
+  const knocked = (into, charge, times = 1) => { const car = run(kart(34), { ...GAS, steer: 1, drift: true }, 0.4), n = { x: -Math.cos(car.heading), z: Math.sin(car.heading) }, wall = { pushOut: () => n }; assert.ok(car.drifting); car.charge = charge;
+    for (let i = 0; i < times; i++) { car.velocity.x = -n.x * into + n.z * 30; car.velocity.z = -n.z * into - n.x * 30; car.hitWalls(wall); } return car; };
+  const [blue, orange, purple] = T.boostCharge;
+  assert.deepEqual([purple + 1, orange + 0.5, blue + 0.1].map((c) => { const car = knocked(8, c); return [car.tier, !!car.drifting]; }), [[2, true], [1, true], [0, true]]);
+  assert.equal(knocked(8, purple, 5).tier, 2, 'scraping along the same wall is one knock'); assert.equal(knocked(4, purple).tier, 3, 'a brush costs nothing');
+  const crash = knocked(16, purple); assert.deepEqual([crash.tier, crash.drifting, crash.boostLeft], [0, 0, 0]);
 });
 test('a short tap is a small correction, holding is the whole wheel, on every device', () => {
   const tap = (frames, device) => { const car = kart(34), from = car.heading; run(car, { ...GAS, device, steer: 1 }, frames / 60); run(car, { ...GAS, device }, 0.3); return near(car.heading, from); };

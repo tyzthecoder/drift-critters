@@ -101,6 +101,10 @@ html.mobile,.mobile body{position:fixed;inset:0;width:100%;height:100%;overscrol
 .mobile body #practice-coach b{font-size:14px;}.mobile body #practice-coach small{font-size:10px;}
 .mobile body #message{top:27%;font-size:calc(30px*var(--mh,1));}
 .mobile body #message.big{font-size:calc(96px*var(--mh,1));top:24%;}
+.mobile body #lesson{zoom:1;bottom:calc(var(--sb) + 62px);min-width:0;font-size:15px;padding:5px 14px 7px;}
+.mobile body #lesson kbd{font-size:17px;padding:0 7px 2px;}
+.mobile body #lesson-clock{height:18px;font-size:15px;margin-top:3px;}
+.mobile.upright body #lesson{bottom:calc(var(--sb) + var(--edge) + var(--u)*2.4 + 80px);white-space:normal;width:80vw;}
 .mobile body #tricks{top:25%;}
 .mobile body:has(#message:not(:empty)) #tricks{top:40%;}
 /* tablets are held lower down the sides */
@@ -150,9 +154,9 @@ html.mobile,.mobile body{position:fixed;inset:0;width:100%;height:100%;overscrol
 .phone .mast h2{font-size:2.6rem}
 .phone .steps{font-size:1rem;margin-bottom:.35rem}
 .phone .go{padding-block:.7rem}
-.phone :is(#track,#cup,#custom,#career,#trialboard,#settings,#standings){--sheet:100vw}
-.phone :is(#track,#cup,#custom,#career,#trialboard,#settings,#standings) .sheet{padding-right:calc(var(--pad) + var(--sr))}
-.phone #results{--sheet:76vw}
+.phone :is(#cup,#custom,#career,#trialboard,#settings,#standings){--sheet:100vw}
+.phone :is(#cup,#custom,#career,#trialboard,#settings,#standings) .sheet{padding-right:calc(var(--pad) + var(--sr))}
+.phone #results{--sheet:70vw}
 .phone.upright .screen{--sheet:100vw}
 
 /* title */
@@ -167,15 +171,22 @@ html.mobile,.mobile body{position:fixed;inset:0;width:100%;height:100%;overscrol
 .phone.upright #title{--sheet:100vw}
 .phone.upright :is(#title,#pause) .sheet{inset:auto 0 0;width:auto;padding-block:1.8rem calc(var(--sb) + 1.4rem);overflow:visible}
 .phone.upright #title .sheet .mark{margin-top:-6.4rem}
-.phone.upright .screen:is(#title,#mode,#pause,#vehicle,#garage,#online)::after{display:none}
-.phone #mode-cards .card{padding:.35rem .5rem;font-size:1.6rem;grid-template-columns:2.4rem 1fr}
-.phone #mode-cards .px{width:2.2rem;height:2.2rem}
-.phone #mode{--sheet:min(62vw,44rem)}
+.phone.upright .screen:is(#title,#pause,#online)::after{display:none}
+.phone #mode{--sheet:min(74vw,54rem)}
 .phone.upright #mode{--sheet:100vw}
+.phone #mode .sheet{gap:.6rem}
+.phone #mode .mast h2{font-size:2.9rem;margin:.5rem 0 0}
+.phone:not(.upright) .tickets{grid-template-columns:1fr 1fr}
+.phone .tickets .card{padding:.3rem 1rem .35rem 4.6rem;min-height:4.7rem;font-size:1.5rem}
+.phone .tickets .px{width:3.7rem;padding:0 .75rem}
+.phone .tickets small{font-size:.92rem}.phone .tickets .facts{font-size:1rem}
+.phone .tickets .card[aria-pressed=true]{font-size:1.6rem;min-height:4.7rem;transform:rotate(-1deg) scale(1.03)}
+.phone.upright .tickets .card[aria-pressed=true]{transform:translateX(1rem) rotate(-1deg)}
+.phone .tickets .card[aria-pressed=true] .facts{margin:0}
 
 /* the driver: name, one line and the numbers. Turning the kart is a finger on the picture */
-.phone #driver{--strip:24vh}
-.phone #driver .stage{inset:3rem 17rem calc(var(--strip) - .6rem) 19rem}
+.phone :is(#driver,#vehicle,#garage){--strip:24vh}
+.phone :is(#driver,#vehicle,#garage) .stage{inset:3rem 17rem calc(var(--strip) - .6rem) 19rem}
 .phone .club-top{left:calc(var(--sl) + 1.2rem);right:calc(var(--sr) + 1.2rem);top:calc(var(--st) + .7rem)}
 .phone .club-top .purse{font-size:1.5rem}
 .phone .intro{left:calc(var(--sl) + 1.2rem);bottom:calc(var(--strip) + 1.5rem);width:20rem}
@@ -200,8 +211,8 @@ html.mobile,.mobile body{position:fixed;inset:0;width:100%;height:100%;overscrol
 .phone .album .race-no{display:none}
 .phone .album .driver-price{font-size:1.1rem}
 .phone .stamp{font-size:3.6rem;left:calc(50% - 9rem);top:40%}
-.phone.upright #driver{--strip:9rem}
-.phone.upright #driver .stage{inset:13rem 0 calc(var(--strip) + 21rem) 0}
+.phone.upright :is(#driver,#vehicle,#garage){--strip:9rem}
+.phone.upright :is(#driver,#vehicle,#garage) .stage{inset:13rem 0 calc(var(--strip) + 21rem) 0}
 .phone.upright .intro{bottom:auto;top:calc(var(--st) + 5rem)}
 .phone.upright .profile{display:none}
 .phone.upright .tech{left:1.2rem;right:1.2rem;width:auto}
@@ -210,27 +221,77 @@ html.mobile,.mobile body{position:fixed;inset:0;width:100%;height:100%;overscrol
 .phone.upright .club-top .steps{display:none}
 
 /* the ride, the garage, friends */
-.phone :is(#vehicle,#garage,#online){--sheet:min(52vw,38rem)}
-.phone .list .card{padding-block:.25rem;font-size:1.3rem}
-.phone .ride-name{font-size:3.6rem;bottom:calc(var(--sb) + 1rem)}
-.phone.upright :is(#vehicle,#garage,#online){--sheet:100vw}
-.phone.upright :is(#vehicle,#garage,#online) .stage{inset:0 0 62vh 0}
-.phone.upright :is(#vehicle,#garage,#online) .sheet{inset:38vh 0 0 0;width:auto;padding-top:1rem}
-.phone.upright .ride-name{bottom:auto;top:31vh}
+.phone .ride-plate .who-name{font-size:min(4.6rem,8vw);max-width:21rem}
+.phone .stripes{height:1.1rem;margin-right:-1rem}
+.phone :is(#vehicle,#garage) .tech{width:19rem}
+.phone :is(#vehicle,#garage) .tech .bars{grid-template-columns:max-content minmax(3rem,1fr) 4.2rem;padding-bottom:.4rem}
+.phone .bars>b::before{font-size:1.05rem}
+.phone .against,.phone #race-tune-note{padding:0 .9rem .35rem;font-size:.85rem}
+.phone .paints{padding:.1rem .9rem .5rem}.phone .paints>b{display:none}
+.phone .paint-choice{display:grid;place-items:center;flex:none;width:40px;padding:0}
+.phone #paint-cards{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.phone .bays{padding:0 calc(var(--sr) + .4rem) 0 calc(var(--sl) + .4rem)}
+.phone .bays .card{padding-bottom:.35rem;font-size:1.1rem}
+.phone .bays img{bottom:1.3rem;width:min(100%,calc(var(--strip)*1.35))}
+.phone .bays .card[aria-pressed=true] img{transform:translate(-52%,-.5rem) scale(1.1)}
+.phone .bays .ride-lock{font-size:1.1rem;top:.3rem;right:.5rem}
+.phone .club-top h2{font-size:1.9rem}
+.phone .blueprint{left:calc(var(--sl) + 1.2rem);bottom:calc(var(--strip) + 1rem);width:25rem;padding:.8rem 1rem .7rem;outline-offset:-.35rem}
+.phone .blueprint header{margin:0 .2rem .3rem}
+.phone .blueprint .ride-name{font-size:1.7rem}
+.phone #workshop-tray i{height:2rem}.phone #workshop-tray .px{width:1.5rem;height:1.5rem}
+.phone #workshop-price{margin:.35rem .2rem .2rem;font-size:1.05rem}
+.phone:not(.upright) #mod-list{grid-template-columns:1fr 1fr;gap:0 .8rem;margin-bottom:.3rem}
+.phone .mod-row{grid-template-columns:1.4rem 1fr auto auto;gap:.4rem;padding:.1rem}
+.phone .mod-row b{font-size:1.1rem}.phone .mod-row span{font-size:1.2rem}.phone .mod-row small{font-size:.8rem;letter-spacing:0}.phone .mod-row .px{width:1.3rem;height:1.3rem}
+.phone .blueprint #workshop-reset{position:absolute;right:1.1rem;bottom:.8rem;margin:0;width:11.4rem;font-size:1rem;padding:.2rem} /* beside the fifth part */
+.phone:not(.upright) #workshop-note{display:none}
+.phone #workshop-about q{font-size:1.1rem;margin-bottom:.4rem}.phone #workshop-about p{padding:.2rem 0}
+.phone.upright .blueprint{bottom:auto;top:calc(var(--st) + 5rem);right:1.2rem;width:auto}
+.phone.upright #garage .stage{inset:26rem 0 calc(var(--strip) + 12rem) 0}
+.phone.upright .bays{justify-content:flex-start;overflow:auto hidden;scrollbar-width:none}
+.phone.upright .bays .card{flex:0 0 9rem}
+.phone #online{--sheet:min(56vw,40rem)}
+.phone .name-tag input{font-size:1.6rem!important}
+.phone.upright #online{--sheet:100vw}
+.phone.upright #online .stage{inset:0 0 62vh 0}
+.phone.upright #online .sheet{inset:38vh 0 0 0;width:auto;padding-top:1rem}
 
 /* where to */
-.phone #track-cards{grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))}
-.phone #track-cards .card{padding:.45rem .6rem;grid-template-columns:3.4rem 1fr}
-.phone #track-cards svg{width:3.4rem;height:3.4rem}
+.phone #track{--strip:10.6rem}
+.phone .atlas{padding:.35rem calc(var(--sr) + .7rem) .5rem calc(var(--sl) + .7rem);gap:.35rem}
+.phone .atlas .card{border-width:.16rem;border-top-width:.4rem}
+.phone .atlas span{font-size:.86rem;padding:.15rem .25rem .05rem 0}
+.phone .postcard{left:calc(var(--sl) + 1.2rem);bottom:calc(var(--strip) + 1.3rem);max-width:48vw}
+.phone .postcard>small{font-size:1.05rem;padding:.25rem .6rem .3rem}
+.phone .postcard>b{font-size:min(4.6rem,9vw);margin:.3rem 0 .8rem}
+.phone .postcard>div{padding:.45rem .8rem .5rem 1.2rem}
+.phone #track-blurb{font-size:1.05rem}.phone #track-facts{display:none}.phone #track-record{font-size:1.2rem;margin:0}
+.phone .racecard{right:calc(var(--sr) + 1.2rem);bottom:calc(var(--strip) + 1.3rem);width:21rem;gap:.45rem;padding:.6rem .9rem 0}
+.phone .racecard .go{margin:.1rem -.9rem 0}
+.phone #track-line{width:5.6rem;padding:.5rem}
+.phone #track-rules{font-size:1.05rem}
 .phone .level h3{display:none}
-.phone.upright #track .foot{flex-wrap:wrap}
+.phone #track .level .card{padding:.2rem}.phone #track .switch{padding-block:.2rem}
+.phone.upright #track{--strip:15rem}
+.phone.upright .atlas{grid-auto-columns:7.6rem;overflow:auto hidden;scrollbar-width:none}
+.phone.upright .racecard{left:1.2rem;right:1.2rem;width:auto}
+.phone.upright .postcard{bottom:auto;top:calc(var(--st) + 6rem);max-width:90vw}
+.phone.upright .postcard>b{font-size:min(4.6rem,14vw)}
+.phone #cup .sheet{padding:calc(var(--st) + .7rem) calc(var(--sr) + 1.2rem) 0 calc(var(--sl) + 1.2rem);gap:.5rem}
+.phone #cup .foot{margin-inline:calc(-1.2rem - var(--sl)) calc(-1.2rem - var(--sr));padding-inline:calc(1.2rem + var(--sl)) calc(1.2rem + var(--sr))}
+.phone #cup-detail{gap:.6rem}
+.phone .cup-back{height:12rem}
+.phone .cup-title>span,.phone .cup-title small{font-size:1rem}
+
 .phone #cup-cards .cup-tile{padding:.35rem .2rem;font-size:1rem}
 .phone .cup-tile .emblem{height:3rem}
+.phone:not(.upright) .tile-trophies{display:none}
 .phone .tile-trophies svg{width:1.2rem;height:1.2rem}
-.phone .cup-head{padding:.5rem .8rem}
-.phone .cup-title strong{font-size:1.8rem}
+.phone .cup-title strong{font-size:3rem;margin-bottom:.5rem}
 .phone .cup-trophies svg.trophy{width:1.8rem;height:1.8rem}
-.phone .cup-races{padding:.6rem .8rem;gap:.6rem}
+.phone .cup-races{gap:.8rem}
+.phone #cup .race-card .map-view{border-width:.2rem}
 .phone .cup-races .race-card small{display:none}
 .phone .cup-races .map-view{aspect-ratio:2.4}
 .phone .cup-races .map-line{width:auto;height:70%}
@@ -247,9 +308,24 @@ html.mobile,.mobile body{position:fixed;inset:0;width:100%;height:100%;overscrol
 .phone #standings aside{gap:.5rem}
 .phone #standings aside .map-view{aspect-ratio:2.4}
 .phone.upright #standings .sheet{grid-template-columns:1fr;grid-template-rows:auto auto 1fr}
-.phone #results td{height:2.7rem}
+.phone #results-title{font-size:2.8rem}
+.phone .paper-name{font-size:1rem;margin-bottom:.3rem;padding-bottom:.2rem}.phone .paper-name b{font-size:1.2rem}
+.phone .slip{width:16rem;right:calc((100vw - var(--paper) - .6rem - 16rem + var(--sr))/2);bottom:1rem}
+.phone .slip>img{width:10rem;height:10rem;margin-bottom:-.8rem}
+.phone #results-place{font-size:3.2rem;top:5.4rem;right:0}
+.phone .slip>div{padding:.9rem 1rem 1.6rem;gap:.3rem}
+.phone #results-coins{font-size:2rem}.phone #results-bank{font-size:1.2rem;padding-bottom:.4rem}.phone .slip p{font-size:.9rem}
+.phone #results-coins{font-size:2rem}
+.phone.upright #results{--sheet:100vw}
+.phone.upright .slip{position:static;width:auto;transform:none;display:flex;align-items:center}
+.phone.upright .slip>img{width:8rem;height:8rem;margin:0}.phone.upright .slip>div{flex:1}.phone.upright #results-place{display:none}
+.phone .board-head{min-height:7rem;padding:.7rem}
+.phone #trial-board-name{font-size:2.4rem}
+.phone .personal-best b{font-size:2rem}
+.phone #trialboard .driver img{width:2.4rem;height:2.4rem}
+.phone #results td{height:2.35rem}
 .phone #results td img{width:3rem;height:3rem;margin-block:-.2rem -.3rem}
-.phone #results td:nth-child(2){line-height:2.7rem;font-size:1.3rem}
+.phone #results td:nth-child(2){line-height:2.35rem;font-size:1.3rem}
 .phone :is(#results,#podium,#trialboard) td:nth-child(n+3){font-size:1.25rem}
 .phone #results .foot .go{min-width:0}
 .phone #podium-trophy svg.trophy{width:4.4rem;height:4.4rem}

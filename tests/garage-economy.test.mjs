@@ -12,7 +12,7 @@ const {Track}=await import('../js/track.js'),{TRACKS}=await import('../js/tracks
 test('coins reward finished races and cups, purchases are permanent and funds cannot go negative',()=>{
  let g=freshGarage();
  assert.ok(ownsRide(g,'kart'));assert.ok(!ownsRide(g,'roadster'));assert.equal(buyRide(g,'roadster'),null);
- assert.equal(raceReward(1),116);assert.equal(raceReward(8),60);assert.equal(raceReward(0),0);
+ assert.deepEqual([1,2,3,4,5,6,7,8].map(raceReward),[200,180,160,140,120,100,80,60]);assert.equal(raceReward(0),0);assert.equal(raceReward(9),0);
  assert.equal(cupReward(1),420);g=earn(g,1000);
  g=buyRide(g,'roadster');assert.equal(coins(g),700);g=buyRide(g,'rally');assert.equal(coins(g),0);
  assert.equal(buyRide(g,'rally'),null);assert.equal(buyUpgrade(g,'kart','weight'),null);
@@ -75,14 +75,14 @@ test('multiplayer rewards completed races only, once per local race even after s
  const race={lapLimit:3,player:{finished:null,laps:[35,36],place:2}};
  assert.equal(claimRaceReward(race,'online'),0);
  race.player.finished=105;race.player.laps.push(34);
- assert.equal(claimRaceReward(race,'online'),108);
+ assert.equal(claimRaceReward(race,'online'),180);
  assert.equal(claimRaceReward(race,'online'),0);
  assert.equal(claimRaceReward(race,'single'),0);
  const next={lapLimit:3,player:{finished:120,laps:[40,40,40],place:8}};
  assert.equal(claimRaceReward(next,'trial'),0);
  assert.equal(claimRaceReward(next,'online'),60);
  assert.equal(claimRaceReward({lapLimit:3,player:{finished:90,laps:[45,45],place:1}},'online'),0);
- assert.equal(claimRaceReward({lapLimit:3,player:{finished:90,laps:[30,30,30],place:1}},'gp'),116);
+ assert.equal(claimRaceReward({lapLimit:3,player:{finished:90,laps:[30,30,30],place:1}},'gp'),200);
 });
 
 test('upgrades from a friend, a file or the worldwide list never count for more than three real ones',()=>{

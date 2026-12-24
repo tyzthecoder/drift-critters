@@ -35,7 +35,7 @@ test('drift battle only includes humans and ranks banked points, not the fastest
  const result=roundStandings(setup,{racers:[a,b]},players);
  assert.equal(result.rows[0].score,2400);
  assert.equal(result.rows[0].place,1);
- assert.equal(claimRaceReward({player:a,lapLimit:3},'online',2),108);
+ assert.equal(claimRaceReward({player:a,lapLimit:3},'online',2),180);
  assert.equal(roundStandings(setup,{racers:[a,b]},[players[0]]).rows.length,1);
 });
 test('host and guest synchronize start, score, results and the next GP round without duplicate results',()=>{

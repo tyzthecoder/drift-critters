@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three';
-import { lineAt, racingLine, routeGain } from './racing-line.js?v=20261230-stride';
-import { TUNING, wrapAngle } from './car.js?v=20261230-stride';
+import { lineAt, racingLine, routeGain } from './racing-line.js?v=20261231-paper';
+import { TUNING, wrapAngle } from './car.js?v=20261231-paper';
 
 const { clamp } = MathUtils, spot = new Vector3();
 

@@ -101,10 +101,10 @@ test('online finish coins immediately persist to the Garage and cannot be awarde
  const race={lapLimit:3,player:{place:3,finished:null,laps:[30,31]}};
  assert.equal(ui.awardRaceCoins(race,'online'),0);
  race.player.finished=92;race.player.laps.push(31);
- assert.equal(ui.awardRaceCoins(race,'online'),100);
- assert.equal(JSON.parse(storage.get(key)).earned,before+100);
+ assert.equal(ui.awardRaceCoins(race,'online'),160);
+ assert.equal(JSON.parse(storage.get(key)).earned,before+160);
  assert.equal(ui.awardRaceCoins(race,'online'),0);
- assert.equal(JSON.parse(storage.get(key)).earned,before+100);
+ assert.equal(JSON.parse(storage.get(key)).earned,before+160);
 });
 
 test('online cup and drift results render shared standings and coin rewards',()=>{

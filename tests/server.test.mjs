@@ -98,7 +98,7 @@ test('the times of the first server are kept, apart from the new ones', async ()
 });
 test('an earlier run can be imported by the owner only, once, and only when its recording is right', async () => {
   const ghost = { driver: 'cat', vehicle: 'kart', time: stock.run.time, frames: stock.frames }, board = [{ time: stock.run.time, lap: Math.min(...stock.run.laps), driver: 'cat', vehicle: 'kart', rescues: 0 }];
-  const backup = (g, b = board, n = 7) => ({ [`drift-critters-ghost-v${n}-lakeside`]: JSON.stringify(packGhost(g)), [`drift-critters-trial-board-v${n}`]: JSON.stringify({ lakeside: b }) });
+  const backup = (g, b = board, n = 8) => ({ [`drift-critters-ghost-v${n}-lakeside`]: JSON.stringify(packGhost(g)), [`drift-critters-trial-board-v${n}`]: JSON.stringify({ lakeside: b }) });
   lapsOf(ghost, 'lakeside').forEach((t, i) => assert.ok(Math.abs(t - stock.run.laps[i]) < 0.1, `lap ${i + 1}: ${t} ${stock.run.laps[i]}`));
   const run = runFrom(backup(ghost), 'lakeside'), { call } = server(), key = { authorization: `Bearer ${KEY}` };
   assert.throws(() => runFrom(backup(ghost, [{ ...board[0], lap: 9 }]), 'lakeside'), /best lap/); assert.throws(() => runFrom(backup({ ...ghost, frames: ghost.frames.slice(0, 400) }), 'lakeside'));
@@ -106,5 +106,5 @@ test('an earlier run can be imported by the owner only, once, and only when its 
   assert.equal((await call('/api/import', { nickname: 'Tzzyzz', ...run, time: run.time - 1 }, key)).status, 400);
   assert.equal((await call('/api/import', { nickname: 'Tzzyzz', ...run }, key)).imported, true); assert.equal((await call('/api/import', { nickname: 'Tzzyzz', ...run }, key)).imported, false);
   const { rows } = await call('/api/records?track=lakeside'); assert.equal(rows.length, 1); assert.equal(rows[0].source, 'import');
-  assert.deepEqual([runFrom(backup(ghost), 'lakeside').version, runFrom(backup(ghost, board, 6), 'lakeside').version], ['handling-7', 'handling-6'], 'an old run is never put on the new list');
+  assert.deepEqual([runFrom(backup(ghost), 'lakeside').version, runFrom(backup(ghost, board, 6), 'lakeside').version], ['handling-8', 'handling-6'], 'an old run is never put on the new list');
 });

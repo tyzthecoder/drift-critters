@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Drift Critters</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
-<link rel="stylesheet" href="style.css?v=20261230-stride">
-<link rel="stylesheet" href="club.css?v=20261230-stride">
-<link rel="stylesheet" href="mobile.css?v=20261230-stride">
+<link rel="stylesheet" href="style.css?v=20261231-paper">
+<link rel="stylesheet" href="club.css?v=20261231-paper">
+<link rel="stylesheet" href="mobile.css?v=20261231-paper">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="theme-color" content="#2a1a2e">
@@ -44,6 +44,7 @@
 <div id="net" hidden><i></i><i></i><i></i><span id="net-ping"></span></div>
 <div id="net-note" role="status"></div>
 <div id="route-name" role="status"></div>
+<div id="lesson" hidden><p><span id="lesson-words" role="status"></span> <kbd id="lesson-key"></kbd></p><div id="lesson-clock" aria-hidden="true"><i></i><b>3</b><b>2</b><b>1</b><b>Go</b></div></div>
 <div id="tricks" aria-hidden="true"><b id="trick-name"></b><span id="trick-list"></span><i id="trick-times"></i></div>
 <div id="touch-controls" hidden aria-label="Touch driving controls">
   <div class="touch-utilities">
@@ -77,7 +78,7 @@
   <div class="sheet">
     <h1 class="mark" aria-label="Drift Critters"><span>Drift<i class="flag" aria-hidden="true"></i></span><span>Critters</span><svg class="tail" viewBox="0 0 400 44" preserveAspectRatio="none" aria-hidden="true"><path d="M398 2C300 0 130 6 14 30 2 33 4 43 16 41 130 22 290 18 390 25 402 17 402 8 398 2Z"/></svg></h1>
     <button class="carry-on" id="carry-on" data-do="carryon" hidden></button>
-    <button class="go" data-do="play">Race now</button>
+    <button class="go" data-do="play">Race!</button>
     <nav class="menu-list">
       <button data-do="garage" class="garage-entry"><i data-icon="garage"></i>Garage <small id="menu-coins"></small></button>
       <button data-do="online"><i data-icon="online"></i>Online</button>
@@ -96,7 +97,7 @@
 <section class="screen" id="mode" hidden>
   <div class="sheet">
     <header class="mast"><p class="steps" data-at="1"></p><h2>Choose a race</h2></header>
-    <div class="cards" id="mode-cards"></div>
+    <div class="cards tickets" id="mode-cards"></div>
     <div class="row foot"><button data-do="back">Back</button><button class="go" data-do="next">Next</button></div>
   </div>
 </section>
@@ -117,38 +118,50 @@
   </div>
   <b class="stamp" id="driver-signed" aria-hidden="true" hidden>Signed</b>
   <div class="garage-rotate"><button data-do="viewleft" aria-label="Rotate preview left"><i data-icon="back"></i></button><button data-do="viewright" aria-label="Rotate preview right"><i data-icon="next"></i></button></div>
-  <div class="cards album" id="driver-cards" role="group" aria-label="Drivers"></div>
+  <div class="cards browse album" id="driver-cards" role="group" aria-label="Drivers"></div>
 </section>
 
 <section class="screen" id="vehicle" hidden>
-  <div class="stage"></div><p class="ride-name" aria-hidden="true"></p>
-  <div class="sheet">
-    <header class="mast"><p class="steps" data-at="3"></p><h2>Choose your ride</h2></header>
-    <div class="cards list" id="vehicle-cards"></div>
-    <div class="bars" id="vehicle-bars"></div>
-    <small id="race-tune-note"></small>
-    <div class="paints"><h3>Paint job</h3><div id="paint-cards"></div><small>New colours come from Career.</small></div>
-    <div class="row foot"><button data-do="back">Back</button><button class="go" id="vehicle-next" data-do="next">Next</button></div>
+  <div class="stage" aria-label="3D ride preview"></div>
+  <h2 class="unseen">Choose your ride</h2>
+  <header class="club-top"><button data-do="back">Back</button><p class="steps" data-at="3"></p></header>
+  <div class="intro">
+    <p class="nameplate ride-plate"><b class="who-name ride-name"></b><i class="stripes" aria-hidden="true"></i></p>
+    <div class="profile" id="vehicle-about"></div>
   </div>
+  <div class="tech">
+    <p class="with">With <b id="vehicle-driver"></b> at the wheel</p>
+    <div class="bars" id="vehicle-bars"></div>
+    <p class="against" id="vehicle-against"></p>
+    <small id="race-tune-note"></small>
+    <div class="paints"><b>Paint job</b><div id="paint-cards" role="group" aria-label="Paint job"></div></div>
+    <button class="go" id="vehicle-next" data-do="next">Next</button>
+  </div>
+  <div class="garage-rotate"><button data-do="viewleft" aria-label="Rotate preview left"><i data-icon="back"></i></button><button data-do="viewright" aria-label="Rotate preview right"><i data-icon="next"></i></button></div>
+  <div class="cards browse bays" id="vehicle-cards" role="group" aria-label="Rides"></div>
 </section>
 
 <section class="screen" id="garage" hidden>
-  <div class="stage"></div><p class="ride-name" aria-hidden="true"></p>
-  <div class="sheet">
-    <header class="mast workshop-head"><h2>Garage</h2><span class="purse"><i data-icon="coin"></i><b id="garage-coins"></b></span></header>
-    <div class="cards list" id="workshop-cards"></div>
-    <div class="bars" id="workshop-bars"></div>
-    <div id="workshop">
-      <button id="ride-buy" data-do="buyride" class="go" hidden>Unlock ride</button>
-      <div id="workshop-mods">
-        <div class="workshop-head"><h3>Modifications</h3><small id="workshop-slots"></small></div>
-        <p id="workshop-price"></p><div id="mod-list"></div>
-        <button id="workshop-reset" data-do="resetmods">Reset upgrades</button>
-      </div>
-      <small id="workshop-note"></small>
+  <div class="stage" aria-label="3D ride preview"></div>
+  <header class="club-top"><button data-do="garageback">Back to menu</button><h2>Garage</h2><span class="purse"><i data-icon="coin"></i><b id="garage-coins"></b></span></header>
+  <div class="blueprint" id="workshop">
+    <header><b class="ride-name"></b><small id="workshop-slots"></small></header>
+    <div id="workshop-mods">
+      <div id="workshop-tray" aria-hidden="true"></div>
+      <p id="workshop-price"></p>
+      <div id="mod-list"></div>
+      <button id="workshop-reset" data-do="resetmods">Reset upgrades</button>
     </div>
-    <div class="row foot"><button data-do="garageback">Back to menu</button></div>
+    <div id="workshop-about" hidden></div>
+    <small id="workshop-note"></small>
   </div>
+  <div class="tech">
+    <div class="bars" id="workshop-bars"></div>
+    <p class="against" id="workshop-against"></p>
+    <button id="ride-buy" data-do="buyride" class="go" hidden>Unlock ride</button>
+  </div>
+  <div class="garage-rotate"><button data-do="viewleft" aria-label="Rotate preview left"><i data-icon="back"></i></button><button data-do="viewright" aria-label="Rotate preview right"><i data-icon="next"></i></button></div>
+  <div class="cards browse bays" id="workshop-cards" role="group" aria-label="Rides"></div>
 </section>
 
 <section class="screen" id="career" hidden>
@@ -168,9 +181,18 @@
 
 <section class="screen" id="trialboard" hidden>
   <div class="sheet">
-  <header class="mast"><h2>Time Trial Records</h2></header>
-  <p id="trial-board-description">Worldwide · fastest three-lap runs</p>
-  <div class="row"><button id="trial-board-world" data-do="worldboard" aria-pressed="true">Worldwide</button><button id="trial-board-local" data-do="localboard" aria-pressed="false">Personal</button></div>
+  <header class="mast"><h2>Time Trial Records</h2><div class="segments"><button id="trial-board-world" data-do="worldboard" aria-pressed="true">Worldwide</button><button id="trial-board-local" data-do="localboard" aria-pressed="false">Personal</button></div></header>
+  <div class="board-head"><img id="trial-board-photo" alt="">
+    <button data-do="boardprev" aria-label="Previous track"><i data-icon="back"></i></button>
+    <div><b id="trial-board-name"></b><small id="trial-board-count"></small></div>
+    <div class="personal-best"><small>Your best</small><b id="trial-personal-best">—</b></div>
+    <button data-do="boardnext" aria-label="Next track"><i data-icon="next"></i></button>
+  </div>
+  <div class="board-track"><p id="trial-board-description">Worldwide · fastest three-lap runs</p><label>Track <select id="trial-track-select"></select></label></div>
+  <p id="trial-board-empty">No recorded runs with the new handling yet. Set your first time!</p>
+  <div class="trial-table-wrap"><table id="trial-board-table"><thead><tr><th>Rank</th><th id="trial-board-name-head">Name</th><th>Total</th><th>Best lap</th><th>Driver</th><th>Ride</th><th>Rescues</th><th id="trial-board-replay-head">Replay</th></tr></thead><tbody id="trial-board-rows"></tbody></table></div>
+  <p id="trial-board-legacy"></p>
+  <p id="trial-replay-status" role="status"></p>
   <details id="world-name-panel"><summary id="world-profile-details-label">Worldwide racing profile</summary><div id="world-profile-details">
     <label for="world-nickname">Racing nickname</label>
     <div class="row"><input id="world-nickname" maxlength="16" placeholder="TurboFrog" autocomplete="off" spellcheck="false"><button data-do="worldsave">Enable publishing</button></div>
@@ -178,23 +200,24 @@
     <p id="world-profile-status" role="status"></p>
     <div class="row"><button id="world-disable" data-do="worlddisable">Stop publishing</button><button id="world-delete" data-do="worlddelete">Delete my worldwide times</button></div>
   </div></details>
-  <div class="board-track"><label for="trial-track-select">Track</label><select id="trial-track-select"></select><div class="personal-best"><small>Personal best</small><b id="trial-personal-best">—</b></div></div>
-  <div class="row board-step"><button data-do="boardprev" aria-label="Previous track">‹</button><div><b id="trial-board-name"></b><small id="trial-board-count"></small></div><button data-do="boardnext" aria-label="Next track">›</button></div>
-  <p id="trial-board-empty">No recorded runs with the new handling yet. Set your first time!</p>
-  <div class="trial-table-wrap"><table id="trial-board-table"><thead><tr><th>Rank</th><th id="trial-board-name-head">Name</th><th>Total</th><th>Best lap</th><th>Driver</th><th>Ride</th><th>Rescues</th><th id="trial-board-replay-head">Replay</th></tr></thead><tbody id="trial-board-rows"></tbody></table></div>
-  <p id="trial-board-legacy"></p>
-  <p id="trial-replay-status" role="status"></p>
   <div class="row foot"><button data-do="careerback">Back</button><button class="go" data-do="boardrace">Race this track</button></div>
   </div>
 </section>
 
 <section class="screen" id="track" hidden>
-  <div class="sheet">
-  <header class="mast"><p class="steps" data-at="4"></p><h2>Where to?</h2></header>
-  <p id="world-ghost-note" hidden><span id="world-ghost-name"></span> <button data-do="clearghost">Race my own best</button></p>
-  <div class="cards" id="track-cards"></div>
-  <div class="foot"><button data-do="back">Back</button><div class="level"><h3>How tough are the others?</h3><div class="cards" id="level-cards"></div></div><button class="switch" data-do="shortcuts"></button><button class="go" data-do="next">Start race</button></div>
+  <div id="track-photo" aria-hidden="true"></div>
+  <h2 class="unseen">Where to?</h2>
+  <header class="club-top"><button data-do="back">Back</button><p class="steps" data-at="4"></p>
+    <p id="world-ghost-note" hidden><span id="world-ghost-name"></span> <button data-do="clearghost">Race my own best</button></p></header>
+  <div class="postcard" id="track-place"><small id="track-cup"></small><b id="track-name"></b><div><p id="track-blurb"></p><p id="track-facts"></p><p id="track-record"></p></div></div>
+  <div class="racecard">
+    <div id="track-line" aria-hidden="true"></div>
+    <p id="track-rules"></p>
+    <div class="level"><h3>How tough are the others?</h3><div class="cards" id="level-cards"></div></div>
+    <button class="switch" data-do="shortcuts"></button>
+    <button class="go" data-do="next">Start race</button>
   </div>
+  <div class="cards browse atlas" id="track-cards" role="group" aria-label="Tracks"></div>
 </section>
 
 <section class="screen" id="cup" hidden>
@@ -254,10 +277,12 @@
 
 <section class="screen" id="results" hidden>
   <div class="sheet">
-  <header class="mast"><h2 id="results-title"></h2></header>
-  <table><thead><tr id="results-head"></tr></thead><tbody id="results-rows"></tbody></table>
+  <header class="mast"><p class="paper-name"><b>The Drift Critter</b><span id="results-where"></span></p><h2 id="results-title"></h2></header>
   <p id="results-note"></p><p id="results-world" role="status" hidden></p>
-  <p id="results-stats"></p><p id="results-coins" class="coin-balance" role="status"></p><p id="results-unlocks" role="status"></p>
+  <table><thead><tr id="results-head"></tr></thead><tbody id="results-rows"></tbody></table>
+  <aside class="slip"><img id="results-face" alt=""><b id="results-place" aria-hidden="true"></b><div>
+    <p id="results-coins" class="coin-balance" role="status"></p><p id="results-bank"></p>
+    <p id="results-stats"></p><p id="results-unlocks" role="status"></p></div></aside>
   <div class="row foot"><button class="go" id="results-next" data-do="standings">Standings</button><button class="go" id="results-again" data-do="restart">Race again</button><button data-do="quit">Menu</button><button id="results-spectate" data-do="spectate" hidden>Watch race</button><button id="results-standings" data-do="standings" hidden>Standings</button><button class="go" id="results-online-next" data-do="onlinenext" hidden>Next race</button><button class="go" id="results-lobby" data-do="lobby">Back to lobby</button></div>
   </div>
 </section>
@@ -276,20 +301,20 @@
   <div class="stage"></div>
   <div class="sheet">
   <header class="mast"><h2>Race your friends</h2></header>
-  <div class="row"><input id="online-name" maxlength="12" placeholder="Your name" autocomplete="off"></div>
+  <label class="name-tag"><span>Hello, my name is</span><input id="online-name" maxlength="12" placeholder="Your name" autocomplete="off"></label>
   <div id="online-me">
     <div class="cards" id="online-drivers"></div>
     <div class="cards" id="online-vehicles"></div>
     <div class="bars" id="online-bars"></div>
   </div>
   <div id="online-start">
-    <p>Pick who you are, then host a lobby or type a friend's code.</p>
-    <div class="row"><button class="go" data-do="host">Host a lobby</button></div>
-    <div class="row"><input id="online-code" maxlength="4" placeholder="CODE" autocomplete="off"><button data-do="join">Join</button></div>
+    <button class="go" data-do="host">Host a lobby</button>
+    <div class="row join"><input id="online-code" class="number-plate" maxlength="4" placeholder="CODE" aria-label="Your friend's lobby code" autocomplete="off"><button data-do="join">Join</button></div>
+    <p>Host one and share the code, or type a friend's.</p>
   </div>
   <div id="online-lobby" hidden>
     <div class="lobby-head">
-      <div><p>Lobby code</p><div id="online-shown-code"></div></div>
+      <div><p>Lobby code</p><div id="online-shown-code" class="number-plate"></div></div>
       <div id="online-course">
         <div id="online-map"></div>
         <div><small id="online-cup"></small><b id="online-track-name"></b><small id="online-blurb"></small></div>
@@ -416,7 +441,7 @@
 // Starts the game, and never leaves you with an empty page. Browsers that can't load modules by name (older consoles) or can't
 // reach the three.js download get js/old-browsers.js: the same game in one file. Plain old JavaScript here, so it runs everywhere.
 (function () {
-  var v = '?v=20261230-stride', fallback = false;
+  var v = '?v=20261231-paper', fallback = false;
   function tell(title, text) {
     var box = document.getElementById('loading');
     box.hidden = false;

@@ -361,7 +361,7 @@ test.html also runs in Node with a tiny fake `document`.
 - The list answers `rows` for the current driving and `older` for everything before it.
 
 ## 24 December 2026 (late): the driving update ("handling-7")
-On `phase1-wip` only. **The server goes first**: server/PUBLISH-HANDLING-7.md.
+On `phase1-wip` only, and never released: handling-8 (at the end) replaces it.
 - **Measure before and after**: `node tools/drive-lab.mjs <folder of another version>` puts both side by side on a flat road. Laps of the computer drivers: `drive()` in tests/tools/drives.mjs, always over several seeds, one alone says little.
 - **Drift in** (`driftSwing`): the slide angle is a critically damped spring that starts from the turn the kart was already in. It used to jump 4.3 rad/s in one step, now 1.8, and 20 degrees comes one step later. `hopGrip`: the slide already bites during the hop.
 - **Drift out**: `slideGrip` is the most the tyres can pull a slide straight, `selfAlign` lets the nose come back a little. The path hooks 39 degrees instead of 47 and steering chooses how much. `gripRecovery` is gone.
@@ -380,3 +380,11 @@ On `phase1-wip` only. **The server goes first**: server/PUBLISH-HANDLING-7.md.
 - **Drift charge** (`driftChargeIn`, `driftChargeOut`) is 12% quicker: corners are over sooner with handling-7, so they gave 3 to 9% less charge than before. Top speeds are the same, so the server's limits are too.
 - **View**: `fovPast` replaces `leastFov`. The first try at handling-7 was narrower than before below top speed, and felt slower for it.
 - **Developer mode** (js/dev.js): `http://localhost:<port>/?dev`. All drivers and cars, a billion coins, a save of its own (names start with `dev:`), no Export Save, and nothing is ever sent to the worldwide list. It does nothing on any other address.
+
+## 24 December 2026 (night): gentler mistakes, lessons and the rest of the menus ("handling-8")
+- **Never released: handling-7.** Players and the live server are on handling-6, so `TAKEN` is handling-8 and handling-6. Local times and ghosts are `v8`; v7 and older are kept and shown as older ones. `PROTOCOL` is 15. How to publish: server/PUBLISH-HANDLING-8.md, the server before the game.
+- **Grass** (`sinkFor`, `sunk.grass`, `grassDrag`, `boostDrag`, `roughBoost`): from 127 km/h a car is at 72 after 0.75 s instead of 43. A boost carries less far through it, so cutting pays about as much as before: `tools/grass-lab.mjs` measures it on every map (`--set '{"grassDrag":25}'` to try numbers).
+- **Walls**: harder than `wallKnock` takes one drift colour, at most once per `wallAgain` seconds; harder than `wallCrash` ends the drift.
+- **Lessons** (js/lessons.js): the rocket start and the air trick, each shown until it has worked or been shown often enough; `settings.told` counts. The words follow the device that was used last.
+- **Coins**: `raceReward` is 200 for a win, 20 less per place, 60 for the last one.
+- **Menus**: words about each ride are in js/club-files.js (`RIDES`). The ride stickers (models/vehicles/side-*.webp) are pictures of the real models from `tools/ride-pictures.mjs`; make them again when a model changes. The track and cup screens cover everything, so the title scene isn't drawn behind them (`FULL` in js/main.js).

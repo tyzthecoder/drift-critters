@@ -2,11 +2,10 @@
 // The room is one shape with the lamplight already worked out in its corners, so it costs two draw calls and no lights at all.
 // Only the kart in the middle is lit for real.
 import * as THREE from 'three';
-import { Builder } from './builder.js?v=20261230-stride';
-import { ball, block, lathe, tube, v, wheel } from './shapes.js?v=20261230-stride';
-import { Acting } from './acting.js?v=20261230-stride';
-import { fileOf } from './club-files.js?v=20261230-stride';
-import { blinkFrames } from './faces.js?v=20261230-stride';
+import { Builder } from './builder.js?v=20261231-paper';
+import { ball, block, lathe, tube, v, wheel } from './shapes.js?v=20261231-paper';
+import { Acting } from './acting.js?v=20261231-paper';
+import { blinkFrames } from './faces.js?v=20261231-paper';
 
 const { clamp, damp, lerp } = THREE.MathUtils;
 const ROOM = { left: -11, right: 11, back: -4.6, front: 3.4, top: 4.3 };
@@ -136,24 +135,6 @@ function furnish(b, g) {
   rug.forEach(([color, r], i) => { const y = .008 + i * .004, n = 28; for (let k = 0; k < n; k++) { const p = (a, s) => v(Math.sin(a) * r * 1.12 * s, y, Math.cos(a) * r * .92 * s), a = k / n * Math.PI * 2, c = (k + 1) / n * Math.PI * 2; b.tri(p(a, .5), p(a, 1), p(c, 1), color); b.tri(p(a, .5), p(c, 1), p(c, .5), color); b.tri(v(0, y, 0), p(a, .5), p(c, .5), color); } });
 }
 
-// Paint on the wall: the driver's number, as big as a person. A driver you haven't signed has only the outline.
-function numberSign() {
-  const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 192;
-  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.magFilter = THREE.NearestFilter; map.minFilter = THREE.LinearFilter; map.generateMipmaps = false;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.72, 2.04), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
-  mesh.position.set(.72, 1.06, ROOM.back + .1);
-  const paint = (id, outline) => {
-    const pen = canvas.getContext('2d'), { number, ink: color, second } = fileOf(id);
-    pen.clearRect(0, 0, 256, 192);
-    pen.font = `${number.length > 1 ? 206 : 226}px "Jersey 25", "Barlow Condensed", sans-serif`; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.lineJoin = 'miter';
-    if (!outline) { pen.fillStyle = second; pen.fillText(number, 136, 108); }
-    pen.strokeStyle = '#fff1e4'; pen.lineWidth = outline ? 7 : 12; pen.strokeText(number, 128, 100);
-    if (outline) { pen.globalCompositeOperation = 'destination-out'; pen.fillText(number, 128, 100); pen.globalCompositeOperation = 'source-over'; } else { pen.fillStyle = color; pen.fillText(number, 128, 100); }
-    map.needsUpdate = true;
-  };
-  return { mesh, paint };
-}
-
 export class Clubhouse {
   constructor() {
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color('#2a1a2e');
@@ -163,7 +144,6 @@ export class Clubhouse {
     this.walls = room.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })); this.glow = shine.mesh(new THREE.MeshBasicMaterial({ vertexColors: true }));
     this.walls.receiveShadow = this.glow.receiveShadow = false;
     for (const o of [this.walls, this.glow]) { o.matrixAutoUpdate = false; o.frustumCulled = false; }
-    this.sign = numberSign();
     // the television: a road with a kart on it, four pictures long
     const tv = document.createElement('canvas'); tv.width = 32; tv.height = 20; this.tv = { canvas: tv, map: new THREE.CanvasTexture(tv), shown: -1 };
     this.tv.map.magFilter = THREE.NearestFilter; this.tv.map.minFilter = THREE.NearestFilter; this.tv.map.generateMipmaps = false; this.tv.map.colorSpace = THREE.SRGBColorSpace;
@@ -178,10 +158,9 @@ export class Clubhouse {
     const spot = document.createElement('canvas'); spot.width = spot.height = 32; const pen = spot.getContext('2d'), shade = pen.createRadialGradient(16, 16, 3, 16, 16, 16); shade.addColorStop(0, '#1c0f22d0'); shade.addColorStop(.55, '#1c0f2290'); shade.addColorStop(1, '#1c0f2200'); pen.fillStyle = shade; pen.fillRect(0, 0, 32, 32);
     const dark = new THREE.DataTexture(new Uint8Array(pen.getImageData(0, 0, 32, 32).data), 32, 32); dark.magFilter = THREE.LinearFilter; dark.needsUpdate = true; // plain data: the software renderer knows it as a shadow
     this.under = new THREE.MeshBasicMaterial({ color: '#1c0f22', map: dark, transparent: true, depthWrite: false }); this.underShape = new THREE.PlaneGeometry(1.9, 2.9).rotateX(-Math.PI / 2);
-    this.scene.add(this.walls, this.glow, this.sign.mesh, screen, this.fill, this.key, this.rim, this.floor);
+    this.scene.add(this.walls, this.glow, screen, this.fill, this.key, this.rim, this.floor);
     this.guests = []; this.time = 0; this.turn = 0; this.turnGoal = 0; this.hold = 0; this.dim = 0; this.dimGoal = 0; this.punch = 0; this.pointer = { x: 0, y: 0 };
     this.eye = new THREE.Vector3(); this.at = new THREE.Vector3(); this.lens = { x: .5, y: .5, slope: .3 }; this.shot = null; this.bits = null;
-    globalThis.document?.fonts?.load?.('40px "Jersey 25"').then(() => { if (this.shown) this.sign.paint(...this.shown); }, () => {});
   }
 
   get parked() { return this.guests.find((g) => !g.leaving) ?? null; }
@@ -200,7 +179,7 @@ export class Clubhouse {
   drop(g) { g.blink?.dispose(); this.scene.remove(g.view.root); g.view.pose.dispose(); this.guests.splice(this.guests.indexOf(g), 1); }
   hello() { this.parked?.acting.hello(); this.punch = 1; }
   // locked: the big lights go down and one lamp stays on. A free agent is something to look at
-  spotlight(id, locked) { this.dimGoal = locked ? 1 : 0; if (this.shown?.[0] !== id || this.shown?.[1] !== locked) { this.shown = [id, locked]; this.sign.paint(id, locked); this.signIn = 0; } }
+  spotlight(locked) { this.dimGoal = locked ? 1 : 0; }
   rotate(by) { this.turnGoal += by; this.hold = 6; }
 
   animate(dt, still) {
@@ -210,7 +189,6 @@ export class Clubhouse {
     this.turn = still ? this.turnGoal : damp(this.turn, this.turnGoal, 6, dt);
     this.dim = still ? this.dimGoal : damp(this.dim, this.dimGoal, 5, dt);
     this.punch = damp(this.punch, 0, 3.2, dt);
-    this.signIn = still ? 1 : Math.min(1, (this.signIn ?? 1) + dt * 3.5);
     for (const g of [...this.guests]) {
       const { view } = g, before = g.speed;
       if (g.leaving) { g.speed = Math.min(13, g.speed + 21 * dt); g.at += g.speed * dt; }
@@ -238,7 +216,6 @@ export class Clubhouse {
     const level = 1 - this.dim * .62;
     this.walls.material.color.setRGB(level, level * (1 - this.dim * .03), level * (1 + this.dim * .12)); this.glow.material.color.setScalar(1 - this.dim * .45);
     this.fill.intensity = 1.7 - this.dim * .75; this.rim.intensity = 1.5 + this.dim * 1.6;
-    this.sign.mesh.material.opacity = this.signIn * (1 - this.dim * .25) * .94;
     const picture = Math.floor(this.time * 5) % 4;
     if (picture !== this.tv.shown) { this.tv.shown = picture; this.paintTv(picture); }
     if (this.bits) this.bits.update(dt);

@@ -13,7 +13,7 @@ const faults = (page) => page.evaluate(async () => {
   for (const b of at.querySelectorAll('button, input, select, summary')) {
     if (!b.getClientRects().length) continue;
     b.scrollIntoView({ block: 'center', inline: 'center' });
-    const r = b.getBoundingClientRect(), name = `${at.id}: "${(b.textContent.trim() || b.id || b.dataset.do).slice(0, 30)}"`;
+    const r = b.getBoundingClientRect(), name = `${at.id}: "${(b.textContent.trim() || b.ariaLabel || b.id || b.dataset.do || b.className).slice(0, 30)}"`;
     if (!r.width || !r.height) continue;
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
     if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) { out.push(`${name} is off the screen (${Math.round(x)}, ${Math.round(y)})`); continue; }

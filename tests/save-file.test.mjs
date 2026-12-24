@@ -34,10 +34,10 @@ test('rejects malformed values without partial writes, ignores unapproved keys',
 });
 test('a save from before the last driving update keeps its trial times, apart from the new ones',()=>{
  const row={time:80,lap:26,driver:'cat',vehicle:'kart',rescues:0};
- const dest=store({'best-trials-v7':{city:79}});
+ const dest=store({'best-trials-v8':{city:79}});
  importSave(exportSave(store({'best-trials-v5':{city:80},'best-trials-v6':{city:78},'trial-board-v5':{city:[row]},'trial-board-v6':{city:[row]}})),dest);
- assert.deepEqual([get(dest,'best-trials-v5'),get(dest,'best-trials-v6'),get(dest,'best-trials-v7'),get(dest,'trial-board-v5').city,get(dest,'trial-board-v6').city],[{city:80},{city:78},{city:79},[row],[row]]);
- assert.equal(dest.getItem(p+'trial-board-v7'),'{}');
+ assert.deepEqual([get(dest,'best-trials-v5'),get(dest,'best-trials-v6'),get(dest,'best-trials-v8'),get(dest,'trial-board-v5').city,get(dest,'trial-board-v6').city],[{city:80},{city:78},{city:79},[row],[row]]);
+ assert.equal(dest.getItem(p+'trial-board-v8'),'{}');
 });
 test('rolls back completed writes after quota failure',()=>{
  const src=store({'best-laps':{city:20},settings:{pixelSize:2}});

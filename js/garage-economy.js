@@ -1,7 +1,7 @@
 // Earnable-only workshop economy. Purchased chassis keep their distinct base stats.
-import { VEHICLES, DRIVERS, STAT_NAMES } from './roster.js?v=20261230-stride';
-import { keep, readJson, setAside } from './storage.js?v=20261230-stride';
-import { DEV } from './dev.js?v=20261230-stride';
+import { VEHICLES, DRIVERS, STAT_NAMES } from './roster.js?v=20261231-paper';
+import { keep, readJson, setAside } from './storage.js?v=20261231-paper';
+import { DEV } from './dev.js?v=20261231-paper';
 export const GARAGE_KEY = 'drift-critters-garage-v1';
 export const MAX_UPGRADES = 3;
 export const UPGRADE_PRICES = [60,90,120];
@@ -73,7 +73,7 @@ export function earn(g, amount){
   next.earned=Math.min(MAX_COINS,next.earned+amount);
   return next;
 }
-export const raceReward = place => Number.isInteger(place)&&place>=1&&place<=8 ? 60+(8-place)*8 : 0;
+export const raceReward = place => Number.isInteger(place)&&place>=1&&place<=8 ? 60+(8-place)*20 : 0;
 // Drift Challenge pays for the points you banked, not for your place.
 export const DRIFT_POINTS_PER_COIN = 100;
 export const driftReward = points => Number.isFinite(points)&&points>0 ? Math.floor(points/DRIFT_POINTS_PER_COIN) : 0;

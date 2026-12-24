@@ -1,19 +1,19 @@
 // Portable local progress. Never copy the worldwide profile secret, online nickname or arbitrary keys.
-import { TRACKS, CUPS, RETIRED, nowCalled } from './tracks.js?v=20261230-stride';
-import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261230-stride';
-import { freshCareer, loadCareer } from './career.js?v=20261230-stride';
-import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261230-stride';
-import { CUSTOM, cleanTracks, loadHistory, mergeHistory, validateHistory } from './championship.js?v=20261230-stride';
-import { keep, readJson } from './storage.js?v=20261230-stride';
-import { loadTrialBoard, normalize, rankTrial } from './trial-board.js?v=20261230-stride';
+import { TRACKS, CUPS, RETIRED, nowCalled } from './tracks.js?v=20261231-paper';
+import { DRIVERS, VEHICLES, DIFFICULTIES } from './roster.js?v=20261231-paper';
+import { freshCareer, loadCareer } from './career.js?v=20261231-paper';
+import { freshGarage, validateGarage, loadGarage, mergeGarage } from './garage-economy.js?v=20261231-paper';
+import { CUSTOM, cleanTracks, loadHistory, mergeHistory, validateHistory } from './championship.js?v=20261231-paper';
+import { keep, readJson } from './storage.js?v=20261231-paper';
+import { loadTrialBoard, normalize, rankTrial } from './trial-board.js?v=20261231-paper';
 
 const PREFIX = 'drift-critters-';
 const tracks = [...TRACKS.map(t => t.id), ...Object.keys(RETIRED)], cups = [...CUPS.map(c => c.id), CUSTOM];
 const drivers = DRIVERS.map(d => d.id), rides = VEHICLES.map(v => v.id);
 const levels = DIFFICULTIES.map(d => d.id);
-const timing = ['best-laps','best-races','best-sprints','best-laps-v2','best-races-v2','best-sprints-v2','best-trials','best-trials-v2','best-trials-v3','best-trials-v4','best-trials-v5','best-trials-v6','best-trials-v7'];
-const keys = [...timing, 'best-drifts', 'trophies', 'career-v1', 'garage-v1', 'cups-v1', 'trial-board-v2', 'trial-board-v3', 'trial-board-v4', 'trial-board-v5', 'trial-board-v6', 'trial-board-v7', 'settings'];
-const isBoard = k => k.startsWith('trial-board-'); // v2 = before the faster driving, v3 = when you could still cut across the grass, v4 = before the new routes, v5 = before boosts that wait in the air, v6 = before the stride and softer drifts
+const timing = ['best-laps','best-races','best-sprints','best-laps-v2','best-races-v2','best-sprints-v2','best-trials','best-trials-v2','best-trials-v3','best-trials-v4','best-trials-v5','best-trials-v6','best-trials-v7','best-trials-v8'];
+const keys = [...timing, 'best-drifts', 'trophies', 'career-v1', 'garage-v1', 'cups-v1', 'trial-board-v2', 'trial-board-v3', 'trial-board-v4', 'trial-board-v5', 'trial-board-v6', 'trial-board-v7', 'trial-board-v8', 'settings'];
+const isBoard = k => k.startsWith('trial-board-'); // v2 = before the faster driving, v3 = when you could still cut across the grass, v4 = before the new routes, v5 = before boosts that wait in the air, v6 = before the stride and softer drifts, v7 = never released, before the softer grass and walls
 const object = v => v && typeof v === 'object' && !Array.isArray(v);
 const num = (v, lo, hi) => Number.isFinite(v) && v >= lo && v <= hi;
 const parse = (storage, key) => { const v = readJson(PREFIX + key, storage); return object(v) ? v : {}; }; // damaged here: as if it was empty, and the damaged text is put aside
@@ -21,7 +21,7 @@ export const MAX_SAVE_BYTES = 1024 * 1024;
 const fail = () => { throw Error('Invalid or unsupported Drift Critters save file. No progress changed.'); };
 const preference = {
   shortcuts: v => typeof v === 'boolean',
-  assist: v => ['off','light','full'].includes(v), newcomer: v => typeof v === 'boolean', assistNews: v => typeof v === 'boolean',
+  assist: v => ['off','light','full'].includes(v), newcomer: v => typeof v === 'boolean', assistNews: v => typeof v === 'boolean', told: v => object(v) && Object.entries(v).every(([k, n]) => ['start','trick'].includes(k) && Number.isInteger(n) && num(n,0,99)),
   graphics: v => ['auto','lowest','low','medium','high'].includes(v),
   shadowQuality: v => ['high','low','off'].includes(v),
   pixels: v => typeof v === 'boolean', fancy: v => typeof v === 'boolean', look: v => v === 2, pixelSize: v => Number.isInteger(v) && num(v,0,2),

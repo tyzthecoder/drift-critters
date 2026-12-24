@@ -24,7 +24,7 @@ Try it here: `npx wrangler d1 migrations apply DB --local`, then `npx wrangler d
 ## What it answers
 - `GET /api/records?track=&version=`: `rows` (best per nickname, top 50) and `older`, the times from before.
 - `GET /api/replay?id=`
-- `version` is `handling-7`, or `handling-6` from a game that is still open.
+- `version` is `handling-8`, or `handling-6` from a game that is still open.
 - `POST /api/start` `{version, device, nickname, track, driver, vehicle, mods}`: a ticket. `mods` is at most three of topSpeed, acceleration, grip, drift, weight.
 - `POST /api/submit` `{version, device, ticket, time, laps, rescues, replay}`
 - `POST /api/delete` `{device}`: everything that browser sent.

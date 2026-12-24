@@ -1,24 +1,25 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { TUNING } from './car.js?v=20261230-stride';
-import { TIER_COLORS } from './effects.js?v=20261230-stride';
-import { LAPS, POINTS } from './race.js?v=20261230-stride';
-import { driftOrder,driftPoints,roundStandings } from './online-modes.js?v=20261230-stride';
-import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261230-stride';
-import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261230-stride';
-import { defaultAssist } from './assist.js?v=20261230-stride';
-import { CUSTOM, addRace, freshTable, standings, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20261230-stride';
-import { keep, keepBig, packGhost, peek, readJson, unpackGhost } from './storage.js?v=20261230-stride';
-import { trophyArt } from './cup-art.js?v=20261230-stride';
-import * as cupScreen from './cup-screen.js?v=20261230-stride';
-import { CUPS, TRACKS, nowCalled } from './tracks.js?v=20261230-stride';
-import * as worldTrials from './world-trials.js?v=20261230-stride';
-import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261230-stride';
-import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, cleanMods, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261230-stride';
-import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261230-stride';
+import { TUNING } from './car.js?v=20261231-paper';
+import { TIER_COLORS } from './effects.js?v=20261231-paper';
+import { LAPS, POINTS } from './race.js?v=20261231-paper';
+import { driftOrder,driftPoints,roundStandings } from './online-modes.js?v=20261231-paper';
+import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261231-paper';
+import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261231-paper';
+import { defaultAssist } from './assist.js?v=20261231-paper';
+import { CUSTOM, addRace, freshTable, standings, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20261231-paper';
+import { ENOUGH, keysFor, startLesson, teaches, trickLesson } from './lessons.js?v=20261231-paper';
+import { keep, keepBig, packGhost, peek, readJson, unpackGhost } from './storage.js?v=20261231-paper';
+import { trophyArt } from './cup-art.js?v=20261231-paper';
+import * as cupScreen from './cup-screen.js?v=20261231-paper';
+import { CUPS, TRACKS, nowCalled } from './tracks.js?v=20261231-paper';
+import * as worldTrials from './world-trials.js?v=20261231-paper';
+import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261231-paper';
+import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, CUP_BONUS, DRIFT_POINTS_PER_COIN, raceReward, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, cleanMods, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261231-paper';
+import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261231-paper';
 
 const $ = (id) => document.getElementById(id);
-import { drawIcons, icon } from './icons.js?v=20261230-stride';
-import { fileOf, wear } from './club-files.js?v=20261230-stride';
+import { drawIcons, icon } from './icons.js?v=20261231-paper';
+import { fileOf, rideFile, wear } from './club-files.js?v=20261231-paper';
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 export const ordinal = (n) => ['st', 'nd', 'rd'][n - 1] ?? 'th';
 export const clock = (seconds, digits = 2) => {
@@ -55,9 +56,9 @@ globalThis.addEventListener?.('storage', (e) => {
   else if (key === 'career-v1') { career = loadCareer(); refreshCareer(); }
   else if (key === 'cups-v1') { cupHistory = loadHistory(); refreshCareer(); }
   else if (key === 'trophies') { Object.assign(trophies, read('trophies', {})); refreshCareer(); }
-  else if (key === 'trial-board-v7') trialBoard = loadTrialBoard();
+  else if (key === 'trial-board-v8') trialBoard = loadTrialBoard();
   else {
-    const mine = { 'best-laps-v2': records, 'best-races-v2': raceRecords, 'best-sprints-v2': sprintRecords, 'best-trials-v7': trials, 'best-drifts': driftRecords }[key];
+    const mine = { 'best-laps-v2': records, 'best-races-v2': raceRecords, 'best-sprints-v2': sprintRecords, 'best-trials-v8': trials, 'best-drifts': driftRecords }[key];
     if (!mine) return;
     for (const [track, value] of Object.entries(read(key, {}))) mine[track] = mine[track] === undefined ? value : key === 'best-drifts' ? Math.max(mine[track], value) : Math.min(mine[track], value);
     refreshRecords();
@@ -110,10 +111,13 @@ export function refreshWorkshop() {
   refreshDrivers();
   const panel=$('workshop'), vehicle=VEHICLES.find(v=>v.id===workshopRide)??VEHICLES[0];
   if(!panel)return;
+  showRide('garage',vehicle);
   const balance=coins(garage), owned=ownsRide(garage,vehicle.id), list=upgrades(garage,vehicle.id), cost=upgradeCost(list.length);
   $('garage-coins').textContent=$('menu-coins').textContent=balance.toLocaleString()+' coins';
   $('workshop-slots').textContent=list.length+'/3 installed';
-  $('workshop-note').textContent=owned?'Three upgrades per car, and they count in every mode. Reset for a full refund.':'Finish races, Grand Prix, Drift Challenge or online races to earn coins.';
+  $('workshop-tray').replaceChildren(...Array.from({length:MAX_UPGRADES},(_,i)=>{const slot=make('i',list[i]?'full':'');if(list[i])slot.insertAdjacentHTML('beforeend',icon(list[i]));return slot;}));
+  $('workshop-about').hidden=owned;$('workshop-about').replaceChildren(...logbook(vehicle));
+  $('workshop-note').textContent=owned?'Upgrades count in every mode. Reset for a full refund.':'Finish races, Grand Prix, Drift Challenge or online races to earn coins.';
   const buy=$('ride-buy');buy.hidden=owned;buy.disabled=owned||balance<vehicle.price;
   buy.textContent=owned?'Owned':`Unlock for ${vehicle.price.toLocaleString()} coins`;
   $('workshop-mods').hidden=!owned;
@@ -126,13 +130,13 @@ export function refreshWorkshop() {
       button.onclick=()=>{const next=buyUpgrade(garage,workshopRide,key);if(next)saveWorkshop(next);};
       $('mod-list').append(button);
     }
-    const n=list.filter(k=>k===key).length;button.dataset.n=n;button.textContent=`${label} +${Math.round(UPGRADE_BOOST[key]*100)}% · ${n}/3`;
+    const n=list.filter(k=>k===key).length;button.dataset.n=n;button.replaceChildren(make('b','',label),make('span','',`+${Math.round(UPGRADE_BOOST[key]*100)}%`),make('small','','●'.repeat(n)+'○'.repeat(MAX_UPGRADES-n)));button.insertAdjacentHTML('afterbegin',icon(key));button.setAttribute('aria-label',`${label} +${Math.round(UPGRADE_BOOST[key]*100)}%, ${n} of 3 fitted`);
     button.disabled=!owned||cost===null||balance<cost;
   }
   for(const card of $('workshop-cards').children){
     const ride=VEHICLES.find(v=>v.id===card.dataset.value);
     if(!ride)continue;
-    const lock=card.querySelector('.ride-lock');if(lock)lock.textContent=ownsRide(garage,ride.id)?'Owned':ride.price.toLocaleString()+' coins · locked';
+    const lock=card.querySelector('.ride-lock');if(lock)lock.textContent=ownsRide(garage,ride.id)?'':ride.price.toLocaleString();card.setAttribute('aria-label',ownsRide(garage,ride.id)?`${ride.name}, yours`:`${ride.name}, ${ride.price.toLocaleString()} coins`);
     card.classList.toggle('locked-ride',!ownsRide(garage,ride.id));
     card.setAttribute('aria-pressed',ride.id===vehicle.id);
   }
@@ -141,9 +145,9 @@ export function refreshWorkshop() {
   }
   $('vehicle-next').disabled=!canRaceRide();
   const n=upgrades(garage,settings.vehicle).length;
-  $('race-tune-note').textContent=n?`Workshop tune: ${n}/3 upgrades fitted, the blue part of each bar`:'Tuning and new cars are available in Garage.';
+  $('race-tune-note').textContent=n?`Blue is your tuning: ${modNames(upgrades(garage,settings.vehicle))}`:'Not tuned yet. Upgrades and more rides are in the Garage.';
   const driver=DRIVERS.find(d=>d.id===settings.driver)??DRIVERS[0];
-  updateBars('workshop-bars',driver,vehicle);
+  updateBars('workshop-bars',driver,vehicle,versus('workshop-against',vehicle,settings.vehicle));
   $('career-coins').textContent=balance.toLocaleString()+' coins · earn more in races';
 }
 export function workshopAction(action){
@@ -202,7 +206,7 @@ function refreshPaints() {
   if (!unlocked(career, previous)) settings.paint = 'original';
   const choices = [{ id: 'original', paint: 'Original', colors: ['#e8bd66', '#d66a60'] }, ...MILESTONES.filter(m => unlocked(career, m.id))];
   box.replaceChildren(...choices.map(m => {
-    const b = make('button', 'paint-choice', m.paint);
+    const b = make('button', 'paint-choice'); b.title = m.paint; b.setAttribute('aria-label', m.paint);
     const swatch = make('span', 'paint-swatch'); swatch.style.background = `linear-gradient(135deg,${m.colors[0]} 50%,${m.colors[1]} 50%)`; b.prepend(swatch);
     b.dataset.paint = m.id; b.setAttribute('aria-pressed', m.id === (settings.paint ?? 'original'));
     b.onclick = () => {
@@ -251,16 +255,16 @@ export function submitRace(track, seconds) {
   return true;
 }
 // Solo time trials are a separate record from races with boosts from other racers.
-// v5: since the new routes (23 December 2026). v6: since boosts wait in the air and Handling and Drift count for more (24 December 2026). v7: since the stride and softer drifts (handling-7).
+// v5: since the new routes (23 December 2026). v6: since boosts wait in the air and Handling and Drift count for more (24 December 2026). v7: since the stride and softer drifts (never released). v8: since the softer grass and walls (handling-8).
 // Older times are kept and shown, but never ranked against new ones.
-const legacyTrials = { ...read('best-trials', {}), ...read('best-trials-v2', {}), ...read('best-trials-v3', {}), ...read('best-trials-v4', {}), ...read('best-trials-v5', {}), ...read('best-trials-v6', {}) };
-const trials = read('best-trials-v7', {});
+const legacyTrials = { ...read('best-trials', {}), ...read('best-trials-v2', {}), ...read('best-trials-v3', {}), ...read('best-trials-v4', {}), ...read('best-trials-v5', {}), ...read('best-trials-v6', {}), ...read('best-trials-v7', {}) };
+const trials = read('best-trials-v8', {});
 let trialBoard = loadTrialBoard();
 export const bestTrial = (track) => {
   const time = Math.min(trials[track] ?? Infinity, trialBoard[track]?.[0]?.time ?? Infinity);
   return Number.isFinite(time) ? time : undefined;
 };
-const legacyTrial = track => legacyTrials[track] ?? read(`ghost-v6-${track}`, {})?.time ?? read(`ghost-v5-${track}`, {})?.time ?? read(`ghost-v4-${track}`, {})?.time ?? read(`ghost-v3-${track}`, {})?.time ?? read(`ghost-v2-${track}`, {})?.time ?? read(`ghost-${track}`, {})?.time;
+const legacyTrial = track => legacyTrials[track] ?? read(`ghost-v7-${track}`, {})?.time ?? read(`ghost-v6-${track}`, {})?.time ?? read(`ghost-v5-${track}`, {})?.time ?? read(`ghost-v4-${track}`, {})?.time ?? read(`ghost-v3-${track}`, {})?.time ?? read(`ghost-v2-${track}`, {})?.time ?? read(`ghost-${track}`, {})?.time;
 export function submitTrialRun(track, run) {
   const result = rankTrial(trialBoard, track, run);
   trialBoard = result.board; saveTrialBoard(trialBoard);
@@ -269,7 +273,7 @@ export function submitTrialRun(track, run) {
 export function submitTrial(track, seconds) {
   if (bestTrial(track) <= seconds) return false;
   trials[track] = seconds;
-  write('best-trials-v7', trials);
+  write('best-trials-v8', trials);
   return true;
 }
 const driftRecords = read('best-drifts', {});
@@ -281,9 +285,9 @@ export function submitDrift(track, points) {
   return true;
 }
 // the time trial ghost: one recorded drive per track, saved only when it beats the last one
-// until you have a new one, your v6 or v5 ghost still drives along: the roads are the same. An older one drives over roads that are no longer there
-export const loadGhost = (track) => unpackGhost(read(`ghost-v7-${track}`, null) ?? read(`ghost-v6-${track}`, null) ?? read(`ghost-v5-${track}`, {}));
-export const saveGhost = (track, ghost) => keepBig(`drift-critters-ghost-v7-${track}`, JSON.stringify(packGhost(ghost)));
+// until you have a new one, your v7, v6 or v5 ghost still drives along: the roads are the same. An older one drives over roads that are no longer there
+export const loadGhost = (track) => unpackGhost(read(`ghost-v8-${track}`, null) ?? read(`ghost-v7-${track}`, null) ?? read(`ghost-v6-${track}`, null) ?? read(`ghost-v5-${track}`, {}));
+export const saveGhost = (track, ghost) => keepBig(`drift-critters-ghost-v8-${track}`, JSON.stringify(packGhost(ghost)));
 
 let replayAction = null;
 export const onReplayAction = action => { replayAction=action; };
@@ -299,6 +303,7 @@ export function refreshTrialBoard(track = boardTrack ?? settings.track) {
   select.value = plan.id;
   $('trial-personal-best').textContent = bestTrial(plan.id) ? clock(bestTrial(plan.id)) : '—';
   $('trial-board-name').textContent = plan.name;
+  const photo = cupScreen.mapPicture(plan.id); if ($('trial-board-photo').getAttribute?.('src') !== photo) $('trial-board-photo').src = photo;
   $('trial-board-count').textContent = `${TRACKS.indexOf(plan)+1} / ${TRACKS.length} tracks`;
   const request = ++boardRequest;
   const world = boardScope === 'world';
@@ -321,8 +326,9 @@ export function refreshTrialBoard(track = boardTrack ?? settings.track) {
       row.append(make('td','',i === null ? '–' : String(i+1)));
       if (world) row.append(make('td','',r.nickname));
       const mods = cleanMods(r.mods), ride = make('td','',rideName(VEHICLES.find(v => v.id === r.vehicle) ?? { name: r.vehicle }, mods)); if (mods.length) ride.title = `Upgrades: ${modNames(mods)}`;
+      const who = DRIVERS.find(d => d.id === r.driver), driver = make('td','driver',who?.name ?? r.driver); if (who) driver.prepend(face(who.id));
       row.append(make('td','',clock(world ? r.time_ms/1000 : r.time)), make('td','',clock(world ? r.lap_ms/1000 : r.lap)),
-        make('td','',DRIVERS.find(d => d.id === r.driver)?.name ?? r.driver), ride,
+        driver, ride,
         make('td','',String(r.rescues)));
       if (world) {
         const cell=make('td','replay-cell');
@@ -433,12 +439,12 @@ export function showStandings(info, { online = false, host = false } = {}) {
 }
 export const loadingNote = (text) => { $('loading-cup').textContent = text; };
 export const MODES = [
-  { id: 'gp', name: 'Grand Prix', about: 'Five cups, twenty maps, or your own championship. Points, standings and trophies.' },
-  { id: 'single', name: 'Single Race', about: 'Three laps on any track against seven others.' },
-  { id: 'sprint', name: 'Sprint', about: 'One fast lap against the pack. Every corner matters.' },
-  { id: 'trial', name: 'Time Trial', about: 'Just you and the clock. Race your best run\'s ghost.' },
-  { id: 'drift', name: 'Drift Challenge', about: 'Chain clean slides for score. Every 100 points is a coin.' },
-  { id: 'practice', name: 'Free Practice', about: 'Unlimited solo laps with driving tips. No timer pressure.' },
+  { id: 'gp', name: 'Grand Prix', ink: '#8f2113', about: 'Five cups, twenty maps, or your own championship.', facts: `4 races · 8 racers · +${CUP_BONUS[0]} coins for the cup` },
+  { id: 'single', name: 'Single Race', ink: '#1f5a4c', about: 'Pick a track, beat the other seven.', facts: `${LAPS} laps · 8 racers · ${raceReward(1)} coins for a win` },
+  { id: 'sprint', name: 'Sprint', ink: '#1878b4', about: 'One lap flat out. Every corner matters.', facts: `1 lap · 8 racers · ${Math.round(raceReward(1) / 3)} coins for a win` },
+  { id: 'trial', name: 'Time Trial', ink: '#4b3350', about: 'Just you, the clock and your own ghost.', facts: `${LAPS} laps · alone · personal and worldwide lists` },
+  { id: 'drift', name: 'Drift Challenge', ink: '#7657c2', about: 'Chain clean slides for score.', facts: `${LAPS} laps · alone · a coin for every ${DRIFT_POINTS_PER_COIN} points` },
+  { id: 'practice', name: 'Free Practice', ink: '#a35a12', about: 'Take your time and get tips on the way.', facts: 'As many laps as you like · alone · no prizes' },
 ];
 
 // ---------------------------------------------------------------- menus
@@ -482,7 +488,7 @@ let loads = 0; // the first one is only the moving picture behind the title
 const thumbTip = (tip) => (controls === 'touch' ? THUMB_TIPS[tip] ?? tip : tip);
 export function show(name) {
   if (name === 'loading') {
-    $('loading').style.setProperty('--face', `url(models/portraits/face-${settings.driver}.webp?v=20261230-stride)`);
+    $('loading').style.setProperty('--face', `url(models/portraits/face-${settings.driver}.webp?v=20261231-paper)`);
     const news = loads++ > 0 && !settings.newcomer && settings.assist === undefined && !settings.assistNews; // people who raced before it existed hear about it once
     $('tip').textContent = news ? 'New: is the driving too hard? Turn on Driving Assist in Settings.' : `Tip: ${thumbTip(TIPS[Math.floor(Math.random() * TIPS.length)])}`;
     if (news) { settings.assistNews = true; saveSettings(); }
@@ -504,15 +510,16 @@ export function show(name) {
     section.classList.toggle('trial', trial || drift || practice);
     section.querySelector('[data-do=shortcuts]').hidden = trial; // a record needs the same road for everybody
     section.querySelector('.go').textContent = practice ? 'Start practice' : drift ? 'Start drift challenge' : trial ? 'Start time trial' : settings.mode === 'sprint' ? 'Start sprint' : 'Start race';
+    $('track-rules').textContent = MODES.find((m) => m.id === settings.mode)?.facts ?? '';
     refreshRecords();
   }
   if (name === 'cup') refreshCup();
-  if (name === 'vehicle') {refreshPaints();refreshWorkshopStats();}
+  if (name === 'vehicle') {arrived=settings.vehicle;refreshPaints();refreshWorkshopStats();}
   if(name==='driver')refreshWorkshopStats();
   if(name==='garage'){workshopRide=canRaceRide()?settings.vehicle:VEHICLES[0].id;refreshWorkshop();refreshWorkshopStats();}
   if(name==='online')refreshWorkshop();
   if (name === 'settings') { section.querySelector('.sheet').scrollTop = 0; section.querySelector('[data-do=assist]').focus({ focusVisible: true }); return; }
-  (section.querySelector('[aria-pressed=true]') ?? [...section.querySelectorAll('.go')].find(b => b.getClientRects().length && !b.disabled) ?? [...section.querySelectorAll('button')].find(b => b.getClientRects().length && !b.disabled))?.focus({ focusVisible: true });
+  (section.querySelector('.browse [aria-pressed=true]') ?? section.querySelector('[aria-pressed=true]') ?? [...section.querySelectorAll('.go')].find(b => b.getClientRects().length && !b.disabled) ?? [...section.querySelectorAll('button')].find(b => b.getClientRects().length && !b.disabled))?.focus({ focusVisible: true });
 }
 
 // left and right on a slider or a list with a controller change it
@@ -544,11 +551,11 @@ export function moveFocus(direction) {
     score = ahead + Math.abs(aside) * 2;
     best = b;
   }
-  // out of the drivers: back onto the one that is picked, not the one that happens to be closest
-  const album = $('driver-cards');
-  if (best?.parentElement === album && from.parentElement !== album) best = album.querySelector('[aria-pressed=true]') ?? best;
+  // into a row of pictures: onto the one that is picked, not the one that happens to be closest
+  const album = best?.closest('.browse');
+  if (album && from.parentElement !== album) best = album.querySelector('[aria-pressed=true]') ?? best;
   best?.focus({ focusVisible: true });
-  if (best?.parentElement === album && from.parentElement === album) best.click(); // going along the row is looking at them. Nothing is bought or started by it
+  if (album && from.parentElement === album) best.click(); // going along the row is looking at them. Nothing is bought or started by it
 }
 
 export function trackPicture(plan) {
@@ -606,8 +613,14 @@ export function previewChoice(){
 }
 
 const STAT_ICONS=['topSpeed','acceleration','grip','drift','weight']; // in the order of statBars
-function updateBars(id,driver,vehicle){
-  const bars=$(id), stats=statBars(driver,tuned(vehicle),vehicle);
+// the ride the numbers are compared with, and the line that says so. null: it is the same one
+function versus(id,vehicle,other){
+  const against=VEHICLES.find(v=>v.id===other&&v.id!==vehicle.id)??null;
+  $(id).textContent=against?`▲▼ against your ${against.name}`:'';
+  return against;
+}
+function updateBars(id,driver,vehicle,against=null){
+  const bars=$(id), stats=statBars(driver,tuned(vehicle),vehicle), theirs=against&&statBars(driver,tuned(against),against);
   if(!bars.children.length)for(const [i,{name}] of stats.entries()){
     const bar=make('div'),label=make('span','',name);bar.append(make('i'),make('em'));label.insertAdjacentHTML('afterbegin',icon(STAT_ICONS[i]));bars.append(label,bar,make('b'));
   }
@@ -617,7 +630,7 @@ function updateBars(id,driver,vehicle){
     fill.style.setProperty('--stat-excess',`${Math.max(0,base-1)*100}%`);
     track.classList.toggle('over-cap',base>1);
     addUpgrade(bars.querySelectorAll('em')[i],value,base);
-    const number=bars.querySelectorAll('b')[i];if(number)number.textContent=points;
+    const number=bars.querySelectorAll('b')[i];if(number){number.textContent=points;const more=theirs?points-theirs[i].points:0;number.dataset.more=more>0?`▲${more}`:more<0?`▼${-more}`:'';number.dataset.way=more>0?'up':more<0?'down':'';}
     track.title=[value>base&&'Blue: from your upgrades',overflow&&'Beyond the normal range'].filter(Boolean).join(' · ');
   });
 }
@@ -628,8 +641,8 @@ function addUpgrade(part,value,base){part.style.left=`${base*100}%`;part.style.w
 export const assistLevel = () => settings.assist ?? (settings.newcomer ? defaultAssist(controls) : 'off');
 export function assistFor(device) { if (controls === device) return; controls = device; refreshToggles(); }
 
-const face = (id) => Object.assign(document.createElement('img'), { src: `models/portraits/face-${id}.webp?v=20261230-stride`, alt: '', draggable: false, decoding: 'async' });
-export const setTo = (b, what, value) => b.replaceChildren(`${what}: `, make('b', '', value));
+const face = (id) => Object.assign(document.createElement('img'), { src: `models/portraits/face-${id}.webp?v=20261231-paper`, alt: '', draggable: false, decoding: 'async' });
+export const setTo = (b, what, value) => b.replaceChildren(`${what}: `, make('b', value === 'on' || value === 'off' ? `lever ${value}` : '', value));
 export function refreshToggles() {
   for (const b of document.querySelectorAll('[data-do=assist]')) setTo(b, 'Driving Assist', `${assistLevel()}${settings.assist ? '' : settings.newcomer ? ' (automatic)' : ''}`);
   for (const b of document.querySelectorAll('[data-do=shortcuts]')) { setTo(b, 'Shortcuts', settings.shortcuts === false ? 'off' : 'on'); b.setAttribute('aria-pressed', String(settings.shortcuts !== false)); }
@@ -645,15 +658,15 @@ export function refreshToggles() {
   for (const b of document.querySelectorAll('[data-do=music]')) setTo(b, 'Music', settings.music !== false ? 'on' : 'off');
 }
 
-export function refreshRecords() {
-  for (const card of $('track-cards').children) {
-    const lap = bestLap(card.dataset.value), race = bestRace(card.dataset.value);
-    const points = bestDrift(card.dataset.value), trial = bestTrial(card.dataset.value), sprint = bestSprint(card.dataset.value);
-    card.querySelector('.record').textContent = settings.mode === 'drift' ? (points ? `Best ${points.toLocaleString()} pts` : 'No drift score yet')
+function recordOn(track) {
+  const lap = bestLap(track), race = bestRace(track), points = bestDrift(track), trial = bestTrial(track), sprint = bestSprint(track);
+  return settings.mode === 'drift' ? (points ? `Best ${points.toLocaleString()} pts` : 'No drift score yet')
       : settings.mode === 'trial' ? (trial ? `Best trial ${clock(trial)}` : 'No trial time yet')
       : settings.mode === 'sprint' ? (sprint ? `Best sprint ${clock(sprint)}` : 'No sprint time yet')
-      : lap ? `Best lap ${clock(lap)}${race ? ` · race ${clock(race)}` : ''}` : oldRecords['best-laps'][card.dataset.value] ? `Old layout ${clock(oldRecords['best-laps'][card.dataset.value])}` : 'No lap time yet';
-  }
+      : lap ? `Best lap ${clock(lap)}${race ? ` · race ${clock(race)}` : ''}` : oldRecords['best-laps'][track] ? `Old layout ${clock(oldRecords['best-laps'][track])}` : 'No lap time yet';
+}
+export function refreshRecords() {
+  showPlace();
   for (const card of $('cup-cards').children) {
     cupScreen.refreshTile(card, (id) => trophyFor(card.dataset.value, id));
   }
@@ -671,6 +684,37 @@ function showFile({ id, name, about }) {
   filed = id;
 }
 
+// a ride's page in the logbook, and its stripes in its own two colours
+const logbook = (ride) => { const { word, file } = rideFile(ride.id); return [make('q', '', word), ...file.map(([what, text]) => { const line = make('p'); line.append(make('small', '', what), text); return line; })]; };
+let arrived = 'kart', ridden = {}; // the ride you came to the screen with, and the one each screen shows
+function showRide(section, ride) {
+  if (ridden[section] === ride.id) return;
+  const { ink, second } = rideFile(ride.id), box = $(section);
+  box.style.setProperty('--livery', ink); box.style.setProperty('--livery-2', second);
+  for (const name of box.querySelectorAll('.ride-name')) name.textContent = ride.name;
+  if (section === 'vehicle') $('vehicle-about').replaceChildren(...logbook(ride));
+  const intro = box.querySelector('.intro, .blueprint'); if (ridden[section] && intro) replay(intro);
+  ridden[section] = ride.id;
+}
+// the chosen track: its photo over the whole screen, what is on it, and what you did there
+let sent = null;
+function showPlace() {
+  const plan = TRACKS.find((t) => t.id === settings.track) ?? TRACKS[0], cup = CUPS.find((c) => c.id === plan.cup), box = $('track');
+  if (!cup) return;
+  if (sent !== plan.id) {
+    for (const [name, value] of [['--cup', cup.color], ['--cup-deep', cup.deep], ['--cup-light', cup.light]]) box.style.setProperty(name, value);
+    const photo = Object.assign(document.createElement('img'), { src: cupScreen.mapPicture(plan.id), alt: '', draggable: false }), album = $('track-photo');
+    while (album.children.length > 1) album.children[0].remove(); // the last one stays under the new one while that comes in
+    album.append(photo);
+    $('track-cup').textContent = cup.name; $('track-name').textContent = plan.name; $('track-blurb').textContent = plan.blurb;
+    const count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`, ways = [plan.shortcut, ...(plan.routes ?? [])].filter(Boolean).length;
+    $('track-facts').textContent = [plan.ramps?.length && count(plan.ramps.length, 'ramp'), ways && count(ways, 'other way') + ' round', plan.night ?? plan.look?.night ? 'by night' : ''].filter(Boolean).join(' · ');
+    $('track-line').innerHTML = trackPicture(plan);
+    if (sent) replay($('track-place'));
+    sent = plan.id;
+  }
+  $('track-record').textContent = recordOn(plan.id);
+}
 // onDo gets what a button says in data-do, onChoice runs when a driver or vehicle is picked
 export function buildMenus(onDo, onChoice) {
   paintChanged = onChoice;
@@ -679,38 +723,40 @@ export function buildMenus(onDo, onChoice) {
     saveSettings();
     const { driver, vehicle } = chosen();
     if (!driver || !vehicle) return; // an old saved choice that no longer exists, fixed a moment later
-    showFile(driver); $('garage-ride').textContent = vehicle.name;
-    for (const e of document.querySelectorAll('.ride-name')) e.textContent = previewChoice().vehicle.name;
-    for(const id of ['driver-bars','vehicle-bars','online-bars'])updateBars(id,driver,vehicle);
+    showFile(driver); $('garage-ride').textContent = vehicle.name; $('vehicle-driver').textContent = driver.name;
+    showRide('vehicle', vehicle);
+    for(const id of ['driver-bars','online-bars'])updateBars(id,driver,vehicle);
+    updateBars('vehicle-bars',driver,vehicle,versus('vehicle-against',vehicle,arrived));
     refreshWorkshop();onChoice();
   };
   refreshWorkshopStats=changed;
   const next = () => onDo('next');
   const portrait = (b, d) => {
     const image = document.createElement('img');
-    image.src = `models/portraits/face-${d.id}.webp?v=20261230-stride`;
+    image.src = `models/portraits/face-${d.id}.webp?v=20261231-paper`;
     wear(b, d.id);
     image.alt = ''; image.draggable = false; image.decoding = 'async';
     b.append(make('b', 'race-no', fileOf(d.id).number), image, make('span', 'driver-name', d.name), make('small', 'driver-price'));
   };
   cards('driver-cards', 'driver', DRIVERS, portrait, changed, () => { if (locked(settings.driver)) $('driver-next').focus({ focusVisible: true }); else next(); }); // buying is only ever done with the button
   if(!canRaceRide())settings.vehicle=VEHICLES[0].id;
-  cards('vehicle-cards','vehicle',VEHICLES,card,changed,next);
+  const bay = (b, ride) => { const { ink, second } = rideFile(ride.id); b.style.setProperty('--livery', ink); b.style.setProperty('--livery-2', second); b.append(Object.assign(document.createElement('img'), { src: `models/vehicles/side-${ride.id}.webp?v=20261231-paper`, alt: '', draggable: false, decoding: 'async' }), make('span', '', ride.name)); };
+  cards('vehicle-cards','vehicle',VEHICLES,bay,changed,next);
   for(const ride of VEHICLES){
-    const b=make('button','card');b.dataset.value=ride.id;if(ride.elite)b.classList.add('elite-ride');card(b,ride);b.append(make('small','ride-lock'));
-    const select=()=>{workshopRide=ride.id;refreshWorkshop();onChoice();for(const e of document.querySelectorAll('.ride-name'))e.textContent=ride.name;};
+    const b=make('button','card');b.dataset.value=ride.id;bay(b,ride);b.append(make('small','ride-lock'));
+    const select=()=>{workshopRide=ride.id;refreshWorkshop();onChoice();};
     b.onclick=select;$('workshop-cards').append(b);
   }
   // the same pickers in the online lobby (they share the saved choice with the menus above)
   cards('online-drivers', 'driver', DRIVERS, (b, d) => { b.append(face(d.id), d.name); }, changed, () => {});
-  cards('online-vehicles', 'vehicle', VEHICLES, (b, { name }) => b.append(name), changed, () => {});
+  cards('online-vehicles', 'vehicle', VEHICLES, (b, { id, name }) => b.append(Object.assign(document.createElement('img'), { src: `models/vehicles/side-${id}.webp?v=20261231-paper`, alt: '', draggable: false, decoding: 'async' }), name), changed, () => {});
   cards('track-cards', 'track', TRACKS, (b, plan) => {
-    b.append(make('small', 'cup', CUPS.find((c) => c.id === plan.cup)?.name ?? 'Classic'), plan.name);
-    b.insertAdjacentHTML('beforeend', trackPicture(plan));
-    b.append(make('small', '', plan.blurb), make('small', 'record'));
-  }, saveSettings, next);
+    const cup = CUPS.find((c) => c.id === plan.cup); b.style.setProperty('--cup', cup.color); b.style.setProperty('--cup-deep', cup.deep);
+    b.append(Object.assign(document.createElement('img'), { src: cupScreen.mapPicture(plan.id), alt: '', draggable: false, decoding: 'async', loading: 'lazy' }), make('span', '', plan.name));
+    b.title = `${plan.name} · ${cup.name}`;
+  }, () => { saveSettings(); showPlace(); }, next);
   cards('level-cards', 'level', DIFFICULTIES, (b, { name }) => b.append(name), saveSettings, next);
-  cards('mode-cards', 'mode', MODES, (b, mode) => { card(b, mode); b.insertAdjacentHTML('afterbegin', icon(mode.id)); }, saveSettings, next);
+  cards('mode-cards', 'mode', MODES, (b, mode) => { card(b, mode); b.append(make('small', 'facts', mode.facts)); b.insertAdjacentHTML('afterbegin', icon(mode.id)); b.style.setProperty('--ticket', mode.ink); }, saveSettings, next);
   cards('cup-cards', 'cup', allCups(), cupScreen.cupTile, () => { saveSettings(); refreshCup(); }, () => { if (playable(chosenCup())) next(); else showCustom(); });
   cards('cup-level-cards', 'level', DIFFICULTIES, (b, { name }) => b.append(name), () => { saveSettings(); refreshRecords(); refreshCup(); }, next);
   $('online-cup-choice').replaceChildren(...[['vote', 'Vote before every race'], ...allCups().map((c) => [c.id, c.name])].map(([id, name]) => Object.assign(make('option', '', name), { value: id })));
@@ -809,7 +855,30 @@ let mapDrawn = 0;
 function say(id, text) { const e = part(id); text = String(text); if (e.textContent !== text) e.textContent = text; }
 function style(id, name, value) { const e = part(id), key = `was_${name}`; if (e[key] !== value) { e[key] = value; e.style[name] = value; } }
 function hide(id, hidden) { const e = part(id); if (e.hidden !== !!hidden) e.hidden = !!hidden; }
+// what a new player is told right now (lessons.js). Counted once a race
+let lessonRace = null, lessonsOn = {};
+function teach(race) {
+  const you = race?.player;
+  if (!you || current || you.finished !== null) { hide('lesson', true); return; }
+  if (lessonRace !== race) {
+    lessonRace = race;
+    const told = settings.told ?? {}, races = career.finishes;
+    lessonsOn = { start: !race.practice && teaches('start', { done: career.rocketStarts, told: told.start, races }), trick: teaches('trick', { done: career.tricks, told: told.trick, races }), landedAt: -Infinity, tricks: 0 };
+  }
+  const keys = keysFor(controls === 'touch' && settings.steering === 'tilt' ? 'tilt' : controls, settings.autoGas);
+  if (lessonsOn.trick && race.stats.tricks > lessonsOn.tricks) { lessonsOn.tricks = race.stats.tricks; lessonsOn.landedAt = race.time; }
+  const lesson = race.time < 0 ? lessonsOn.start && startLesson(race.time, you.revAt, keys)
+    : lessonsOn.trick && lessonsOn.tricks <= ENOUGH.trick.done ? trickLesson(you, race.track, keys, race.time - lessonsOn.landedAt) : null;
+  hide('lesson', !lesson);
+  if (!lesson) return;
+  if (!lessonsOn[`${lesson.id}Told`]) { lessonsOn[`${lesson.id}Told`] = true; settings.told = { ...settings.told, [lesson.id]: (settings.told?.[lesson.id] ?? 0) + 1 }; saveSettings(); }
+  say('lesson-words', lesson.words); say('lesson-key', lesson.key ?? ''); hide('lesson-key', !lesson.key);
+  if (part('lesson').dataset.mood !== lesson.mood) part('lesson').dataset.mood = lesson.mood;
+  hide('lesson-clock', lesson.id !== 'start');
+  if (lesson.id === 'start') part('lesson-clock').firstElementChild.style.left = `${lesson.clock * 100}%`;
+}
 export function updateHud(race) {
+  teach(race);
   if (performance.now() > hideAt || current === 'results') say('message', '');
   if (routeAt && (performance.now() > routeAt || current)) { routeAt = 0; $('route-name').classList.remove('show'); }
   tidyTricks(race && !current);
@@ -835,11 +904,11 @@ export function updateHud(race) {
     const stats = race.stats;
     const tip = car.carryLeft > 0 ? 'Returning to the track…'
       : car.speed < TUNING.driftMinSpeed && !stats.driftBoosts ? 'Accelerate to build speed'
-      : !stats.driftBoosts && !car.drifting ? controls === 'touch' ? 'Hold Drift while turning' : 'Hold Space or Shift while turning'
+      : !stats.driftBoosts && !car.drifting ? controls === 'touch' ? 'Hold Drift while turning' : `Hold ${keysFor(controls).drift} while turning`
       : !stats.driftBoosts && !car.tier ? 'Steer into the slide to charge sparks'
       : !stats.driftBoosts ? 'Release drift to unleash a boost!'
       : !stats.purpleBoosts ? 'Nice! Hold a longer drift for purple sparks'
-      : !stats.tricks ? 'Press drift in the air off a ramp for a trick'
+      : !stats.tricks ? `Press ${keysFor(controls).drift} in the air off a ramp for a trick`
       : 'Great work — try a clean lap or explore a shortcut';
     say('practice-tip', tip);
     say('practice-stats', `${stats.driftBoosts} drift boosts · ${stats.tricks} tricks · ${stats.rescues} resets`);
@@ -870,7 +939,7 @@ export function updateHud(race) {
   const drafting = !car.drifting && car.draft > 0.1 && car.boostLeft <= 0 && car.spinLeft <= 0;
   style('charge', 'width', `${Math.round(Math.min(1, drafting ? car.draft / TUNING.draftTime : car.charge / TUNING.boostCharge.at(-1)) * 100)}%`);
   style('charge', 'background', drafting ? '#9bdedb' : TIER_COLORS[car.tier]);
-  say('boost-label', car.spinLeft > 0 ? 'Recovering' : !car.grounded && car.airTime > 0.15 && !(car.carryLeft > 0) ? (car.trick ? 'Drift again for a combo!' : 'Drift + a direction for a trick!') : car.boostLeft > 0 ? 'BOOST!' : car.drifting ? ['Charging', 'Blue · release to boost', 'Orange · release to boost', 'Purple · max charge'][car.tier] : drafting ? 'Slipstream · stay behind' : 'Hold drift while turning');
+  say('boost-label', car.spinLeft > 0 ? 'Recovering' : !car.grounded && car.airTime > 0.15 && !(car.carryLeft > 0) ? (car.trick ? `${keysFor(controls).drift} again for a combo!` : `${keysFor(controls).drift} + a direction for a trick!`) : car.boostLeft > 0 ? 'BOOST!' : car.drifting ? ['Charging', 'Blue · release to boost', 'Orange · release to boost', 'Purple · max charge'][car.tier] : drafting ? 'Slipstream · stay behind' : `Hold ${keysFor(controls).drift} while turning`);
   style('boost-label', 'color', car.tier ? TIER_COLORS[car.tier] : '');
   const idle = !(car.spinLeft > 0 || car.boostLeft > 0 || car.drifting || drafting || (!car.grounded && car.airTime > 0.15));
   if (part('boost-label').was_idle !== idle) { part('boost-label').was_idle = idle; part('boost-label').classList.toggle('idle', idle); } // phones have no room for the reminder
@@ -896,7 +965,8 @@ export function fillResults(race, newRecord, { mode = 'single', gp = null, newRa
   const section = $('results');
   const stats = race.stats;
   $('results-stats').textContent = stats ? `${stats.driftBoosts} drift boosts · ${stats.tricks} tricks · ${stats.rescues} rescues · ${Math.round(stats.topSpeed * (settings.mph ? 2.237 : 3.6))} ${settings.mph ? 'mph' : 'km/h'} top speed` : '';
-  $('results-coins').textContent = coinsEarned ? `+${coinsEarned.toLocaleString()} coins · spend in Garage` : mode === 'drift' ? 'No coins: every 100 drift points is a coin' : '';
+  $('results-coins').textContent = coinsEarned ? `+${coinsEarned.toLocaleString()} coins` : mode === 'drift' ? 'No coins: every 100 drift points is a coin' : '';
+  paySlip(race, mode === 'trial' || mode === 'drift' ? null : you.place, MODES.find((m) => m.id === mode)?.name ?? '');
   $('results-unlocks').textContent = unlocks.length ? `Paint unlocked: ${unlocks.map(m => m.paint).join(', ')} · Equip on the ride screen` : '';
   section.dataset.mode = mode;
   $('results-world').hidden = mode !== 'trial';
@@ -949,12 +1019,21 @@ export function fillResults(race, newRecord, { mode = 'single', gp = null, newRa
   $('results-again').textContent = 'Race again';
 }
 
+// your own corner of the front page: your face, your place and what you were paid
+function paySlip(race, place, event) {
+  const { driver } = race.player, picture = face(driver.id).src;
+  wear($('results'), driver.id); if ($('results-face').src !== picture) $('results-face').src = picture;
+  $('results-place').textContent = place ? `${place}${ordinal(place)}` : '';
+  $('results-where').textContent = [event, race.track?.plan?.name].filter(Boolean).join(' · ');
+  $('results-bank').textContent = `In the bank: ${coins(garage).toLocaleString()}`;
+}
 // A shared, host-locked results table for the two online modes.
 export function fillOnlineModeResults(race,setup,result,players,coinsEarned,cupBonus) {
   const section=$('results'), you=race.player, drift=setup.mode==='drift';
   section.dataset.mode='online';
   $('results-world').hidden=true;
   $('results-unlocks').textContent='';
+  paySlip(race, null, 'With friends');
   $('results-stats').textContent=drift?`Your score: ${driftPoints(you).toLocaleString()} pts`:'';
   $('results-coins').textContent=[coinsEarned?`+${coinsEarned} race coins`:'',cupBonus?`+${cupBonus} cup bonus`:''].filter(Boolean).join(' · ');
   // Before the host locks the result, show the live order, labeled provisional.

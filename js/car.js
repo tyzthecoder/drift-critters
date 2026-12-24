@@ -1,6 +1,6 @@
-import { DriverPose } from './driver-pose.js?v=20261230-stride';
-import { Arcane } from './arcane.js?v=20261230-stride';
-import { Ragdoll } from './ragdoll.js?v=20261230-stride';
+import { DriverPose } from './driver-pose.js?v=20261231-paper';
+import { Arcane } from './arcane.js?v=20261231-paper';
+import { Ragdoll } from './ragdoll.js?v=20261231-paper';
 import * as THREE from 'three';
 
 // Every driving number lives here. Units are metres, seconds and radians.
@@ -101,15 +101,16 @@ export const TUNING = {
   // off the road: a slip costs little, but the longer you stay on it the deeper the wheels sink, so a straight line over
   // the grass is never faster than the road
   sinkFrom: 0.3,         // seconds off the road before that starts
-  sinkFor: 0.45,         // and seconds until it is as bad as it gets
-  sunk: { grass: 0.3, sand: 0.32, snow: 0.34, pavement: 0.36 }, // share of top speed left by then
-  roughBoost: 0.3,       // share of a boost that is left out there
+  sinkFor: 1.1,          // and seconds until it is as bad as it gets: time to steer back. Try changes with tools/grass-lab.mjs
+  sunk: { grass: 0.4, sand: 0.32, snow: 0.34, pavement: 0.36 }, // share of top speed left by then
+  roughBoost: 0.15,      // share of a boost that is left out there
   grassSpeed: 0.5,       // share of top speed left on the grass
   dirtSpeed: 0.94,       // and on dirt routes: they are balanced by their shape, not by slow ground
   sandSpeed: 0.55,       // deep sand off the desert roads
   snowSpeed: 0.6,
   pavementSpeed: 0.72,
-  grassDrag: 30,         // how hard the grass slows you down to that
+  grassDrag: 19,         // how hard the grass slows you down to that
+  boostDrag: 48,         // the same with a boost burning: it must not carry you across a corner
   padSpeed: 10,          // extra speed from a boost pad
   padTime: 0.9,
   cutPadSpeed: 13,       // on shortcuts they are stronger: that is what makes a narrow, bendy one worth the risk
@@ -123,6 +124,9 @@ export const TUNING = {
   wallRadius: 0.8,       // size of the car when touching walls
   wallBounce: 0.25,
   wallScrape: 0.24,      // share of speed lost in a full-on hit
+  wallKnock: 6,          // speed into the wall that costs a drift one colour...
+  wallCrash: 13,         // ...and that ends it: about a third of top speed, straight in
+  wallAgain: 0.7,        // seconds before scraping along the same wall can cost another colour
 
   wheelX: 0.5,           // where the four ground rays are
   wheelZ: 0.6,
@@ -205,6 +209,7 @@ export class Car {
     this.drifting = 0;      // 0, or the side: 1 left, -1 right
     this.slide = 0;         // the slide angle being held during a drift
     this.charge = 0;
+    this.knockLeft = 0;     // see wallAgain
     this.keepTime = 0;
     this.boostLeft = 0;
     this.boostExtra = 0;
@@ -254,6 +259,7 @@ export class Car {
     }
 
     this.hazardCooldown = Math.max(0, this.hazardCooldown - dt);
+    this.knockLeft = Math.max(0, this.knockLeft - dt);
     this.padCooldown = Math.max(0, this.padCooldown - dt);
     if (this.spinLeft > 0) {
       this.spinLeft = Math.max(0, this.spinLeft - dt);
@@ -594,7 +600,7 @@ export class Car {
     if (!this.boostLeft) this.boostTier = 0;
     if (this.boostLeft > 0 && this.grounded && this.offShare > 0.5) { // boosting over the grass: a push, not a motorway
       const most = top + this.boostExtra * T.roughBoost;
-      forward = forward > most ? Math.max(most, forward - T.grassDrag * 1.6 * dt) : approach(forward, most, T.boostAcceleration * 0.5 * dt);
+      forward = forward > most ? Math.max(most, forward - T.boostDrag * dt) : approach(forward, most, T.boostAcceleration * 0.5 * dt);
     } else if (this.boostLeft > 0) {
       // the boost tops up the whole speed, not just the forward part: drifting sideways through the air must not add to it
       const most = Math.sqrt(Math.max(0, (this.topSpeed + this.boostExtra) ** 2 - sideways * sideways));
@@ -653,7 +659,11 @@ export class Car {
     v.z *= 1 - T.wallScrape * hardness;
     if (into > 4) { this.recoverLeft = T.recoverTime; this.stride = 0; }
     if (into > 1.5) this.events.push({ type: 'hit', power: into });
-    if (this.drifting && into > 6) this.endDrift(false);
+    if (this.drifting && into > T.wallCrash) this.endDrift(false);
+    else if (this.drifting && into > T.wallKnock && !this.knockLeft) { // a slip: one colour down, and the drift goes on
+      this.charge = this.tier > 1 ? T.boostCharge[this.tier - 2] : 0;
+      this.knockLeft = T.wallAgain;
+    }
     // glancing hits turn the nose along the wall, so you slide on instead of sticking
     if (!this.drifting && this.speed > 3 && hardness < 0.6 && this.forwardSpeed > 0) {
       this.heading += wrapAngle(Math.atan2(v.x, v.z) - this.heading) * 0.2;

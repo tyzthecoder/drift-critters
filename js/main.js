@@ -1,44 +1,44 @@
-import { DEV } from './dev.js?v=20261230-stride'; // first: in there every save goes to a drawer of its own
-import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261230-stride';
-import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261230-stride';
+import { DEV } from './dev.js?v=20261231-paper'; // first: in there every save goes to a drawer of its own
+import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261231-paper';
+import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261231-paper';
 import * as THREE from 'three';
-import { Sound } from './audio.js?v=20261230-stride';
-import { MENU_MUSIC } from './music.js?v=20261230-stride';
-import { TitleCinematic, titleEngine } from './title-cinematic.js?v=20261230-stride';
-import { Clubhouse } from './clubhouse.js?v=20261230-stride';
-import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby, standsStill } from './spectate.js?v=20261230-stride';
-import { driftTargets } from './drift-score.js?v=20261230-stride';
-import { BOTS } from './bots.js?v=20261230-stride';
-import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261230-stride';
-import { CAMERA, ChaseCamera } from './camera.js?v=20261230-stride';
-import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261230-stride';
-import { listen } from './input.js?v=20261230-stride';
-import { loadModel } from './models.js?v=20261230-stride';
-import { Post } from './post.js?v=20261230-stride';
-import { addRace, cupById, freshTable, GOING_KEY, packCup, standings, TROPHIES, unpackCup } from './championship.js?v=20261230-stride';
-import { LAPS, Race } from './race.js?v=20261230-stride';
-import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261230-stride';
-import { cleanMods, fitUpgrades } from './garage-economy.js?v=20261230-stride';
-import { PROTOCOL, Lobby } from './online.js?v=20261230-stride';
-import { showNet, noteNet } from './net-sign.js?v=20261230-stride';
-import { showVote, hideVote } from './vote-screen.js?v=20261230-stride';
-import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,driftPoints } from './online-modes.js?v=20261230-stride';
-import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261230-stride';
-import { forget, keep } from './storage.js?v=20261230-stride';
-import { freeScene } from './cleanup.js?v=20261230-stride';
-import { ASSIST_LEVELS } from './assist.js?v=20261230-stride';
-import { setupMobile } from './mobile.js?v=20261230-stride';
-import { keepPageSize } from './page-zoom.js?v=20261230-stride';
-import { Graphics, CHOICES, chip, phoneLevel, cardName as chipName } from './graphics.js?v=20261230-stride';
-import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261230-stride';
-import { SoftRenderer } from './soft-renderer.js?v=20261230-stride';
-import { isConsole } from './input.js?v=20261230-stride';
-import { isTouchDevice } from './touch-input.js?v=20261230-stride';
-import { Sky, shadowQuality } from './sky.js?v=20261230-stride';
-import { sortMaterials } from './builder.js?v=20261230-stride';
-import { TRACKS } from './tracks.js?v=20261230-stride';
-import { loadTrack } from './track.js?v=20261230-stride';
-import * as ui from './ui.js?v=20261230-stride';
+import { Sound } from './audio.js?v=20261231-paper';
+import { MENU_MUSIC } from './music.js?v=20261231-paper';
+import { TitleCinematic, titleEngine } from './title-cinematic.js?v=20261231-paper';
+import { Clubhouse } from './clubhouse.js?v=20261231-paper';
+import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby, standsStill } from './spectate.js?v=20261231-paper';
+import { driftTargets } from './drift-score.js?v=20261231-paper';
+import { BOTS } from './bots.js?v=20261231-paper';
+import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261231-paper';
+import { CAMERA, ChaseCamera } from './camera.js?v=20261231-paper';
+import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261231-paper';
+import { listen } from './input.js?v=20261231-paper';
+import { loadModel } from './models.js?v=20261231-paper';
+import { Post } from './post.js?v=20261231-paper';
+import { addRace, cupById, freshTable, GOING_KEY, packCup, standings, TROPHIES, unpackCup } from './championship.js?v=20261231-paper';
+import { LAPS, Race } from './race.js?v=20261231-paper';
+import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261231-paper';
+import { cleanMods, fitUpgrades } from './garage-economy.js?v=20261231-paper';
+import { PROTOCOL, Lobby } from './online.js?v=20261231-paper';
+import { showNet, noteNet } from './net-sign.js?v=20261231-paper';
+import { showVote, hideVote } from './vote-screen.js?v=20261231-paper';
+import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,driftPoints } from './online-modes.js?v=20261231-paper';
+import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261231-paper';
+import { forget, keep } from './storage.js?v=20261231-paper';
+import { freeScene } from './cleanup.js?v=20261231-paper';
+import { ASSIST_LEVELS } from './assist.js?v=20261231-paper';
+import { setupMobile } from './mobile.js?v=20261231-paper';
+import { keepPageSize } from './page-zoom.js?v=20261231-paper';
+import { Graphics, CHOICES, chip, phoneLevel, cardName as chipName } from './graphics.js?v=20261231-paper';
+import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261231-paper';
+import { SoftRenderer } from './soft-renderer.js?v=20261231-paper';
+import { isConsole } from './input.js?v=20261231-paper';
+import { isTouchDevice } from './touch-input.js?v=20261231-paper';
+import { Sky, shadowQuality } from './sky.js?v=20261231-paper';
+import { sortMaterials } from './builder.js?v=20261231-paper';
+import { TRACKS } from './tracks.js?v=20261231-paper';
+import { loadTrack } from './track.js?v=20261231-paper';
+import * as ui from './ui.js?v=20261231-paper';
 
 const STEP = 1 / 60;
 const KART_SIZE = 0.88; // on the track, so there is room to get past each other (the garage shows them full size)
@@ -536,7 +536,7 @@ const replayRates=[.25,.5,1,2,4], replayCameras=['Chase','Cinematic','Free'];
 function replayData(data,trackId) {
   const driver=DRIVERS.find(d=>d.id===data.driver),vehicle=VEHICLES.find(v=>v.id===data.vehicle);
   const time=data.time_ms/1000;
-  if(data.track!==trackId || !['handling-2','handling-3','handling-4','handling-5','handling-6','handling-7'].includes(data.version) || !driver || !vehicle || typeof data.nickname!=='string' ||
+  if(data.track!==trackId || !['handling-2','handling-3','handling-4','handling-5','handling-6','handling-7','handling-8'].includes(data.version) || !driver || !vehicle || typeof data.nickname!=='string' ||
       !/^[A-Za-z][A-Za-z0-9 _-]{2,15}$/.test(data.nickname) || !TRACKS.some(t=>t.id===trackId)) throw Error('Invalid replay metadata');
   return {track:trackId,version:data.version,driver:data.driver,vehicle:data.vehicle,mods:cleanMods(data.mods),nickname:data.nickname,time,rate:REPLAY_RATE,
     frames:decodeReplay(data.replay,time,data.rescues)};
@@ -988,6 +988,7 @@ function react() {
 
 // Title scene is lazy, so quick races do not download Starsky or the Cruiser.
 const TITLE_BACKDROP = new Set(['title', 'settings', 'mode', 'track', 'cup', 'custom', 'career', 'trialboard', 'vote']);
+const FULL = new Set(['track', 'cup']); // these fill the whole window: the picture behind them only has to stay ready
 let titleShot=null, titlePending=false, titleFailed=false, titleActive=false;
 function prepareTitle() {
   if(titleShot || titlePending || titleFailed || renderer.soft) return;
@@ -1009,7 +1010,7 @@ function showTitleShot(dt,draw) {
   if(first){titleActive=true;document.documentElement.classList.add('title-cinematic');sound.follow(null);resize();}
   const reduced=ui.settings.reducedMotion || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   try {
-    const a=(draw || first) ? titleShot.render(renderer,dt,reduced,graphics.level==='high',first) : titleShot.animate(dt,reduced);
+    const a=((draw && !FULL.has(ui.screen())) || first) ? titleShot.render(renderer,dt,reduced,graphics.level==='high',first) : titleShot.animate(dt,reduced);
     titleEngine(sound,a.rev);
     return true;
   } catch(error) {
@@ -1028,7 +1029,7 @@ async function showChoice() {
   const { driver, vehicle, paint } = ui.previewChoice();
   if (!driver || !vehicle || !CLUB.has(ui.screen())) return;
   club ??= new Clubhouse();
-  club.spotlight(driver.id, !ui.ownedDriver(driver.id));
+  club.spotlight(!ui.ownedDriver(driver.id));
   const colours = ui.screen() === 'online' ? vehicle.paint[0] : paint, key = JSON.stringify([driver.id, vehicle.id, colours]);
   if (studio.key === key && club.parked) { studio.wanted = Symbol('preview'); studio.pending = null; return; }
   if (studio.pending === key) return;
@@ -1046,7 +1047,7 @@ async function showChoice() {
 // a new driver signs for the club: the lights come up and everybody finds out
 function welcome() {
   if (!club) return;
-  club.spotlight(ui.settings.driver, false);
+  club.spotlight(false);
   club.hello();
   if (!calm()) {
     if (!club.bits) { club.bits = new Particles(true); club.scene.add(club.bits.mesh); }
@@ -1068,7 +1069,6 @@ function drawClub(dt, time) {
   const still = calm();
   renderer.getSize(canvasSize);
   club.floor.visible = !renderer.soft && renderer.shadowMap.enabled;
-  club.sign.mesh.visible = !renderer.soft; // it can't draw a picture with holes
   club.animate(dt, still);
   club.frame(ui.screen(), canvasSize.x, canvasSize.y, dt, still, placeInPicture(ui.screen()));
   renderer.setRenderTarget(null);
@@ -1125,7 +1125,7 @@ function showBallot() {
   if (ui.screen() !== 'vote') ui.show('vote');
   const fresh = $('vote-grid').childElementCount === 0 || !document.activeElement?.closest?.('#vote');
   showVote(online, { draw: ui.trackPicture, cast: (id) => online?.castVote(id), modeName: modeName(online.vote.mode ?? online.mode),
-    portrait: (p) => `models/portraits/face-${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20261230-stride` });
+    portrait: (p) => `models/portraits/face-${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20261231-paper` });
   if (fresh) $('vote-grid').firstElementChild?.focus({ preventScroll: true });
 }
 
@@ -1146,7 +1146,7 @@ function showLobby() {
   $('online-map').hidden=true;
   $('online-cup').textContent=modeName(online.mode);
   $('online-track-name').textContent=fixed ? (cupChoice === 'custom' ? 'Custom Grand Prix' : cupById(cupChoice).name) : 'Map vote';
-  $('online-blurb').textContent=fixed ? (online.cupTracks.length >= 2 ? online.cupTracks.map((id) => TRACKS.find((t) => t.id === id)?.name).join(' · ') : 'Pick your maps first: Race now, Grand Prix, Custom') : online.mode==='gp'?`${GP_ROUNDS} races. Before each one everybody votes for a map.`:'Everybody votes, for any map there is.';
+  $('online-blurb').textContent=fixed ? (online.cupTracks.length >= 2 ? online.cupTracks.map((id) => TRACKS.find((t) => t.id === id)?.name).join(' · ') : 'Pick your maps first: Race!, Grand Prix, Custom') : online.mode==='gp'?`${GP_ROUNDS} races. Before each one everybody votes for a map.`:'Everybody votes, for any map there is.';
   const outdated=online.players.filter(p=>p.protocol!==PROTOCOL);
   $('online-wait').textContent=outdated.length?'Refresh and rejoin: '+outdated.map(p=>p.name).join(', '):'Waiting for the host to start…';
   $('online-wait').classList.toggle('version-warning',outdated.length>0);
@@ -1167,7 +1167,8 @@ function showLobby() {
     const ride = document.createElement('span');
     ride.className = 'ride';
     ride.textContent = `${driver.name} · ${ui.rideName(vehicle, p.mods)}`;
-    item.append(who, ui.miniStats(driver, fitUpgrades(vehicle, cleanMods(p.mods)), vehicle), ride);
+    const face = Object.assign(new Image(), { src: `models/portraits/face-${driver.id}.webp?v=20261231-paper`, alt: '' });
+    item.append(face, who, ui.miniStats(driver, fitUpgrades(vehicle, cleanMods(p.mods)), vehicle), ride);
     return item;
   }));
 }
