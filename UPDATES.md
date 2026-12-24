@@ -1,10 +1,15 @@
 # Update log
 
+## 24 December 2026 (late): worldwide times are back
+- **The worldwide list takes new times again**, on all 20 maps, with every driver and car, and with your upgrades. Save a nickname under Time Trial Records and race: your best time, your upgrades and your replay go up by themselves.
+- **It has a new home**, with stricter checks: a run has to go all the way round, three times, and never faster than that car can go.
+- **Older times are kept**, under "Before the current driving". You can still watch them.
+- **Moonlight Tavern** no longer stops before the start in browsers without a graphics card.
+
 ## 24 December 2026 (late): upgrades count everywhere
 - **Your car's upgrades work in every mode now**: Time Trial and racing your friends too. Still three per car, and a reset still gives every coin back.
 - **You can see what they do**: the blue part of each bar is what your upgrades add, and a bar runs on past the end when you are that good. In a lobby you see everybody's.
 - **Time trials remember the upgrades** they were driven with, on the records list and in ghosts and replays.
-- **The worldwide list doesn't take new times yet.** Its server still has to learn the current driving and the newest maps. Until then your times are kept on your own device.
 - **Your coins, cars, records and ghosts are safe.**
 - **Everybody in a lobby needs this version**: refresh the page once.
 

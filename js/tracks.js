@@ -1,5 +1,5 @@
-import { MOONLIGHT } from './moonlight-track.js?v=20261229-upgrades';
-import { OCEAN_TRACKS } from './ocean-tracks.js?v=20261229-upgrades';
+import { MOONLIGHT } from './moonlight-track.js?v=20261229-worldwide';
+import { OCEAN_TRACKS } from './ocean-tracks.js?v=20261229-worldwide';
 
 // Every track. Positions are [right, up] in metres as you look at the minimap; road points add a height.
 // The first road point is the start line. Sides: 1 = left of the road when driving, -1 = right.

@@ -1,17 +1,17 @@
 // The Grand Prix screens: choosing a cup, putting your own one together, the table between two races, and the trophy cabinet.
 // They only show things. What a championship is and what is saved lives in championship.js.
-import { CUPS, TRACKS } from './tracks.js?v=20261229-upgrades';
-import { CUSTOM, CUSTOM_RACES, mostPoints, trophyOf } from './championship.js?v=20261229-upgrades';
-import { cupBanner, cupEmblem, trophyArt } from './cup-art.js?v=20261229-upgrades';
-import { DIFFICULTIES } from './roster.js?v=20261229-upgrades';
+import { CUPS, TRACKS } from './tracks.js?v=20261229-worldwide';
+import { CUSTOM, CUSTOM_RACES, mostPoints, trophyOf } from './championship.js?v=20261229-worldwide';
+import { cupBanner, cupEmblem, trophyArt } from './cup-art.js?v=20261229-worldwide';
+import { DIFFICULTIES } from './roster.js?v=20261229-worldwide';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 const drawing = (html, className = '') => { const box = make('span', className); box.innerHTML = html; return box; };
 const nth = (n) => `${n}${['st', 'nd', 'rd'][n - 1] ?? 'th'}`;
-export const mapPicture = (id) => `models/maps/${id}.webp?v=20261229-upgrades`;
+export const mapPicture = (id) => `models/maps/${id}.webp?v=20261229-worldwide`;
 const plan = (id) => TRACKS.find((t) => t.id === id);
-const portrait = (id) => `models/portraits/face-${id}.webp?v=20261229-upgrades`;
+const portrait = (id) => `models/portraits/face-${id}.webp?v=20261229-worldwide`;
 
 // a map as a little photo with its outline over it
 function preview(id, draw, number) {

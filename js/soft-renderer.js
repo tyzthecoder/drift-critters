@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { allTriangles, paint, simplify } from './simple-shapes.js?v=20261229-upgrades';
+import { allTriangles, paint, simplify } from './simple-shapes.js?v=20261229-worldwide';
 
 // Draws the game without WebGL: every pixel is worked out by the processor and put on an ordinary 2D canvas.
 // Used by itself when a browser has no WebGL, only a pretend one, or keeps losing it, and from Settings > No WebGL mode.
@@ -153,7 +153,7 @@ export class SoftRenderer {
       else if (o.isSprite) tags.push(o);
       else if (o.isPoints) dots.push(o);
       else if (o.isMesh) {
-        if (o.material.side === THREE.BackSide) this.dome = o; // the sky: painted as stripes instead
+        if (o.material.side === THREE.BackSide) { if (o.geometry.attributes.color) this.dome = o; } // the sky: painted as stripes instead. Veils of cloud have no colours of their own and are left out
         else if (o.material.blending === THREE.AdditiveBlending && !o.material.vertexColors) return; // pools of light: too costly to blend, the lamps still glow
         else (o.material.transparent && o.material.opacity < 0.85 ? clear : solid).push(o);
       }

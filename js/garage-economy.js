@@ -1,6 +1,6 @@
 // Earnable-only workshop economy. Purchased chassis keep their distinct base stats.
-import { VEHICLES, DRIVERS, STAT_NAMES } from './roster.js?v=20261229-upgrades';
-import { keep, readJson, setAside } from './storage.js?v=20261229-upgrades';
+import { VEHICLES, DRIVERS, STAT_NAMES } from './roster.js?v=20261229-worldwide';
+import { keep, readJson, setAside } from './storage.js?v=20261229-worldwide';
 export const GARAGE_KEY = 'drift-critters-garage-v1';
 export const MAX_UPGRADES = 3;
 export const UPGRADE_PRICES = [60,90,120];

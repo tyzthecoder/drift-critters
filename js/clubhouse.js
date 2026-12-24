@@ -2,11 +2,11 @@
 // The room is one shape with the lamplight already worked out in its corners, so it costs two draw calls and no lights at all.
 // Only the kart in the middle is lit for real.
 import * as THREE from 'three';
-import { Builder } from './builder.js?v=20261229-upgrades';
-import { ball, block, lathe, tube, v, wheel } from './shapes.js?v=20261229-upgrades';
-import { Acting } from './acting.js?v=20261229-upgrades';
-import { fileOf } from './club-files.js?v=20261229-upgrades';
-import { blinkFrames } from './faces.js?v=20261229-upgrades';
+import { Builder } from './builder.js?v=20261229-worldwide';
+import { ball, block, lathe, tube, v, wheel } from './shapes.js?v=20261229-worldwide';
+import { Acting } from './acting.js?v=20261229-worldwide';
+import { fileOf } from './club-files.js?v=20261229-worldwide';
+import { blinkFrames } from './faces.js?v=20261229-worldwide';
 
 const { clamp, damp, lerp } = THREE.MathUtils;
 const ROOM = { left: -11, right: 11, back: -4.6, front: 3.4, top: 4.3 };

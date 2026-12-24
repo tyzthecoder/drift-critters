@@ -1,7 +1,7 @@
 // Online cups use a stable grid-slot ID, not character IDs (friends may pick
 // the same driver). The host publishes one immutable result for each round.
-import { TRACKS } from './tracks.js?v=20261229-upgrades';
-import { cleanTracks, POINTS } from './championship.js?v=20261229-upgrades';
+import { TRACKS } from './tracks.js?v=20261229-worldwide';
+import { cleanTracks, POINTS } from './championship.js?v=20261229-worldwide';
 // A Grand Prix is this many races. Before each one everybody votes, for any map that hasn't been raced yet in it.
 export const GP_ROUNDS = 4;
 export const ONLINE_MODES = ['single','gp','drift'];

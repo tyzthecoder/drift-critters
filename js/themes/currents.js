@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Builder, COLORED } from '../builder.js?v=20261229-upgrades';
-import * as S from '../shapes.js?v=20261229-upgrades';
+import { Builder, COLORED } from '../builder.js?v=20261229-worldwide';
+import * as S from '../shapes.js?v=20261229-worldwide';
 
 // Moving water, for any track that asks for it:
 //   currents: [{ route, from, to, lane: [right, left], power, side, top, pulse: [seconds on, seconds off, first] }]

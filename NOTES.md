@@ -130,7 +130,7 @@ test.html also runs in Node with a tiny fake `document`.
 - Per-wheel suspension travel, actual lateral/longitudinal acceleration driving body roll and pitch, stable display springs, collision recoil, stronger boost bursts and connected tyre marks. Original vehicle models are unchanged.
 - V / holding the right stick in (`CAMERA_HOLD` in js/input.js) cycles chase, close chase and bumper views. C / left stick click still looks back. Reduced motion suppresses dynamic camera shake/FOV.
 - Time Trial Records: personal top 10 per track, previous handling's best times and ghosts archived, worldwide top 50 from a separate persistent D1 API. Racing nickname is opt-in; don't enter real names or contact details. Stop publishing or delete the browser's worldwide entries from the records menu. Best time per browser/track; a lost browser secret cannot recover or delete the old worldwide entry.
-- Worldwide times use one-use server-issued tickets, elapsed-time checks, allowed tracks/vehicles/drivers and plausible lap bounds. This is basic anti-abuse, not authoritative replay verification; records from modified clients are not guaranteed legitimate. No account or private information is required. API: https://drift-critters-leaderboard.framedbluebird32.chatgpt.site
+- Worldwide times: see server/README.md.
 
 ## Automatic controls and console readiness
 
@@ -354,7 +354,8 @@ test.html also runs in Node with a tiny fake `document`.
 - **Bars**: `statBars(driver, vehicle, stock)` gives `base` (ink, red past the end), `value` (blue up to there) and `points` (the number, not squeezed).
 - **Physics are still `handling-6`**: a car without upgrades drives as before, so local records and ghosts stay. New ghosts also keep `laps` and `rescues`, which is what a worldwide submission needs.
 - `PROTOCOL` is 13.
-- **Worldwide list: the server is the blocker.** Its source is not in this repository. On 24 December it answered `handling-4` and refused `moonlight`, `coral`, `wreck`, `abyss` and `atlantis` ("Unknown track"). The game keeps the warning and sends nothing until /api/records answers `handling-6`. Don't get round that by sending an older version. What the server has to do:
-  - accept and answer `handling-6`, keep every older row and replay under its own version, and know every id in js/tracks.js and js/roster.js;
-  - take `mods` in /api/start (an array of at most 3 of topSpeed, acceleration, grip, drift, weight; missing means []), tie it to the ticket like the driver and vehicle, refuse anything else, store it, and give it back in /api/records rows and /api/replay;
-  - keep one-use tickets, elapsed time, lap and replay checks. A lap limit that was worked out for stock cars has to allow for 6% more top speed, 12% more acceleration and grip, and 18% more drift.
+
+## 24 December 2026 (late): a worldwide server of our own
+- **server/** is the worldwide list: a Cloudflare Worker with a D1 database on the free plan, at https://drift-critters-leaderboard.drift-critters.workers.dev. How to change, publish and back it up is in server/README.md. **Publish the server before the game** when a map, driver, car, route, the top speed or `VERSION` changes; tests/server.test.mjs says when they don't agree.
+- It replaces the first server (https://drift-critters-leaderboard.framedbluebird32.chatgpt.site), whose code nobody could reach. That one still runs and wasn't touched. To go back: its address in js/world-trials.js, but it only takes `handling-4`. The three `handling-2` records it gave out, with replays, are in server/migrations/0002_first_server.sql.
+- The list answers `rows` for the current driving and `older` for everything before it.

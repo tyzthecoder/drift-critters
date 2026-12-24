@@ -42,3 +42,9 @@ test('without WebGL a slow computer gets fewer pixels', () => {
   for (let i = 0; i < GOVERNOR.frames * 20; i++) g.frame(60);
   assert.ok(g.now.rows < before && g.now.rows >= 180); assert.equal(g.level, 'simple');
 });
+test('a veil of cloud round the world has no colours of its own and is not taken for the sky (Moonlight Tavern stopped before the start)', () => {
+  const { scene, eye, r } = world();
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 8, 6), new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true })));
+  r.render(scene, eye);
+  assert.equal(r.dome, null); assert.deepEqual(at(r, 1, 1), [0, 0, 255]);
+});

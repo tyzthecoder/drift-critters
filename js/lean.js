@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { allTriangles, paint, simplify } from './simple-shapes.js?v=20261229-upgrades';
-import { shared } from './cleanup.js?v=20261229-upgrades';
+import { allTriangles, paint, simplify } from './simple-shapes.js?v=20261229-worldwide';
+import { shared } from './cleanup.js?v=20261229-worldwide';
 
 // Light graphics for phones, consoles, Chromebooks and old laptops. While a track loads, everything on it that never moves
 // (land, road, buildings, trees, rocks) is melted together into a few big pieces with the light already painted on, so the graphics
