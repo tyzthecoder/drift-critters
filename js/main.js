@@ -3,7 +3,7 @@ import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file
 import * as THREE from 'three';
 import { Sound } from './audio.js?v=20261224-moonlight';
 import { MENU_MUSIC } from './music.js?v=20261224-moonlight';
-import { TitleCinematic, titleEngine } from './title-cinematic.js?v=20261224-title0';
+import { TitleCinematic, titleEngine } from './title-cinematic.js?v=20261224-title3';
 import { garageViewport, turnStudio } from './garage.js?v=20261224-moonlight';
 import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby, standsStill } from './spectate.js?v=20261224-moonlight';
 import { driftTargets } from './drift-score.js?v=20261224-moonlight';
@@ -36,7 +36,7 @@ import { Sky, shadowQuality } from './sky.js?v=20261224-moonlight';
 import { sortMaterials } from './builder.js?v=20261224-moonlight';
 import { TRACKS } from './tracks.js?v=20261224-moonlight';
 import { loadTrack } from './track.js?v=20261224-moonlight';
-import * as ui from './ui.js?v=20261224-moonlight';
+import * as ui from './ui.js?v=20261224-title3';
 
 const STEP = 1 / 60;
 const KART_SIZE = 0.88; // on the track, so there is room to get past each other (the garage shows them full size)
@@ -97,7 +97,7 @@ const paintPicture = (scene, camera, options) => {
 // pixel look: draw a fixed number of pixel rows whatever the window size, then stretch it without smoothing
 const resize = () => {
   const titleFull = document.documentElement.classList.contains('title-cinematic');
-  const pixel = ui.settings.pixels && !titleFull;
+  const pixel = ui.settings.pixels;
   const rows = ui.PIXEL_SIZES[ui.settings.pixelSize ?? 2].lines;
   // a 4K console or TV would otherwise draw 8 million pixels, more than it can keep up with
   const scale = Math.min(pixel ? 1 : Math.min(devicePixelRatio, titleFull ? 1.5 : 2), (pixel ? Math.min(rows, graphics.now.rows) : graphics.now.rows) / Math.max(1, phone ? Math.min(innerHeight, innerWidth * 1.15) : innerHeight)); // a phone held upright has more rows than it needs
@@ -1028,6 +1028,15 @@ const STUDIO = {
 const studioSize = new THREE.Vector2();
 
 function drawStudio(dt, time) {
+  // The showroom doesn't need a 240 Hz render loop. Space draws evenly and
+  // advance the turntable by the real time since its last picture.
+  const interval=1/(['high','medium'].includes(graphics.level)?60:30);
+  const gap=time-(studio.lastPaint??-Infinity);
+  const reset=gap<0 || gap>.2 || studio.nextPaint===undefined;
+  if(!reset && time+.0001<studio.nextPaint) return;
+  if(!reset) dt=Math.min(.1,gap);
+  studio.lastPaint=time;
+  studio.nextPaint=reset?time+interval:Math.max(time,studio.nextPaint+interval);
   const { scene, spot, camera: eye, view } = studio;
   const ease = turnStudio(studio,dt,ui.settings.reducedMotion);
   spot.rotation.y = studio.angle;
@@ -1557,7 +1566,7 @@ function frame(now, draw = true) {
   const dt = Math.max(0, Math.min((now - last) / 1000, 0.1)) || 0; // never backwards: a picture can be a little older than the moment loading was done
   if (!busy && game && !testing) {
     if (runningFor < 6 && (runningFor += dt) >= 6) graphics.running(); // it got going without crashing
-    else if (runningFor >= 6 && !paused && !document.hidden && !titleActive && !(phone && (ui.screen() || held))) graphics.frame(now - last, busyFor);
+    else if (runningFor >= 6 && !paused && !document.hidden && (ui.screen()===null || ui.screen()==='spectate') && !(phone && (ui.screen() || held))) graphics.frame(now - last, busyFor);
   }
   const began = phone ? performance.now() : 0;
   last = now;

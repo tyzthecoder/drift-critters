@@ -33,10 +33,10 @@ const read = (key, fallback) => {
 const write = (key, value) => keep(`drift-critters-${key}`, JSON.stringify(value)); // false in a private window: just don't remember
 const storedBefore = peek('drift-critters-settings') !== null;
 export const settings = read('settings', { pixels: true, pixelSize: 2, shadowQuality: 'high', sound: true, music: true, driver: 'cat', vehicle: 'kart', track: 'lakeside', level: 'normal', mode: 'single', cup: 'city' });
-// The game used to start with chunky pixels. From the graphics update on it is smooth unless you switch pixels on yourself.
+// New players start with Fine pixels; explicit saved pixel preferences are retained.
 if (settings.newcomer === undefined) settings.newcomer = !storedBefore && !(read('career-v1', {}).finishes > 0); // first time here?
 settings.track = nowCalled(settings.track); // picked before a new map took its place
-if (settings.look !== 2) Object.assign(settings, { look: 2, pixels: false, fancy: true });
+if (settings.look !== 2) Object.assign(settings, { look: 2, fancy: true });
 // how many rows of pixels the game is drawn with when the pixel look is on
 export const PIXEL_SIZES = [{ name: 'chunky', lines: 240 }, { name: 'medium', lines: 320 }, { name: 'fine', lines: 440 }];
 if (!PIXEL_SIZES[settings.pixelSize]) settings.pixelSize = 2; // a damaged setting must not stop the game from starting
