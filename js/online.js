@@ -6,7 +6,7 @@ import { Link, Ticker } from './net-link.js?v=20261225-moonlight';
 
 // 7: karts in small timed packets, one race clock for everybody, reconnecting and a new host when the old one is gone. 6: new routes on every map, the sea maps and cups with a fixed list of maps.
 // Somebody with an older version has to refresh first.
-export const PROTOCOL = 10;
+export const PROTOCOL = 11;
 // Online lobbies: one player hosts and gets a 4-letter code, friends join with it.
 // Browsers talk straight to each other with PeerJS (its free public server only introduces them).
 // Everybody drives their own kart and tells the host where it is; the host drives the bots and passes on every kart exactly

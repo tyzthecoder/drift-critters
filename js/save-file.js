@@ -11,9 +11,9 @@ const PREFIX = 'drift-critters-';
 const tracks = [...TRACKS.map(t => t.id), ...Object.keys(RETIRED)], cups = [...CUPS.map(c => c.id), CUSTOM];
 const drivers = DRIVERS.map(d => d.id), rides = VEHICLES.map(v => v.id);
 const levels = DIFFICULTIES.map(d => d.id);
-const timing = ['best-laps','best-races','best-sprints','best-laps-v2','best-races-v2','best-sprints-v2','best-trials','best-trials-v2','best-trials-v3','best-trials-v4','best-trials-v5'];
-const keys = [...timing, 'best-drifts', 'trophies', 'career-v1', 'garage-v1', 'cups-v1', 'trial-board-v2', 'trial-board-v3', 'trial-board-v4', 'trial-board-v5', 'settings'];
-const isBoard = k => k.startsWith('trial-board-'); // v2 = before the faster driving, v3 = when you could still cut across the grass, v4 = before the new routes
+const timing = ['best-laps','best-races','best-sprints','best-laps-v2','best-races-v2','best-sprints-v2','best-trials','best-trials-v2','best-trials-v3','best-trials-v4','best-trials-v5','best-trials-v6'];
+const keys = [...timing, 'best-drifts', 'trophies', 'career-v1', 'garage-v1', 'cups-v1', 'trial-board-v2', 'trial-board-v3', 'trial-board-v4', 'trial-board-v5', 'trial-board-v6', 'settings'];
+const isBoard = k => k.startsWith('trial-board-'); // v2 = before the faster driving, v3 = when you could still cut across the grass, v4 = before the new routes, v5 = before boosts that wait in the air
 const object = v => v && typeof v === 'object' && !Array.isArray(v);
 const num = (v, lo, hi) => Number.isFinite(v) && v >= lo && v <= hi;
 const parse = (storage, key) => { const v = readJson(PREFIX + key, storage); return object(v) ? v : {}; }; // damaged here: as if it was empty, and the damaged text is put aside

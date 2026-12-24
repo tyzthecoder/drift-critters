@@ -37,7 +37,7 @@ const jobs = {
   async 'time trial: ghost, packed on disk, and the replay'() {
     const page = await open('&quick=lakeside&mode=trial');
     await done(page); await onScreen(page, 'results');
-    const g = await saved(page, 'ghost-v5-lakeside'); assert.ok(g.packed.length > 100 && !g.frames);
+    const g = await saved(page, 'ghost-v6-lakeside'); assert.ok(g.packed.length > 100 && !g.frames);
     await press(page, 'restart'); await until(page, () => window.game.race.player && window.game.race.time < 0 && !document.querySelector('.screen:not([hidden])'));
     assert.ok(await page.evaluate(() => !!window.game.ghost), 'you race your ghost'); await page.evaluate(() => window.game.advance(8));
     clean(page);
@@ -82,7 +82,7 @@ const jobs = {
   async 'damaged and odd saves still start, and keep the coins'() {
     const page = await open('', () => { if (localStorage.length) return; const set = (k, v) => localStorage.setItem(`drift-critters-${k}`, v);
       set('garage-v1', JSON.stringify({ earned: 5000, owned: ['nope'], drivers: [], mods: { nope: ['x'] } })); set('settings', JSON.stringify({ pixelSize: 77, driver: 'gone', vehicle: 'gone', track: 'gone', mode: 'gone', cup: 'gone', level: 'gone', customCup: 5 }));
-      set('career-v1', 'broken'); set('best-laps-v2', '[]'); set('trial-board-v5', '7'); set('cups-v1', '{"a":'); set('trophies', 'null'); set('ghost-v5-city', '{}'); set('crashes', '{}'); });
+      set('career-v1', 'broken'); set('best-laps-v2', '[]'); set('trial-board-v6', '7'); set('cups-v1', '{"a":'); set('trophies', 'null'); set('ghost-v6-city', '{}'); set('crashes', '{}'); });
     await press(page, 'career'); await onScreen(page, 'career'); await press(page, 'careerback'); await press(page, 'trialboard'); await page.keyboard.press('Escape');
     await walk(page, 'trial', () => pick(page, 'track', 'city')); await done(page); await onScreen(page, 'results');
     assert.ok(await coins(page) >= 5000); clean(page);

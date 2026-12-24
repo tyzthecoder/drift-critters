@@ -32,6 +32,13 @@ test('rejects malformed values without partial writes, ignores unapproved keys',
  const valid=JSON.stringify({format:'drift-critters-save',version:1,progress:{'world-profile':{device:'bad'},settings:{playerName:'bad'}}});
  importSave(valid,dest);assert.equal(dest.getItem(p+'world-profile'),null);assert.deepEqual(get(dest,'settings'),{});
 });
+test('a save from before the last driving update keeps its trial times, apart from the new ones',()=>{
+ const row={time:80,lap:26,driver:'cat',vehicle:'kart',rescues:0};
+ const dest=store({'best-trials-v6':{city:79}});
+ importSave(exportSave(store({'best-trials-v5':{city:80},'trial-board-v5':{city:[row]}})),dest);
+ assert.deepEqual([get(dest,'best-trials-v5'),get(dest,'best-trials-v6'),get(dest,'trial-board-v5').city],[{city:80},{city:79},[row]]);
+ assert.equal(dest.getItem(p+'trial-board-v6'),'{}');
+});
 test('rolls back completed writes after quota failure',()=>{
  const src=store({'best-laps':{city:20},settings:{pixelSize:2}});
  const dest=store({'best-laps':{city:44}});const write=dest.setItem;

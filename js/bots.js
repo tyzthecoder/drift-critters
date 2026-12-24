@@ -344,7 +344,7 @@ export class Bot {
       let sharpest = 0;
       for (let k = 0; k < 9; k++) sharpest = Math.max(sharpest, Math.abs(this.curve(s + k * 5)));
       const safe = sharpest > 1 / 90 ? B.openSpeed + Math.max(0, tidy - 0.4) * B.openDare : Infinity;
-      if (car.speed > safe + 2) { input.brake = 0.7; input.throttle = 0; car.boostLeft = 0; } // lifts off a boost too
+      if (car.speed > safe + 2) { input.brake = 0.7; input.throttle = 0; } // that ends a boost too
       else if (car.speed > safe) input.throttle = 0;
     }
     // how fast the line can be driven here and further on. Loose drivers don't trust themselves with all of it
@@ -354,9 +354,9 @@ export class Bot {
       const middle = Math.max(11, radius * B.cornering * B.brakeMargin), limit = Math.max(11, (middle + (Math.max(mine, middle) - middle) * tidy) * nerve * sliding * (open ? B.openCare + (tidy > 0.8 ? 0.2 : 0) : 1));
       const most = Math.sqrt(limit * limit + 2 * 18 * way);
       if (car.speed > most) {
-        input.brake = 0.8; input.throttle = 0;
-        // a narrow shortcut, or far too fast for what's coming: lift off a boost rather than fly off the road
-        if ((dirt && car.speed > most + 3) || car.speed > most + B.boostLift - (level.wits ?? 0.5) * B.boostWits) car.boostLeft = 0;
+        // a narrow shortcut, or far too fast for what's coming: brake a boost away rather than fly off the road. Otherwise keep it: half the brake
+        const shed = open || (dirt && car.speed > most + 3) || car.speed > most + B.boostLift - (level.wits ?? 0.5) * B.boostWits;
+        input.brake = shed || car.boostLeft <= 0 ? 0.8 : 0.5; input.throttle = 0;
         break;
       }
       if (way < 12 && car.speed > limit + 1) input.throttle = 0;

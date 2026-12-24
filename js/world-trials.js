@@ -3,7 +3,7 @@ import { keep, readJson } from './storage.js?v=20261225-moonlight';
 const ROOT = 'https://drift-critters-leaderboard.framedbluebird32.chatgpt.site';
 // The driving got faster, so new times may not be ranked against old ones. The worldwide list says which driving it is for;
 // as long as it isn't this one, nothing is sent and runs count on this device only.
-export const VERSION = 'handling-5';
+export const VERSION = 'handling-6';
 const KEY = 'drift-critters-world-profile';
 const valid = name => /^[A-Za-z][A-Za-z0-9 _-]{2,15}$/.test(name) && name.trim() === name;
 let profile = {};

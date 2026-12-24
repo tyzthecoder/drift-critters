@@ -41,6 +41,7 @@ export const TUNING = {
   driftMinSpeed: 9,      // must be going this fast to start a drift
   driftGrip: 2.35,       // grip while drifting: higher = tighter drifts
   driftWide: 0.45,       // grip multiplier when steering out of the drift
+  driftStat: 0.4,        // a good Drift stat adds this share of its lead to the next one: tighter slides when you ask for them
   driftTight: 1.2,       // grip multiplier when steering into it
   driftAngleMin: 0.44,   // slide angle steering out (0.44 = 25 degrees)
   driftAngleMax: 0.78,   // slide angle steering in (0.78 = 45 degrees)
@@ -56,6 +57,8 @@ export const TUNING = {
   boostSpeed: [7, 10, 14],       // extra speed on top of topSpeed
   boostTime: [0.7, 1.1, 1.8],   // seconds
   boostAcceleration: 60,
+  boostBrake: 0.1,       // seconds of hard braking, gas off, that end a boost
+  boostBrakeAir: 0.4,    // when you were already holding it as you landed: a backflip leans on the same button
 
   // tricks, starts and slipstream
   trickAir: 0.3,         // a jump must last this long (seconds) to count as a trick
@@ -187,6 +190,7 @@ export class Car {
     this.surface = 'road';  // what most wheels stand on, for dust and sounds
     this.surfaces ??= {};
     this.hopTime = 0;
+    this.hopped = false;    // in the air because of a drift hop, not a jump
     this.driftHeld = false;
     this.wantsDrift = false;
     this.drifting = 0;      // 0, or the side: 1 left, -1 right
@@ -209,6 +213,7 @@ export class Car {
     this.spinLeft = 0;
     this.hazardCooldown = 0;
     this.padCooldown = 0;
+    this.braking = 0;       // seconds of hard braking
     this.draft = 0;
     this.carryLeft = 0;
     this.updateQuaternion();
@@ -278,29 +283,33 @@ export class Car {
     const T = TUNING;
     const { position: p, velocity: v } = this;
     const sin = Math.sin(this.heading), cos = Math.cos(this.heading);
-    const reach = RAY_UP + (this.grounded ? T.groundReach : Math.max(0.05, -v.y * dt + 0.05));
+    this.hopTime -= dt;
+    const hopping = this.hopTime > 0; // the wheels let go of the road, but a ramp in front still lifts you: you'd go right through it
+    const reach = RAY_UP + (hopping ? 0 : this.grounded ? T.groundReach : Math.max(0.05, -v.y * dt + 0.05));
     let hits = 0, height = 0, rough = 0, speed = 0, grip = 0;
     const counts = this.surfaces;
     for (const key in counts) counts[key] = 0;
-    this.hopTime -= dt;
     this.normal.set(0, 0, 0);
-    if (this.hopTime <= 0) {
-      for (let i = 0; i < 4; i++) {
-        const cx = CORNERS[i][0], cz = CORNERS[i][1];
-        const x = cx * T.wheelX * cos + cz * T.wheelZ * sin;
-        const z = -cx * T.wheelX * sin + cz * T.wheelZ * cos;
-        const hit = world.raycastDown(p.x + x, p.y + RAY_UP, p.z + z, reach);
-        this.wheelTravel[i] = damp(this.wheelTravel[i], hit ? clamp(hit.y - p.y + (hit.normal.x * x + hit.normal.z * z) / hit.normal.y, -0.14, 0.14) : -0.1, hit && !this.grounded ? 1000 : 16, dt); // drooping wheels meet the road at once
-        if (!hit) continue;
-        hits++;
-        const kind = SURFACES[hit.surface] ?? SURFACES.road;
-        rough += kind.rough;
-        speed += kind.speed();
-        grip += kind.grip;
-        counts[hit.surface] = (counts[hit.surface] ?? 0) + 1;
-        this.normal.add(hit.normal);
-        height += hit.y + (hit.normal.x * x + hit.normal.z * z) / hit.normal.y; // ground height under the middle
-      }
+    for (let i = 0; i < 4; i++) {
+      const cx = CORNERS[i][0], cz = CORNERS[i][1];
+      const x = cx * T.wheelX * cos + cz * T.wheelZ * sin;
+      const z = -cx * T.wheelX * sin + cz * T.wheelZ * cos;
+      const hit = world.raycastDown(p.x + x, p.y + RAY_UP, p.z + z, reach);
+      if (!hopping) this.wheelTravel[i] = damp(this.wheelTravel[i], hit ? clamp(hit.y - p.y + (hit.normal.x * x + hit.normal.z * z) / hit.normal.y, -0.14, 0.14) : -0.1, hit && !this.grounded ? 1000 : 16, dt); // drooping wheels meet the road at once
+      if (!hit) continue;
+      hits++;
+      const kind = SURFACES[hit.surface] ?? SURFACES.road;
+      rough += kind.rough;
+      speed += kind.speed();
+      grip += kind.grip;
+      counts[hit.surface] = (counts[hit.surface] ?? 0) + 1;
+      this.normal.add(hit.normal);
+      height += hit.y + (hit.normal.x * x + hit.normal.z * z) / hit.normal.y; // ground height under the middle
+    }
+    if (hopping && hits) {
+      const climb = -(this.normal.x * v.x + this.normal.z * v.z) / this.normal.y;
+      if (height / hits > p.y && climb > v.y) this.hopTime = 0; // the ramp comes up faster than the hop
+      else { hits = 0; for (const key in counts) counts[key] = 0; this.normal.set(0, 0, 0); }
     }
     const wasGrounded = this.grounded;
     this.grounded = hits > 0;
@@ -317,6 +326,7 @@ export class Car {
     if (!wasGrounded && this.driftHeld) this.wantsDrift = true;
     if (this.airTime > 0.2) this.keepTime = Math.max(this.keepTime, T.landKeep);
     this.airTime = 0;
+    this.hopped = false;
     if (this.trick) this.landTricks();
     this.rough = rough / hits;
     this.surfaceSpeed = speed / hits;
@@ -344,7 +354,7 @@ export class Car {
   }
 
   touchPads(world) {
-    if (!this.grounded || this.spinLeft > 0 || this.padCooldown > 0 || this.boostLeft > TUNING.padTime * 0.95) return;
+    if (!this.grounded || this.spinLeft > 0 || this.padCooldown > 0) return;
     for (const { x, y, z, sin, cos, cut } of world.pads) {
       const dx = this.position.x - x, dz = this.position.z - z;
       if (Math.abs(dx * cos - dz * sin) < 1.9 && Math.abs(dx * sin + dz * cos) < 1.7 && Math.abs(this.position.y - y) < 1) {
@@ -389,6 +399,7 @@ export class Car {
       this.velocity.y += T.hop;
       this.events.push({ type: 'hop', power: T.hop });
       this.hopTime = 0.09;
+      this.hopped = true;
       this.grounded = false;
     }
     if (!input.drift) this.wantsDrift = false;
@@ -533,7 +544,7 @@ export class Car {
       const forward = v.x * Math.sin(this.heading) + v.z * Math.cos(this.heading);
       const rate = lerp(T.steerSlow, T.steerFast, clamp(Math.abs(forward) / this.topSpeed, 0, 1));
       const bite = clamp(forward / T.steerFullAt, -1, 1);
-      const agility = clamp(1 / Math.sqrt(this.stats.weight), 0.89, 1.12);
+      const agility = clamp(1 / Math.sqrt(this.stats.weight), 0.89, 1.12) * Math.sqrt(Math.max(1, this.stats.grip)); // good Handling turns in quicker, poor Handling is no slower than ever
       const desired = this.steer * (this.grounded ? rate * bite * agility * lerp(0.7, 1, this.surfaceGrip) : T.airSteer * bite);
       this.yawRate = damp(this.yawRate, desired, Math.abs(desired) < Math.abs(this.yawRate) ? T.yawRelease : T.yawResponse, dt);
       this.heading += this.yawRate * dt;
@@ -557,7 +568,11 @@ export class Car {
 
     const top = this.topSpeed * (this.grounded ? this.surfaceSpeed : 1);
     const speed = Math.hypot(forward, sideways);
-    this.boostLeft = Math.max(0, this.boostLeft - dt);
+    if (input.brake <= 0.5 || input.throttle > 0) this.braking = 0;
+    else if (!this.grounded) this.braking = T.boostBrake - T.boostBrakeAir;
+    else if ((this.braking += dt) > T.boostBrake) this.boostLeft = 0;
+    // a boost waits for you while you fly, or a jump would eat it. A hop is no jump: hopping along would make it last for ever
+    if (this.grounded || (this.hopped && this.airTime < 0.25)) this.boostLeft = Math.max(0, this.boostLeft - dt);
     if (!this.boostLeft) this.boostTier = 0;
     if (this.boostLeft > 0 && this.grounded && this.offShare > 0.5) { // boosting over the grass: a push, not a motorway
       const most = top + this.boostExtra * T.roughBoost;
@@ -584,7 +599,7 @@ export class Car {
     let grip = T.airGrip;
     if (this.grounded) {
       grip = this.spinLeft > 0 ? 0.8 : this.drifting
-        ? T.driftGrip * lerp(T.driftWide, T.driftTight, this.driftTightness)
+        ? T.driftGrip * lerp(T.driftWide, T.driftTight * (1 + T.driftStat * Math.max(0, stats.drift - 1)), this.driftTightness)
         : T.grip * stats.grip;
     }
     if (this.grounded) {
