@@ -1,12 +1,27 @@
 // All sound goes through here. Files live in /sounds, see sounds/make_sounds.mjs.
 // Anything without a file is made in code instead (synth.js).
-import { makeMusic, MENU_MUSIC } from './music.js?v=20261231-paper';
-import { synthesize } from './synth.js?v=20261231-paper';
-import { Ambience } from './ambience.js?v=20261231-paper';
+import { MENU_MUSIC } from './music.js?v=20270102-polish';
+import { cook } from './sound-worker.js?v=20270102-polish';
+import { Ambience } from './ambience.js?v=20270102-polish';
 
 const MADE = ['ting', 'whoosh', 'land', 'wall', 'trick', 'thunder', 'smash', 'motor', 'roadroll', 'gravel', 'gear', 'wind', 'bubbles', 'undersea', 'whale']; // always made in code
 const FILES = ['engine', 'screech', 'boost', 'thud', 'splash', 'hop', 'click', 'charge', 'beep', 'go', 'lap', 'finish'];
 export const VOLUME = { engine: 0.16, screech: 0.2, music: 0.34, effects: 0.6 };
+
+// samples from the worker, or worked out right here in a browser that can't have one
+let worker, asked = 0;
+const waiting = new Map();
+function samplesOf(job) {
+  if (worker === undefined) {
+    try {
+      worker = new Worker(new URL('./sound-worker.js?v=20270102-polish', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data: { id, made } }) => { waiting.get(id)?.done(made); waiting.delete(id); };
+      worker.onerror = () => { worker = null; for (const { job, done } of waiting.values()) done(cook(job)); waiting.clear(); };
+    } catch { worker = null; }
+  }
+  if (!worker) return Promise.resolve(cook(job));
+  return new Promise((done) => { waiting.set(++asked, { job, done }); worker.postMessage({ id: asked, ...job }); });
+}
 
 export class Sound {
   constructor(on) {
@@ -37,6 +52,7 @@ export class Sound {
     this.muffle = ctx.createBiquadFilter();
     this.muffle.type = 'lowpass'; this.muffle.frequency.value = 20000; this.muffle.Q.value = 0.4;
     this.muffle.connect(this.master);
+    this.setSong(this.song ?? MENU_MUSIC);
     await Promise.all(FILES.map(async (name) => {
       try {
         const response = await fetch(`sounds/${name}.wav`);
@@ -45,10 +61,10 @@ export class Sound {
         this.buffers[name] = await new Promise((done, failed) => { ctx.decodeAudioData(bytes, done, failed)?.catch?.(failed); }); // older Safari only knows the callbacks
       } catch (error) {
         console.warn(`Missing sound file: sounds/${name}.wav, using a made-up one`, error);
-        this.buffers[name] = synthesize(ctx, name);
+        this.buffers[name] = await this.made(name);
       }
     }));
-    for (const name of MADE) this.buffers[name] = synthesize(ctx, name);
+    await Promise.all(MADE.map(async (name) => { this.buffers[name] = await this.made(name); }));
     this.engine = this.loop('engine', 0);
     this.screech = this.loop('screech', 0);
     this.motor = this.loop('motor', 0);
@@ -57,8 +73,13 @@ export class Sound {
     this.wind = this.loop('wind', 0);
     this.undersea = this.loop('undersea', 0);
     this.setWater(this.water);
-    this.setSong(this.song ?? MENU_MUSIC);
     this.setMood(this.mood ?? 1);
+  }
+
+  async made(recipe) {
+    const { samples, rate } = await samplesOf({ recipe }), buffer = this.ctx.createBuffer(1, samples.length, rate);
+    buffer.getChannelData(0).set(samples);
+    return buffer;
   }
 
   // sounds that only some maps need, see ambience.js
@@ -92,20 +113,20 @@ export class Sound {
   }
 
   // each track has its own tune, made in code from its look.music settings (see music.js)
-  setSong(settings) {
+  async setSong(settings) {
     this.song = settings;
     if (!this.ctx) return; // made as soon as sound is allowed
     const key = JSON.stringify(settings);
     this.songs ??= new Map();
     if (!this.songs.has(key)) {
-      const { samples, right, rate } = makeMusic(settings);
+      const { samples, right, rate } = await samplesOf({ song: settings });
       const buffer = this.ctx.createBuffer(2, samples.length, rate);
       buffer.getChannelData(0).set(samples);
       buffer.getChannelData(1).set(right);
       this.songs.set(key, buffer);
       if (this.songs.size > 4) this.songs.delete(this.songs.keys().next().value);
     }
-    if (this.playing === key) return;
+    if (this.playing === key || this.song !== settings) return; // something else was asked for while this one was being made
     this.playing = key;
     this.musicSource?.stop(this.ctx.currentTime + 0.4);
     this.musicGain?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.12);

@@ -1,17 +1,24 @@
 // The Grand Prix screens: choosing a cup, putting your own one together, the table between two races, and the trophy cabinet.
 // They only show things. What a championship is and what is saved lives in championship.js.
-import { CUPS, TRACKS } from './tracks.js?v=20261231-paper';
-import { CUSTOM, CUSTOM_RACES, mostPoints, trophyOf } from './championship.js?v=20261231-paper';
-import { cupBanner, cupEmblem, trophyArt } from './cup-art.js?v=20261231-paper';
-import { DIFFICULTIES } from './roster.js?v=20261231-paper';
+import { CUPS, TRACKS } from './tracks.js?v=20270102-polish';
+import { CUSTOM, CUSTOM_RACES, mostPoints, trophyOf } from './championship.js?v=20270102-polish';
+import { cupBanner, cupEmblem, trophyArt } from './cup-art.js?v=20270102-polish';
+import { DIFFICULTIES } from './roster.js?v=20270102-polish';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 const drawing = (html, className = '') => { const box = make('span', className); box.innerHTML = html; return box; };
 const nth = (n) => `${n}${['st', 'nd', 'rd'][n - 1] ?? 'th'}`;
-export const mapPicture = (id) => `models/maps/${id}.webp?v=20261231-paper`;
+export const mapPicture = (id) => `models/maps/${id}.webp?v=20270102-polish`;
+// the same picture for a whole window: the browser takes the size that fits its screen, and until that is there you see the small one
+export function bigPicture(image, id, sizes = 'max(100vw, 178vh)') {
+  image.style.background = `url(${mapPicture(id)}) 50% 62% / cover`;
+  image.sizes = sizes;
+  image.srcset = [[800, ''], [1600, '-1600'], [2880, '-2880']].map(([wide, size]) => `models/maps/${id}${size}.webp?v=20270102-polish ${wide}w`).join(', ');
+  return image;
+}
 const plan = (id) => TRACKS.find((t) => t.id === id);
-const portrait = (id) => `models/portraits/face-${id}.webp?v=20261231-paper`;
+const portrait = (id) => `models/portraits/face-${id}.webp?v=20270102-polish`;
 
 // a map as a little photo with its outline over it
 function preview(id, draw, number) {

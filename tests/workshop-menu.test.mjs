@@ -18,6 +18,7 @@ class Element{
   focus(){if(globalThis.document.activeElement===this)return;globalThis.document.activeElement=this;this.onfocus?.();}
   blur(){globalThis.document.activeElement=null;}
   get offsetParent(){return this.hidden?null:{};}
+  getClientRects(){return this.hidden?[]:[{}];}
 }
 globalThis.Image=class extends Element{constructor(){super('img');}};
 const nodes=new Map();
@@ -44,7 +45,8 @@ test('main-menu Garage owns all shopping controls, not race selection',()=>{
 test('shop selection, purchase, tune and reset do not alter the race loadout',()=>{
  ui.buildMenus(()=>{},()=>{});
  assert.equal(ui.settings.vehicle,'kart');
- assert.equal(car('vehicle-cards','roadster').hidden,true);
+ assert.ok(!car('vehicle-cards','roadster').hidden&&!car('vehicle-cards','roadster').disabled,'everybody can look at it');
+ assert.match(car('vehicle-cards','roadster').attrs['aria-label'],/locked/);
  assert.equal(car('online-vehicles','roadster').disabled,true);
  ui.show('garage');
  car('workshop-cards','roadster').onclick();
@@ -52,7 +54,6 @@ test('shop selection, purchase, tune and reset do not alter the race loadout',()
  assert.equal(ui.chosen().vehicle.id,'kart');
  assert.equal(el('ride-buy').disabled,false);
  ui.workshopAction('buyride');
- assert.equal(car('vehicle-cards','roadster').hidden,false);
  assert.equal(car('online-vehicles','roadster').disabled,false);
  assert.equal(el('garage-coins').textContent,'700 coins');
  el('mod-drift').onclick();el('mod-drift').onclick();el('mod-drift').onclick();
@@ -76,13 +77,17 @@ test('shop selection, purchase, tune and reset do not alter the race loadout',()
  ui.show('garage');ui.workshopAction('resetmods');ui.show('vehicle');
 });
 
-test('elite car is shown in the Garage but remains hidden in race selection until owned',()=>{
+test('a locked car can be looked at before a race, but never raced or kept',()=>{
  ui.show('garage');
  car('workshop-cards','vortex').onclick();
  assert.equal(ui.previewChoice().vehicle.id,'vortex');
  assert.equal(el('ride-buy').textContent,'Unlock for 10,000 coins');
  assert.equal(el('ride-buy').disabled,true);
- assert.equal(car('vehicle-cards','vortex').hidden,true);
+ ui.show('vehicle');car('vehicle-cards','vortex').onclick({detail:1});
+ assert.equal(el('vehicle-next').disabled,true);assert.match(el('vehicle-next').textContent,/coins to go/);
+ assert.equal(ui.takeRide(),false);assert.equal(ui.ownedRide('vortex'),false);
+ ui.show('title');assert.notEqual(ui.chosen().vehicle.id,'vortex');
+ ui.show('garage');car('workshop-cards','vortex').onclick();
  const fills=el('workshop-bars').querySelectorAll('i');
  assert.equal(fills[0].style.width,'100%');
  assert.ok(parseFloat(fills[0].style['--stat-excess'])>0);

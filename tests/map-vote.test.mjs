@@ -1,6 +1,6 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { countVotes, FINAL_SECONDS, RANDOM_MAP, REVEAL_SECONDS, voteChoices, voteResult, VOTE_SECONDS } from '../js/map-vote.js';
+import { countVotes, FINAL_SECONDS, RANDOM_MAP, REVEAL_SECONDS, voteChoices, voteResult, VOTE_SECONDS, revealRun } from '../js/map-vote.js';
 import { compatibleTracks } from '../js/online-modes.js';
 import { TRACKS } from '../js/tracks.js';
 globalThis.location ??= { search: '' };
@@ -72,4 +72,10 @@ test('somebody leaves during the vote: their vote goes, and nobody waits for the
 test('somebody with an older version has to refresh first', () => {
   const host = new Lobby({}, { change() {} }); Object.assign(host, { isHost: true, id: 'host', players: [...people('host'), { id: 'old', protocol: 3 }] });
   assert.ok(!host.beginVote(compatibleTracks('single'))); host.close();
+});
+test('the reveal runs over voted maps only and stops on the winner; no run when all agree', () => {
+  const all = compatibleTracks('single'), run = (winner, ballots) => revealRun(winner, all, ballots, people('a', 'b', 'c'));
+  assert.deepEqual(run(all[0], { a: all[0], b: all[0], c: all[0] }), []); assert.deepEqual(run(RANDOM_MAP, {}), []);
+  const split = run(all[2], { a: all[0], b: all[2], c: RANDOM_MAP });
+  assert.equal(split.at(-1), all[2]); assert.deepEqual(new Set(split), new Set([all[0], all[2], RANDOM_MAP])); assert.ok(split.length < 13);
 });

@@ -55,14 +55,9 @@ export const RECIPES = {
   music: () => make(0.01, () => 0),
 };
 
-// AudioBuffer for a recipe, or null when there is none
-export function synthesize(ctx, name) {
-  const recipe = RECIPES[name];
-  if (!recipe) return null;
-  const samples = recipe();
-  const peak = samples.reduce((m, v) => Math.max(m, Math.abs(v)), 1e-9);
-  const buffer = ctx.createBuffer(1, samples.length, RATE);
-  buffer.getChannelData(0).set(samples.map((v) => v / peak * 0.8));
-  return buffer;
+// the samples of a recipe, all equally loud
+export function samplesFor(name) {
+  const samples = RECIPES[name](), peak = samples.reduce((m, v) => Math.max(m, Math.abs(v)), 1e-9);
+  return { samples: samples.map((v) => v / peak * 0.8), rate: RATE };
 }
 

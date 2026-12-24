@@ -15,6 +15,15 @@ export function countVotes(options, ballots, players) {
   return counts;
 }
 
+// The choices a light runs over before it stops on the winner, the winner last. Only what somebody voted for, and
+// nothing at all when everybody wanted the same: then there is nothing to wait for.
+export function revealRun(winner, options, ballots, players) {
+  const voted = [...countVotes(options, ballots, players)].filter(([, n]) => n > 0).map(([id]) => id);
+  if (voted.length < 2 || !voted.includes(winner)) return [];
+  const round = [...voted.filter((id) => id !== winner), winner];
+  return Array.from({ length: Math.ceil(8 / round.length) }, () => round).flat();
+}
+
 // winner: the choice that won, 'random' too. track: the map that everybody loads.
 export function voteResult(options, ballots, players, random = Math.random) {
   const counts = countVotes(options, ballots, players), most = Math.max(...counts.values());

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Title-only set: reuses the original car and Starsky. No second renderer, physics,
 // post-processing buffers, video download or new model assets.
-const LOOK = { fov: 31, distance: 1.85, shadowSize: 1024, fps: 30, lowFps: 20 };
+const LOOK = { fov: 31, distance: 1.85, shadowSize: 1024, fps: 60, lowFps: 30 };
 const smooth = (a,b,t) => { const x=THREE.MathUtils.clamp((t-a)/(b-a),0,1); return x*x*(3-2*x); };
 const curve = (t,p,a,b,c,d) => smooth(a,b,t%p)*(1-smooth(c,d,t%p));
 
@@ -52,17 +53,18 @@ function blinkFrames(map) {
 
 export class TitleCinematic {
   constructor(view) {
-    this.view=view; this.time=0; this.lastDraw=-Infinity;
+    this.view=view; this.time=0; this.lastDraw=-Infinity; this.nextDraw=0;
     this.asideGoal=this.aside=.2; // how far he sits from the middle, as part of the width: half of what a menu covers
     this.below=false; // the menu is under him instead of beside him: a phone held up
     this.scene=new THREE.Scene();
     this.scene.background=new THREE.Color('#b6a18a');
     this.scene.fog=new THREE.FogExp2('#b6a18a',.068);
     this.camera=new THREE.PerspectiveCamera(LOOK.fov,1,.05,35);
-    const scene=this.scene;
+    const scene=this.scene, boxes=[];
     const box=(x,y,z,w,h,d,color,rot=0)=>{
-      const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color}));
-      mesh.position.set(x,y,z);mesh.rotation.y=rot;mesh.receiveShadow=true;scene.add(mesh);return mesh;
+      const shape=new THREE.BoxGeometry(w,h,d).rotateY(rot).translate(x,y,z), paint=new THREE.Color(color).toArray();
+      shape.setAttribute('color',new THREE.BufferAttribute(new Float32Array(shape.attributes.position.count*3).map((_,i)=>paint[i%3]),3));
+      boxes.push(shape);
     };
     box(0,-.09,0,24,.18,24,'#7c776e');
     // Quiet roadside workshop / timber frontage, deliberately behind the portrait.
@@ -80,6 +82,8 @@ export class TitleCinematic {
     box(-5,.44,-2.8,1.5,.88,.8,'#8f795c',.1);
     box(-5,1,-2.8,1.55,.22,.85,'#604e3d',.1);
     box(3.8,.35,-3.6,.75,.7,.72,'#b48d57');
+    const set=new THREE.Mesh(mergeGeometries(boxes),new THREE.MeshLambertMaterial({vertexColors:true})); // the whole street is one thing to draw
+    set.receiveShadow=true;scene.add(set);
     scene.add(new THREE.HemisphereLight('#d8e7e5','#7c6859',1.55));
     this.key=new THREE.DirectionalLight('#ffe0ae',2.4);
     this.key.position.set(-3,5,4); this.key.target.position.set(0,.65,0);
@@ -154,9 +158,12 @@ export class TitleCinematic {
     this.envTarget.dispose();this.envTarget=null;
   }
 
-  render(renderer,dt,reduced,high,force=false) {
+  // quick: a computer that can keep up with 60 pictures a second, evenly spaced on a screen that shows more
+  render(renderer,dt,reduced,high,force=false,quick=high) {
     const a=this.animate(dt,reduced);
-    if(!force && this.time-this.lastDraw+1e-6<1/(high?LOOK.fps:LOOK.lowFps)) return a;
+    const interval=1/(quick?LOOK.fps:LOOK.lowFps);
+    if(!force && this.time+.002<this.nextDraw) return a;
+    this.nextDraw=this.time-this.nextDraw>.2 ? this.time+interval : Math.max(this.time,this.nextDraw+interval);
     this.aside+=(this.asideGoal-this.aside)*(force || reduced ? 1 : 1-Math.exp(-7*Math.min(.1,this.time-Math.max(0,this.lastDraw))));
     this.lastDraw=this.time;
     this.key.castShadow=high && renderer.shadowMap.enabled;

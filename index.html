@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Drift Critters</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
-<link rel="stylesheet" href="style.css?v=20261231-paper">
-<link rel="stylesheet" href="club.css?v=20261231-paper">
-<link rel="stylesheet" href="mobile.css?v=20261231-paper">
+<link rel="stylesheet" href="style.css?v=20270102-polish">
+<link rel="stylesheet" href="club.css?v=20270102-polish">
+<link rel="stylesheet" href="mobile.css?v=20270102-polish">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="theme-color" content="#2a1a2e">
@@ -44,7 +44,7 @@
 <div id="net" hidden><i></i><i></i><i></i><span id="net-ping"></span></div>
 <div id="net-note" role="status"></div>
 <div id="route-name" role="status"></div>
-<div id="lesson" hidden><p><span id="lesson-words" role="status"></span> <kbd id="lesson-key"></kbd></p><div id="lesson-clock" aria-hidden="true"><i></i><b>3</b><b>2</b><b>1</b><b>Go</b></div></div>
+<div id="lesson" hidden><p><span id="lesson-words" role="status"></span> <kbd id="lesson-key"></kbd></p></div>
 <div id="tricks" aria-hidden="true"><b id="trick-name"></b><span id="trick-list"></span><i id="trick-times"></i></div>
 <div id="touch-controls" hidden aria-label="Touch driving controls">
   <div class="touch-utilities">
@@ -111,12 +111,12 @@
     <div class="profile" id="driver-about"></div>
   </div>
   <div class="tech">
-    <p class="contract" id="driver-contract" hidden><span>Free agent</span><b id="driver-fee"></b><i id="driver-saved"><i></i></i></p>
+    <p class="contract" id="driver-contract" hidden><span>Locked driver</span><b id="driver-fee"></b><i id="driver-saved"><i></i></i></p>
     <p class="with">In the <b id="garage-ride"></b></p>
     <div class="bars" id="driver-bars"></div>
     <button class="go" id="driver-next" data-do="next">Choose ride</button>
   </div>
-  <b class="stamp" id="driver-signed" aria-hidden="true" hidden>Signed</b>
+  <b class="stamp" id="driver-signed" aria-hidden="true" hidden>Unlocked</b>
   <div class="garage-rotate"><button data-do="viewleft" aria-label="Rotate preview left"><i data-icon="back"></i></button><button data-do="viewright" aria-label="Rotate preview right"><i data-icon="next"></i></button></div>
   <div class="cards browse album" id="driver-cards" role="group" aria-label="Drivers"></div>
 </section>
@@ -124,12 +124,13 @@
 <section class="screen" id="vehicle" hidden>
   <div class="stage" aria-label="3D ride preview"></div>
   <h2 class="unseen">Choose your ride</h2>
-  <header class="club-top"><button data-do="back">Back</button><p class="steps" data-at="3"></p></header>
+  <header class="club-top"><button data-do="back">Back</button><p class="steps" data-at="3"></p><span class="purse"><i data-icon="coin"></i><b id="vehicle-wallet" role="status"></b></span></header>
   <div class="intro">
     <p class="nameplate ride-plate"><b class="who-name ride-name"></b><i class="stripes" aria-hidden="true"></i></p>
     <div class="profile" id="vehicle-about"></div>
   </div>
   <div class="tech">
+    <p class="contract" id="vehicle-contract" hidden><span>Locked ride</span><b id="vehicle-fee"></b><i id="vehicle-saved"><i></i></i></p>
     <p class="with">With <b id="vehicle-driver"></b> at the wheel</p>
     <div class="bars" id="vehicle-bars"></div>
     <p class="against" id="vehicle-against"></p>
@@ -315,21 +316,22 @@
   <div id="online-lobby" hidden>
     <div class="lobby-head">
       <div><p>Lobby code</p><div id="online-shown-code" class="number-plate"></div></div>
+      <p class="seats"><b id="online-count"></b>racers</p>
       <div id="online-course">
         <div id="online-map"></div>
-        <div><small id="online-cup"></small><b id="online-track-name"></b><small id="online-blurb"></small></div>
+        <div><small id="online-cup"></small><b id="online-track-name"></b><small id="online-blurb"></small><small id="online-rule"></small></div>
       </div>
     </div>
-    <label class="host-only">Mode <select id="online-mode"><option value="single">Single race</option><option value="gp">Grand Prix</option><option value="drift">Drift Challenge</option></select></label>
-    <label class="host-only" id="online-cup-row" hidden>Maps <select id="online-cup-choice"></select></label>
-    <button class="switch host-only" data-do="shortcuts"></button>
+    <fieldset class="host-only race-control"><legend>Race control</legend>
+    <label>Mode <select id="online-mode"><option value="single">Single race</option><option value="gp">Grand Prix</option><option value="drift">Drift Challenge</option></select></label>
+    <label id="online-cup-row" hidden>Maps <select id="online-cup-choice"></select></label>
+    <button class="switch" data-do="shortcuts"></button>
+    </fieldset>
+    <h3>On the grid</h3>
     <ul id="online-players"></ul>
-    <p id="online-wait" role="status">Waiting for the host to start...</p>
-    <div class="row host-only" id="online-start-race"><button class="go" data-do="startonline">Start race</button></div>
-    <p class="small" id="online-rule">Empty spots are filled with bots. Up to 8 racers.</p>
   </div>
   <p id="online-error"></p>
-  <div class="row foot"><button data-do="leave">Back</button></div>
+  <div class="row foot"><button data-do="leave" id="online-leave">Back</button><p id="online-wait" role="status"></p><div class="host-only" id="online-start-race"><button class="go" data-do="startonline">Start race</button></div></div>
   </div>
 </section>
 
@@ -441,7 +443,7 @@
 // Starts the game, and never leaves you with an empty page. Browsers that can't load modules by name (older consoles) or can't
 // reach the three.js download get js/old-browsers.js: the same game in one file. Plain old JavaScript here, so it runs everywhere.
 (function () {
-  var v = '?v=20261231-paper', fallback = false;
+  var v = '?v=20270102-polish', fallback = false;
   function tell(title, text) {
     var box = document.getElementById('loading');
     box.hidden = false;

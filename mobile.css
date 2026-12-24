@@ -103,7 +103,6 @@ html.mobile,.mobile body{position:fixed;inset:0;width:100%;height:100%;overscrol
 .mobile body #message.big{font-size:calc(96px*var(--mh,1));top:24%;}
 .mobile body #lesson{zoom:1;bottom:calc(var(--sb) + 62px);min-width:0;font-size:15px;padding:5px 14px 7px;}
 .mobile body #lesson kbd{font-size:17px;padding:0 7px 2px;}
-.mobile body #lesson-clock{height:18px;font-size:15px;margin-top:3px;}
 .mobile.upright body #lesson{bottom:calc(var(--sb) + var(--edge) + var(--u)*2.4 + 80px);white-space:normal;width:80vw;}
 .mobile body #tricks{top:25%;}
 .mobile body:has(#message:not(:empty)) #tricks{top:40%;}
@@ -205,6 +204,8 @@ html.mobile,.mobile body{position:fixed;inset:0;width:100%;height:100%;overscrol
 .phone .bars>span{font-size:1.05rem}
 .phone .bars>b{font-size:1.4rem}
 .phone .contract{padding:.5rem .9rem}
+.phone #vehicle.not-yours :is(.with,.paints){display:none} /* room for the price */
+.phone:not(.upright) #loading h2{font-size:min(7.4rem,12vw)}
 .phone .contract span{font-size:1.3rem}.phone .contract b{font-size:1.5rem}
 .phone .album{padding:0 calc(var(--sr) + .4rem) 0 calc(var(--sl) + .4rem)}
 .phone .album .card{padding-bottom:.4rem;font-size:1.1rem}
@@ -252,9 +253,18 @@ html.mobile,.mobile body{position:fixed;inset:0;width:100%;height:100%;overscrol
 .phone.upright .bays{justify-content:flex-start;overflow:auto hidden;scrollbar-width:none}
 .phone.upright .bays .card{flex:0 0 9rem}
 .phone #online{--sheet:min(56vw,40rem)}
+.phone #online.inside{--sheet:min(78vw,60rem)}
+.phone #online.inside #online-blurb{display:none}
+.phone #online.inside .lobby-head{gap:.8rem;padding:.5rem .8rem 1.3rem}.phone #online-shown-code{font-size:3rem!important}.phone #online-course b{font-size:1.5rem}
+.phone #online.inside .stage{inset:0 0 0 var(--paper)}
 .phone .name-tag input{font-size:1.6rem!important}
 .phone.upright #online{--sheet:100vw}
-.phone.upright #online .stage{inset:0 0 62vh 0}
+.phone.upright #online.inside{--sheet:100vw}
+.phone.upright #online .stage,.phone.upright #online.inside .stage{inset:0 0 62vh 0}
+.phone.upright #online.inside .sheet{display:flex}
+.phone.upright #online.inside .name-tag,.phone.upright #online.inside #online-me{order:2}
+.phone.upright #online.inside #online-error{order:3}.phone.upright #online.inside .foot{order:4}
+.phone.upright #loading::after{left:1rem;right:1rem;width:auto;top:5vh;bottom:44vh;background-position:center}
 .phone.upright #online .sheet{inset:38vh 0 0 0;width:auto;padding-top:1rem}
 
 /* where to */

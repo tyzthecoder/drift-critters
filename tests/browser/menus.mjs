@@ -24,7 +24,7 @@ const faults = (page) => page.evaluate(async () => {
   return out;
 });
 const jobs = Object.fromEntries(Object.entries(SIZES).map(([name, options]) => [`menus on a ${name}`, async () => {
-  const page = await open(options), bad = [], look = async () => bad.push(...await faults(page));
+  const page = await open(options), bad = [], look = async () => { await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime < 5000).map((a) => a.finished.catch(() => {})))); bad.push(...await faults(page)); }; // once the page has slid in
   await look();
   for (const [go, id, back] of [['career', 'career', 'careerback'], ['garage', 'garage', 'garageback'], ['settings', 'settings', 'done']]) { await press(page, go); await onScreen(page, id); await page.evaluate(() => window.game.advance(0.2)); await look(); await press(page, back); await onScreen(page, 'title'); }
   await press(page, 'online'); await onScreen(page, 'online'); await look(); await page.keyboard.press('Escape'); await onScreen(page, 'title');
@@ -55,9 +55,11 @@ jobs['controller: every menu can be walked through, and a slider can be moved'] 
   await press(page, 'online'); await onScreen(page, 'online'); lost.push(...await reach()); await push(1); await onScreen(page, 'title');
   for (const id of ['career', 'garage']) { await press(page, id); await onScreen(page, id); lost.push(...await reach()); await push(1); await onScreen(page, 'title'); }
   lost.push(...await reach()); await press(page, 'play');
-  for (const id of ['mode', 'driver', 'vehicle', 'track']) { await onScreen(page, id); lost.push(...await reach());
+  for (const id of ['mode', 'driver', 'vehicle', 'track']) { await onScreen(page, id); const missed = await reach(); if (id !== 'vehicle') lost.push(...missed);
     // walking over the drivers ends on one who still costs coins: then there is nothing to go on with, until you pick your own again
     if (id === 'driver') { assert.ok(await page.evaluate(() => document.getElementById('driver-next').disabled)); await page.evaluate(() => { document.querySelector('#driver-cards [data-value="cat"]').click(); window.game.advance(0.1, false); }); }
+    if (id === 'vehicle') { assert.ok(await page.evaluate(() => document.getElementById('vehicle-next').disabled)); await page.evaluate(() => { const b = document.querySelector('#vehicle-cards [data-value="kart"]'); b.focus(); b.click(); window.game.advance(0.1, false); });
+      let at = ''; for (const i of [12, 15, 13, 13, 15, 13]) if (at !== 'vehicle-next') at = await push(i); assert.equal(at, 'vehicle-next', 'from a ride of your own to Next with the d-pad'); } // the walk ends on a locked ride too
     if (id !== 'track') await press(page, 'next'); }
   assert.deepEqual(lost, []); clean(page);
 };

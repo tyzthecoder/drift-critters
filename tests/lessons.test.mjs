@@ -1,28 +1,20 @@
 // What new players are told, and when it stops
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ENOUGH, keysFor, ROCKET, startLesson, teaches, trickLesson } from '../js/lessons.js';
-import { Race } from '../js/race.js';
+import { ENOUGH, keysFor, teaches, trickLesson } from '../js/lessons.js';
 import { TUNING } from '../js/car.js';
 import { readFileSync } from 'node:fs';
 
-test('the hint says "now" exactly when a rocket start works', () => {
-  for (let at = -3; at < 0; at += 0.01) {
-    const { mood } = startLesson(at, undefined, keysFor('keyboard')), you = { revAt: at, car: { boost() { you.rocket = true; }, spinOut() { you.spun = true; } }, player: true };
-    Race.prototype.launch.call({ racers: [you], stats: { rocketStarts: 0, hardHits: 0 }, events: [], random: () => 1, level: {} });
-    assert.equal(mood === 'now', !!you.rocket, `at ${at.toFixed(2)}`); if (you.spun) assert.equal(startLesson(at + 0.1, at, keysFor('keyboard')).mood, 'bad');
-    if (you.rocket) assert.equal(startLesson(-1, at, keysFor('keyboard')).mood, 'good');
-  }
-  assert.ok(ROCKET.spin < ROCKET.from);
+test('the rocket start is a secret: neither the countdown nor a tip tells you how', () => {
+  for (const file of ['lessons.js', 'ui.js']) assert.doesNotMatch(readFileSync(new URL('../js/' + file, import.meta.url), 'utf8'), /as the 2 shows|wait for the 2/i);
 });
 test('the right button for what you are holding', () => {
-  assert.deepEqual(['keyboard', 'gamepad', 'touch', 'tilt'].map((c) => [keysFor(c).gas, keysFor(c).drift]), [['W', 'Space'], ['RT', 'RB'], ['Gas', 'Drift'], ['Gas', 'Drift']]);
-  assert.equal(keysFor('touch', true).gas, 'Drift', 'automatic gas'); assert.equal(keysFor('keyboard', true).gas, 'W'); assert.equal(keysFor('something else').gas, 'W');
+  assert.deepEqual(['keyboard', 'gamepad', 'touch', 'tilt', 'something else'].map((c) => keysFor(c).drift), ['Space', 'RB', 'Drift', 'Drift', 'Space']);
 });
 test('it stops once you can do it, were told often enough or have raced a lot', () => {
-  assert.ok(teaches('start', {}) && teaches('trick', { done: 1, told: 2, races: 3 }));
-  for (const what of ['start', 'trick']) for (const k of ['done', 'told']) assert.ok(!teaches(what, { [k]: ENOUGH[what][k] }));
-  assert.ok(!teaches('start', { races: ENOUGH.races }));
+  assert.ok(teaches('trick', {}) && teaches('trick', { done: 1, told: 2, races: 3 }));
+  for (const what of ['trick']) for (const k of ['done', 'told']) assert.ok(!teaches(what, { [k]: ENOUGH[what][k] }));
+  assert.ok(!teaches('trick', { races: ENOUGH.races }));
 });
 test('tricks: before the ramp, in the air, after landing, and never for a hop', () => {
   const track = { ramps: [{ from: 100 }], gap: (a, b) => b - a }, keys = keysFor('gamepad'), car = { grounded: true, speed: 30, airTime: 0 }, says = (more, progress = 0, landed) => trickLesson({ car: { ...car, ...more }, progress, on: null }, track, keys, landed);

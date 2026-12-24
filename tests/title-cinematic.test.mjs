@@ -54,7 +54,7 @@ test('Starsky has a valid rig, stable arm lengths, visible head and bounded draw
   }
   const before=draws;
   for(let i=0;i<600;i++) shot.render(renderer,1/60,false,false);
-  assert(draws-before>=190&&draws-before<=201);
+  assert(draws-before>=290&&draws-before<=301);
   assert.equal(shot.key.castShadow,false);assert.equal(shot.scene.environment,null);
 });
 

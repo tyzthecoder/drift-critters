@@ -385,6 +385,17 @@ On `phase1-wip` only, and never released: handling-8 (at the end) replaces it.
 - **Never released: handling-7.** Players and the live server are on handling-6, so `TAKEN` is handling-8 and handling-6. Local times and ghosts are `v8`; v7 and older are kept and shown as older ones. `PROTOCOL` is 15. How to publish: server/PUBLISH-HANDLING-8.md, the server before the game.
 - **Grass** (`sinkFor`, `sunk.grass`, `grassDrag`, `boostDrag`, `roughBoost`): from 127 km/h a car is at 72 after 0.75 s instead of 43. A boost carries less far through it, so cutting pays about as much as before: `tools/grass-lab.mjs` measures it on every map (`--set '{"grassDrag":25}'` to try numbers).
 - **Walls**: harder than `wallKnock` takes one drift colour, at most once per `wallAgain` seconds; harder than `wallCrash` ends the drift.
-- **Lessons** (js/lessons.js): the rocket start and the air trick, each shown until it has worked or been shown often enough; `settings.told` counts. The words follow the device that was used last.
+- **Lessons** (js/lessons.js): the air trick, shown until it has worked or been shown often enough; `settings.told` counts. The words follow the device that was used last.
 - **Coins**: `raceReward` is 200 for a win, 20 less per place, 60 for the last one.
 - **Menus**: words about each ride are in js/club-files.js (`RIDES`). The ride stickers (models/vehicles/side-*.webp) are pictures of the real models from `tools/ride-pictures.mjs`; make them again when a model changes. The track and cup screens cover everything, so the title scene isn't drawn behind them (`FULL` in js/main.js).
+
+## 24 December 2026 (late night): last polish before the release (still "handling-8", no physics changed)
+- **Rocket start is a secret**: no lesson, no tip. The mechanic is the same. A test keeps the hint out.
+- **Pictures** are made by `node tools/map-pictures.mjs [ids]` (camera spots on top, 800/1600/2880 wide) and `node tools/driver-pictures.mjs [ids]` (`face-` for menus, `full-` for the loading screen; it stops if a sticker touches the edge). `bigPicture()` in cup-screen.js lets the browser choose the size.
+- **Map vote**: `revealRun()` in map-vote.js gives the maps the light runs over. Rules, timing and protocol 15 are the same.
+- **Sound** is worked out in js/sound-worker.js; that was the hitch after the first click. Without module workers it is done on the page as before.
+- **Title**: 60 pictures a second (30 on low graphics), the set is one mesh. Quit goes straight to the title with no race behind it (`game` is null there); the moving race is only for the first time, or when Starsky's scene can't be shown. The clubhouse gets ready while you pick a race.
+- **Rides you don't own** can be looked at on the ride screen; `show()` puts your own last one back when you leave, `takeRide()` unlocks.
+- **Menu frames**, 1366 x 768, before -> after: title 28 -> 60 a second; Race! worst frame 300 -> 113 ms; choose a driver 150 -> 67 ms; quit 235 -> 27 ms. With the processor 4 times slower: quit 1102 -> 73 ms, choose a driver 317 -> 134 ms.
+- The chequered tyre in the title is tread blocks in the model, not a fault.
+- **Before publishing**: the server first, see server/PUBLISH-HANDLING-8.md. The live one is still on handling-6.

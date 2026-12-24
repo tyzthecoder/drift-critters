@@ -84,6 +84,14 @@ td{padding:.5rem .7rem;border-bottom:.08rem solid #2a1a2e59;font-variant-numeric
 
 
 /* ---- from one place to another: three stripes that are already there in the first picture and get out of the way */
+/* pages in the same place: the old one leaves to the left, the new one comes in over it. Only moved and faded, so nothing is laid out again */
+.screen:is(#title,#mode,#pause,#settings,#career,#trialboard,#custom){animation:page-in .24s cubic-bezier(.2,.9,.3,1) both}
+.screen.leaving{display:block!important;pointer-events:none;animation:page-out .17s cubic-bezier(.5,0,.9,.6) both!important}
+@keyframes page-in{from{transform:translateX(-7rem);opacity:0}}
+@keyframes page-out{to{transform:translateX(-9rem);opacity:0}}
+.tickets .card{animation:ticket-in .26s calc(var(--n,0)*28ms) cubic-bezier(.2,1.2,.4,1) both}
+.tickets .card:nth-child(2){--n:1}.tickets .card:nth-child(3){--n:2}.tickets .card:nth-child(4){--n:3}.tickets .card:nth-child(5){--n:4}.tickets .card:nth-child(6){--n:5}
+@keyframes ticket-in{from{translate:-5rem 0;opacity:0}}
 #wipe{position:fixed;inset:0;z-index:20;pointer-events:none;overflow:hidden;visibility:hidden}
 #wipe i{position:absolute;inset:-1px -30vw;background:var(--ink);transform:translateX(130%)}
 #wipe i:nth-child(1){background:var(--rosa)}#wipe i:nth-child(2){background:var(--red)}
@@ -167,7 +175,7 @@ td{padding:.5rem .7rem;border-bottom:.08rem solid #2a1a2e59;font-variant-numeric
 .contract b{font:400 2.1rem/.9 var(--num)}
 .contract>i{grid-column:1/-1;height:.9rem;background:repeating-linear-gradient(90deg,#2a1a2e40 0 .5rem,#0000 .5rem .7rem)} /* what you have saved up */
 .contract i i{display:block;height:100%;width:var(--saved,0%);background:repeating-linear-gradient(90deg,var(--ink) 0 .5rem,#0000 .5rem .7rem)}
-.free-agent .who-name{color:#0000;-webkit-text-stroke:.022em var(--chalk);text-shadow:none}
+.not-yours .who-name{color:#0000;-webkit-text-stroke:.022em var(--chalk);text-shadow:none}
 .stamp{position:absolute;left:calc(50% - 13rem);top:49%;padding:.2rem 1.6rem;font:600 5.4rem/1.1 var(--label);color:var(--red);border:.6rem solid var(--red);outline:.2rem solid var(--red);outline-offset:.3rem;background:#fff3eae6;transform:rotate(-11deg);pointer-events:none}
 .stamp.play{animation:stamp .34s cubic-bezier(.3,0,.2,1.2) both,stamp-off .3s 2.6s both}
 @keyframes stamp{from{transform:rotate(4deg) scale(2.6);opacity:0}}
@@ -210,7 +218,7 @@ td{padding:.5rem .7rem;border-bottom:.08rem solid #2a1a2e59;font-variant-numeric
 
 /* ---- the ride: the club's car park at night. Same room, but asphalt and paint instead of paper */
 .ride-plate{margin-bottom:2rem}
-.ride-plate .who-name{font-size:min(8.4rem,13vw);line-height:.95;max-width:34rem;text-shadow:.04em .04em var(--livery),.06em .06em var(--ink)}
+.ride-plate .who-name{font-size:min(8.4rem,13vw,11.5vh);line-height:.95;max-width:34rem;text-shadow:.04em .04em var(--livery),.06em .06em var(--ink)}
 .stripes{display:block;height:1.7rem;margin:.3rem -3rem 0 .4rem;background:linear-gradient(var(--livery) 0 38%,#0000 0 50%,var(--livery-2) 0 76%,#0000 0 86%,var(--livery) 0);clip-path:polygon(0 0,100% 0,calc(100% - 1.7rem) 100%,.8rem 100%)}
 .intro.play .stripes{animation:stripes-in .34s .08s cubic-bezier(.2,.9,.3,1) both;transform-origin:left}
 @keyframes stripes-in{from{transform:scaleX(0)}}
@@ -567,7 +575,7 @@ tr.you td:first-child{color:var(--gold);box-shadow:-.5rem 0 var(--red)}
 #online-code::placeholder{color:#2a1a2e80}
 .join{align-items:stretch;padding:.16rem}
 #online-me{display:flex;flex-direction:column;gap:.7rem}
-#online-drivers{grid-template-columns:repeat(5,1fr);gap:.3rem}
+#online-drivers{grid-template-columns:repeat(5,minmax(0,1fr));gap:.3rem}
 #online-drivers img{display:block;height:4rem;margin:-.2rem auto -.1rem}
 #online-drivers .card{padding:.2rem .2rem .35rem!important}
 #online-drivers .card:disabled{opacity:.45}
@@ -576,21 +584,53 @@ tr.you td:first-child{color:var(--gold);box-shadow:-.5rem 0 var(--red)}
 #online-vehicles .card{padding:.25rem .2rem .4rem}
 #online-me .card{font-size:1.1rem;padding:.45rem .4rem;text-align:center}
 #online-start{display:flex;flex-direction:column;align-items:stretch;gap:.7rem}
-#online-lobby{display:flex;flex-direction:column;gap:.7rem;order:1}
-
-.lobby-head{display:flex;gap:1.2rem;align-items:center;background:var(--ink);color:var(--chalk);padding:.7rem 1rem}
+#online:not(.hosting) .host-only{display:none}
+/* in a lobby: the entry list on the left, your own name and ride beside it */
+#online.inside{--sheet:min(68vw,64rem)}
+#online.inside .sheet{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);grid-template-rows:auto auto 1fr auto auto;gap:.9rem 1.8rem}
+#online.inside :is(.mast,#online-error,.foot){grid-column:1/-1}
+#online.inside .name-tag{grid-area:2/2;align-self:start}
+#online.inside #online-me{grid-area:3/2}
+#online.inside #online-lobby{grid-area:2/1/4/2}
+#online.inside .foot{grid-row:5}#online.inside #online-error{grid-row:4}
+#online-error:empty,#online-wait:empty{display:none}
+#online-lobby{display:flex;flex-direction:column;gap:.8rem;order:1}
+.lobby-head{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:1.3rem;align-items:center;background:var(--ink);color:var(--chalk);padding:.8rem 1.1rem 1.6rem}
+.lobby-head::after{content:"";position:absolute;left:0;right:0;bottom:0;height:.8rem;background:var(--flag) 0 0/.8rem .8rem}
+.seats{order:3;font:600 1.1rem/1 var(--label);text-align:right}
+.seats b{display:block;font:400 2.6rem/.9 var(--num);color:var(--gold);white-space:nowrap}
 #online-shown-code{padding:.4rem .8rem .7rem;font-size:4rem!important;margin-top:.4rem;user-select:text;-webkit-user-select:text}
 #online-course{display:flex;gap:.8rem;align-items:center;min-width:0}
 #online-course :is(b,small){display:block}
-#online-course b{font:600 1.3rem/1.1 var(--label)}
+#online-course b{font:400 1.9rem/1.1 var(--script);color:var(--gold)}
+#online-cup{font:600 1.1rem/1 var(--label)}
+.race-control{display:grid;grid-template-columns:1fr 1fr;gap:.6rem 1rem;margin:0;padding:.5rem .9rem .9rem;border:.16rem solid var(--ink);min-width:0}
+.race-control legend{background:var(--red);color:var(--chalk);font:600 1.15rem/1 var(--label);padding:.3rem .7rem;transform:rotate(-1.5deg)}
+.race-control label{display:flex;align-items:center;gap:.7rem;font:600 1.2rem var(--label);min-width:0}
+.race-control select{flex:1;min-width:0}
 #online-map svg{width:3.6rem;height:3.6rem}
-#online-lobby>label{display:flex;align-items:center;justify-content:space-between;gap:1rem;font:600 1.2rem var(--label)}
-#online-lobby select{min-width:14rem}
-#online-players{list-style:none;margin:0;padding:0;border-top:.15rem solid var(--ink)}
-#online-players li>img{grid-row:1/3;width:3.8rem;height:3.8rem;object-fit:contain;margin:-.3rem 0}
-#online-players li{display:grid;grid-template-columns:3.8rem 1fr auto;gap:0 .8rem;align-items:center;border-bottom:.08rem solid #2a1a2e59;padding:.35rem .4rem}
-#online-players .you{background:var(--rosa-3)}
-#online-players .who{font:600 1.35rem/1.1 var(--label)}
+#online-players{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:.5rem .6rem}
+#online-players li{position:relative;display:grid;grid-template-columns:2.2rem 5rem minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:0 .6rem;align-items:center;min-height:6rem;box-sizing:border-box;background:var(--rosa-3);box-shadow:inset 0 -.3rem var(--green);padding:.4rem .6rem .6rem 0}
+#online-players .spot{grid-row:1/-1;align-self:stretch;display:grid;place-items:center;margin:-.4rem 0 -.6rem;background:var(--ink);color:var(--gold);font:400 1.8rem/1 var(--num)}
+#online-players li>img{grid-area:1/2/-1/3;align-self:start;width:5rem;height:4.5rem;object-fit:contain}
+#online-players .who{font:600 1.5rem/1.1 var(--label);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#online-players .who small{margin-left:.5rem;font:600 1rem/1 var(--label);color:var(--red)}
+#online-players .ride{font-size:1rem;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#online-players .mini{align-self:end;display:grid;grid-template-columns:repeat(5,1fr);gap:.3rem;margin:0 0 .5rem}
+.mini span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.mini div{position:relative;height:.5rem;background:#2a1a2e26;overflow:hidden}
+.mini :is(i,em){position:absolute;left:0;top:0;bottom:0;background:var(--ink)}.mini em{background:var(--tuned)}
+#online-players .state{position:absolute;left:2.2rem;bottom:0;min-width:5rem;box-sizing:border-box;text-align:center;background:var(--green);color:var(--chalk);font:600 1.05rem/1 var(--label);padding:.25rem .55rem .3rem}
+#online-players .you{outline:.2rem solid var(--ink)}
+#online-players :is(.away,.old){box-shadow:inset 0 -.3rem var(--gold)}#online-players .away .state{background:var(--gold);color:var(--ink)}
+#online-players .old{box-shadow:inset 0 -.3rem var(--red)}#online-players .old .state{background:var(--red)}
+#online-players .away>img{opacity:.45}
+#online-players .open{grid-template:1fr/2.2rem 1fr;min-height:2.6rem;padding-block:0;background:none;box-shadow:inset 0 0 0 .1rem #2a1a2e59;font:600 1.1rem/1 var(--label);color:#2a1a2eb3}
+#online-players .open .spot{margin:0;background:#2a1a2e26;color:inherit}
+#online .foot .go{max-width:none;min-width:16rem}
+#online-wait{margin-left:auto;font:600 1.4rem/1.1 var(--label)}
+#online.hosting #online-wait:not(.version-warning){display:none}
+#online-start-race{margin-left:auto}
 #online-error{color:var(--red);font-weight:700}
 
 /* ---- the map vote: the whole paper */
@@ -624,10 +664,16 @@ tr.you td:first-child{color:var(--gold);box-shadow:-.5rem 0 var(--red)}
 .map-card.leading .map-count{background:var(--red);color:var(--chalk)}
 .map-voters{position:absolute;right:.4rem;bottom:.3rem;display:flex;flex-direction:row-reverse;max-width:60%}
 .map-voters img{width:2.9rem;height:2.9rem;object-fit:contain;margin-left:-1rem;animation:trick-in .25s cubic-bezier(.2,1.6,.5,1)}
-#vote.done .map-card{opacity:.35;transform:none;box-shadow:none;transition:opacity .15s}
-#vote.done .map-card.lit{opacity:1;box-shadow:0 0 0 .4rem var(--red)}
+#vote.done :is(#vote-filters,.vote-foot){visibility:hidden}
+#vote.done #vote-scroll{display:grid;align-items:center}
+#vote.done #vote-grid{grid-template-columns:repeat(auto-fit,minmax(16rem,26rem));justify-content:center;gap:1.4rem}
+#vote.done .map-card{opacity:.45;transform:none;box-shadow:none;transition:opacity .12s,transform .12s}
+#vote.done .map-card.lit{opacity:1;transform:scale(1.05);box-shadow:0 0 0 .4rem var(--red)}
+#vote.won .map-card:not(.lit){opacity:.15}
+#vote.won .map-card.lit{box-shadow:0 0 0 .5rem var(--gold);animation:won .38s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes won{from{transform:scale(1.05)}45%{transform:scale(1.16) rotate(-1.5deg)}to{transform:scale(1.1)}}
 .vote-foot{display:flex;align-items:center;gap:1rem;flex:none}
-#vote-reveal{position:absolute;inset:0;display:grid;place-items:end start;background:var(--ink);overflow:hidden}
+#vote-reveal{animation:arrive .32s cubic-bezier(.3,0,.2,1);position:absolute;inset:0;display:grid;place-items:end start;background:var(--ink);overflow:hidden}
 #reveal-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:vote-zoom 3.6s ease-out both}
 @keyframes vote-zoom{from{transform:scale(1.14)}}
 #reveal-text{position:relative;z-index:1;display:flex;flex-direction:column;gap:.4rem;background:var(--rosa);color:var(--ink);padding:1.6rem 3rem 2rem calc(3rem + var(--side));margin-bottom:3rem;animation:name-in .4s .1s cubic-bezier(.2,1.2,.4,1) both}
@@ -666,18 +712,19 @@ tr.you td:first-child{color:var(--gold);box-shadow:-.5rem 0 var(--red)}
 #loading{background:var(--rosa);display:flex;flex-direction:column;justify-content:flex-end;gap:.8rem;padding:0 calc(4rem + var(--side)) 7rem;z-index:10}
 #loading::before{content:"";position:absolute;left:0;right:0;bottom:0;height:3.6rem;background:var(--flag) 0 0/2.4rem 2.4rem;animation:grid-roll .8s linear infinite}
 #loading h2{font:400 min(9rem,14vw)/1 var(--script);color:var(--red);transform:rotate(-4deg);transform-origin:left}
-#loading::after{content:"";position:absolute;right:calc(3rem + var(--side));bottom:3rem;width:min(46rem,52vw,78vh);aspect-ratio:1;background:var(--face) center/contain no-repeat;image-rendering:pixelated;transform:rotate(5deg);z-index:-1} /* your driver's sticker */
+#loading::after{content:"";position:absolute;right:calc(2.4rem + var(--side));top:3.5vh;bottom:5.4rem;width:min(50rem,48vw);background:var(--face) right bottom/contain no-repeat;image-rendering:pixelated;transform:rotate(3deg);z-index:-1} /* your driver's sticker: all of it, always above the flags */
 #loading p{font-size:1.4rem;max-width:min(44rem,42vw);text-wrap:balance}
 #loading-cup{font:600 1.7rem/1 var(--label)}
 #loading-cup:empty{display:none}
 @keyframes grid-roll{to{background-position:2.4rem 0}}
 
-.still #wipe{display:none}
+.still #wipe,.still .screen.leaving{display:none!important}
+.still .screen{animation:none!important}
 .still .screen *{animation:none!important;transition:none!important}
 .still #loading::before{animation:none!important}
 @media(prefers-reduced-motion:reduce){
-  #wipe{display:none}
-  .screen *,#loading::before{animation:none!important;transition:none!important}
+  #wipe,.screen.leaving{display:none!important}
+  .screen,.screen *,#loading::before{animation:none!important;transition:none!important}
 }
 
 .older-times td{font:600 1.05rem var(--label);background:var(--rosa-2)}

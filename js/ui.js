@@ -1,25 +1,25 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { TUNING } from './car.js?v=20261231-paper';
-import { TIER_COLORS } from './effects.js?v=20261231-paper';
-import { LAPS, POINTS } from './race.js?v=20261231-paper';
-import { driftOrder,driftPoints,roundStandings } from './online-modes.js?v=20261231-paper';
-import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20261231-paper';
-import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20261231-paper';
-import { defaultAssist } from './assist.js?v=20261231-paper';
-import { CUSTOM, addRace, freshTable, standings, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20261231-paper';
-import { ENOUGH, keysFor, startLesson, teaches, trickLesson } from './lessons.js?v=20261231-paper';
-import { keep, keepBig, packGhost, peek, readJson, unpackGhost } from './storage.js?v=20261231-paper';
-import { trophyArt } from './cup-art.js?v=20261231-paper';
-import * as cupScreen from './cup-screen.js?v=20261231-paper';
-import { CUPS, TRACKS, nowCalled } from './tracks.js?v=20261231-paper';
-import * as worldTrials from './world-trials.js?v=20261231-paper';
-import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20261231-paper';
-import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, CUP_BONUS, DRIFT_POINTS_PER_COIN, raceReward, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, cleanMods, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20261231-paper';
-import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20261231-paper';
+import { TUNING } from './car.js?v=20270102-polish';
+import { TIER_COLORS } from './effects.js?v=20270102-polish';
+import { LAPS, POINTS } from './race.js?v=20270102-polish';
+import { driftOrder,driftPoints,roundStandings } from './online-modes.js?v=20270102-polish';
+import { DRIFT_RULES, driftMedal, driftTargets } from './drift-score.js?v=20270102-polish';
+import { DIFFICULTIES, DRIVERS, statBars, VEHICLES, STAT_NAMES } from './roster.js?v=20270102-polish';
+import { defaultAssist } from './assist.js?v=20270102-polish';
+import { CUSTOM, addRace, freshTable, standings, cleanTracks, cupById, customCup, CUSTOM_RACES, loadHistory, playable, recordResult, saveHistory, trophyOf } from './championship.js?v=20270102-polish';
+import { ENOUGH, keysFor, teaches, trickLesson } from './lessons.js?v=20270102-polish';
+import { keep, keepBig, packGhost, peek, readJson, unpackGhost } from './storage.js?v=20270102-polish';
+import { trophyArt } from './cup-art.js?v=20270102-polish';
+import * as cupScreen from './cup-screen.js?v=20270102-polish';
+import { CUPS, TRACKS, nowCalled } from './tracks.js?v=20270102-polish';
+import * as worldTrials from './world-trials.js?v=20270102-polish';
+import { loadTrialBoard, saveTrialBoard, rankTrial } from './trial-board.js?v=20270102-polish';
+import { loadGarage, saveGarage, coins, ownsRide, upgrades, upgradeCost, tuneSpend, UPGRADE_BOOST, MAX_UPGRADES, CUP_BONUS, DRIFT_POINTS_PER_COIN, raceReward, buyRide, buyDriver, ownsDriver, buyUpgrade, resetUpgrades, tunedRide, cleanMods, earn, claimRaceReward, cupReward } from './garage-economy.js?v=20270102-polish';
+import { MILESTONES, loadCareer, saveCareer, paintFor, unlocked, newUnlocks, recordEvent, recordCup } from './career.js?v=20270102-polish';
 
 const $ = (id) => document.getElementById(id);
-import { drawIcons, icon } from './icons.js?v=20261231-paper';
-import { fileOf, rideFile, wear } from './club-files.js?v=20261231-paper';
+import { drawIcons, icon } from './icons.js?v=20270102-polish';
+import { fileOf, rideFile, wear } from './club-files.js?v=20270102-polish';
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 export const ordinal = (n) => ['st', 'nd', 'rd'][n - 1] ?? 'th';
 export const clock = (seconds, digits = 2) => {
@@ -89,6 +89,30 @@ export function takeDriver() {
   if (next) { saveWorkshop(next); $('driver-wallet').textContent += ` · ${driver.name} is yours!`; replay($('driver-signed')); }
   return false;
 }
+// The same on the ride screen: every ride can be looked at, and Next unlocks it first.
+let lastRide = 'kart';
+export function takeRide() {
+  if (canRaceRide()) return true;
+  const next = buyRide(garage, settings.vehicle);
+  if (next) saveWorkshop(next);
+  return false;
+}
+function refreshRides() {
+  const balance = coins(garage), ride = VEHICLES.find((v) => v.id === settings.vehicle) ?? VEHICLES[0], shut = !ownsRide(garage, ride.id), short = (ride.price ?? 0) - balance, go = $('vehicle-next');
+  if (!shut) lastRide = ride.id;
+  for (const id of ['vehicle-cards', 'online-vehicles']) for (const card of $(id).children) {
+    const { name, price } = VEHICLES.find((v) => v.id === card.dataset.value), mine = ownsRide(garage, card.dataset.value), tag = card.querySelector('.ride-lock');
+    card.classList.toggle('locked-ride', !mine);
+    card.disabled = id === 'online-vehicles' && !mine; // a lobby is no shop, like with the drivers
+    if (tag) tag.textContent = mine ? '' : price.toLocaleString();
+    card.setAttribute('aria-label', mine ? name : `${name}, locked ride, ${price.toLocaleString()} coins`);
+  }
+  $('vehicle-wallet').textContent = `${balance.toLocaleString()} coins`;
+  go.disabled = shut && short > 0;
+  go.textContent = !shut ? 'Next' : short > 0 ? `${short.toLocaleString()} coins to go` : `Unlock for ${ride.price.toLocaleString()}`;
+  $('vehicle').classList.toggle('not-yours', shut); $('vehicle-contract').hidden = !shut;
+  if (shut) { $('vehicle-fee').textContent = `${ride.price.toLocaleString()} coins`; $('vehicle-saved').style.setProperty('--saved', `${Math.min(1, balance / ride.price) * 100}%`); }
+}
 function refreshDrivers() {
   const balance = coins(garage), driver = DRIVERS.find((d) => d.id === settings.driver);
   $('driver-wallet').textContent = `${balance.toLocaleString()} coins`;
@@ -96,15 +120,15 @@ function refreshDrivers() {
     const d = DRIVERS.find((x) => x.id === card.dataset.value), shut = locked(d.id);
     card.classList.toggle('locked', shut);
     card.querySelector('.driver-price').textContent = shut ? d.price.toLocaleString() : '';
-    card.setAttribute('aria-label', shut ? `${d.name}, free agent, ${d.price.toLocaleString()} coins` : d.name);
+    card.setAttribute('aria-label', shut ? `${d.name}, locked driver, ${d.price.toLocaleString()} coins` : d.name);
   }
   for (const card of $('online-drivers').children) card.disabled = locked(card.dataset.value);
   if (!driver) return;
   const go = $('driver-next'), shut = locked(driver.id), short = (driver.price ?? 0) - balance;
   if (!shut) lastOwned = driver.id;
   go.disabled = shut && short > 0;
-  go.textContent = !shut ? 'Choose ride' : short > 0 ? `${short.toLocaleString()} coins to go` : `Sign for ${driver.price.toLocaleString()}`;
-  $('driver').classList.toggle('free-agent', shut); $('driver-contract').hidden = !shut;
+  go.textContent = !shut ? 'Choose ride' : short > 0 ? `${short.toLocaleString()} coins to go` : `Unlock for ${driver.price.toLocaleString()}`;
+  $('driver').classList.toggle('not-yours', shut); $('driver-contract').hidden = !shut;
   if (shut) { $('driver-fee').textContent = `${driver.price.toLocaleString()} coins`; $('driver-saved').style.setProperty('--saved', `${Math.min(1, balance / driver.price) * 100}%`); $('driver-signed').hidden = true; }
 }
 export function refreshWorkshop() {
@@ -140,12 +164,9 @@ export function refreshWorkshop() {
     card.classList.toggle('locked-ride',!ownsRide(garage,ride.id));
     card.setAttribute('aria-pressed',ride.id===vehicle.id);
   }
-  for(const id of ['vehicle-cards','online-vehicles'])for(const card of $(id).children){
-    card.hidden=card.disabled=!ownsRide(garage,card.dataset.value);
-  }
-  $('vehicle-next').disabled=!canRaceRide();
+  refreshRides();
   const n=upgrades(garage,settings.vehicle).length;
-  $('race-tune-note').textContent=n?`Blue is your tuning: ${modNames(upgrades(garage,settings.vehicle))}`:'Not tuned yet. Upgrades and more rides are in the Garage.';
+  $('race-tune-note').textContent=!canRaceRide()?'Earn coins in races, Grand Prix, drift challenges or online.':n?`Blue is your tuning: ${modNames(upgrades(garage,settings.vehicle))}`:'Not tuned yet. Upgrades and more rides are in the Garage.';
   const driver=DRIVERS.find(d=>d.id===settings.driver)??DRIVERS[0];
   updateBars('workshop-bars',driver,vehicle,versus('workshop-against',vehicle,settings.vehicle));
   $('career-coins').textContent=balance.toLocaleString()+' coins · earn more in races';
@@ -303,7 +324,7 @@ export function refreshTrialBoard(track = boardTrack ?? settings.track) {
   select.value = plan.id;
   $('trial-personal-best').textContent = bestTrial(plan.id) ? clock(bestTrial(plan.id)) : '—';
   $('trial-board-name').textContent = plan.name;
-  const photo = cupScreen.mapPicture(plan.id); if ($('trial-board-photo').getAttribute?.('src') !== photo) $('trial-board-photo').src = photo;
+  if ($('trial-board-photo').dataset.map !== plan.id) { $('trial-board-photo').dataset.map = plan.id; cupScreen.bigPicture($('trial-board-photo'), plan.id, '84vw'); }
   $('trial-board-count').textContent = `${TRACKS.indexOf(plan)+1} / ${TRACKS.length} tracks`;
   const request = ++boardRequest;
   const world = boardScope === 'world';
@@ -465,7 +486,6 @@ const TIPS = [
   'You can leave a Grand Prix after any race and carry on later.',
   'Driving Assist in Settings helps with steering, drifts and corners. You can switch it any time.',
   'Steer into a drift to charge blue, orange, then purple sparks faster.',
-  'Press accelerate just as the 2 shows for a rocket start. Too early and you spin!',
   'Press drift in the air for a trick. Steer for a roll, push forward or back for a flip.',
   'On a big jump, press drift again just as a trick ends: more tricks, more boost.',
   'Every driver has a trick of their own. Press E, or X on a controller, in the air.',
@@ -478,27 +498,35 @@ const TIPS = [
   'In Time Trial your best run comes back as a see-through ghost to race.',
 ];
 const THUMB_TIPS = {
-  'Press accelerate just as the 2 shows for a rocket start. Too early and you spin!': 'Press Gas just as the 2 shows for a rocket start. Too early and you spin!',
   'Press drift in the air for a trick. Steer for a roll, push forward or back for a flip.': 'Tap Drift in the air for a trick. Steer for a roll, tap its top or bottom edge for a flip.',
   'On a big jump, press drift again just as a trick ends: more tricks, more boost.': 'On a big jump, tap Drift again just as a trick ends: more tricks, more boost.',
   'Every driver has a trick of their own. Press E, or X on a controller, in the air.': 'Every driver has a trick of their own. Tap the middle of Drift in the air without steering.',
   'Steer into a drift to charge blue, orange, then purple sparks faster.': 'Drift holds the gas too: slide your thumb from Drift to Gas to let the boost go.',
 };
+const sticker = () => `models/portraits/full-${settings.driver}.webp?v=20270102-polish`; // all of your driver, for the loading screen
+// The old screen slides away under the new one. It is hidden for everybody but the eye: nothing can press it or wait for it
+const SLIDES = new Set(['title', 'mode', 'pause', 'settings', 'career', 'trialboard', 'custom']);
+function leave(section) {
+  section.classList.add('leaving');
+  section.onanimationend = (e) => { if (e.target === section) section.classList.remove('leaving'); };
+}
 let loads = 0; // the first one is only the moving picture behind the title
 const thumbTip = (tip) => (controls === 'touch' ? THUMB_TIPS[tip] ?? tip : tip);
 export function show(name) {
   if (name === 'loading') {
-    $('loading').style.setProperty('--face', `url(models/portraits/face-${settings.driver}.webp?v=20261231-paper)`);
+    $('loading').style.setProperty('--face', `url(${sticker()})`);
     const news = loads++ > 0 && !settings.newcomer && settings.assist === undefined && !settings.assistNews; // people who raced before it existed hear about it once
     $('tip').textContent = news ? 'New: is the driving too hard? Turn on Driving Assist in Settings.' : `Tip: ${thumbTip(TIPS[Math.floor(Math.random() * TIPS.length)])}`;
     if (news) { settings.assistNews = true; saveSettings(); }
   }
   if (current !== name && place(current) !== place(name)) replay($('wipe'));
-  for (const section of document.querySelectorAll('.screen')) section.hidden = section.id !== name;
+  else if (current !== name && SLIDES.has(current)) leave($(current));
+  for (const section of document.querySelectorAll('.screen')) { section.hidden = section.id !== name; if (!section.hidden) section.classList.remove('leaving'); }
+  if (['track', 'cup', 'online'].includes(name)) new Image().src = sticker(); // there before the loading screen is
   if (name !== current) $('driver-signed').hidden = true;
   current = name;
   if (name !== 'driver' && locked(settings.driver)) { settings.driver = lastOwned; saveSettings(); refreshWorkshopStats(); } // only looked at him: back to one you own
-  if(['driver','vehicle','online'].includes(name) && !canRaceRide()){settings.vehicle='kart';saveSettings();refreshWorkshopStats();}
+  if(!canRaceRide()){settings.vehicle=ownsRide(garage,lastRide)?lastRide:'kart';saveSettings();refreshWorkshopStats();} // only looked at it: back to one you own
   document.activeElement?.blur();
   if (!name) return;
   const section = $(name);
@@ -641,7 +669,7 @@ function addUpgrade(part,value,base){part.style.left=`${base*100}%`;part.style.w
 export const assistLevel = () => settings.assist ?? (settings.newcomer ? defaultAssist(controls) : 'off');
 export function assistFor(device) { if (controls === device) return; controls = device; refreshToggles(); }
 
-const face = (id) => Object.assign(document.createElement('img'), { src: `models/portraits/face-${id}.webp?v=20261231-paper`, alt: '', draggable: false, decoding: 'async' });
+const face = (id) => Object.assign(document.createElement('img'), { src: `models/portraits/face-${id}.webp?v=20270102-polish`, alt: '', draggable: false, decoding: 'async' });
 export const setTo = (b, what, value) => b.replaceChildren(`${what}: `, make('b', value === 'on' || value === 'off' ? `lever ${value}` : '', value));
 export function refreshToggles() {
   for (const b of document.querySelectorAll('[data-do=assist]')) setTo(b, 'Driving Assist', `${assistLevel()}${settings.assist ? '' : settings.newcomer ? ' (automatic)' : ''}`);
@@ -691,7 +719,7 @@ function showRide(section, ride) {
   if (ridden[section] === ride.id) return;
   const { ink, second } = rideFile(ride.id), box = $(section);
   box.style.setProperty('--livery', ink); box.style.setProperty('--livery-2', second);
-  for (const name of box.querySelectorAll('.ride-name')) name.textContent = ride.name;
+  for (const name of box.querySelectorAll('.ride-name')) name.textContent = ride.name.replace('-', '-\u2060'); // R-10 stays in one piece
   if (section === 'vehicle') $('vehicle-about').replaceChildren(...logbook(ride));
   const intro = box.querySelector('.intro, .blueprint'); if (ridden[section] && intro) replay(intro);
   ridden[section] = ride.id;
@@ -703,7 +731,7 @@ function showPlace() {
   if (!cup) return;
   if (sent !== plan.id) {
     for (const [name, value] of [['--cup', cup.color], ['--cup-deep', cup.deep], ['--cup-light', cup.light]]) box.style.setProperty(name, value);
-    const photo = Object.assign(document.createElement('img'), { src: cupScreen.mapPicture(plan.id), alt: '', draggable: false }), album = $('track-photo');
+    const photo = cupScreen.bigPicture(Object.assign(document.createElement('img'), { alt: '', draggable: false }), plan.id), album = $('track-photo');
     while (album.children.length > 1) album.children[0].remove(); // the last one stays under the new one while that comes in
     album.append(photo);
     $('track-cup').textContent = cup.name; $('track-name').textContent = plan.name; $('track-blurb').textContent = plan.blurb;
@@ -733,15 +761,15 @@ export function buildMenus(onDo, onChoice) {
   const next = () => onDo('next');
   const portrait = (b, d) => {
     const image = document.createElement('img');
-    image.src = `models/portraits/face-${d.id}.webp?v=20261231-paper`;
+    image.src = `models/portraits/face-${d.id}.webp?v=20270102-polish`;
     wear(b, d.id);
     image.alt = ''; image.draggable = false; image.decoding = 'async';
     b.append(make('b', 'race-no', fileOf(d.id).number), image, make('span', 'driver-name', d.name), make('small', 'driver-price'));
   };
   cards('driver-cards', 'driver', DRIVERS, portrait, changed, () => { if (locked(settings.driver)) $('driver-next').focus({ focusVisible: true }); else next(); }); // buying is only ever done with the button
   if(!canRaceRide())settings.vehicle=VEHICLES[0].id;
-  const bay = (b, ride) => { const { ink, second } = rideFile(ride.id); b.style.setProperty('--livery', ink); b.style.setProperty('--livery-2', second); b.append(Object.assign(document.createElement('img'), { src: `models/vehicles/side-${ride.id}.webp?v=20261231-paper`, alt: '', draggable: false, decoding: 'async' }), make('span', '', ride.name)); };
-  cards('vehicle-cards','vehicle',VEHICLES,bay,changed,next);
+  const bay = (b, ride) => { const { ink, second } = rideFile(ride.id); b.style.setProperty('--livery', ink); b.style.setProperty('--livery-2', second); b.append(Object.assign(document.createElement('img'), { src: `models/vehicles/side-${ride.id}.webp?v=20270102-polish`, alt: '', draggable: false, decoding: 'async' }), make('span', '', ride.name)); };
+  cards('vehicle-cards','vehicle',VEHICLES,(b,ride)=>{bay(b,ride);b.append(make('small','ride-lock'));},changed,()=>{if(canRaceRide())next();else $('vehicle-next').focus({focusVisible:true});});
   for(const ride of VEHICLES){
     const b=make('button','card');b.dataset.value=ride.id;bay(b,ride);b.append(make('small','ride-lock'));
     const select=()=>{workshopRide=ride.id;refreshWorkshop();onChoice();};
@@ -749,7 +777,7 @@ export function buildMenus(onDo, onChoice) {
   }
   // the same pickers in the online lobby (they share the saved choice with the menus above)
   cards('online-drivers', 'driver', DRIVERS, (b, d) => { b.append(face(d.id), d.name); }, changed, () => {});
-  cards('online-vehicles', 'vehicle', VEHICLES, (b, { id, name }) => b.append(Object.assign(document.createElement('img'), { src: `models/vehicles/side-${id}.webp?v=20261231-paper`, alt: '', draggable: false, decoding: 'async' }), name), changed, () => {});
+  cards('online-vehicles', 'vehicle', VEHICLES, (b, { id, name }) => b.append(Object.assign(document.createElement('img'), { src: `models/vehicles/side-${id}.webp?v=20270102-polish`, alt: '', draggable: false, decoding: 'async' }), name), changed, () => {});
   cards('track-cards', 'track', TRACKS, (b, plan) => {
     const cup = CUPS.find((c) => c.id === plan.cup); b.style.setProperty('--cup', cup.color); b.style.setProperty('--cup-deep', cup.deep);
     b.append(Object.assign(document.createElement('img'), { src: cupScreen.mapPicture(plan.id), alt: '', draggable: false, decoding: 'async', loading: 'lazy' }), make('span', '', plan.name));
@@ -863,19 +891,16 @@ function teach(race) {
   if (lessonRace !== race) {
     lessonRace = race;
     const told = settings.told ?? {}, races = career.finishes;
-    lessonsOn = { start: !race.practice && teaches('start', { done: career.rocketStarts, told: told.start, races }), trick: teaches('trick', { done: career.tricks, told: told.trick, races }), landedAt: -Infinity, tricks: 0 };
+    lessonsOn = { trick: teaches('trick', { done: career.tricks, told: told.trick, races }), landedAt: -Infinity, tricks: 0 };
   }
-  const keys = keysFor(controls === 'touch' && settings.steering === 'tilt' ? 'tilt' : controls, settings.autoGas);
+  const keys = keysFor(controls === 'touch' && settings.steering === 'tilt' ? 'tilt' : controls);
   if (lessonsOn.trick && race.stats.tricks > lessonsOn.tricks) { lessonsOn.tricks = race.stats.tricks; lessonsOn.landedAt = race.time; }
-  const lesson = race.time < 0 ? lessonsOn.start && startLesson(race.time, you.revAt, keys)
-    : lessonsOn.trick && lessonsOn.tricks <= ENOUGH.trick.done ? trickLesson(you, race.track, keys, race.time - lessonsOn.landedAt) : null;
+  const lesson = race.time >= 0 && lessonsOn.trick && lessonsOn.tricks <= ENOUGH.trick.done ? trickLesson(you, race.track, keys, race.time - lessonsOn.landedAt) : null;
   hide('lesson', !lesson);
   if (!lesson) return;
   if (!lessonsOn[`${lesson.id}Told`]) { lessonsOn[`${lesson.id}Told`] = true; settings.told = { ...settings.told, [lesson.id]: (settings.told?.[lesson.id] ?? 0) + 1 }; saveSettings(); }
   say('lesson-words', lesson.words); say('lesson-key', lesson.key ?? ''); hide('lesson-key', !lesson.key);
   if (part('lesson').dataset.mood !== lesson.mood) part('lesson').dataset.mood = lesson.mood;
-  hide('lesson-clock', lesson.id !== 'start');
-  if (lesson.id === 'start') part('lesson-clock').firstElementChild.style.left = `${lesson.clock * 100}%`;
 }
 export function updateHud(race) {
   teach(race);

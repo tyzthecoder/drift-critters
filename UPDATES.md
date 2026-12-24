@@ -11,10 +11,16 @@
 - **Roads fit together on every map**: no more jagged edges, gaps or grass across the road where roads meet.
 - **Going off is a slip, not a disaster**: grass slows you down gradually and you are back up to speed sooner. The road is still faster.
 - **Brushing a wall costs one drift colour**, not the whole drift. A real crash still ends it.
-- **Learn it while you race**: new drivers see when to hold the gas for a rocket start, and how to do a trick in the air and what it gives you. With the right buttons for keyboard, controller or touch, and gone once you have got it.
+- **Learn it while you race**: new drivers see how to do a trick in the air and what it gives you. With the right buttons for keyboard, controller or touch, and gone once you have got it.
 - **Better prizes**: 200 coins for a win, and every place counts, down to 60 for the last one. Drivers and cars cost the same.
 - **New menus**: a car park with a logbook for every ride, upgrades on a blueprint, race tickets, a postcard for every track, a poster for every cup, a timing board, and the results on the front page. You see how a ride compares with yours before you choose it.
 - **"Race Now" is called "Race!"**. You still choose your driver, ride and track first. The big numbers behind the drivers are gone.
+- **Smoother menus**: twice as many pictures a second, pages that slide in, and quitting a race takes you straight to the menu.
+- **Sharp track pictures**: all 20 are new, and look right on big and very wide screens.
+- **A lobby worth waiting in**: a starting grid with everybody's driver, ride and whether they are ready, and all of the host's choices in one place.
+- **Map votes**: all agreed? Straight to the map. Otherwise a light runs over the maps you voted for and stops on the winner.
+- **See every ride before you race**: cars you don't have yet show their numbers and price, and you can unlock them right there.
+- **Drivers got dressed**: a neckerchief for Biscuit, headphones for Skate, a pencil for Rivet, a sweatband for Chad and a badge for Zwip. New stickers for all ten, and the loading screen shows all of your driver.
 - **Time trials start a new list** because the driving changed. Every older time, ghost and replay is kept and can still be watched.
 - **Your coins, cars, upgrades and unlocks are safe.** Everybody in a lobby needs this version: refresh the page once.
 

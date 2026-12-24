@@ -911,6 +911,10 @@ def build_cat():
     b = Solid(c)
     fine_body(b, "white", "pale", pad="nose")
     neckwear(b, "red")
+    b.rig = "chest"                                                                        # the front of his neckerchief, with dots
+    cloth = [(-.125, .392), (0, .385), (.125, .392), (.066, .315), (0, .238), (-.066, .315)]
+    b.loft([[(x * k, y + abs(x) * .55, z) for x, z in cloth] for y, k in ((-.12, 1), (-.158, 1), (-.166, .9))], lambda i, j: "red_dark" if i == 0 else "red")
+    for x, z in ((-.066, .358), (.066, .358), (-.032, .315), (.032, .315), (0, .275)): b.ball((x, -.163 + abs(x) * .5, z), (.0125, .006, .0125), "white", 6, 3)
     tag(b)
     fine_tail(b)
     cat_head(b, "fur", "dark", "pink", "white", "white", "nose")
@@ -1218,6 +1222,8 @@ def build_zwip():
     for s in (1, -1):
         b.tube([(s * .05, -.13, .385, .0095), (s * .055, -.168, .33, .0095), (s * .052, -.18, .27, .0095)], "white", 5, 2)
         b.ball((s * .052, -.181, .262), (.012, .012, .016), "gold", 5, 3)
+    b.ball((0, -.142, .312), (.034, .022, .034), "planet", 9, 5)
+    b.tube([(.056 * math.cos(a), -.155 - .016 * math.sin(a), .312 + .02 * math.cos(a) + .006 * math.sin(a), .0062) for a in (math.tau * k / 12 for k in range(13))], "glow", 4, 1)
     for s in (1, -1):                                                                       # antennae, wobbling on the "tuft" bone
         b.rig = lambda v: {"head": 1 - soft(.66, .86, v.z), "tuft": soft(.66, .86, v.z)}
         head_tube(b, [(s * .1, 0, .4, .05), (s * .125, .01, .5, .027), (s * .15, .015, .58, .021), (s * .19, .02, .66, .02)], lambda i, j: "skin_deep" if i % 3 == 2 else "skin_dark", 8, 3, 1)
@@ -1459,6 +1465,8 @@ def build_chad():
     for k in range(5):                                                                     # locks swept up at the front
         x = -.12 + k * .06
         head_tube(hair, [(x, -.17, .43, .045), (x * .95 + .012, -.225, .485, .036), (x * .85 + .03, -.215, .54, .008)], "hair_light" if k % 2 else "hair", 6, 2, .8)
+    ring = lambda z, pad: [head_point(on_skull(math.tau * i / 24, z, pad, (.245, .22, .255))) for i in range(24)]       # sweatband, striped like his wrists
+    hair.loft([ring(.349, .012), ring(.349, .05), ring(.365, .057), ring(.383, .057), ring(.399, .05), ring(.399, .012)], lambda i, j: "band_red" if i == 2 else "band")
     hair.build("hair", arm, material)
     merge(arm)
     return root
@@ -1473,7 +1481,8 @@ def build_skate():
     for k in range(7): c.shape(oval(m, z, .105 + .06 * c.noise[5, k * 11], -.055 - .035 * c.noise[6, k * 11], .0042, .0036), "skin_shade", 1, .004)      # freckles
     c.shape(stroke(m, z, ((.05, .072), (.1, .086), (.155, .068)), .0085), "hair_dark", 1, .006)
     c.eyes(.102, .014, .05, .042, c.iris, lid=.008, slope=-.08, white="white", ri=.031, pupil=(.015, .015), tilt=0, under=.004, shine=.75, line="hair_dark", rim_width=.004)
-    c.shape(stroke(x, z, ((-.045, -.128), (0, -.134), (.05, -.124)), .0045), "lip", 1, .005)
+    c.shape(stroke(x, z, ((-.05, -.13), (0, -.137), (.068, -.108)), .0055), "ink", .85, .004)
+    c.shape(stroke(x, z, ((-.018, -.152), (.008, -.155), (.03, -.149)), .004), "lip", 1, .006)
     c.shape(np.maximum(np.abs(stroke(x, z, ((.12, -.1), (.15, -.12), (.18, -.14)), .012)), -.002), "skin_light", .0)
     hball_plaster = np.maximum(np.abs((x + .15) * .8 + (z + .1) * .6) - .036, np.abs((z + .1) * .8 - (x + .15) * .6) - .013)      # a plaster, from last time
     c.shape(hball_plaster, "stitch", 1, .004)
@@ -1506,6 +1515,10 @@ def build_skate():
     for s in (-1, 1):
         b.tube([(s * .05, -.1, .385, .011), (s * .055, -.16, .32, .011), (s * .05, -.186, .25, .011)], "white", 5, 2)
         b.ball((s * .05, -.187, .242), (.013, .013, .018), "metal", 5, 3)
+    for s in (-1, 1):                                                                      # headphones resting on the hood
+        b.tube([(s * .105, -.12, .375, .013), (s * .145, -.075, .425, .012), (s * .165, .01, .452, .012)], "ink", 6, 2)
+        turn = Matrix.Translation((s * .1, -.135, .355)) @ Matrix.Rotation(math.pi / 2, 4, "X") @ Matrix.Rotation(s * .35, 4, "Y")
+        b.lathe([(.02, -.02), (.05, -.02), (.054, 0), (.05, .018), (.04, .026), (.018, .028)], lambda i, j: "rubber" if i == 0 else "red" if i < 3 else "tee_print", 10, turn)
     for s in (1,):                                                                         # wristbands on one arm
         b.rig = "hand_L"
         b.tube([(s * .184, -.232, .29, .067), (s * .182, -.25, .294, .067)], "red", 10, 1)
@@ -1584,6 +1597,7 @@ def build_rivet():
     for s in (-1, 1):                                                                      # moustache
         b.tube([(*head_point((0, -.232, .135)), .02), (*head_point((s * .045, -.232, .128)), .026), (*head_point((s * .092, -.205, .112)), .02), (*head_point((s * .125, -.175, .125)), .004)], "hair", 6, 3)
         b.tube([(*head_point((s * .01, -.246, .142)), .008), (*head_point((s * .05, -.25, .136)), .009), (*head_point((s * .09, -.22, .12)), .004)], "hair_light", 4, 2)
+    b.tube([(*head_point(q), r) for q, r in (((-.262, .1, .262), .013), ((-.262, .085, .26), .013), ((-.272, -.13, .238), .013), ((-.272, -.165, .234), .003))], lambda i, j: "red" if i == 0 else "tan" if i == 2 else "yellow", 6, 1)     # a pencil behind his ear
     material = c.material()
     b.build("body", arm, material)
     hair = Solid(c)

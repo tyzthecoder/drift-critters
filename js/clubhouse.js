@@ -2,10 +2,10 @@
 // The room is one shape with the lamplight already worked out in its corners, so it costs two draw calls and no lights at all.
 // Only the kart in the middle is lit for real.
 import * as THREE from 'three';
-import { Builder } from './builder.js?v=20261231-paper';
-import { ball, block, lathe, tube, v, wheel } from './shapes.js?v=20261231-paper';
-import { Acting } from './acting.js?v=20261231-paper';
-import { blinkFrames } from './faces.js?v=20261231-paper';
+import { Builder } from './builder.js?v=20270102-polish';
+import { ball, block, lathe, tube, v, wheel } from './shapes.js?v=20270102-polish';
+import { Acting } from './acting.js?v=20270102-polish';
+import { blinkFrames } from './faces.js?v=20270102-polish';
 
 const { clamp, damp, lerp } = THREE.MathUtils;
 const ROOM = { left: -11, right: 11, back: -4.6, front: 3.4, top: 4.3 };
@@ -178,7 +178,7 @@ export class Clubhouse {
   }
   drop(g) { g.blink?.dispose(); this.scene.remove(g.view.root); g.view.pose.dispose(); this.guests.splice(this.guests.indexOf(g), 1); }
   hello() { this.parked?.acting.hello(); this.punch = 1; }
-  // locked: the big lights go down and one lamp stays on. A free agent is something to look at
+  // locked: the big lights go down and one lamp stays on. Whoever isn't yours yet is something to look at
   spotlight(locked) { this.dimGoal = locked ? 1 : 0; }
   rotate(by) { this.turnGoal += by; this.hold = 6; }
 

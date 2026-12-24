@@ -1,12 +1,12 @@
 // The map vote before an online race: every map as a big card, who voted for what, one clock for everybody and the
 // winner at the end. It only shows what the lobby says (online.js); the host decides everything.
-import { CUPS, TRACKS } from './tracks.js?v=20261231-paper';
-import { countVotes, RANDOM_MAP } from './map-vote.js?v=20261231-paper';
+import { CUPS, TRACKS } from './tracks.js?v=20270102-polish';
+import { countVotes, RANDOM_MAP, revealRun } from './map-vote.js?v=20270102-polish';
+import { bigPicture, mapPicture } from './cup-screen.js?v=20270102-polish';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 const cupOf = (plan) => CUPS.find((c) => c.id === plan.cup);
-const picture = (id) => `models/maps/${id}.webp?v=20261231-paper`;
 const nameOf = (id) => (id === RANDOM_MAP ? 'Random map' : TRACKS.find((t) => t.id === id)?.name ?? id);
 
 let shown = null;      // the ballot on screen
@@ -20,7 +20,7 @@ function mapCard(id, draw, cast) {
   const view = make('span', 'map-view');
   if (plan) {
     const image = new Image();
-    Object.assign(image, { src: picture(id), alt: '', loading: 'lazy', decoding: 'async', draggable: false });
+    Object.assign(image, { src: mapPicture(id), alt: '', decoding: 'async', draggable: false });
     image.onerror = () => image.remove(); // the outline alone still says which one it is
     const outline = make('span', 'map-line');
     outline.innerHTML = draw(plan);
@@ -55,7 +55,7 @@ export function showVote(lobby, { draw, cast, portrait, modeName }) {
     shown = vote;
     revealed = null;
     cards = new Map();
-    $('vote').classList.remove('done');
+    $('vote').classList.remove('done', 'won');
     $('vote-reveal').hidden = true;
     $('vote-mode').textContent = vote.round ? `${modeName} · Race ${vote.round.number} of ${vote.round.of}` : modeName;
     if (vote.shortcuts === false) $('vote-mode').textContent += ' · Shortcuts closed';
@@ -88,7 +88,7 @@ export function showVote(lobby, { draw, cast, portrait, modeName }) {
   const voted = lobby.players.filter((p) => vote.ballots[p.id] !== undefined).length;
   $('vote-status').textContent = vote.winner ? '' : vote.final ? 'Everybody voted! Last chance to change your mind.' : mine === undefined ? `Pick a map · ${voted} of ${lobby.players.length} voted` : `${voted} of ${lobby.players.length} voted · you can still change yours`;
   $('vote').classList.toggle('final', !!vote.final && !vote.winner);
-  if (vote.winner && revealed !== vote.id) reveal(vote, draw);
+  if (vote.winner && revealed !== vote.id) reveal(vote, lobby.players, draw);
   tickVote();
   clearInterval(ticking);
   ticking = setInterval(tickVote, 200);
@@ -106,22 +106,23 @@ function tickVote() {
   $('vote-clock').classList.toggle('hurry', !shown.winner && left <= 5);
 }
 
-// a light runs over the maps that were in the running, slows down on the winner, and then it fills the screen
-function reveal(vote, draw) {
+// The maps that were in the running stay, a light runs over them, slows down on the winner, and then that fills the screen.
+// All of it fits in REVEAL_SECONDS (map-vote.js), after which the race loads.
+const RUN = 1400, HOLD = 380; // milliseconds the light runs, and rests on the winner
+function reveal(vote, players, draw) {
   revealed = vote.id;
   $('vote').classList.add('done');
   applyFilter('all');
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const voted = [...cards.keys()].filter((id) => id !== RANDOM_MAP && Object.values(vote.ballots).includes(id));
-  const run = vote.winner === RANDOM_MAP || voted.length < 2 ? vote.options : voted;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('still');
+  const run = calm ? [] : revealRun(vote.winner, vote.options, vote.ballots, players), stay = new Set([...run, vote.winner]);
+  for (const [id, { card }] of cards) card.hidden = !stay.has(id);
+  $('vote-scroll').scrollTop = 0;
   const light = (id) => { for (const [key, { card }] of cards) card.classList.toggle('lit', key === id); };
-  const steps = calm || run.length < 2 ? 0 : 9;
+  const plan = TRACKS.find((t) => t.id === vote.track), box = $('vote-reveal'), slower = run.map((_, i) => (i + 2) ** 1.3), all = slower.reduce((a, b) => a + b, 0);
+  bigPicture($('reveal-image'), vote.track); // comes in while the light is running
   let at = 0;
   const finish = () => {
     if (revealed !== vote.id) return;
-    light(vote.track);
-    const plan = TRACKS.find((t) => t.id === vote.track), box = $('vote-reveal');
-    $('reveal-image').src = picture(vote.track);
     $('reveal-line').innerHTML = draw(plan);
     $('reveal-why').textContent = vote.winner === RANDOM_MAP ? (vote.votes ? 'Random map won, and it picked' : 'Nobody voted, so it is') : vote.tie ? 'It was a tie! Drawn at random:' : `The winner with ${vote.votes} vote${vote.votes === 1 ? '' : 's'}`;
     $('reveal-name').textContent = plan.name;
@@ -130,10 +131,9 @@ function reveal(vote, draw) {
   };
   const next = () => {
     if (revealed !== vote.id) return;
-    if (at >= steps) { finish(); return; }
-    light(run[at % run.length]);
-    at++;
-    setTimeout(next, 55 + at * at * 1.5);
+    if (at >= run.length - 1) { light(vote.winner); $('vote').classList.add('won'); setTimeout(finish, calm ? 0 : HOLD); return; }
+    light(run[at]);
+    setTimeout(next, slower[at++] / all * RUN);
   };
   next();
 }

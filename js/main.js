@@ -1,44 +1,44 @@
-import { DEV } from './dev.js?v=20261231-paper'; // first: in there every save goes to a drawer of its own
-import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20261231-paper';
-import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20261231-paper';
+import { DEV } from './dev.js?v=20270102-polish'; // first: in there every save goes to a drawer of its own
+import { encodeReplay, decodeReplay, replaySample, replayBoostTier, REPLAY_RATE } from './replay.js?v=20270102-polish';
+import { exportSave, inspectSave, importSave, MAX_SAVE_BYTES } from './save-file.js?v=20270102-polish';
 import * as THREE from 'three';
-import { Sound } from './audio.js?v=20261231-paper';
-import { MENU_MUSIC } from './music.js?v=20261231-paper';
-import { TitleCinematic, titleEngine } from './title-cinematic.js?v=20261231-paper';
-import { Clubhouse } from './clubhouse.js?v=20261231-paper';
-import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby, standsStill } from './spectate.js?v=20261231-paper';
-import { driftTargets } from './drift-score.js?v=20261231-paper';
-import { BOTS } from './bots.js?v=20261231-paper';
-import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20261231-paper';
-import { CAMERA, ChaseCamera } from './camera.js?v=20261231-paper';
-import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20261231-paper';
-import { listen } from './input.js?v=20261231-paper';
-import { loadModel } from './models.js?v=20261231-paper';
-import { Post } from './post.js?v=20261231-paper';
-import { addRace, cupById, freshTable, GOING_KEY, packCup, standings, TROPHIES, unpackCup } from './championship.js?v=20261231-paper';
-import { LAPS, Race } from './race.js?v=20261231-paper';
-import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20261231-paper';
-import { cleanMods, fitUpgrades } from './garage-economy.js?v=20261231-paper';
-import { PROTOCOL, Lobby } from './online.js?v=20261231-paper';
-import { showNet, noteNet } from './net-sign.js?v=20261231-paper';
-import { showVote, hideVote } from './vote-screen.js?v=20261231-paper';
-import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,driftPoints } from './online-modes.js?v=20261231-paper';
-import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20261231-paper';
-import { forget, keep } from './storage.js?v=20261231-paper';
-import { freeScene } from './cleanup.js?v=20261231-paper';
-import { ASSIST_LEVELS } from './assist.js?v=20261231-paper';
-import { setupMobile } from './mobile.js?v=20261231-paper';
-import { keepPageSize } from './page-zoom.js?v=20261231-paper';
-import { Graphics, CHOICES, chip, phoneLevel, cardName as chipName } from './graphics.js?v=20261231-paper';
-import { leanTrack, leanView, forgetSkins } from './lean.js?v=20261231-paper';
-import { SoftRenderer } from './soft-renderer.js?v=20261231-paper';
-import { isConsole } from './input.js?v=20261231-paper';
-import { isTouchDevice } from './touch-input.js?v=20261231-paper';
-import { Sky, shadowQuality } from './sky.js?v=20261231-paper';
-import { sortMaterials } from './builder.js?v=20261231-paper';
-import { TRACKS } from './tracks.js?v=20261231-paper';
-import { loadTrack } from './track.js?v=20261231-paper';
-import * as ui from './ui.js?v=20261231-paper';
+import { Sound } from './audio.js?v=20270102-polish';
+import { MENU_MUSIC } from './music.js?v=20270102-polish';
+import { TitleCinematic, titleEngine } from './title-cinematic.js?v=20270102-polish';
+import { Clubhouse } from './clubhouse.js?v=20270102-polish';
+import { lineUp, spectatorCandidates, chooseSpectator, canReturnToLobby, standsStill } from './spectate.js?v=20270102-polish';
+import { driftTargets } from './drift-score.js?v=20270102-polish';
+import { BOTS } from './bots.js?v=20270102-polish';
+import { TRICKS, TRICK_LIST, CarView, TUNING } from './car.js?v=20270102-polish';
+import { CAMERA, ChaseCamera } from './camera.js?v=20270102-polish';
+import { Particles, SkidMarks, SpeedLines } from './effects.js?v=20270102-polish';
+import { listen } from './input.js?v=20270102-polish';
+import { loadModel } from './models.js?v=20270102-polish';
+import { Post } from './post.js?v=20270102-polish';
+import { addRace, cupById, freshTable, GOING_KEY, packCup, standings, TROPHIES, unpackCup } from './championship.js?v=20270102-polish';
+import { LAPS, Race } from './race.js?v=20270102-polish';
+import { combine, DIFFICULTIES, DRIVERS, VEHICLES, BOT_VEHICLES } from './roster.js?v=20270102-polish';
+import { cleanMods, fitUpgrades } from './garage-economy.js?v=20270102-polish';
+import { PROTOCOL, Lobby } from './online.js?v=20270102-polish';
+import { showNet, noteNet } from './net-sign.js?v=20270102-polish';
+import { showVote, hideVote } from './vote-screen.js?v=20270102-polish';
+import { compatibleTracks,GP_ROUNDS,modeName,startSetup,roundStandings,nextCupSetup,driftPoints } from './online-modes.js?v=20270102-polish';
+import { describe, logCrash, crashReport, watchErrors, saveUnfinished, unfinished, carryOn } from './crash-log.js?v=20270102-polish';
+import { forget, keep } from './storage.js?v=20270102-polish';
+import { freeScene } from './cleanup.js?v=20270102-polish';
+import { ASSIST_LEVELS } from './assist.js?v=20270102-polish';
+import { setupMobile } from './mobile.js?v=20270102-polish';
+import { keepPageSize } from './page-zoom.js?v=20270102-polish';
+import { Graphics, CHOICES, chip, phoneLevel, cardName as chipName } from './graphics.js?v=20270102-polish';
+import { leanTrack, leanView, forgetSkins } from './lean.js?v=20270102-polish';
+import { SoftRenderer } from './soft-renderer.js?v=20270102-polish';
+import { isConsole } from './input.js?v=20270102-polish';
+import { isTouchDevice } from './touch-input.js?v=20270102-polish';
+import { Sky, shadowQuality } from './sky.js?v=20270102-polish';
+import { sortMaterials } from './builder.js?v=20270102-polish';
+import { TRACKS } from './tracks.js?v=20270102-polish';
+import { loadTrack } from './track.js?v=20270102-polish';
+import * as ui from './ui.js?v=20270102-polish';
 
 const STEP = 1 / 60;
 const KART_SIZE = 0.88; // on the track, so there is room to get past each other (the garage shows them full size)
@@ -211,7 +211,7 @@ function copyReport(button) {
   const show = () => { const box = document.getElementById('crash-report'); box.value = text; box.hidden = false; box.select(); };
   if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, show); else show();
 }
-describe(() => ({ version: '20261223-cleanse', track: game?.track.id ?? '-', mode: game?.online ? 'online' : ui.settings.mode, screen: ui.screen() ?? 'racing', seconds: Math.round(performance.now() / 1000), races: racesRun,
+describe(() => ({ version: '20270102-polish', track: game?.track.id ?? '-', mode: game?.online ? 'online' : ui.settings.mode, screen: ui.screen() ?? 'racing', seconds: Math.round(performance.now() / 1000), races: racesRun,
   graphics: graphics.level, size: `${canvas.width}x${canvas.height}`, card: cardName(), geometries: renderer.info?.memory?.geometries ?? 0, textures: renderer.info?.memory?.textures ?? 0,
   memory: performance.memory ? `${Math.round(performance.memory.usedJSHeapSize / 1e6)} MB` : '?' }));
 let racesRun = 0;
@@ -293,6 +293,18 @@ async function startRace(...how) {
     showCrash('The race didn\'t load', 'Your coins and records are safe. Try again.');
   } finally { clearTimeout(slow); }
 }
+function clearRace(keep = null) {
+  if (!game) return;
+  const old = game.scene;
+  if (game.track !== keep) game.track.dispose();
+  game.sky.dispose();
+  for (const racer of game.race.racers) racer.view.pose.dispose();
+  game.ghost?.view.pose.dispose();
+  game.particles.dispose();
+  freeScene(old, renderer);
+  for (const key of Object.keys(game)) window.game[key] = null;
+  game = null;
+}
 async function loadRace(trackId, player, level, entries = lineUp(player, ['trial', 'drift', 'practice'].includes(ui.settings.mode) && !!player), setup = null) {
   const lobby = online, unwanted = () => !!setup && (!!queued || !lobby || online !== lobby || !lobby.racing || lobby.setup?.roundId !== setup.roundId);
   if (graphics.hopeless && !player && !online) { setNoWebgl(true); location.reload(); return; } // back at the title: come back without WebGL
@@ -308,6 +320,7 @@ async function loadRace(trackId, player, level, entries = lineUp(player, ['trial
   const ranked = player && !online?.racing && ui.settings.mode === 'trial' && ui.worldEnabled()
     ? ui.beginWorldTrial(trackId, player.driver.id, player.vehicle.id, player.mods).then((ticket) => ({ ticket }), (error) => ({ error })) : null;
   await nextPicture(); // let "Loading" appear first
+  if (!player) await prepareTitle(); // the menu begins with Starsky, not with the race he covers
   const [track, ...views] = await Promise.all([loadTrack(trackId, { shortcuts: setup ? setup.shortcuts !== false : !player || ui.settings.mode === 'trial' || ui.settings.shortcuts !== false }), ...entries.map(makeView)]);
   if (unwanted()) { // the host left, or everybody went on to something else while this was loading
     for (const view of views) view.pose.dispose();
@@ -316,16 +329,7 @@ async function loadRace(trackId, player, level, entries = lineUp(player, ['trial
     free();
     return;
   }
-  if (game) {
-    const old = game.scene;
-    if (game.track !== track) game.track.dispose();
-    game.sky.dispose();
-    for (const racer of game.race.racers) racer.view.pose.dispose();
-    game.ghost?.view.pose.dispose();
-    game.particles.dispose();
-    freeScene(old, renderer);
-    game = null; // so that nothing of the last race stays in memory while the next one is put together
-  }
+  clearRace(track); // so that nothing of the last race stays in memory while the next one is put together
   forgetSkins();
   const race = new Race(track, entries, level);
   race.assist.set(ui.assistLevel());
@@ -773,7 +777,16 @@ function drawPodium(dt) {
   renderer.setRenderTarget(null);
   renderer.render(scene, eye);
 }
-const startDemo = () => startRace('lakeside', null, DIFFICULTIES[1]);
+// Back to the menu. Starsky covers whatever is behind it, so there is nothing to load: the race only has to go away.
+// The moving race is for when he isn't there: the first time, without WebGL, or when his picture didn't work.
+function startDemo() {
+  if (busy || !titleShot || titleFailed || renderer.soft || graphics.hopeless) return startRace('lakeside', null, DIFFICULTIES[1]);
+  sound.follow(null); sound.setSong(MENU_MUSIC); sound.setEnvironment({}); sound.setMood(1);
+  clearRace();
+  paused = newRecord = false; resultsAt = Infinity; owed = 0;
+  ui.show('title');
+  return Promise.resolve();
+}
 
 function showResults() {
   resultsAt = Infinity;
@@ -989,17 +1002,16 @@ function react() {
 // Title scene is lazy, so quick races do not download Starsky or the Cruiser.
 const TITLE_BACKDROP = new Set(['title', 'settings', 'mode', 'track', 'cup', 'custom', 'career', 'trialboard', 'vote']);
 const FULL = new Set(['track', 'cup']); // these fill the whole window: the picture behind them only has to stay ready
-let titleShot=null, titlePending=false, titleFailed=false, titleActive=false;
+let titleShot=null, titlePending=null, titleFailed=false, titleActive=false;
 function prepareTitle() {
-  if(titleShot || titlePending || titleFailed || renderer.soft) return;
-  titlePending=true;
-  makeView({driver:DRIVERS.find(d=>d.id==='starsky'),vehicle:VEHICLES.find(v=>v.id==='car')}).then(view=>{
+  if(titleShot || titlePending || titleFailed || renderer.soft) return titlePending;
+  return titlePending=makeView({driver:DRIVERS.find(d=>d.id==='starsky'),vehicle:VEHICLES.find(v=>v.id==='car')}).then(view=>{
     if(!view.pose.skeleton) { view.pose.dispose(); titleFailed=true; return; }
     titleShot=new TitleCinematic(view);
-  }).catch(error=>{titleFailed=true;logCrash('title cinematic',error);}).finally(()=>{titlePending=false;});
+  }).catch(error=>{titleFailed=true;logCrash('title cinematic',error);}).finally(()=>{titlePending=null;});
 }
 function showTitleShot(dt,draw) {
-  if(!TITLE_BACKDROP.has(ui.screen()) || game.race.player || renderer.soft || titleFailed) {
+  if(!TITLE_BACKDROP.has(ui.screen()) || game?.race.player || renderer.soft || titleFailed) {
     if(titleActive){titleActive=false;titleShot?.releaseReflections();document.documentElement.classList.remove('title-cinematic');sound.follow(null);resize();}
     return false;
   }
@@ -1010,7 +1022,7 @@ function showTitleShot(dt,draw) {
   if(first){titleActive=true;document.documentElement.classList.add('title-cinematic');sound.follow(null);resize();}
   const reduced=ui.settings.reducedMotion || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   try {
-    const a=((draw && !FULL.has(ui.screen())) || first) ? titleShot.render(renderer,dt,reduced,graphics.level==='high',first) : titleShot.animate(dt,reduced);
+    const a=((draw && !FULL.has(ui.screen())) || first) ? titleShot.render(renderer,dt,reduced,graphics.level==='high',first,['high','medium'].includes(graphics.level)) : titleShot.animate(dt,reduced);
     titleEngine(sound,a.rev);
     return true;
   } catch(error) {
@@ -1025,11 +1037,12 @@ let club = null;
 const calm = () => !!ui.settings.reducedMotion || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 const studio = { wanted: null, pending: null, key: '' };
 
-async function showChoice() {
+// ahead: get it ready while somebody still picks a race, so that opening the door doesn't take a moment
+async function showChoice(ahead = false) {
   const { driver, vehicle, paint } = ui.previewChoice();
-  if (!driver || !vehicle || !CLUB.has(ui.screen())) return;
+  if (!driver || !vehicle || !(ahead || CLUB.has(ui.screen()))) return;
   club ??= new Clubhouse();
-  club.spotlight(!ui.ownedDriver(driver.id));
+  club.spotlight(!ui.ownedDriver(driver.id) || (ui.screen() === 'vehicle' && !ui.ownedRide(vehicle.id)));
   const colours = ui.screen() === 'online' ? vehicle.paint[0] : paint, key = JSON.stringify([driver.id, vehicle.id, colours]);
   if (studio.key === key && club.parked) { studio.wanted = Symbol('preview'); studio.pending = null; return; }
   if (studio.pending === key) return;
@@ -1043,6 +1056,7 @@ async function showChoice() {
   club.bring(view, driver.id, { same: before[0] === driver.id && before[1] === vehicle.id, still: calm() });
   studio.key = key;
   studio.pending = null;
+  if (ahead && !renderer.soft) renderer.compileAsync(club.scene, club.camera).catch((error) => logCrash('clubhouse', error));
 }
 // a new driver signs for the club: the lights come up and everybody finds out
 function welcome() {
@@ -1125,7 +1139,7 @@ function showBallot() {
   if (ui.screen() !== 'vote') ui.show('vote');
   const fresh = $('vote-grid').childElementCount === 0 || !document.activeElement?.closest?.('#vote');
   showVote(online, { draw: ui.trackPicture, cast: (id) => online?.castVote(id), modeName: modeName(online.vote.mode ?? online.mode),
-    portrait: (p) => `models/portraits/face-${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20261231-paper` });
+    portrait: (p) => `models/portraits/face-${DRIVERS.some((d) => d.id === p.driver) ? p.driver : 'cat'}.webp?v=20270102-polish` });
   if (fresh) $('vote-grid').firstElementChild?.focus({ preventScroll: true });
 }
 
@@ -1135,40 +1149,49 @@ function showLobby() {
   $('online-lobby').hidden = !inside;
   $('online').classList.toggle('hosting', !!online?.isHost);
   $('online').classList.toggle('inside', inside);
-  if (!inside) return;
+  if (!inside) { $('online-leave').textContent = 'Back'; return; }
   $('online-shown-code').textContent = online.code;
   modeBox.value=online.mode;modeBox.disabled=!!online.vote;
   const cupChoice = online.cup === 'vote' || !online.cup ? 'vote' : online.cup, fixed = online.mode === 'gp' && cupChoice !== 'vote';
   $('online-cup-row').hidden = online.mode !== 'gp'; cupBox.value = cupChoice; cupBox.disabled = !!online.vote;
-  $('online-rule').textContent=online.mode==='drift'?'Human-only · highest drift score wins after 3 laps.':'Up to 8 racers · empty places filled with bots.';
-  $('online-rule').textContent+=online.shortcuts?' Shortcuts are open.':' Shortcuts are closed.';
+  $('online-rule').textContent=(online.mode==='drift'?'Humans only · best drift score after 3 laps':`${LAPS} laps · bots fill the empty places`)+(online.shortcuts?' · shortcuts open':' · shortcuts closed');
+  $('online-count').textContent=`${online.players.length} / ${RACERS}`;
+  $('online-leave').textContent='Leave lobby';
   document.querySelector('#online-lobby [data-do=shortcuts]').disabled=!!online.vote;
   $('online-map').hidden=true;
   $('online-cup').textContent=modeName(online.mode);
   $('online-track-name').textContent=fixed ? (cupChoice === 'custom' ? 'Custom Grand Prix' : cupById(cupChoice).name) : 'Map vote';
   $('online-blurb').textContent=fixed ? (online.cupTracks.length >= 2 ? online.cupTracks.map((id) => TRACKS.find((t) => t.id === id)?.name).join(' · ') : 'Pick your maps first: Race!, Grand Prix, Custom') : online.mode==='gp'?`${GP_ROUNDS} races. Before each one everybody votes for a map.`:'Everybody votes, for any map there is.';
   const outdated=online.players.filter(p=>p.protocol!==PROTOCOL);
-  $('online-wait').textContent=outdated.length?'Refresh and rejoin: '+outdated.map(p=>p.name).join(', '):'Waiting for the host to start…';
+  $('online-wait').textContent=outdated.length?'Refresh and rejoin: '+outdated.map(p=>p.name).join(', '):online.players.find((p)=>p.id===online.hostId)?.away?'The host lost connection…':`Waiting for ${online.players.find((p)=>p.id===online.hostId)?.name??'the host'} to start…`;
   $('online-wait').classList.toggle('version-warning',outdated.length>0);
   $('online-start-race').hidden=!!online.vote;
   const startButton=document.querySelector('[data-do=startonline]');startButton.disabled=outdated.length>0||!!online.vote||(fixed&&online.cupTracks.length<2);startButton.textContent=online.mode==='single'?'Start race':'Start '+modeName(online.mode);
   showBallot();
-  // everybody in the lobby: name, driver, vehicle and their stats
-  $('online-players').replaceChildren(...online.players.map((p) => {
+  // everybody in the lobby on their own place on the grid: name, driver, vehicle, their stats, and whether we can go
+  const state = (p) => p.protocol !== PROTOCOL ? ['old', 'Has to refresh'] : p.away ? ['away', 'Reconnecting…'] : ['ready', 'Ready'];
+  $('online-players').replaceChildren(...online.players.map((p, i) => {
     const driver = DRIVERS.find((d) => d.id === p.driver) ?? DRIVERS[0], vehicle = VEHICLES.find((v) => v.id === p.vehicle) ?? VEHICLES[0];
     const item = document.createElement('li');
-    item.className = p.id === online.id ? 'you' : '';
+    const [mood, words] = state(p), at = document.createElement('b'), sign = document.createElement('small');
+    item.className = [mood, p.id === online.id && 'you'].filter(Boolean).join(' ');
+    at.className = 'spot'; at.textContent = i + 1; sign.className = 'state'; sign.textContent = words;
     const who = document.createElement('span');
     who.className = 'who';
     who.append(p.name);
     const tag = document.createElement('small');
-    tag.textContent = p.id === online.id ? '(you)' : p.away ? '(reconnecting…)' : p.id === online.hostId ? '(host)' : '';
-    who.append(tag);
+    tag.textContent = [p.id === online.hostId && 'Host', p.id === online.id && 'You'].filter(Boolean).join(' · ');
+    if (tag.textContent) who.append(tag);
     const ride = document.createElement('span');
     ride.className = 'ride';
     ride.textContent = `${driver.name} · ${ui.rideName(vehicle, p.mods)}`;
-    const face = Object.assign(new Image(), { src: `models/portraits/face-${driver.id}.webp?v=20261231-paper`, alt: '' });
-    item.append(face, who, ui.miniStats(driver, fitUpgrades(vehicle, cleanMods(p.mods)), vehicle), ride);
+    const face = Object.assign(new Image(), { src: `models/portraits/face-${driver.id}.webp?v=20270102-polish`, alt: '' });
+    item.append(at, face, who, ride, ui.miniStats(driver, fitUpgrades(vehicle, cleanMods(p.mods)), vehicle), sign);
+    return item;
+  }), ...Array.from({ length: Math.max(0, RACERS - online.players.length) }, (_, i) => {
+    const item = document.createElement('li'), at = document.createElement('b');
+    item.className = 'open'; at.className = 'spot'; at.textContent = online.players.length + i + 1;
+    item.append(at, online.mode === 'drift' ? 'Open' : 'Open · bot');
     return item;
   }));
 }
@@ -1355,7 +1378,7 @@ function act(what) {
   if (busy) return;
   const at = steps().indexOf(ui.screen());
   sound.play('click', 0.6);
-  if (what === 'play') { clearWorldGhost(); ui.show('mode'); }
+  if (what === 'play') { clearWorldGhost(); ui.show('mode'); setTimeout(() => { if (ui.screen() === 'mode' && !club) showChoice(true); }, 300); } // once the page has slid in
   else if (what === 'clearghost') clearWorldGhost();
   else if (what === 'garage') { ui.show('garage'); showChoice(); }
   else if (what === 'garageback') ui.show('title');
@@ -1378,7 +1401,7 @@ function act(what) {
   else if (what === 'importsave') $('save-file').click();
   else if (what === 'boardrace') { clearWorldGhost(); ui.settings.track = ui.selectedBoardTrack(); ui.settings.mode = 'trial'; ui.saveSettings(); ui.show('driver'); showChoice(); }
   else if (what === 'next' && ui.screen() === 'driver' && !ui.takeDriver()) { if (ui.ownedDriver(ui.settings.driver)) welcome(); else sound.play('ting', 0.6); }
-  else if (what === 'next') { if(ui.screen()==='vehicle'&&!ui.canRaceRide())return; if (at === steps().length - 1) startChosen(); else { const next = steps()[at + 1]; if (next === 'cup') ui.offerContinue(goingCup()); ui.show(next); if (next === 'driver' || next === 'vehicle') showChoice(); } }
+  else if (what === 'next') { if(ui.screen()==='vehicle'&&!ui.takeRide()){if(ui.canRaceRide())welcome();return;} if (at === steps().length - 1) startChosen(); else { const next = steps()[at + 1]; if (next === 'cup') ui.offerContinue(goingCup()); ui.show(next); if (next === 'driver' || next === 'vehicle') showChoice(); } }
   else if (what === 'back') ui.show(steps()[at - 1]);
   else if (what === 'restart') { if (game?.online) return; if (gp && game?.race.player?.finished > 0) { cupStandings(); return; } restart(); } // a finished cup race counts: no second go at it
   else if (what === 'nextrace' && gp) nextRace();
@@ -1589,9 +1612,9 @@ function frame(now, draw = true) {
   refreshControlHints();
   if(busy)return;
   if(replayViewer){drawReplay(dt,draw);return;}
-  if (!game) return;
+  if(!game && titleFailed) { startDemo(); return; }
   if(showTitleShot(dt,draw)) { ui.updateHud(null); lines.draw(0,'#fff',dt); return; }
-  keepUnfinished(now);
+  if (game) keepUnfinished(now);
   if (ui.screen() === 'podium') {
     ui.updateHud(null);
     lines.draw(0, '#fff', dt);
@@ -1604,6 +1627,7 @@ function frame(now, draw = true) {
     if (draw) drawClub(dt, now / 1000);
     return;
   }
+  if (!game) return;
   const { race, track, sky, scene, particles } = game;
   if (!paused && !held) {
     if (game.online) driveOnline(race, input, now);

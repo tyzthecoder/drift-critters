@@ -78,10 +78,6 @@ body:has(#title:not([hidden])) #message.burst{display:none}
 #lesson kbd{display:inline-block;padding:1px 10px 3px;background:var(--ink);color:var(--gold);font:400 26px/1 var(--num);vertical-align:-2px}
 #lesson[data-mood=now]{background:var(--gold);box-shadow:inset 7px 0 var(--red)}
 #lesson[data-mood=good]{background:#bfe3b4;box-shadow:inset 7px 0 var(--green)}
-#lesson[data-mood=bad]{background:var(--red);color:var(--chalk)}
-#lesson-clock{position:relative;display:flex;justify-content:space-between;height:26px;margin:7px 6px 0;font:400 22px/1 var(--num);background:linear-gradient(90deg,#2a1a2e33 31.6%,var(--green) 0 55%,#2a1a2e33 0) 0 100%/100% 8px no-repeat} /* green: ROCKET in js/lessons.js */
-#lesson-clock i{position:absolute;bottom:-4px;width:5px;height:16px;margin-left:-2px;background:var(--ink)}
-#lesson-clock b{font-weight:400;width:0;display:flex;justify-content:center}
 #hud:has(~ #lesson:not([hidden])) :is(#meter,#boost-label){visibility:hidden}
 
 /* tricks */

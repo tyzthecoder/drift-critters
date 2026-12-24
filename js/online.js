@@ -1,9 +1,9 @@
-import { FINAL_SECONDS, RANDOM_MAP, REVEAL_SECONDS, VOTE_SECONDS, voteChoices, voteResult } from './map-vote.js?v=20261231-paper';
-import { cleanTracks } from './championship.js?v=20261231-paper';
-import { cleanMods } from './garage-economy.js?v=20261231-paper';
-import { HEAD_BYTES, KART_BYTES, kartBytes, kartIndex, KARTS, kartTime, readKart, writeKart } from './net-packets.js?v=20261231-paper';
-import { NetKart } from './net-kart.js?v=20261231-paper';
-import { Link, Ticker } from './net-link.js?v=20261231-paper';
+import { FINAL_SECONDS, RANDOM_MAP, REVEAL_SECONDS, VOTE_SECONDS, voteChoices, voteResult } from './map-vote.js?v=20270102-polish';
+import { cleanTracks } from './championship.js?v=20270102-polish';
+import { cleanMods } from './garage-economy.js?v=20270102-polish';
+import { HEAD_BYTES, KART_BYTES, kartBytes, kartIndex, KARTS, kartTime, readKart, writeKart } from './net-packets.js?v=20270102-polish';
+import { NetKart } from './net-kart.js?v=20270102-polish';
+import { Link, Ticker } from './net-link.js?v=20270102-polish';
 
 // 7: karts in small timed packets, one race clock for everybody, reconnecting and a new host when the old one is gone. 6: new routes on every map, the sea maps and cups with a fixed list of maps.
 // 12: animals, rolling things and mummies wait longer beside the road, by the same clock for everybody.
@@ -64,7 +64,7 @@ export class Lobby {
 
   async connect() {
     Peer ??= globalThis.window?.peerjs?.Peer; // tests can load it first
-    if (!Peer) { try { ({ Peer } = await import('./vendor/peerjs.js?v=20261231-paper')); } catch { ({ Peer } = await import(ONLINE.peerjs)); } }
+    if (!Peer) { try { ({ Peer } = await import('./vendor/peerjs.js?v=20270102-polish')); } catch { ({ Peer } = await import(ONLINE.peerjs)); } }
     this.ticker ??= new Ticker(40, () => this.pulse());
     if (!this.leaving) { this.leaving = () => this.close(); globalThis.addEventListener?.('pagehide', this.leaving); }
   }
